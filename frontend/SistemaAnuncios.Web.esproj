@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.VisualStudio.JavaScript.Sdk/1.0.4462817">
+  <!--
+    Projeto do FRONT para o Visual Studio 2022 (formato .esproj, o projeto
+    JavaScript/TypeScript oficial do VS). Ele nao compila nada por conta
+    propria: so diz ao Visual Studio como instalar, rodar e debugar o que
+    o package.json da raiz ja sabe fazer.
+
+      F5 / Ctrl+F5  ->  StartupCommand (npm run dev, Vite na porta 5173)
+      Build         ->  BuildCommand (npm run build, saida em dist/)
+
+    Fora do Visual Studio nada muda: os mesmos comandos rodam no terminal.
+  -->
+  <PropertyGroup>
+    <StartupCommand>npm run dev</StartupCommand>
+    <BuildCommand>npm run build</BuildCommand>
+    <!-- O VS nao roda o build script sozinho ao compilar a solucao: quem
+         manda no front e o Vite, pelos comandos acima. -->
+    <ShouldRunBuildScript>false</ShouldRunBuildScript>
+    <BuildOutputFolder>$(MSBuildProjectDirectory)\dist</BuildOutputFolder>
+  </PropertyGroup>
+</Project>

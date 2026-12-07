@@ -1,0 +1,62 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# APP — API + front (parte 2 de 2)
+#
+# Suba a INFRA primeiro (banco + Keycloak):
+#   docker compose -f docker-compose.infra.yml up -d
+# Depois o app:
+#   docker compose -f docker-compose.app.yml up -d --build
+#
+#   api    → http://localhost:5080 (o backend C#; o front aponta pra cá)
+#            Swagger da API em http://localhost:5080/swagger
+#            Fotos do banco em http://localhost:5080/arquivos/fotos/<key>
+#   front  → http://localhost:5173
+#
+# Os dois arquivos se falam pela rede "mpia-net", criada pelo compose
+# da infra — por isso aqui ela é `external: true` e NÃO há depends_on
+# para postgres/keycloak: quem garante a ordem é você subir a infra
+# antes. Se a API subir sem o banco no ar, ela cai na subida: basta
+# subir a infra e rodar este compose de novo.
+#
+# Parar: pare o app ANTES da infra (senão o Docker reclama que a rede
+# ainda está em uso):
+#   docker compose -f docker-compose.app.yml down
+#   docker compose -f docker-compose.infra.yml down
+# ─────────────────────────────────────────────────────────────────────────────
+
+services:
+  api:
+    build:
+      context: ./backend/MpIa.Api
+    environment:
+      ASPNETCORE_URLS: http://+:8080
+      Database__Provider: Postgres
+      # "postgres" e "keycloak" resolvem pela rede mpia-net, mesmo
+      # estando em outro arquivo compose.
+      ConnectionStrings__Postgres: "Host=postgres;Port=5432;Database=mpia;Username=mpia;Password=mpia-dev"
+      Database__MockJsonPath: mock.json
+      # Para ligar o Keycloak de verdade, troque para Keycloak e ajuste a
+      # Authority para o endereço que a API enxerga:
+      Auth__Mode: Dev
+      Auth__Keycloak__Authority: http://keycloak:8080/realms/MP-IA
+    ports:
+      - "5080:8080"
+    networks:
+      - mpia-net
+
+  front:
+    build:
+      context: ./frontend
+    environment:
+      VITE_API_BASE_URL: http://localhost:5080
+    ports:
+      - "5173:5173"
+    networks:
+      - mpia-net
+    depends_on:
+      - api
+
+networks:
+  mpia-net:
+    # Criada pelo docker-compose.infra.yml — aqui é só o uso.
+    external: true
+    name: mpia-net
