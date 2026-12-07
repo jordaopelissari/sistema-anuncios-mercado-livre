@@ -1,0 +1,17 @@
+# Dependencias e saidas de build
+node_modules/
+dist/
+bin/
+obj/
+
+# Arquivos locais de desenvolvimento
+.env
+mpia-local.db
+frontend/data/blobs/
+
+# Visual Studio: cache e arquivos pessoais de cada maquina.
+# A solucao (.sln), os projetos (.esproj/.csproj), o .slnLaunch e os
+# launchSettings/launch.json SAO versionados; isto aqui, nao.
+.vs/
+*.suo
+*.user

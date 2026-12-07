@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!--
+    MpIa.Api — backend do painel de anúncios do Mercado Livre.
+    Um único projeto, organizado em pastas por responsabilidade:
+      Domain/   → as entidades (o que existe no banco)
+      Data/     → EF Core (AppDbContext) + importação do mock.json
+      Actions/  → uma classe por grupo de actions (o protocolo do front)
+      Services/ → regras reutilizáveis (senha, token, IA mock, ML mock, arquivos)
+      Auth/     → quem é o usuário da chamada (token da sessão ou Keycloak)
+      Common/   → tipos pequenos compartilhados (erros, JSON)
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>MpIa.Api</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Banco principal: PostgreSQL via EF Core. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="8.0.10" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="8.0.10" />
+    <!-- Só para teste local sem Docker/Postgres (Database:Provider = "Sqlite"). -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="8.0.10" />
+    <!-- Validação de JWT (tokens próprios da sessão E tokens do Keycloak). -->
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="8.0.10" />
+    <!-- Swagger/OpenAPI: a documentação interativa em /swagger. -->
+    <PackageReference Include="Swashbuckle.AspNetCore" Version="6.8.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- O mock.json viaja junto na saída (bin/): no F5 do Visual Studio a API
+         roda com a pasta do projeto como diretório de trabalho, não acha o
+         data/mock.json da raiz da solução e cai neste arquivo para semear o
+         banco vazio (ver a subida no Program.cs). É a MESMA cópia que o
+         Dockerfile embute na imagem. -->
+    <Content Update="mock.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+
+</Project>
