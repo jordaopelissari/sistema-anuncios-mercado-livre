@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, CircleDollarSign, ImageOff, Lock, LogOut } from "lucide-react";
+import { ArrowLeft, CircleDollarSign, ImageOff, LogOut } from "lucide-react";
 import { api } from "../../api/client";
 import { formatPrice, formatUpdated, stageMeta, type Ad, type Stage } from "../../components/shared";
 import { FIELDS, type Page } from "../../lib/app-helpers";
@@ -48,7 +48,6 @@ export const REPORT_DEFS: Array<{
 
 export function ReportsPage(props: {
   ads: Ad[];
-  canViewAds: boolean;
   salesFeePercent: number;
   canEditMargin: boolean;
   onBack: () => void;
@@ -101,11 +100,15 @@ export function ReportsPage(props: {
             <button
               type="button"
               onClick={props.onBack}
-              aria-label="Voltar ao painel"
-              className="flex shrink-0 items-center gap-1.5 rounded-full border border-white/25 px-3 py-2 text-sm font-bold"
+              aria-label="Voltar à página inicial do painel"
+              className="group flex shrink-0 items-center gap-1.5 rounded-full border border-white/25 px-3 py-2 text-sm font-bold"
             >
-              <ArrowLeft size={16} aria-hidden />
-              Painel
+              <ArrowLeft
+                size={16}
+                aria-hidden
+                className="transition-transform duration-200 group-hover:-translate-x-1"
+              />
+              Voltar
             </button>
             <div className="min-w-0 flex-1">
               <h1 className="truncate text-lg leading-tight font-extrabold">
@@ -130,19 +133,7 @@ export function ReportsPage(props: {
       </div>
 
       <main className="mx-auto w-full max-w-5xl px-4 pt-5 pb-10">
-        {!props.canViewAds ? (
-          <section className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-5">
-            <h2 className="flex items-center gap-2 text-base font-extrabold">
-              <Lock size={17} aria-hidden />
-              Relatórios não liberados
-            </h2>
-            <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
-              Seu usuário não pode ver os anúncios, então os relatórios
-              ficam fechados. Quem libera é o admin, nas Configurações, na
-              função de usuários e liberações.
-            </p>
-          </section>
-        ) : (
+        {(
           <div className="flex flex-col gap-4">
             {/* Pick the report. */}
             <div

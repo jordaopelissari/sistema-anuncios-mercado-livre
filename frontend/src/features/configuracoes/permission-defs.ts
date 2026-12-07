@@ -4,7 +4,6 @@ import { type UserPermissions } from "../../lib/app-helpers";
 
 export const PERMISSION_DEFS: Array<{
   key:
-    | "view_ads"
     | "create_ads"
     | "publish_ads"
     | "change_price"
@@ -15,7 +14,6 @@ export const PERMISSION_DEFS: Array<{
     | "edit_ai_threshold"
     | "validate_price";
   field:
-    | "viewAds"
     | "createAds"
     | "publishAds"
     | "changePrice"
@@ -28,12 +26,6 @@ export const PERMISSION_DEFS: Array<{
   label: string;
   hint: string;
 }> = [
-  {
-    key: "view_ads",
-    field: "viewAds",
-    label: "Ver os anúncios",
-    hint: "Abre o painel, vê a lista, o funil e as descrições.",
-  },
   {
     key: "create_ads",
     field: "createAds",
@@ -94,7 +86,6 @@ export const PERMISSION_DEFS: Array<{
 // "só vê os anúncios", "nada liberado ainda" or a compact list.
 export function permissionSummary(user: UserPermissions): string {
   const parts: string[] = [];
-  if (user.view_ads) parts.push("ver");
   if (user.create_ads) parts.push("cadastrar");
   if (user.publish_ads) parts.push("publicar");
   if (user.change_price) parts.push("preços");
@@ -104,7 +95,6 @@ export function permissionSummary(user: UserPermissions): string {
   if (user.edit_photo_limit) parts.push("fotos");
   if (user.edit_ai_threshold) parts.push("IA");
   if (user.validate_price) parts.push("validar preços");
-  if (parts.length === 0) return "nada liberado ainda";
-  if (parts.length === 1 && parts[0] === "ver") return "só vê os anúncios";
+  if (parts.length === 0) return "só vê os anúncios (nada de edição liberado)";
   return `pode: ${parts.join(", ")}`;
 }

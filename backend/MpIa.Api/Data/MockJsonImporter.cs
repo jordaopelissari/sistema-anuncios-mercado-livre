@@ -40,6 +40,12 @@ public static class MockJsonImporter
                     I(cfg, "page_size") ?? I(cfg, "publications_count") ?? 10)
                     ? (I(cfg, "page_size") ?? I(cfg, "publications_count") ?? 10)
                     : 10,
+                // price_page_size (5/10/15) — a paginação SEPARADA da
+                // Análise de preços.
+                ItensPorPaginaPrecos = new[] { 5, 10, 15 }.Contains(
+                    I(cfg, "price_page_size") ?? 10)
+                    ? (I(cfg, "price_page_size") ?? 10)
+                    : 10,
                 MockAtivo = B(cfg, "mock_enabled") ?? true,
                 ApiEndpoint = S(cfg, "api_endpoint"),
                 MockEndpoint = S(cfg, "mock_endpoint"),
@@ -100,7 +106,6 @@ public static class MockJsonImporter
                     LojaId = S(u, "store_id")!,
                     Username = S(u, "username")!,
                     Email = S(u, "email"),
-                    VerAnuncios = B(u, "view_ads") ?? false,
                     CriarAnuncios = B(u, "create_ads") ?? false,
                     PublicarAnuncios = B(u, "publish_ads") ?? false,
                     AlterarPreco = B(u, "change_price") ?? false,

@@ -40,6 +40,7 @@ BANNER_THEMES,
 APPEARANCE_MODES,
 CADASTRO_START_FIELDS,
 PAGE_SIZES,
+PRICE_PAGE_SIZES,
 type AdStage,
 } from "./schema";
 
@@ -88,6 +89,15 @@ const pageSizeEnum = z.union([
   z.literal(10),
   z.literal(20),
   z.literal(50),
+]);
+
+// The price-analysis list's own page sizes: 5, 10 or 15 — a SEPARATE
+// setting from the cards list's, edited together with it in the
+// "Paginações" section of Configurações.
+const pricePageSizeEnum = z.union([
+  z.literal(5),
+  z.literal(10),
+  z.literal(15),
 ]);
 
 const bannerShape = z.object({
@@ -608,6 +618,73 @@ const EXAMPLE_ADS: Array<{
     stage: "publicado",
     notes: null,
   },
+];
+
+// ── União's expanded example catalog (pagination test) ──────────────
+// The user asked for ~300 registered items in the autopeças store so
+// the pagination (10/20/50 per page, numbered window) can really be
+// exercised. `seedUniaoCatalog300` tops União's ads up to this total
+// with DETERMINISTIC combinations of the parts × vehicles below —
+// same input, same catalog — and never touches an existing row: it
+// only inserts the missing count, with fresh SKUs (prefix "CAT-").
+// Every generated row is a normal example ad afterwards (editable,
+// deletable); running the action again adds nothing.
+const UNIAO_CATALOG_TARGET = 300;
+
+const BULK_PARTS: Array<{ name: string; base: number; photoKey: string }> = [
+  { name: "Alternador 130A", base: 749.9, photoKey: "alternador" },
+  { name: "Amortecedor Dianteiro a Gás", base: 389.9, photoKey: "amortecedor-diant" },
+  { name: "Amortecedor Traseiro a Gás", base: 289.9, photoKey: "amortecedor" },
+  { name: "Farol Principal Máscara Negra", base: 459.9, photoKey: "farol" },
+  { name: "Bomba de Combustível Elétrica", base: 189.9, photoKey: "bomba" },
+  { name: "Kit Embreagem Completo", base: 899.9, photoKey: "embreagem" },
+  { name: "Pastilha de Freio Dianteira", base: 119.9, photoKey: "pastilha" },
+  { name: "Radiador de Água do Motor", base: 649.9, photoKey: "radiador" },
+  { name: "Retrovisor Externo Elétrico", base: 249.9, photoKey: "retrovisor" },
+  { name: "Kit Correia Dentada + Tensor", base: 399.9, photoKey: "correia" },
+  { name: "Bateria 60Ah Livre de Manutenção", base: 549.9, photoKey: "bateria" },
+  { name: "Motor de Partida 12V", base: 599.9, photoKey: "alternador" },
+  { name: "Disco de Freio Ventilado", base: 219.9, photoKey: "pastilha" },
+  { name: "Cilindro Mestre de Embreagem", base: 329.9, photoKey: "embreagem" },
+  { name: "Bomba d'Água do Motor", base: 279.9, photoKey: "bomba" },
+  { name: "Ventoinha do Radiador com Defletor", base: 449.9, photoKey: "radiador" },
+  { name: "Lanterna Traseira LED", base: 379.9, photoKey: "farol" },
+  { name: "Espelho Retrovisor com Seta", base: 299.9, photoKey: "retrovisor" },
+  { name: "Correia Poly-V do Alternador", base: 89.9, photoKey: "correia" },
+  { name: "Bateria 70Ah Partida a Frio", base: 629.9, photoKey: "bateria" },
+  { name: "Regulador de Voltagem do Alternador", base: 159.9, photoKey: "alternador" },
+  { name: "Kit Amortecedor + Batente", base: 519.9, photoKey: "amortecedor" },
+  { name: "Farol de Milha com Suporte", base: 199.9, photoKey: "farol" },
+  { name: "Refil da Bomba de Combustível", base: 129.9, photoKey: "bomba" },
+];
+
+const BULK_VEHICLES: Array<string> = [
+  "Gol G5/G6 2008 a 2016",
+  "Uno Mille 2004 a 2013",
+  "Palio Fire 2001 a 2017",
+  "Corsa Classic 2003 a 2016",
+  "Onix / Prisma 2013 a 2019",
+  "HB20 2012 a 2019",
+  "Ka / Fiesta Rocam 2003 a 2014",
+  "Sandero / Logan 2008 a 2014",
+  "Civic G9 2012 a 2016",
+  "Corolla 2009 a 2014",
+  "Hilux 2005 a 2015",
+  "Strada Working 2009 a 2020",
+  "Saveiro G6 2014 a 2023",
+  "Montana 2011 a 2021",
+  "EcoSport 2003 a 2012",
+  "Duster 2012 a 2020",
+];
+
+// Stage mix of the generated rows: most are live publications (the
+// pagination the user wants to test), the rest spread over the
+// funnel so the filters keep working.
+const BULK_STAGE_PATTERN: ReadonlyArray<AdStage> = [
+  "publicado", "publicado", "publicado", "publicado", "publicado",
+  "publicado", "pausado", "publicado", "publicado", "finalizado",
+  "publicado", "revisao", "publicado", "pausado", "cadastro",
+  "publicado", "publicado", "finalizado", "fotos", "publicado",
 ];
 
 // Price analysis band: a price is "wrong" when it sits more than 12% away
@@ -1628,7 +1705,7 @@ export const Actions = {
 
   getSettings: defineAction({
     description:
-      "Returns the app settings shown on the settings page: which field the cadastro page starts focused on, the admin appearance (branco or preto), the ads' visual identity — a single HTML model (enabled flag, the HTML itself, with frete/envio/garantia/pagamento written inside it, and its version) — the sales-fee percentage the Relatórios sales report uses to compute the real gain of sold ads (default 17), the pagination config (page_size: how many cards the painel list brings per page — 10, 20 or 50; the front asks for one page at a time with offset/limit), and the function limits OF THE STORE named by storeId (photos per ad as configured for the store, the admin's photo ceiling of 2–50, and the vision-AI minimum score) — each store has its own; without a storeId the built-in defaults are served.",
+      "Returns the app settings shown on the settings page: which field the cadastro page starts focused on, the admin appearance (branco or preto), the ads' visual identity — a single HTML model (enabled flag, the HTML itself, with frete/envio/garantia/pagamento written inside it, and its version) — the sales-fee percentage the Relatórios sales report uses to compute the real gain of sold ads (default 17), the pagination config (pagination.page_size: items per page of the home screen's ads cards list — 10, 20 or 50 — and pagination.price_page_size: the price-analysis list's OWN separate page size — 5, 10 or 15; the two sizes are separate settings, edited together in the Paginações section of Configurações; the front asks for one page at a time with offset/limit), and the function limits OF THE STORE named by storeId (photos per ad as configured for the store, the admin's photo ceiling of 2–50, and the vision-AI minimum score) — each store has its own; without a storeId the built-in defaults are served.",
     request: z.object({ storeId: storeIdSchema.optional() }),
     response: z.object({
       settings: z.object({
@@ -1645,6 +1722,7 @@ export const Actions = {
         ai_confidence_threshold: z.number(),
         pagination: z.object({
           page_size: z.number(),
+          price_page_size: z.number(),
         }),
       }),
     }),
@@ -1678,6 +1756,11 @@ export const Actions = {
             )
               ? (row?.pageSize ?? 10)
               : 10,
+            price_page_size: (PRICE_PAGE_SIZES as readonly number[]).includes(
+              row?.pricePageSize ?? 10,
+            )
+              ? (row?.pricePageSize ?? 10)
+              : 10,
           },
         },
       };
@@ -1686,7 +1769,7 @@ export const Actions = {
 
   updateSettings: defineAction({
     description:
-      "Updates the app settings: which field the cadastro page starts focused on (fotos, codigo_barras or sku), the admin appearance (branco or preto), the ads' visual identity (the enabled/disabled switch and the single HTML model), and/or the sales-fee percentage used by the Relatórios sales report, and/or the pagination page size (pageSize: 10, 20 or 50 cards per page in the painel list). The response carries the BACKEND's validation of the identity: template_changed says whether this save changed the identity, and template_version is the version now in force. Any save touching the identity (HTML or switch) bumps the version — MVP mock: the backend always reports a change on an identity save; the real backend will compare for real. Published ads keep the version and switch state they were published with, so listAds flags them as template_outdated. The function limits are PER STORE: they are only saved when a storeId is sent, and land on that store's own row. photoLimitMax is the platform admin's ceiling for the photo count (2–50); photoLimitPerAd is the store's configured limit and is clamped to that ceiling — lowering the ceiling lowers the configured limit with it. Only the fields sent are changed.",
+      "Updates the app settings: which field the cadastro page starts focused on (fotos, codigo_barras or sku), the admin appearance (branco or preto), the ads' visual identity (the enabled/disabled switch and the single HTML model), and/or the sales-fee percentage used by the Relatórios sales report, and/or the two SEPARATE pagination sizes (pageSize: the home screen's ads cards list — 10, 20 or 50; pricePageSize: the price-analysis list's own — 5, 10 or 15). The response carries the BACKEND's validation of the identity: template_changed says whether this save changed the identity, and template_version is the version now in force. Any save touching the identity (HTML or switch) bumps the version — MVP mock: the backend always reports a change on an identity save; the real backend will compare for real. Published ads keep the version and switch state they were published with, so listAds flags them as template_outdated. The function limits are PER STORE: they are only saved when a storeId is sent, and land on that store's own row. photoLimitMax is the platform admin's ceiling for the photo count (2–50); photoLimitPerAd is the store's configured limit and is clamped to that ceiling — lowering the ceiling lowers the configured limit with it. Only the fields sent are changed.",
     request: z.object({
       storeId: storeIdSchema.optional(),
       cadastroStartField: cadastroStartFieldEnum.optional(),
@@ -1694,6 +1777,7 @@ export const Actions = {
       adTemplateEnabled: z.boolean().optional(),
       adTemplateHtml: z.string().max(6000).optional(),
       pageSize: pageSizeEnum.optional(),
+      pricePageSize: pricePageSizeEnum.optional(),
       salesFeePercent: z.number().min(0).max(90).optional(),
       photoLimitPerAd: z.number().int().min(2).max(50).optional(),
       photoLimitMax: z.number().int().min(2).max(50).optional(),
@@ -1742,6 +1826,7 @@ export const Actions = {
         args.adTemplateEnabled !== undefined ||
         args.adTemplateHtml !== undefined ||
         args.pageSize !== undefined ||
+        args.pricePageSize !== undefined ||
         args.salesFeePercent !== undefined;
       // Whether this save touches the visual identity at all (the HTML
       // or the enabled/disabled switch). The backend validates whether
@@ -1781,6 +1866,7 @@ export const Actions = {
           adTemplateHtml: args.adTemplateHtml ?? null,
           adTemplateVersion: newVersion,
           pageSize: args.pageSize ?? 10,
+          pricePageSize: args.pricePageSize ?? 10,
           salesFeePercent: args.salesFeePercent ?? 17,
           photoLimitPerAd: args.photoLimitPerAd ?? 50,
           aiConfidenceThreshold: args.aiConfidenceThreshold ?? 0.65,
@@ -1812,6 +1898,9 @@ export const Actions = {
               : {}),
             ...(args.pageSize !== undefined
               ? { pageSize: args.pageSize }
+              : {}),
+            ...(args.pricePageSize !== undefined
+              ? { pricePageSize: args.pricePageSize }
               : {}),
             ...(args.salesFeePercent !== undefined
               ? { salesFeePercent: args.salesFeePercent }
@@ -2228,14 +2317,13 @@ export const Actions = {
 
   getUserPermissions: defineAction({
     description:
-      "Returns the per-user permissions of every registered user of ONE store: what each one may do — view ads, register ads, publish, change prices, edit the visual identity, the banner, the reports margin, the photo count per ad, the vision-AI accuracy index and validate prices (the Análise de preços button). Users without a saved row get their per-store defaults (União: jordao view-only, otavio — its super user — register/list/publish; Istranhu: douglas — its super user — view + banner, joao nothing). Also returns the store's user limit (user_limit) and how many users the store has (total_users).",
+      "Returns the per-user permissions of every registered user of ONE store: what each one may EDIT and do — register ads, publish, change prices, edit the visual identity, the banner, the reports margin, the photo count per ad, the vision-AI accuracy index and validate prices (the Análise de preços button). Seeing the ads is NOT a permission: every user sees them, it is the minimum of the tool. Users without a saved row get their per-store defaults (União: jordao no editing release, otavio — its super user — register/list/publish; Istranhu: douglas — its super user — banner, joao nothing). Also returns the store's user limit (user_limit) and how many users the store has (total_users).",
     request: z.object({ storeId: storeIdSchema }),
     response: z.object({
       users: z.array(
         z.object({
           username: z.string(),
           email: z.string().nullable(),
-          view_ads: z.boolean(),
           create_ads: z.boolean(),
           publish_ads: z.boolean(),
           change_price: z.boolean(),
@@ -2264,7 +2352,7 @@ export const Actions = {
 
   createUser: defineAction({
     description:
-      "Registers a new user in ONE store, as done by that store's super user. The username is normalized to lowercase; an e-mail is REQUIRED in every registration. The user starts view-only and the super user releases the rest per user. A password is GENERATED for him: in mock mode it is a tiny 3-character password whose HASH is stored as his credential (and travels into the mock JSON) and whose plain text is returned ONCE in senha_gerada, only so the screen can show it temporarily — nothing is sent anywhere; in real mode senha_gerada is null and the backend endpoint generates and delivers it. Usernames are unique across the whole tool (like an e-mail): fails when the name is taken in this store OR in any other store (the person must pick another name), when it is the platform admin's, and when the store's user limit (10) has been reached.",
+      "Registers a new user in ONE store, as done by that store's super user. The username is normalized to lowercase; an e-mail is REQUIRED in every registration. The user starts with no editing release — seeing the ads is for everyone — and the super user releases the editing functions per user. A password is GENERATED for him: in mock mode it is a tiny 3-character password whose HASH is stored as his credential (and travels into the mock JSON) and whose plain text is returned ONCE in senha_gerada, only so the screen can show it temporarily — nothing is sent anywhere; in real mode senha_gerada is null and the backend endpoint generates and delivers it. Usernames are unique across the whole tool (like an e-mail): fails when the name is taken in this store OR in any other store (the person must pick another name), when it is the platform admin's, and when the store's user limit (10) has been reached.",
     request: z.object({
       storeId: storeIdSchema,
       username: z
@@ -2340,11 +2428,10 @@ export const Actions = {
 
   updateUserPermissions: defineAction({
     description:
-      "Releases or revokes one registered user's permissions in ONE store: view ads, register ads, publish, change prices, edit the visual identity, the banner, the reports margin, the photo count per ad, the vision-AI accuracy index and validate prices. The platform admin makes these releases ONLY for the store's super user of control; the super user makes them for the store's users. Only the fields sent are changed; the user's row is created from their defaults on first save. Cascade: revoking a function from the store's super user also revokes it from every other user of that store (the releases he made only stand while he holds the function himself).",
+      "Releases or revokes one registered user's permissions in ONE store: register ads, publish, change prices, edit the visual identity, the banner, the reports margin, the photo count per ad, the vision-AI accuracy index and validate prices. (Seeing the ads is not releasable — every user sees them.) The platform admin makes these releases ONLY for the store's super user of control; the super user makes them for the store's users. Only the fields sent are changed; the user's row is created from their defaults on first save. Cascade: revoking a function from the store's super user also revokes it from every other user of that store (the releases he made only stand while he holds the function himself).",
     request: z.object({
       storeId: storeIdSchema,
       username: z.string().trim().min(1).max(30),
-      viewAds: z.boolean().optional(),
       createAds: z.boolean().optional(),
       publishAds: z.boolean().optional(),
       changePrice: z.boolean().optional(),
@@ -2369,7 +2456,6 @@ export const Actions = {
         // First save: the row is born from the user's defaults, with
         // the fields this call sent already applied.
         const merged: PermissionSet = {
-          view_ads: args.viewAds ?? d.view_ads,
           create_ads: args.createAds ?? d.create_ads,
           publish_ads: args.publishAds ?? d.publish_ads,
           change_price: args.changePrice ?? d.change_price,
@@ -2390,7 +2476,6 @@ export const Actions = {
         await db
           .update(schema.userPermissions)
           .set({
-            ...(args.viewAds !== undefined ? { viewAds: args.viewAds } : {}),
             ...(args.createAds !== undefined
               ? { createAds: args.createAds }
               : {}),
@@ -2437,7 +2522,6 @@ export const Actions = {
       const store = stores.find((s) => s.id === args.storeId);
       if (store && args.username === store.manager_username) {
         const fields = [
-          { arg: "viewAds", snake: "view_ads" },
           { arg: "createAds", snake: "create_ads" },
           { arg: "publishAds", snake: "publish_ads" },
           { arg: "changePrice", snake: "change_price" },
@@ -3153,6 +3237,65 @@ export const Actions = {
         .from(schema.ads)
         .where(eq(schema.ads.storeId, args.storeId));
       return { added, assigned, total: totalRows.length };
+    },
+  }),
+
+  seedUniaoCatalog300: defineAction({
+    description:
+      "Tops União Auto Peças' example catalog up to 300 registered ads so the pagination can be exercised: inserts only the missing count as deterministic example ads (parts × vehicles, SKUs with the CAT- prefix, most of them published), never touching existing rows. Idempotent — a second run adds nothing.",
+    request: z.object({}),
+    response: z.object({ added: z.number(), total: z.number() }),
+    async handler(ctx) {
+      const db = ctx.db<typeof schema>();
+      const existing = await db
+        .select({ id: schema.ads.id, sku: schema.ads.sku })
+        .from(schema.ads)
+        .where(eq(schema.ads.storeId, "uniao"));
+      const missing = UNIAO_CATALOG_TARGET - existing.length;
+      if (missing <= 0) return { added: 0, total: existing.length };
+      const usedSkus = new Set(
+        existing.map((r) => r.sku).filter((s): s is string => !!s),
+      );
+      const now = Date.now();
+      const rows: Array<typeof schema.ads.$inferInsert> = [];
+      let skuSeq = 0;
+      for (let i = 0; i < missing; i++) {
+        const part = BULK_PARTS[i % BULK_PARTS.length]!;
+        const vehicle =
+          BULK_VEHICLES[
+            (i * 5 + Math.floor(i / BULK_PARTS.length)) %
+              BULK_VEHICLES.length
+          ]!;
+        let sku = "";
+        do {
+          skuSeq += 1;
+          sku = `CAT-${String(skuSeq).padStart(4, "0")}`;
+        } while (usedSkus.has(sku));
+        usedSkus.add(sku);
+        const stage =
+          BULK_STAGE_PATTERN[i % BULK_STAGE_PATTERN.length] ?? "publicado";
+        const published = PUBLISHED_STAGES.includes(stage);
+        // Deterministic price wobble around the part's base price.
+        const wobble = ((i * 37) % 160) - 70;
+        const price = Math.max(29.9, Math.floor(part.base + wobble) + 0.9);
+        rows.push({
+          storeId: "uniao",
+          title: `${part.name} ${vehicle}`,
+          photoKey: part.photoKey,
+          price,
+          stock: ((i * 7) % 20) + 1,
+          sku,
+          mlId: published ? `MLB${4020000000 + i * 137}` : null,
+          stage,
+          notes: "Anúncio de exemplo do catálogo ampliado (paginação).",
+          createdAt: new Date(now - (i + 40) * 3_600_000),
+          updatedAt: new Date(now - (i + 40) * 3_600_000),
+        });
+      }
+      await db.insert(schema.ads).values(rows);
+      await persistMockQuiet(ctx);
+      ctx.invalidateQueries();
+      return { added: rows.length, total: existing.length + rows.length };
     },
   }),
 

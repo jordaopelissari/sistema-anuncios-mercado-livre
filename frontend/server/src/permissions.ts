@@ -1,22 +1,25 @@
 // Per-user permissions ("liberações") of one store: the permission set
 // shape, the built-in defaults per store, and the row <-> set mapping.
 //
-// The platform admin holds every function. Each store has ONE super
+// SEEING the ads is NOT a release: every user of a store sees its ads —
+// that is the minimum of the tool. The releases below are all about
+// EDITING and acting: registering, publishing, changing prices, the
+// identity, the banner, the margin and the function limits. The
+// platform admin holds every function. Each store has ONE super
 // user of control (its manager) — banner, price, identity, margin and
 // the rest of his functions — and the super user releases inside his
 // store, only what he holds himself; if he loses a function, the
 // releases he made of it fall too (the cascade in
 // updateUserPermissions, in actions.ts). Defaults served when a user
-// has no saved row yet, per store: in União, jordao is view-only and
-// otavio — União's super user — can register, list and publish (no
-// prices); in Istranhu, douglas — its super user — can view products
-// and change the banner, and joao has nothing released. Mock for the
+// has no saved row yet, per store: in União, jordao has no editing
+// release and otavio — União's super user — can register, list and
+// publish (no prices); in Istranhu, douglas — its super user — can
+// change the banner, and joao has nothing released. Mock for the
 // MVP — enforced by the front-end only.
 
 import { userPermissions } from "./schema";
 
 export type PermissionSet = {
-  view_ads: boolean;
   create_ads: boolean;
   publish_ads: boolean;
   change_price: boolean;
@@ -30,13 +33,15 @@ export type PermissionSet = {
   edit_photo_limit: boolean;
   edit_ai_threshold: boolean;
   // Seeing the price-validation button (Análise de preços): an
-  // ordinary release, off until the store's super user grants it
-  // (and he only grants what he holds himself).
+  // ordinary release, off until the store's super user grants it (and
+  // he only grants what he holds himself). (There is NO publications
+  // release: the publications listing was removed from the home
+  // screen — the ads cards list there is part of the Painel for
+  // everyone who can view the ads.)
   validate_price: boolean;
 };
 
 export const ALL_PERMISSIONS: PermissionSet = {
-  view_ads: true,
   create_ads: true,
   publish_ads: true,
   change_price: true,
@@ -49,7 +54,6 @@ export const ALL_PERMISSIONS: PermissionSet = {
 };
 
 export const NO_PERMISSIONS: PermissionSet = {
-  view_ads: false,
   create_ads: false,
   publish_ads: false,
   change_price: false,
@@ -61,10 +65,9 @@ export const NO_PERMISSIONS: PermissionSet = {
   validate_price: false,
 };
 
-// A user registered later starts view-only; the store's super user
-// releases the rest.
+// A user registered later starts with NO editing release — he sees
+// the ads like everyone; the store's super user releases the rest.
 export const NEW_USER_DEFAULTS: PermissionSet = {
-  view_ads: true,
   create_ads: false,
   publish_ads: false,
   change_price: false,
@@ -102,7 +105,6 @@ export const PERMISSION_DEFAULTS: Record<
   uniao: {
     jordao: { ...NEW_USER_DEFAULTS },
     otavio: {
-      view_ads: true,
       create_ads: true,
       publish_ads: true,
       change_price: false,
@@ -116,7 +118,6 @@ export const PERMISSION_DEFAULTS: Record<
   },
   istranhu: {
     douglas: {
-      view_ads: true,
       create_ads: false,
       publish_ads: false,
       change_price: false,
@@ -137,11 +138,10 @@ export const MAX_USERS_PER_STORE = 10;
 
 export type UserPermissionsRow = typeof userPermissions.$inferSelect;
 
-// The column shape of a permission set — every insert/update
+// The drizzle column shape of a permission set — every insert/update
 // of a user_permissions row spreads this instead of repeating the
-// ten columns.
+// nine columns.
 export type PermissionColumns = {
-  viewAds: boolean;
   createAds: boolean;
   publishAds: boolean;
   changePrice: boolean;
@@ -155,7 +155,6 @@ export type PermissionColumns = {
 
 export function permissionColumns(p: PermissionSet): PermissionColumns {
   return {
-    viewAds: p.view_ads,
     createAds: p.create_ads,
     publishAds: p.publish_ads,
     changePrice: p.change_price,
@@ -175,7 +174,6 @@ export function toPermissionSet(
   defaults: PermissionSet,
 ): PermissionSet {
   return {
-    view_ads: row?.viewAds ?? defaults.view_ads,
     create_ads: row?.createAds ?? defaults.create_ads,
     publish_ads: row?.publishAds ?? defaults.publish_ads,
     change_price: row?.changePrice ?? defaults.change_price,

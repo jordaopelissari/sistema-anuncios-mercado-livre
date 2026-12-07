@@ -22,6 +22,7 @@ public static class Dispatcher
         ["deleteAd"] = AnunciosActions.DeleteAd,
         ["seedExampleAds"] = AnunciosActions.SeedExampleAds,
         ["seedPlatform"] = AnunciosActions.SeedPlatform,
+        ["seedUniaoCatalog300"] = AnunciosActions.SeedUniaoCatalog300,
 
         ["getBanner"] = AuthELojasActions.GetBanner,
         ["updateBanner"] = AuthELojasActions.UpdateBanner,

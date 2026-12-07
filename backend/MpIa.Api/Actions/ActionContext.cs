@@ -138,10 +138,11 @@ public static class Saida
             ("created_at", Iso(a.CriadoEm)), ("updated_at", Iso(a.AtualizadoEm)));
     }
 
-    /// <summary>As 10 flags de liberação de um usuário, no formato do front.</summary>
+    /// <summary>As 9 flags de liberação de um usuário, no formato do front.
+    /// (Ver os anúncios NÃO é liberação: todo usuário da loja vê.)</summary>
     public static JsonObject Liberacoes(LiberacaoUsuario u) => Obj(
         ("username", u.Username), ("email", N(u.Email)),
-        ("view_ads", u.VerAnuncios), ("create_ads", u.CriarAnuncios),
+        ("create_ads", u.CriarAnuncios),
         ("publish_ads", u.PublicarAnuncios), ("change_price", u.AlterarPreco),
         ("edit_identity", u.EditarIdentidade), ("edit_banner", u.EditarBanner),
         ("edit_margin", u.EditarMargem), ("edit_photo_limit", u.EditarLimiteFotos),

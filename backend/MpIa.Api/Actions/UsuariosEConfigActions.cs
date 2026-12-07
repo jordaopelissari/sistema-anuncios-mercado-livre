@@ -58,7 +58,6 @@ public static class UsuariosEConfigActions
             var v = Args.BoolOuNull(a, campo);
             if (v is not null) set(v.Value);
         }
-        Aplica("viewAds", v => u.VerAnuncios = v);
         Aplica("createAds", v => u.CriarAnuncios = v);
         Aplica("publishAds", v => u.PublicarAnuncios = v);
         Aplica("changePrice", v => u.AlterarPreco = v);
@@ -79,7 +78,7 @@ public static class UsuariosEConfigActions
                 .Where(x => x.LojaId == lojaId && x.Username != username).ToListAsync();
             foreach (var o in outros)
             {
-                o.VerAnuncios &= u.VerAnuncios; o.CriarAnuncios &= u.CriarAnuncios;
+                o.CriarAnuncios &= u.CriarAnuncios;
                 o.PublicarAnuncios &= u.PublicarAnuncios; o.AlterarPreco &= u.AlterarPreco;
                 o.EditarIdentidade &= u.EditarIdentidade; o.EditarBanner &= u.EditarBanner;
                 o.EditarMargem &= u.EditarMargem; o.EditarLimiteFotos &= u.EditarLimiteFotos;
@@ -159,7 +158,8 @@ public static class UsuariosEConfigActions
             ("photo_limit_max", loja?.LimiteMaximoFotos ?? 50),
             ("ai_confidence_threshold", loja?.IndiceConfiancaIa ?? 0.65),
             ("pagination", Obj(
-                ("page_size", cfg.ItensPorPagina))))));
+                ("page_size", cfg.ItensPorPagina),
+                ("price_page_size", cfg.ItensPorPaginaPrecos))))));
     }
 
     public static async Task<JsonNode> UpdateSettings(ActionContext ctx, JsonElement a)
@@ -173,6 +173,11 @@ public static class UsuariosEConfigActions
         {
             var ps = Args.IntOuNull(a, "pageSize") ?? 10;
             if (ps is 10 or 20 or 50) cfg.ItensPorPagina = ps;
+        }
+        if (Args.Tem(a, "pricePageSize"))
+        {
+            var ps = Args.IntOuNull(a, "pricePageSize") ?? 10;
+            if (ps is 5 or 10 or 15) cfg.ItensPorPaginaPrecos = ps;
         }
         if (Args.Tem(a, "salesFeePercent")) cfg.TaxaVendaPercent = Args.DecOuNull(a, "salesFeePercent") ?? cfg.TaxaVendaPercent;
 

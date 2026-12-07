@@ -225,6 +225,7 @@ export async function buildMockDocument(
         ad_template_version: s.adTemplateVersion,
         sales_fee_percent: s.salesFeePercent,
         page_size: s.pageSize,
+        price_page_size: s.pricePageSize,
         mock_enabled: s.mockEnabled,
         api_endpoint: s.apiEndpoint,
         mock_endpoint: s.mockEndpoint,
@@ -259,7 +260,6 @@ export async function buildMockDocument(
         store_id: store.id,
         username: u.username,
         email: u.email,
-        view_ads: u.view_ads,
         create_ads: u.create_ads,
         publish_ads: u.publish_ads,
         change_price: u.change_price,
@@ -572,7 +572,6 @@ export async function applyMockDocument(
       storeId: str(r, "store_id", "uniao"),
       username: str(r, "username", ""),
       email: strOrNull(r, "email"),
-      viewAds: bool(r, "view_ads", true),
       createAds: bool(r, "create_ads", false),
       publishAds: bool(r, "publish_ads", false),
       changePrice: bool(r, "change_price", false),
@@ -694,6 +693,14 @@ export async function applyMockDocument(
         rawPageSize,
       )
         ? rawPageSize
+        : 10;
+    // Paginação da análise de preços: price_page_size é 5, 10 ou 15 —
+    // uma configuração SEPARADA da lista de cards.
+    if (typeof c["price_page_size"] === "number")
+      patch.pricePageSize = (
+        schema.PRICE_PAGE_SIZES as readonly number[]
+      ).includes(c["price_page_size"] as number)
+        ? (c["price_page_size"] as number)
         : 10;
     if (typeof c["mock_enabled"] === "boolean")
       patch.mockEnabled = c["mock_enabled"];

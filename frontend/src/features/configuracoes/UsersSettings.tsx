@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Search, UserPlus } from "lucide-react";
 import { api } from "../../api/client";
+import { openPopupAtTop } from "../../components/shared";
 import { AdminStoreDetail } from "../admin/AdminStoreDetail";
 import { UserPermissionsOverlay } from "./UserPermissionsOverlay";
 import { PERMISSION_DEFS, permissionSummary } from "./permission-defs";
@@ -120,7 +121,10 @@ export function UsersSettings(props: {
       selectedUser.username === props.editableUsername);
 
   function openUser(username: string) {
-    setSelected(username);
+    // Popups open at the TOP of the site (the system-wide two-beat
+    // sequence): the page first glides up, and only when the glide
+    // lands does the releases overlay open.
+    openPopupAtTop(() => setSelected(username));
     setSuggestOpen(false);
     setQuery("");
   }

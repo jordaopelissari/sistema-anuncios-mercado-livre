@@ -74,3 +74,307 @@ body {
     min-height: 2rem;
   }
 }
+
+/* Paginated-list motion: when a list changes page, its items come in
+   with a soft staggered rise (the delay rides in on --enter-delay),
+   and once the rise lands every item pulses ONCE with a very light
+   transparency — a subtle dip and back, no ring, no color — the
+   market-standard "look, the list changed" cue. It rides on ALL the
+   page's items, so the pulse is there wherever the view lands:
+   glided up to the top of the list, or in place when the choice
+   does not scroll (Anterior, the bottom pager's numbers). The page
+   change itself remounts the list (keyed by page), so the animation
+   replays on every page change. */
+@keyframes pager-card-enter {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes pager-card-flash {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  40% {
+    opacity: 0.85;
+  }
+}
+
+.pager-card-enter {
+  animation: pager-card-enter 0.55s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+  animation-delay: var(--enter-delay, 0s);
+}
+
+.pager-card-flash {
+  animation:
+    pager-card-enter 0.55s cubic-bezier(0.22, 0.61, 0.36, 1) both,
+    pager-card-flash 1.6s ease-in-out both;
+  animation-delay:
+    var(--enter-delay, 0s),
+    calc(var(--enter-delay, 0s) + 0.55s);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pager-card-enter,
+  .pager-card-flash {
+    animation: none;
+  }
+}
+
+/* Arrival glow at the top of the Painel: when a page change glides
+   up to the top of the list, the store banner (the logo bar) and the
+   search block right below it play ONE short highlight — an accent
+   glow that swells as the glide lands and fades away on its own —
+   so the landing clearly shows on screen, up by the logo, as a
+   light transition. (Strengthened after the first version proved
+   too faint to notice, and timed in App to start as the scroll
+   arrives, not at the click.) */
+@keyframes banner-arrive {
+  0% {
+    box-shadow: 0 0 0 0 rgb(255 230 0 / 0);
+    filter: brightness(1);
+    transform: translateY(-5px);
+  }
+  30% {
+    box-shadow:
+      0 0 0 3px rgb(255 230 0 / 0.6),
+      0 10px 34px rgb(255 230 0 / 0.28);
+    filter: brightness(1.13);
+    transform: translateY(0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgb(255 230 0 / 0);
+    filter: brightness(1);
+    transform: translateY(0);
+  }
+}
+
+@keyframes list-arrive {
+  0% {
+    background-color: rgb(255 230 0 / 0.26);
+  }
+  100% {
+    background-color: rgb(255 230 0 / 0);
+  }
+}
+
+.banner-arrive {
+  animation: banner-arrive 1.45s ease-out both;
+}
+
+.list-arrive {
+  animation: list-arrive 1.45s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .banner-arrive,
+  .list-arrive {
+    animation: none;
+  }
+}
+
+/* Screen transitions: EVERY screen change plays a short enter
+   transition, so moving around never reads as a static cut —
+   forward navigation slides in from the right, and the Voltar
+   (back) button's return slides in from the left, the way native
+   apps move. The App keys each screen's root by a navigation
+   counter, so the screen remounts and the animation replays on
+   every change. The keyframes END at transform: none on purpose:
+   a lingering transform would become the containing block for the
+   screens' fixed-position modals and break their placement. */
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes page-enter-back {
+  from {
+    opacity: 0;
+    transform: translateX(-28px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.page-enter {
+  animation: page-enter 0.38s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+.page-enter-back {
+  animation: page-enter-back 0.38s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-enter,
+  .page-enter-back {
+    animation: none;
+  }
+}
+
+/* Boot loading: shown on reload until the opening data has
+   arrived; the screen then reveals through the page-enter
+   transition above. A plain ring spinner in the text color, with
+   the accent as its moving segment. */
+@keyframes boot-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes boot-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.boot-screen {
+  animation: boot-fade-in 0.3s ease-out both;
+}
+
+.boot-spinner {
+  width: 42px;
+  height: 42px;
+  border-radius: 9999px;
+  border: 4px solid var(--border);
+  border-top-color: var(--text);
+  animation: boot-spin 0.8s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boot-screen {
+    animation: none;
+  }
+  .boot-spinner {
+    animation-duration: 2.4s;
+  }
+}
+
+/* Smooth gliding for in-page anchor links (e.g. "Ver como
+   funciona" → #funil): the market-standard behavior, instead of
+   an instant jump-cut to the target. */
+html {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+/* Scroll reveal — the fade-up "appearing" motion used across the
+   web (the AOS pattern): a block starts slightly lowered and
+   transparent and eases into place the first time it scrolls
+   into view, so following a link or scrolling the page reads as
+   the content arriving, never a static wall. The Reveal
+   component in App.tsx adds .reveal-in when the block enters
+   the viewport. */
+.reveal {
+  opacity: 0;
+  transform: translateY(24px);
+  transition:
+    opacity 0.7s ease,
+    transform 0.7s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+.reveal-in {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+
+/* Press feedback on links and buttons: a small scale dip while
+   pressed, the standard tactile cue — links ease their colors
+   like buttons already do. */
+a {
+  transition:
+    background-color 0.25s ease,
+    color 0.25s ease,
+    transform 0.15s ease;
+}
+
+button:not(:disabled):active,
+a:active {
+  transform: scale(0.98);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  a {
+    transition: none;
+  }
+  button:not(:disabled):active,
+  a:active {
+    transform: none;
+  }
+}
+
+/* Button hover motion: every button eases its colors, and under a
+   mouse it CHANGES color on hover — a translucent overlay darkens
+   the button in the "branco" (light) style and lightens it in the
+   "preto" (dark) style, with a soft shadow lift, so the effect reads
+   in both appearances. Touch screens have no hover; the media query
+   keeps this mouse-only. */
+@layer base {
+  button,
+  [role="button"] {
+    transition:
+      background-color 0.25s ease,
+      color 0.25s ease,
+      border-color 0.25s ease,
+      box-shadow 0.25s ease,
+      filter 0.25s ease,
+      transform 0.15s ease;
+  }
+}
+
+@media (hover: hover) {
+  button:not(:disabled):hover,
+  [role="button"]:hover {
+    background-image: linear-gradient(
+      rgba(0, 0, 0, 0.08),
+      rgba(0, 0, 0, 0.08)
+    );
+    box-shadow: 0 3px 12px rgb(0 0 0 / 0.16);
+    filter: brightness(1.04);
+  }
+
+  :root[data-appearance="preto"] button:not(:disabled):hover,
+  :root[data-appearance="preto"] [role="button"]:hover {
+    background-image: linear-gradient(
+      rgba(255, 255, 255, 0.13),
+      rgba(255, 255, 255, 0.13)
+    );
+    box-shadow: 0 3px 12px rgb(0 0 0 / 0.55);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button,
+  [role="button"] {
+    transition: none;
+  }
+}

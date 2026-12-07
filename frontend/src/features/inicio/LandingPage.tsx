@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Barcode, FileCode2, ImagePlus, Lock, Menu, Search, ShieldCheck, TrendingUp, X } from "lucide-react";
-import { STAGES, type Stage } from "../../components/shared";
+import { Reveal, STAGES, type Stage } from "../../components/shared";
 import { LOGO_SIZE_PX, type Banner } from "../../lib/app-helpers";
 
 export const STAGE_DESCRIPTIONS: Record<Stage, string> = {
@@ -106,6 +106,7 @@ export function LandingPage(props: { banner: Banner; onAdminClick: () => void })
 
       <main className="mx-auto w-full max-w-5xl px-4 pt-8 pb-10">
         {/* The funnel, explained stage by stage. */}
+        <Reveal>
         <section id="funil" aria-label="Etapas do funil de anúncios">
           <h2 className="text-xl font-extrabold tracking-tight">
             Um funil simples, do clique à venda
@@ -139,8 +140,10 @@ export function LandingPage(props: { banner: Banner; onAdminClick: () => void })
             })}
           </ol>
         </section>
+        </Reveal>
 
         {/* How creating an ad will work — the 6-step flow, step by step. */}
+        <Reveal>
         <section className="mt-10" aria-label="Como vai funcionar a criação do anúncio">
           <h2 className="text-xl font-extrabold tracking-tight">
             Como vai funcionar: da foto ao anúncio publicado
@@ -189,8 +192,10 @@ export function LandingPage(props: { banner: Banner; onAdminClick: () => void })
             ))}
           </ol>
         </section>
+        </Reveal>
 
         {/* The short flow: cadastro by code (SKU / barcode). */}
+        <Reveal>
         <section className="mt-10" aria-label="Cadastro por código de barras ou SKU">
           <h2 className="text-xl font-extrabold tracking-tight">
             E quando o cadastro é por código? O fluxo é mais curto
@@ -231,8 +236,10 @@ export function LandingPage(props: { banner: Banner; onAdminClick: () => void })
             ))}
           </ol>
         </section>
+        </Reveal>
 
         {/* What the admin panel does. */}
+        <Reveal>
         <section className="mt-10" aria-label="Recursos do painel">
           <h2 className="text-xl font-extrabold tracking-tight">
             O que o painel faz por você
@@ -314,8 +321,10 @@ export function LandingPage(props: { banner: Banner; onAdminClick: () => void })
             </div>
           </div>
         </section>
+        </Reveal>
 
         {/* Three steps. */}
+        <Reveal>
         <section className="mt-10" aria-label="Como funciona">
           <h2 className="text-xl font-extrabold tracking-tight">
             Como funciona no dia a dia
@@ -347,6 +356,7 @@ export function LandingPage(props: { banner: Banner; onAdminClick: () => void })
             ))}
           </ol>
         </section>
+        </Reveal>
       </main>
 
       <footer className="border-t border-[var(--border)]">

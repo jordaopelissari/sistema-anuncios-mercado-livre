@@ -40,6 +40,15 @@ export function SettingsPage(props: {
   const myPerms = props.session
     ? permissionsFor(props.userPermissions, props.session.username)
     : null;
+  // The "Paginações" section has NO release of its own and is now
+  // ALWAYS shown: the cards pagination comes with seeing the ads,
+  // which every user does. Only the PRICE pagination inside it is
+  // conditional — it appears with a price release (validate prices
+  // or change prices) and stays hidden without one.
+  const showCardsPagination = true;
+  const showPricePagination =
+    (myPerms?.validate_price ?? false) || (myPerms?.change_price ?? false);
+  const showPaginacoes = showCardsPagination || showPricePagination;
   // Which function is open — none when the page arrives, one at a time.
   const [openSection, setOpenSection] = useState<string | null>(null);
   const toggle = (id: string) =>
@@ -54,11 +63,15 @@ export function SettingsPage(props: {
             <button
               type="button"
               onClick={props.onBack}
-              aria-label="Voltar ao painel"
-              className="flex shrink-0 items-center gap-1.5 rounded-full border border-white/25 px-3 py-2 text-sm font-bold"
+              aria-label="Voltar à página inicial do painel"
+              className="group flex shrink-0 items-center gap-1.5 rounded-full border border-white/25 px-3 py-2 text-sm font-bold"
             >
-              <ArrowLeft size={16} aria-hidden />
-              Painel
+              <ArrowLeft
+                size={16}
+                aria-hidden
+                className="transition-transform duration-200 group-hover:-translate-x-1"
+              />
+              Voltar
             </button>
             <div className="min-w-0 flex-1">
               <h1 className="truncate text-lg leading-tight font-extrabold">
@@ -159,30 +172,30 @@ export function SettingsPage(props: {
             )}
           </SettingsSection>
 
-          <SettingsSection
-            icon={<ListChecks size={17} aria-hidden />}
-            title="Paginação da lista de cards"
-            summary={
-              props.isStoreManager
-                ? "Quantos cards por página na lista do painel: 10, 20 ou 50."
-                : "Padrão da conta — só o super usuário altera."
-            }
-            locked={!props.isStoreManager}
-            open={openSection === "paginacao"}
-            onToggle={() => toggle("paginacao")}
-          >
-            {props.isStoreManager ? (
+          {showPaginacoes ? (
+            <SettingsSection
+              icon={<ListChecks size={17} aria-hidden />}
+              title="Paginações"
+              summary={
+                props.isStoreManager
+                  ? "Itens por página das listas: os cards do painel e a análise de preços."
+                  : "Itens por página das listas que você pode ver — quem define é o super usuário da conta."
+              }
+              locked={!props.isStoreManager}
+              open={openSection === "paginacao"}
+              onToggle={() => toggle("paginacao")}
+            >
               <PaginationSettings
-                key={`${props.pagination.page_size}`}
-                config={props.pagination}
+                key={`${props.pagination.page_size}|${props.pagination.price_page_size}`}
+                pageSize={props.pagination.page_size}
+                pricePageSize={props.pagination.price_page_size}
+                editable={props.isStoreManager}
+                showCards={showCardsPagination}
+                showPrice={showPricePagination}
+                managerUsername={props.managerUsername}
               />
-            ) : (
-              <LockedSettingsCard
-                title="Paginação da lista de cards"
-                text={`Quantos cards a lista do painel traz por página (10, 20 ou 50) é um padrão da conta — quem define é o super usuário de controle dela (hoje: ${props.managerUsername}). A lista de cards é a lista de publicações: o painel pede ao servidor só os elementos da página, com offset e limit.`}
-              />
-            )}
-          </SettingsSection>
+            </SettingsSection>
+          ) : null}
 
           <SettingsSection
             icon={<SlidersHorizontal size={17} aria-hidden />}

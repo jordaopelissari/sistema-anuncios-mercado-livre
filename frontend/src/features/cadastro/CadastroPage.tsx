@@ -297,11 +297,15 @@ export function CadastroPage(props: {
             <button
               type="button"
               onClick={props.onBack}
-              aria-label="Voltar ao painel"
-              className="flex shrink-0 items-center gap-1.5 rounded-full border border-white/25 px-3 py-2 text-sm font-bold"
+              aria-label="Voltar à página inicial do painel"
+              className="group flex shrink-0 items-center gap-1.5 rounded-full border border-white/25 px-3 py-2 text-sm font-bold"
             >
-              <ArrowLeft size={16} aria-hidden />
-              Painel
+              <ArrowLeft
+                size={16}
+                aria-hidden
+                className="transition-transform duration-200 group-hover:-translate-x-1"
+              />
+              Voltar
             </button>
             <div className="min-w-0 flex-1">
               <h1 className="truncate text-lg leading-tight font-extrabold">

@@ -7,7 +7,16 @@ import { Check, Copy, Eye } from "lucide-react";
 // `sandbox` attribute — no scripts, no same-origin access — and the copy
 // button copies the exact code to paste into the Mercado Livre
 // description.
-export function AdHtmlPreview(props: { html: string; startOpen?: boolean }) {
+export function AdHtmlPreview(props: {
+  html: string;
+  startOpen?: boolean;
+  // `tall`: the rendered-HTML iframe grows well beyond the standard
+  // preview height — used in the ad-description overlay, where the
+  // panel sits at the top of the screen and the preview gets as much
+  // room as possible (52% of the viewport height on the phone, 384px
+  // on larger screens).
+  tall?: boolean;
+}) {
   const [open, setOpen] = useState(props.startOpen ?? false);
   const [copied, setCopied] = useState(false);
   async function copyHtml() {
@@ -36,7 +45,7 @@ export function AdHtmlPreview(props: { html: string; startOpen?: boolean }) {
             title="Pré-visualização do HTML do anúncio"
             srcDoc={props.html}
             sandbox=""
-            className="h-72 w-full rounded-lg border border-[var(--border)] bg-white"
+            className={`${props.tall ? "h-[52dvh] sm:h-96" : "h-72"} w-full rounded-lg border border-[var(--border)] bg-white`}
           />
           <div className="mt-2 flex items-center gap-2">
             <button

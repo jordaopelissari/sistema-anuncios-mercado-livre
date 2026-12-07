@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { AlertTriangle, BadgeCheck, CheckCircle2, ImageOff, RotateCcw } from "lucide-react";
 import { formatPrice } from "../../components/shared";
 import { parsePriceInput } from "../anuncios/ad-helpers";
@@ -6,6 +7,9 @@ import { photoSrc } from "../../lib/photos";
 
 export function PriceFixCard(props: {
   item: PriceItem;
+  // Paginated-list entrance (same motion as the Painel cards).
+  enterDelayMs?: number;
+  flash?: boolean;
   editValue: string;
   onEditChange: (value: string) => void;
   onUseMedian: () => void;
@@ -23,7 +27,16 @@ export function PriceFixCard(props: {
   })();
 
   return (
-    <li className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--bg)] p-3">
+    <li
+      style={
+        {
+          "--enter-delay": `${props.enterDelayMs ?? 0}ms`,
+        } as CSSProperties
+      }
+      className={`rounded-[var(--radius)] border border-[var(--border)] bg-[var(--bg)] p-3 ${
+        props.flash ? "pager-card-flash" : "pager-card-enter"
+      }`}
+    >
       <div className="flex gap-3">
         {src ? (
           <img

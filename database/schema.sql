@@ -34,6 +34,7 @@ CREATE TABLE configuracoes (
     template_versao integer NOT NULL,
     taxa_venda_percent numeric(6,2) NOT NULL,
     itens_por_pagina integer NOT NULL,
+    itens_por_pagina_precos integer NOT NULL,
     mock_ativo boolean NOT NULL,
     api_endpoint text,
     mock_endpoint text,
@@ -116,7 +117,10 @@ CREATE TABLE liberacoes_usuario (
     loja_id text NOT NULL,
     username text NOT NULL,
     email text,
-    ver_anuncios boolean NOT NULL,
+    -- LEGACY: ver os anúncios NÃO é mais liberação (todos os usuários
+    -- da loja veem — é o mínimo da ferramenta). A coluna ficou só por
+    -- compatibilidade com bancos já criados; nada lê nem escreve nela.
+    ver_anuncios boolean NOT NULL DEFAULT true,
     criar_anuncios boolean NOT NULL,
     publicar_anuncios boolean NOT NULL,
     alterar_preco boolean NOT NULL,

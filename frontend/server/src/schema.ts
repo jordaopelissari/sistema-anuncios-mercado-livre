@@ -52,6 +52,10 @@ export type AppearanceMode = (typeof APPEARANCE_MODES)[number];
 // user in Configurações — the single pagination config.
 export const PAGE_SIZES = [10, 20, 50] as const;
 export type PageSize = (typeof PAGE_SIZES)[number];
+// The price-analysis list's OWN page sizes — a separate setting from
+// the cards list's (the two are edited together in "Paginações").
+export const PRICE_PAGE_SIZES = [5, 10, 15] as const;
+export type PricePageSize = (typeof PRICE_PAGE_SIZES)[number];
 
 const now = (): Date => new Date();
 
@@ -82,6 +86,7 @@ export interface AppSettingsRow {
   // Relatórios sales report. Editing is admin-only or per-user released.
   salesFeePercent: number;
   pageSize: number;
+  pricePageSize: number;
   // ENVIRONMENT config: mockEnabled ON (default) = everything runs on
   // the built-in mock; OFF = the system expects the real backend at
   // apiEndpoint, spoken to with Bearer + antiforgery. Only the platform
@@ -104,7 +109,7 @@ export const appSettings = createTable<AppSettingsRow, Partial<AppSettingsRow>>(
     "id", "cadastroStartField", "appearance", "adTemplateEnabled",
     "adTemplateHtml", "adTemplateVersion", "adTemplateFrete",
     "adTemplateEnvio", "adTemplateGarantia", "adTemplatePagamento",
-    "salesFeePercent", "pageSize",
+    "salesFeePercent", "pageSize", "pricePageSize",
     "mockEnabled", "apiEndpoint", "mockEndpoint", "photoLimitPerAd",
     "aiConfidenceThreshold", "updatedAt",
   ],
@@ -121,6 +126,7 @@ export const appSettings = createTable<AppSettingsRow, Partial<AppSettingsRow>>(
       adTemplatePagamento: null,
       salesFeePercent: 17,
       pageSize: 10,
+      pricePageSize: 10,
       mockEnabled: true,
       apiEndpoint: null,
       mockEndpoint: null,
@@ -237,7 +243,6 @@ export interface UserPermissionsRow {
   username: string;
   // REQUIRED in every registration flow. Null only on legacy rows.
   email: string | null;
-  viewAds: boolean;
   createAds: boolean;
   publishAds: boolean;
   changePrice: boolean;
@@ -261,7 +266,7 @@ export const userPermissions = createTable<
 >(
   "user_permissions",
   [
-    "storeId", "username", "email", "viewAds", "createAds", "publishAds",
+    "storeId", "username", "email", "createAds", "publishAds",
     "changePrice", "editIdentity", "editBanner", "editMargin",
     "editPhotoLimit", "editAiThreshold", "validatePrice", "updatedAt",
   ],
@@ -269,7 +274,6 @@ export const userPermissions = createTable<
     defaults: {
       storeId: "uniao",
       email: null,
-      viewAds: true,
       createAds: false,
       publishAds: false,
       changePrice: false,

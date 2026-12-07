@@ -162,4 +162,96 @@ public static class AnunciosActions
             ("users", await ctx.Db.Liberacoes.CountAsync()),
             ("ads", await ctx.Db.Anuncios.CountAsync()));
     }
+
+    // ── Catálogo ampliado da União (teste de paginação) ─────────────────────
+    // Completa os anúncios da União até 300 com combinações DETERMINÍSTICAS
+    // de peças × veículos (SKUs com o prefixo "CAT-"), inserindo só o que
+    // falta e sem tocar nas linhas existentes. Idempotente — rodar de novo
+    // não adiciona nada. É o mesmo algoritmo do mock TypeScript.
+    private static readonly (string Nome, decimal Base, string Foto)[] BulkPecas =
+    [
+        ("Alternador 130A", 749.90m, "alternador"),
+        ("Amortecedor Dianteiro a Gás", 389.90m, "amortecedor-diant"),
+        ("Amortecedor Traseiro a Gás", 289.90m, "amortecedor"),
+        ("Farol Principal Máscara Negra", 459.90m, "farol"),
+        ("Bomba de Combustível Elétrica", 189.90m, "bomba"),
+        ("Kit Embreagem Completo", 899.90m, "embreagem"),
+        ("Pastilha de Freio Dianteira", 119.90m, "pastilha"),
+        ("Radiador de Água do Motor", 649.90m, "radiador"),
+        ("Retrovisor Externo Elétrico", 249.90m, "retrovisor"),
+        ("Kit Correia Dentada + Tensor", 399.90m, "correia"),
+        ("Bateria 60Ah Livre de Manutenção", 549.90m, "bateria"),
+        ("Motor de Partida 12V", 599.90m, "alternador"),
+        ("Disco de Freio Ventilado", 219.90m, "pastilha"),
+        ("Cilindro Mestre de Embreagem", 329.90m, "embreagem"),
+        ("Bomba d'Água do Motor", 279.90m, "bomba"),
+        ("Ventoinha do Radiador com Defletor", 449.90m, "radiador"),
+        ("Lanterna Traseira LED", 379.90m, "farol"),
+        ("Espelho Retrovisor com Seta", 299.90m, "retrovisor"),
+        ("Correia Poly-V do Alternador", 89.90m, "correia"),
+        ("Bateria 70Ah Partida a Frio", 629.90m, "bateria"),
+        ("Regulador de Voltagem do Alternador", 159.90m, "alternador"),
+        ("Kit Amortecedor + Batente", 519.90m, "amortecedor"),
+        ("Farol de Milha com Suporte", 199.90m, "farol"),
+        ("Refil da Bomba de Combustível", 129.90m, "bomba"),
+    ];
+
+    private static readonly string[] BulkVeiculos =
+    [
+        "Gol G5/G6 2008 a 2016", "Uno Mille 2004 a 2013", "Palio Fire 2001 a 2017",
+        "Corsa Classic 2003 a 2016", "Onix / Prisma 2013 a 2019", "HB20 2012 a 2019",
+        "Ka / Fiesta Rocam 2003 a 2014", "Sandero / Logan 2008 a 2014",
+        "Civic G9 2012 a 2016", "Corolla 2009 a 2014", "Hilux 2005 a 2015",
+        "Strada Working 2009 a 2020", "Saveiro G6 2014 a 2023", "Montana 2011 a 2021",
+        "EcoSport 2003 a 2012", "Duster 2012 a 2020",
+    ];
+
+    private static readonly string[] BulkEstagios =
+    [
+        "publicado", "publicado", "publicado", "publicado", "publicado",
+        "publicado", "pausado", "publicado", "publicado", "finalizado",
+        "publicado", "revisao", "publicado", "pausado", "cadastro",
+        "publicado", "publicado", "finalizado", "fotos", "publicado",
+    ];
+
+    public static async Task<JsonNode> SeedUniaoCatalog300(ActionContext ctx, JsonElement _)
+    {
+        const int alvo = 300;
+        var existentes = await ctx.Db.Anuncios
+            .Where(x => x.LojaId == "uniao").Select(x => x.Sku).ToListAsync();
+        var faltam = alvo - existentes.Count;
+        if (faltam <= 0) return Obj(("added", 0), ("total", existentes.Count));
+        var usados = new HashSet<string>(existentes.Where(s => s is not null)!);
+        var agora = DateTime.UtcNow;
+        var seq = 0;
+        for (var i = 0; i < faltam; i++)
+        {
+            var peca = BulkPecas[i % BulkPecas.Length];
+            var veiculo = BulkVeiculos[(i * 5 + i / BulkPecas.Length) % BulkVeiculos.Length];
+            string sku;
+            do { seq++; sku = $"CAT-{seq:D4}"; } while (usados.Contains(sku));
+            usados.Add(sku);
+            var estagio = BulkEstagios[i % BulkEstagios.Length];
+            var publicado = estagio is "publicado" or "pausado" or "finalizado";
+            var wobble = (i * 37) % 160 - 70;
+            var preco = Math.Max(29.90m, Math.Floor(peca.Base + wobble) + 0.90m);
+            var quando = agora.AddHours(-(i + 40));
+            ctx.Db.Anuncios.Add(new Anuncio
+            {
+                LojaId = "uniao",
+                Titulo = $"{peca.Nome} {veiculo}",
+                FotoKey = peca.Foto,
+                Preco = preco,
+                Estoque = (i * 7) % 20 + 1,
+                Sku = sku,
+                MlId = publicado ? $"MLB{4020000000L + i * 137}" : null,
+                Estagio = estagio,
+                Observacoes = "Anúncio de exemplo do catálogo ampliado (paginação).",
+                CriadoEm = quando,
+                AtualizadoEm = quando,
+            });
+        }
+        await ctx.Db.SaveChangesAsync();
+        return Obj(("added", faltam), ("total", existentes.Count + faltam));
+    }
 }

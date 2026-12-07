@@ -1,17 +1,19 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ArrowLeft, Check, CheckCircle2, ImageOff, ListChecks, Loader2, Lock, LogOut, ScanSearch } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Check, CheckCircle2, ImageOff, ListChecks, Loader2, Lock, LogOut, Pencil, ScanSearch, X } from "lucide-react";
 import { api } from "../../api/client";
-import { formatPrice } from "../../components/shared";
+import { BodyPortal, ListPager, formatPrice, openPopupAtTop, pagerGoesUp, scrollToAnchor, type PagerVia } from "../../components/shared";
 import { parsePriceInput } from "../anuncios/ad-helpers";
 import { PriceFixCard } from "./PriceFixCard";
-import { FIX_PAGE_SIZE, LIST_PAGE_SIZES, deviationLabel, priceStatusMeta, type PriceItem } from "./price-helpers";
-import { type Page } from "../../lib/app-helpers";
+import { FIX_PAGE_SIZE, deviationLabel, priceStatusMeta, type PriceItem } from "./price-helpers";
 import { photoSrc } from "../../lib/photos";
 
 export function PriceAnalysisPage(props: {
   storeId: string;
   canChangePrice: boolean;
+  // The price list's own page size (5, 10 or 15), received from the
+  // settings — it is set in Configurações → Paginações, NOT here.
+  pageSize: number;
   onBack: () => void;
   onLogout: () => void;
 }) {
@@ -20,11 +22,15 @@ export function PriceAnalysisPage(props: {
   const [analyzing, setAnalyzing] = useState(false);
   const [fixPage, setFixPage] = useState(0);
   const [listPage, setListPage] = useState(0);
-  const [pageSize, setPageSize] = useState<number>(10);
+  const [fixOpen, setFixOpen] = useState(false);
   const [edits, setEdits] = useState<Record<number, string>>({});
   const [results, setResults] = useState<
     Record<number, { ml_updated: boolean; message: string }>
   >({});
+  const fixScrollRef = useRef<HTMLDivElement | null>(null);
+  const fixSectionRef = useRef<HTMLElement | null>(null);
+  const priceListRef = useRef<HTMLElement | null>(null);
+  const pageSize = props.pageSize;
 
   const analysisQuery = useQuery({
     queryKey: ["price-analysis", props.storeId],
@@ -94,11 +100,76 @@ export function PriceAnalysisPage(props: {
     safeListPage * pageSize + pageSize,
   );
 
+  function goToFixPage(
+    target: number,
+    via: PagerVia,
+    from: "top" | "bottom",
+  ) {
+    const next = Math.max(0, Math.min(fixPages - 1, target));
+    if (next === safeFixPage) return;
+    setFixPage(next);
+    if (!pagerGoesUp(from, via, next, safeFixPage)) return;
+    // Land at the top of the overlay's own scroll box.
+    const container = fixScrollRef.current;
+    const el = fixSectionRef.current;
+    if (!container || !el) return;
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        const reduce = window.matchMedia(
+          "(prefers-reduced-motion: reduce)",
+        ).matches;
+        const top =
+          el.getBoundingClientRect().top -
+          container.getBoundingClientRect().top +
+          container.scrollTop -
+          4;
+        container.scrollTo({
+          top,
+          behavior: reduce ? "auto" : "smooth",
+        });
+      });
+    });
+  }
+
+  function goToPriceListPage(
+    target: number,
+    via: PagerVia,
+    from: "top" | "bottom",
+  ) {
+    const next = Math.max(0, Math.min(listPages - 1, target));
+    if (next === safeListPage) return;
+    setListPage(next);
+    if (pagerGoesUp(from, via, next, safeListPage))
+      scrollToAnchor(priceListRef.current, "start");
+  }
+
+  // Opening the correction overlay starts it at its top, and Esc
+  // closes it like any dialog.
+  useEffect(() => {
+    if (!fixOpen) return;
+    if (fixScrollRef.current) fixScrollRef.current.scrollTop = 0;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setFixOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [fixOpen]);
+
+  // The correction overlay belongs at the TOP of the site, in the
+  // app's two-beat popup sequence (see openPopupAtTop): clicking
+  // "Corrigir" first glides the page itself up to the very top, and
+  // only when the glide lands does the queue open overlaid on it —
+  // opening it while the page sat scrolled down is what bugged it.
+  function openFixQueue() {
+    openPopupAtTop(() => setFixOpen(true));
+  }
+
   function runAnalysis() {
     setStarted(true);
     setAnalyzing(true);
     setFixPage(0);
     setListPage(0);
+    setFixOpen(false);
     void analysisQuery.refetch();
     // Simulated backend round trip: the "consulta" takes a moment, like a
     // real call out to the price service would.
@@ -127,11 +198,15 @@ export function PriceAnalysisPage(props: {
             <button
               type="button"
               onClick={props.onBack}
-              aria-label="Voltar ao painel"
-              className="flex shrink-0 items-center gap-1.5 rounded-full border border-white/25 px-3 py-2 text-sm font-bold"
+              aria-label="Voltar à página inicial do painel"
+              className="group flex shrink-0 items-center gap-1.5 rounded-full border border-white/25 px-3 py-2 text-sm font-bold"
             >
-              <ArrowLeft size={16} aria-hidden />
-              Painel
+              <ArrowLeft
+                size={16}
+                aria-hidden
+                className="transition-transform duration-200 group-hover:-translate-x-1"
+              />
+              Voltar
             </button>
             <div className="min-w-0 flex-1">
               <h1 className="truncate text-lg leading-tight font-extrabold">
@@ -264,20 +339,72 @@ export function PriceAnalysisPage(props: {
                 ))}
               </section>
 
-              {/* Correction queue — at most 5 editable at a time */}
-              <section className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="flex items-center gap-2 text-base font-extrabold">
-                    <AlertTriangle size={19} aria-hidden className="text-amber-500" />
-                    Fila de correção ({wrongItems.length})
-                  </h2>
-                  {wrongItems.length > 0 ? (
-                    <p className="text-xs text-[var(--dim)]">
-                      Editando {fixItems.length} de {wrongItems.length} ·
-                      página {safeFixPage + 1} de {fixPages}
-                    </p>
-                  ) : null}
-                </div>
+              {/* After the analysis, the page itself shows only the
+                  summary and the full table below — correcting is a
+                  separate step: this button opens the correction
+                  queue as an OVERLAY screen at the top of the site. */}
+              {wrongItems.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={openFixQueue}
+                  className="flex w-full items-center justify-center gap-2 rounded-[var(--radius)] bg-[var(--accent)] px-4 py-3 font-bold text-[var(--accent-ink)]"
+                >
+                  <Pencil size={18} aria-hidden />
+                  Corrigir preços fora da faixa ({wrongItems.length})
+                </button>
+              ) : (
+                <p className="flex items-center gap-2 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-sm text-emerald-700 dark:text-emerald-300">
+                  <CheckCircle2 size={17} aria-hidden />
+                  Nenhum anúncio fora da faixa. Todos os preços estão de
+                  acordo com a mediana.
+                </p>
+              )}
+
+              {/* Correction queue — at most 5 editable at a time — as
+                  an overlay screen over the analysis, anchored at the
+                  TOP of the site (opening it also glides the page up
+                  to the top — see openFixQueue). */}
+              {fixOpen ? (
+                <BodyPortal>
+                <div
+                  className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 p-4 pt-[max(1rem,env(safe-area-inset-top))] sm:items-center"
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label="Fila de correção de preços"
+                  onClick={(e) => {
+                    if (e.target === e.currentTarget) setFixOpen(false);
+                  }}
+                >
+                  <div className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-[var(--radius)] bg-[var(--surface)] shadow-xl">
+                    <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-3">
+                      <h2 className="flex items-center gap-2 text-base font-extrabold">
+                        <AlertTriangle
+                          size={19}
+                          aria-hidden
+                          className="text-amber-500"
+                        />
+                        Fila de correção ({wrongItems.length})
+                      </h2>
+                      <button
+                        type="button"
+                        onClick={() => setFixOpen(false)}
+                        aria-label="Fechar a fila de correção"
+                        className="flex shrink-0 items-center justify-center rounded-full border border-[var(--border)] p-2"
+                      >
+                        <X size={18} aria-hidden />
+                      </button>
+                    </div>
+                    <div
+                      ref={fixScrollRef}
+                      className="overflow-y-auto px-4 py-4"
+                    >
+                      <section ref={fixSectionRef}>
+                        {wrongItems.length > 0 ? (
+                          <p className="text-xs text-[var(--dim)]">
+                            Editando {fixItems.length} de {wrongItems.length}{" "}
+                            · página {safeFixPage + 1} de {fixPages}
+                          </p>
+                        ) : null}
 
                 {!props.canChangePrice ? (
                   <p className="mt-3 flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2.5 text-sm leading-relaxed text-amber-900 dark:bg-amber-950 dark:text-amber-200">
@@ -298,11 +425,16 @@ export function PriceAnalysisPage(props: {
                   </p>
                 ) : (
                   <>
-                    <ul className="mt-3 flex flex-col gap-3">
-                      {fixItems.map((item) => (
+                    <ul
+                      key={safeFixPage}
+                      className="mt-3 flex flex-col gap-3"
+                    >
+                      {fixItems.map((item, idx) => (
                         <PriceFixCard
                           key={item.id}
                           item={item}
+                          enterDelayMs={idx * 70}
+                          flash
                           editValue={edits[item.id] ?? ""}
                           onEditChange={(value) =>
                             setEdits((prev) => ({ ...prev, [item.id]: value }))
@@ -332,7 +464,7 @@ export function PriceAnalysisPage(props: {
                       ))}
                     </ul>
 
-                    <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
+                    <div className="mt-4">
                       <button
                         type="button"
                         onClick={() => applyMutation.mutate(pageCorrections)}
@@ -341,7 +473,7 @@ export function PriceAnalysisPage(props: {
                           applyMutation.isPending ||
                           pageCorrections.length === 0
                         }
-                        className="flex items-center justify-center gap-2 rounded-[var(--radius)] bg-[var(--accent)] px-4 py-3 font-bold text-[var(--accent-ink)] disabled:opacity-60 sm:flex-1"
+                        className="flex w-full items-center justify-center gap-2 rounded-[var(--radius)] bg-[var(--accent)] px-4 py-3 font-bold text-[var(--accent-ink)] disabled:opacity-60"
                       >
                         {applyMutation.isPending ? (
                           <Loader2 size={18} aria-hidden className="animate-spin" />
@@ -350,25 +482,18 @@ export function PriceAnalysisPage(props: {
                         )}
                         Enviar correções desta tela ({pageCorrections.length})
                       </button>
-                      <div className="flex gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setFixPage((p) => Math.max(0, p - 1))}
-                          disabled={safeFixPage === 0}
-                          className="flex-1 rounded-[var(--radius)] border border-[var(--border)] px-4 py-3 font-semibold disabled:opacity-40 sm:flex-none"
-                        >
-                          Anteriores
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setFixPage((p) => Math.min(fixPages - 1, p + 1))
-                          }
-                          disabled={safeFixPage >= fixPages - 1}
-                          className="flex-1 rounded-[var(--radius)] border border-[var(--border)] px-4 py-3 font-semibold disabled:opacity-40 sm:flex-none"
-                        >
-                          Próximos 5
-                        </button>
+                      <div className="mt-3">
+                        <ListPager
+                          page={safeFixPage}
+                          pages={fixPages}
+                          total={wrongItems.length}
+                          perPage={FIX_PAGE_SIZE}
+                          itemLabel="para corrigir"
+                          ariaLabel="Paginação da fila de correção"
+                          prevLabel="Anteriores"
+                          nextLabel="Próximos 5"
+                          onGoTo={(p, via) => goToFixPage(p, via, "bottom")}
+                        />
                       </div>
                     </div>
                     <p className="mt-2 text-xs text-[var(--dim)]">
@@ -383,41 +508,70 @@ export function PriceAnalysisPage(props: {
                     ) : null}
                   </>
                 )}
-              </section>
+                        <div className="mt-5 flex justify-center">
+                          <button
+                            type="button"
+                            onClick={() => setFixOpen(false)}
+                            className="rounded-full border border-[var(--border)] px-5 py-2 text-sm font-bold"
+                          >
+                            Fechar
+                          </button>
+                        </div>
+                      </section>
+                    </div>
+                  </div>
+                </div>
+                </BodyPortal>
+              ) : null}
 
-              {/* Full analyzed list — configurable page size */}
-              <section className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4">
+              {/* Full analyzed list — paginated with the price list's
+                  own page size (5, 10 or 15), set in Configurações →
+                  Paginações; it is a separate setting from the cards
+                  list's page size. */}
+              <section
+                ref={priceListRef}
+                className="scroll-mt-4 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4"
+              >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="flex items-center gap-2 text-base font-extrabold">
                     <ListChecks size={19} aria-hidden className="text-[var(--dim)]" />
                     Todos os anúncios analisados
                   </h2>
-                  <label className="flex items-center gap-2 text-sm text-[var(--dim)]">
-                    Mostrar
-                    <select
-                      aria-label="Quantidade de anúncios por página"
-                      value={pageSize}
-                      onChange={(e) => {
-                        setPageSize(Number(e.target.value));
-                        setListPage(0);
-                      }}
-                      className="rounded-full border border-[var(--border)] bg-[var(--surface)] px-2 py-1.5 text-sm font-medium text-[var(--text)]"
-                    >
-                      {LIST_PAGE_SIZES.map((size) => (
-                        <option key={size} value={size}>
-                          {size} por página
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  <p className="text-sm text-[var(--dim)]">
+                    {pageSize} por página · definido em Configurações →
+                    Paginações
+                  </p>
                 </div>
 
-                <ul className="mt-3 flex flex-col divide-y divide-[var(--border)]">
-                  {listItems.map((item) => {
+                <div className="mt-3">
+                  <ListPager
+                    page={safeListPage}
+                    pages={listPages}
+                    total={items.length}
+                    perPage={pageSize}
+                    itemLabel="anúncios"
+                    ariaLabel="Paginação da lista de preços"
+                    onGoTo={(p, via) => goToPriceListPage(p, via, "top")}
+                  />
+                </div>
+
+                <ul
+                  key={safeListPage}
+                  className="mt-3 flex flex-col divide-y divide-[var(--border)]"
+                >
+                  {listItems.map((item, idx) => {
                     const meta = priceStatusMeta(item.status);
                     const src = photoSrc(item.photo_key);
                     return (
-                      <li key={item.id} className="flex items-center gap-3 py-2.5">
+                      <li
+                        key={item.id}
+                        style={
+                          {
+                            "--enter-delay": `${idx * 60}ms`,
+                          } as CSSProperties
+                        }
+                        className="flex items-center gap-3 py-2.5 pager-card-flash"
+                      >
                         {src ? (
                           <img
                             src={src}
@@ -468,31 +622,16 @@ export function PriceAnalysisPage(props: {
                   })}
                 </ul>
 
-                <div className="mt-3 flex items-center justify-between gap-2">
-                  <p className="text-xs text-[var(--dim)]">
-                    Página {safeListPage + 1} de {listPages} · {items.length}{" "}
-                    anúncios
-                  </p>
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setListPage((p) => Math.max(0, p - 1))}
-                      disabled={safeListPage === 0}
-                      className="rounded-full border border-[var(--border)] px-3 py-1.5 text-sm font-semibold disabled:opacity-40"
-                    >
-                      Anterior
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setListPage((p) => Math.min(listPages - 1, p + 1))
-                      }
-                      disabled={safeListPage >= listPages - 1}
-                      className="rounded-full border border-[var(--border)] px-3 py-1.5 text-sm font-semibold disabled:opacity-40"
-                    >
-                      Próxima
-                    </button>
-                  </div>
+                <div className="mt-3">
+                  <ListPager
+                    page={safeListPage}
+                    pages={listPages}
+                    total={items.length}
+                    perPage={pageSize}
+                    itemLabel="anúncios"
+                    ariaLabel="Paginação da lista de preços"
+                    onGoTo={(p, via) => goToPriceListPage(p, via, "bottom")}
+                  />
                 </div>
               </section>
             </>

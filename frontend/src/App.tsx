@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ChevronLeft, ChevronRight, FileCode2, ListChecks, Lock, LogOut, Plus, Search, Settings, ShieldCheck, TrendingUp, X } from "lucide-react";
+import { AlertTriangle, FileCode2, ListChecks, Lock, LogOut, Plus, Search, Settings, ShieldCheck, TrendingUp, X } from "lucide-react";
 import { api } from "./api/client";
-import { FilterChip, STAGES, type Ad, type PaginationConfig, type Stage } from "./components/shared";
+import { BodyPortal, FilterChip, ListPager, STAGES, openPopupAtTop, pagerGoesUp, scrollToAnchor, type Ad, type PaginationConfig, type PagerVia, type Stage } from "./components/shared";
 import { AdminStoresPage } from "./features/admin/AdminStoresPage";
 import { CredentialApprovalCard } from "./features/admin/CredentialApprovalCard";
 import { AdCard } from "./features/anuncios/AdCard";
@@ -118,18 +118,68 @@ export function App() {
   const paginationConfig: PaginationConfig =
     settingsQuery.data?.settings.pagination ?? {
       page_size: 10,
+      price_page_size: 10,
     };
   const pageSize = (
     [10, 20, 50].includes(paginationConfig.page_size)
       ? paginationConfig.page_size
       : 10
   ) as 10 | 20 | 50;
+  // The price-analysis list's OWN page size (5, 10 or 15) — a separate
+  // setting from the cards list's, edited together with it in the
+  // "Paginações" section of Configurações.
+  const pricePageSize = (
+    [5, 10, 15].includes(paginationConfig.price_page_size)
+      ? paginationConfig.price_page_size
+      : 10
+  ) as 5 | 10 | 15;
 
   // A lista de cards do painel é paginada NO SERVIDOR: o front pede
   // só os elementos da página atual (offset + limit, com a etapa e a
   // busca aplicadas no backend), nunca a lista inteira. O tamanho da
   // página vem da configuração de paginação (10, 20 ou 50).
   const [adsPage, setAdsPage] = useState(0);
+  // Scroll anchor of the cards list: the search/filters block right
+  // above it — the ONLY landing a page change ever scrolls to (see
+  // pagerGoesUp in components/shared); every other choice changes
+  // the page in place.
+  const cardsTopRef = useRef<HTMLDivElement | null>(null);
+  // Arrival glow by the logo: when a page change glides up to the
+  // top of the list, the store banner (the logo bar) and the search
+  // block right below it play one short highlight, so the landing
+  // shows on screen as a light transition. The glow is DELAYED to
+  // start as the smooth glide lands (~420 ms in).
+  const [topFx, setTopFx] = useState(false);
+  const topFxTimer = useRef<number | null>(null);
+  const topFxDelay = useRef<number | null>(null);
+  function playTopFx() {
+    if (topFxDelay.current != null)
+      window.clearTimeout(topFxDelay.current);
+    if (topFxTimer.current != null)
+      window.clearTimeout(topFxTimer.current);
+    topFxDelay.current = window.setTimeout(() => {
+      setTopFx(true);
+      topFxTimer.current = window.setTimeout(() => setTopFx(false), 1550);
+    }, 420);
+  }
+  // Screen transition: every change of page remounts the screen root
+  // under a fresh key with an enter animation — forward navigation
+  // slides in from the right; arriving at the Painel or the Início
+  // (the Voltar buttons' destination) slides in from the left, like
+  // a native back gesture.
+  const [pageAnim, setPageAnim] = useState<{
+    key: number;
+    dir: "fwd" | "back";
+  }>({ key: 0, dir: "fwd" });
+  const prevPageRef = useRef(page);
+  useEffect(() => {
+    if (prevPageRef.current === page) return;
+    const back = page === "painel" || page === "inicio";
+    prevPageRef.current = page;
+    setPageAnim((a) => ({ key: a.key + 1, dir: back ? "back" : "fwd" }));
+  }, [page]);
+  const pageAnimClass =
+    pageAnim.dir === "back" ? "page-enter-back" : "page-enter";
   const adsQuery = useQuery({
     queryKey: ["ads", storeId, adsPage, pageSize, filter, search],
     queryFn: () =>
@@ -180,7 +230,6 @@ export function App() {
   const myPermissions = session
     ? permissionsFor(userPermissions, session.username)
     : null;
-  const canViewAds = isAdmin || (myPermissions?.view_ads ?? false);
   const canCreate = isAdmin || (myPermissions?.create_ads ?? false);
   const canPublish = isAdmin || (myPermissions?.publish_ads ?? false);
   const canChangePrice = isAdmin || (myPermissions?.change_price ?? false);
@@ -342,11 +391,79 @@ export function App() {
   }, [adsQuery.data, adsPage, pageCount]);
 
 
+  // Page change under the system-wide scroll rules (see pagerGoesUp):
+  // Próxima, page 1 and forward numbers from the top pager glide up
+  // to the top of the list — and the arrival plays the subtle glow
+  // by the logo — while Anterior and the bottom pager's numbers just
+  // change the page in place, with no scroll at all. Clicking the
+  // current page's number does nothing.
+  function goToCardsPage(
+    target: number,
+    via: PagerVia,
+    from: "top" | "bottom",
+  ) {
+    const next = Math.max(0, Math.min(pageCount - 1, target));
+    if (next === currentPage) return;
+    setAdsPage(next);
+    if (pagerGoesUp(from, via, next, currentPage)) {
+      scrollToAnchor(cardsTopRef.current, "start");
+      playTopFx();
+    }
+  }
+
+  // Boot loading: on a reload the app shows a loading screen and
+  // waits until the opening data has arrived — the stores and the
+  // settings always, and for a logged-in user also his store's ads,
+  // banner, releases and the environment config — and only then
+  // reveals the screen, through the page-enter transition. A
+  // minimum showing time keeps the spinner from flashing, and a
+  // failsafe caps the wait so a slow answer never traps the user
+  // on the loading screen.
+  const bootPending =
+    storesQuery.isPending ||
+    settingsQuery.isPending ||
+    (!!session && integrationQuery.isPending) ||
+    (!!session &&
+      session.role === "comum" &&
+      !storeId &&
+      !!storesQuery.data &&
+      myStores.length === 1) ||
+    (!!storeId &&
+      (adsQuery.isPending ||
+        bannerQuery.isPending ||
+        permissionsQuery.isPending));
+  const [booted, setBooted] = useState(false);
+  const bootStartRef = useRef(Date.now());
+  useEffect(() => {
+    if (booted || bootPending) return;
+    const wait = Math.max(0, 650 - (Date.now() - bootStartRef.current));
+    const timer = window.setTimeout(() => setBooted(true), wait);
+    return () => window.clearTimeout(timer);
+  }, [booted, bootPending]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setBooted(true), 5000);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  if (!booted) {
+    return (
+      <div className="boot-screen flex min-h-screen flex-col items-center justify-center gap-4 bg-[var(--bg)] text-[var(--text)]">
+        <div className="boot-spinner" aria-hidden />
+        <p role="status" className="text-sm font-semibold text-[var(--dim)]">
+          Carregando…
+        </p>
+      </div>
+    );
+  }
+
   // Public initial page — presents the MVP, no admin data. The admin entry
   // lives in a discreet menu on this page.
   if (page === "inicio") {
     return (
-      <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
+      <div
+        key={pageAnim.key}
+        className={`min-h-screen bg-[var(--bg)] text-[var(--text)] ${pageAnimClass}`}
+      >
         <LandingPage
           banner={banner}
           onAdminClick={() => setPage("login")}
@@ -357,7 +474,10 @@ export function App() {
 
   if (page === "login") {
     return (
-      <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
+      <div
+        key={pageAnim.key}
+        className={`min-h-screen bg-[var(--bg)] text-[var(--text)] ${pageAnimClass}`}
+      >
         <LoginPage
           onBack={() => setPage("inicio")}
           onLoginSuccess={handleLoginSuccess}
@@ -371,7 +491,10 @@ export function App() {
   // ads, no panels from the inside.
   if (isAdmin) {
     return (
-      <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
+      <div
+        key={pageAnim.key}
+        className={`min-h-screen bg-[var(--bg)] text-[var(--text)] ${pageAnimClass}`}
+      >
         <AdminStoresPage stores={stores} onLogout={handleLogout} />
       </div>
     );
@@ -383,7 +506,10 @@ export function App() {
   // username is not registered in any store, a notice — never a chooser.
   if (session && !storeId) {
     return (
-      <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
+      <div
+        key={pageAnim.key}
+        className={`min-h-screen bg-[var(--bg)] text-[var(--text)] ${pageAnimClass}`}
+      >
         <div className="bg-[var(--header-bg)] text-[var(--header-text)]">
           <div className="mx-auto w-full max-w-5xl px-4 pt-safe pb-5">
             <div className="mt-4 flex items-center gap-3">
@@ -438,7 +564,10 @@ export function App() {
   // non-payment) blocks everyone from entering it until reactivated.
   if (session && storeId && currentStore && !currentStore.active) {
     return (
-      <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
+      <div
+        key={pageAnim.key}
+        className={`min-h-screen bg-[var(--bg)] text-[var(--text)] ${pageAnimClass}`}
+      >
         <div className="bg-[var(--header-bg)] text-[var(--header-text)]">
           <div className="mx-auto w-full max-w-5xl px-4 pt-safe pb-5">
             <div className="mt-4 flex items-center gap-3">
@@ -499,7 +628,10 @@ export function App() {
     !mockEnabled
   ) {
     return (
-      <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
+      <div
+        key={pageAnim.key}
+        className={`min-h-screen bg-[var(--bg)] text-[var(--text)] ${pageAnimClass}`}
+      >
         <RealModeNotice
           apiEndpoint={integrationQuery.data.api_endpoint}
           onOpenSettings={() => setPage("configuracoes")}
@@ -518,7 +650,10 @@ export function App() {
     // barras run the short consultation flow, where the photo only fills
     // the ad.
     return (
-      <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
+      <div
+        key={pageAnim.key}
+        className={`min-h-screen bg-[var(--bg)] text-[var(--text)] ${pageAnimClass}`}
+      >
         {startField === "fotos" ? (
           <CadastroPage
             key={cadastroAd?.id ?? "novo"}
@@ -558,7 +693,10 @@ export function App() {
 
   if (page === "configuracoes") {
     return (
-      <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
+      <div
+        key={pageAnim.key}
+        className={`min-h-screen bg-[var(--bg)] text-[var(--text)] ${pageAnimClass}`}
+      >
         <SettingsPage
           banner={banner}
           realMode={!mockEnabled}
@@ -587,10 +725,14 @@ export function App() {
 
   if (page === "precos" && canValidatePrice) {
     return (
-      <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
+      <div
+        key={pageAnim.key}
+        className={`min-h-screen bg-[var(--bg)] text-[var(--text)] ${pageAnimClass}`}
+      >
         <PriceAnalysisPage
           storeId={storeId ?? "uniao"}
           canChangePrice={canChangePrice}
+          pageSize={pricePageSize}
           onBack={() => setPage("painel")}
           onLogout={handleLogout}
         />
@@ -600,11 +742,13 @@ export function App() {
 
   if (page === "relatorios") {
     return (
-      <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
+      <div
+        key={pageAnim.key}
+        className={`min-h-screen bg-[var(--bg)] text-[var(--text)] ${pageAnimClass}`}
+      >
         <ReportsPage
           key={salesFeePercent}
           ads={reportsAdsQuery.data?.ads ?? []}
-          canViewAds={canViewAds}
           salesFeePercent={salesFeePercent}
           canEditMargin={canEditMargin}
           onBack={() => setPage("painel")}
@@ -615,7 +759,10 @@ export function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
+    <div
+        key={pageAnim.key}
+        className={`min-h-screen bg-[var(--bg)] text-[var(--text)] ${pageAnimClass}`}
+      >
       {/* Brand header — part of the normal page flow on purpose: it scrolls
           away with the content instead of staying fixed over the list. */}
       <header className="bg-[var(--header-bg)] text-[var(--header-text)]">
@@ -628,7 +775,7 @@ export function App() {
               uploading your own logo). It scrolls away with the page like
               everything else. */}
           <div
-            className={`mt-4 flex items-center gap-3 rounded-xl border px-3 py-2.5 ${bannerThemeMeta(banner.theme).barClass}`}
+            className={`mt-4 flex items-center gap-3 rounded-xl border px-3 py-2.5 ${bannerThemeMeta(banner.theme).barClass}${topFx ? " banner-arrive" : ""}`}
           >
             {bannerLogoSrc(banner) ? (
               <img
@@ -647,18 +794,18 @@ export function App() {
                 {banner.tagline}
               </p>
             </div>
-            {canViewAds ? (
+            {(
               <div className="shrink-0 text-right">
                 <p className="text-xl leading-none font-extrabold">{total}</p>
                 <p className="mt-0.5 text-[10px] tracking-wide uppercase opacity-60">
                   anúncios
                 </p>
               </div>
-            ) : null}
+            )}
           </div>
 
           {/* Funnel summary — one aligned cell per stage, counts in a row. */}
-          {canViewAds ? (
+          {(
           <ol
             className="mt-5 grid grid-cols-3 gap-x-3 gap-y-3 sm:grid-cols-6"
             aria-label="Funil de anúncios"
@@ -674,7 +821,7 @@ export function App() {
               </li>
             ))}
           </ol>
-          ) : null}
+          )}
 
           <div className="mt-5 flex flex-col gap-2 sm:flex-row">
             {canCreate ? (
@@ -737,7 +884,6 @@ export function App() {
               ) : null}
               {!isAdmin && myPermissions
                 ? ` — pode: ${[
-                    myPermissions.view_ads ? "ver anúncios" : null,
                     myPermissions.create_ads ? "cadastrar" : null,
                     myPermissions.publish_ads ? "publicar" : null,
                     myPermissions.change_price ? "mudar preços" : null,
@@ -792,8 +938,8 @@ export function App() {
 
       {/* Search + filters — part of the normal page flow: the whole page is
           one single scroll, nothing stays pinned on screen. */}
-      {canViewAds ? (
-      <div className="border-b border-[var(--border)]">
+      {(
+      <div ref={cardsTopRef} className={`border-b border-[var(--border)]${topFx ? " list-arrive" : ""}`}>
         <div className="mx-auto w-full max-w-5xl px-4">
           <div className="flex flex-col gap-2 py-3">
             <label className="relative block">
@@ -831,7 +977,7 @@ export function App() {
           </div>
         </div>
       </div>
-      ) : null}
+      )}
 
       <main className="mx-auto w-full max-w-5xl px-4 pt-4 pb-10">
         {session ? (
@@ -839,19 +985,7 @@ export function App() {
         ) : null}
         {/* Sem bloco separado de "publicações recentes": a lista de
             cards abaixo É a lista de publicações da conta. */}
-        {!canViewAds ? (
-          <div className="py-14 text-center">
-            <p className="flex items-center justify-center gap-2 text-lg font-bold">
-              <Lock size={19} aria-hidden />
-              Sem permissão para ver os anúncios
-            </p>
-            <p className="mx-auto mt-2 max-w-sm text-sm text-[var(--dim)]">
-              O super usuário de controle desta conta ainda não liberou a
-              visualização dos anúncios para o seu usuário. É ele quem faz
-              as liberações, nas Configurações da conta.
-            </p>
-          </div>
-        ) : adsQuery.isPending ? (
+        {adsQuery.isPending ? (
           <p className="py-16 text-center text-[var(--dim)]">
             Carregando anúncios…
           </p>
@@ -907,60 +1041,71 @@ export function App() {
             Nenhum anúncio nesta etapa com esse filtro.
           </p>
         ) : (
-          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {visible.map((ad) => (
-              <AdCard
-                key={ad.id}
-                ad={ad}
-                canManage={canPublish}
-                canDelete={isAdmin}
-                templateOutdated={ad.template_outdated}
-                onAdvance={(stage) =>
-                  stageMutation.mutate({ id: ad.id, stage })
+          <>
+            <div>
+              <ListPager
+                page={currentPage}
+                pages={pageCount}
+                total={filteredTotal}
+                perPage={pageSize}
+                itemLabel={
+                  filteredTotal === 1
+                    ? "anúncio neste filtro"
+                    : "anúncios neste filtro"
                 }
-                onEdit={() => openCadastro(ad)}
-                onDelete={() => setConfirmDelete(ad)}
-                onViewDescription={() => setDescriptionAd(ad)}
+                ariaLabel="Paginação dos anúncios"
+                onGoTo={(pg, via) => goToCardsPage(pg, via, "top")}
               />
-            ))}
-          </ul>
+            </div>
+            <ul
+              key={`${filter}-${currentPage}`}
+              className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2"
+            >
+              {visible.map((ad, idx) => (
+                <AdCard
+                  key={ad.id}
+                  ad={ad}
+                  canManage={canPublish}
+                  canDelete={isAdmin}
+                  templateOutdated={ad.template_outdated}
+                  enterDelayMs={idx * 70}
+                  flash
+                  onAdvance={(stage) =>
+                    stageMutation.mutate({ id: ad.id, stage })
+                  }
+                  onEdit={() => openCadastro(ad)}
+                  onDelete={() =>
+                    openPopupAtTop(() => setConfirmDelete(ad))
+                  }
+                  // The description popup is the exception to the
+                  // popups-open-at-the-top rule: it opens right where
+                  // it is, over the card the user tapped.
+                  onViewDescription={() => setDescriptionAd(ad)}
+                />
+              ))}
+            </ul>
+            <div className="mt-4">
+              <ListPager
+                page={currentPage}
+                pages={pageCount}
+                total={filteredTotal}
+                perPage={pageSize}
+                itemLabel={
+                  filteredTotal === 1
+                    ? "anúncio neste filtro"
+                    : "anúncios neste filtro"
+                }
+                ariaLabel="Paginação dos anúncios"
+                onGoTo={(pg, via) => goToCardsPage(pg, via, "bottom")}
+              />
+            </div>
+          </>
         )}
 
-        {canViewAds && !adsQuery.isPending && filteredTotal > 0 ? (
-          <nav
-            aria-label="Paginação da lista de anúncios"
-            className="mt-5 flex flex-wrap items-center gap-2"
-          >
-            <button
-              type="button"
-              disabled={currentPage === 0 || adsQuery.isFetching}
-              onClick={() => setAdsPage(currentPage - 1)}
-              className="flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-bold disabled:opacity-50"
-            >
-              <ChevronLeft size={14} aria-hidden />
-              Anterior
-            </button>
-            <span className="text-xs text-[var(--dim)]">
-              Página {currentPage + 1} de {pageCount} · {pageSize} por
-              página · {filteredTotal}{" "}
-              {filteredTotal === 1 ? "anúncio" : "anúncios"} neste filtro
-              — cada página é pedida ao servidor com offset e limit, sem
-              trazer todos.
-            </span>
-            <button
-              type="button"
-              disabled={currentPage >= pageCount - 1 || adsQuery.isFetching}
-              onClick={() => setAdsPage(currentPage + 1)}
-              className="ml-auto flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-bold disabled:opacity-50"
-            >
-              Próxima
-              <ChevronRight size={14} aria-hidden />
-            </button>
-          </nav>
-        ) : null}
       </main>
 
       {confirmDelete !== null ? (
+        <BodyPortal>
         <div
           className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-4 sm:items-center"
           role="dialog"
@@ -996,16 +1141,27 @@ export function App() {
             </div>
           </div>
         </div>
+        </BodyPortal>
       ) : null}
 
       {descriptionAd !== null ? (
+        <BodyPortal>
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-4 sm:items-center"
+          className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 p-4 pt-[max(1rem,env(safe-area-inset-top))] sm:items-center"
           role="dialog"
           aria-modal="true"
           aria-label={`Descrição do anúncio ${descriptionAd.title}`}
         >
-          <div className="flex max-h-[88vh] w-full max-w-lg flex-col rounded-[var(--radius)] bg-[var(--surface)] p-5">
+          {/* Same place as the price-correction overlay: on the phone
+              the panel sits at the TOP of the overlay and takes almost
+              the whole viewport height, so the rendered-HTML preview
+              inside gets as much room as possible. The one difference
+              from the prices overlay: opening this one does NOT glide
+              the page up — it opens right where the user is, over the
+              tapped card (it renders through BodyPortal on the current
+              view). On larger screens it is centred, about 80% of the
+              viewport wide (capped at max-w-4xl). */}
+          <div className="flex max-h-[92vh] w-full max-w-lg flex-col rounded-[var(--radius)] bg-[var(--surface)] p-4 sm:p-5 sm:w-[80vw] sm:max-w-4xl">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="font-bold">Descrição do anúncio</p>
@@ -1022,7 +1178,7 @@ export function App() {
                 <X size={16} aria-hidden />
               </button>
             </div>
-            <div className="mt-3 overflow-y-auto">
+            <div className="mt-3 min-h-0 flex-1 overflow-y-auto">
               <pre className="rounded-lg bg-[var(--bg)] px-3 py-2.5 font-sans text-sm whitespace-pre-wrap">
                 {adStoredDescription(descriptionAd)}
               </pre>
@@ -1035,6 +1191,7 @@ export function App() {
                   <div className="mt-1.5">
                     <AdHtmlPreview
                       startOpen
+                      tall
                       html={buildAdHtml(
                         adTemplate,
                         adStoredDescription(descriptionAd),
@@ -1088,12 +1245,13 @@ export function App() {
             <button
               type="button"
               onClick={() => setDescriptionAd(null)}
-              className="mt-4 w-full shrink-0 rounded-[var(--radius)] border border-[var(--border)] px-4 py-2.5 font-semibold"
+              className="mt-4 shrink-0 self-center rounded-[var(--radius)] border border-[var(--border)] px-10 py-2.5 font-semibold"
             >
               Fechar
             </button>
           </div>
         </div>
+        </BodyPortal>
       ) : null}
     </div>
   );

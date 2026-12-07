@@ -175,16 +175,16 @@ public static class LiberacoesService
 {
     public static void DarTudo(LiberacaoUsuario u)
     {
-        u.VerAnuncios = u.CriarAnuncios = u.PublicarAnuncios = u.AlterarPreco =
+        u.CriarAnuncios = u.PublicarAnuncios = u.AlterarPreco =
         u.EditarIdentidade = u.EditarBanner = u.EditarMargem = u.EditarLimiteFotos =
         u.EditarIndiceIa = u.ValidarPreco = true;
         u.AtualizadoEm = DateTime.UtcNow;
     }
 
-    /// <summary>Usuário novo começa só vendo; o super usuário libera o resto.</summary>
+    /// <summary>Usuário novo começa sem liberação de EDIÇÃO — ver os
+    /// anúncios é de todos, não é liberação; o super usuário libera o resto.</summary>
     public static void DarPadraoNovo(LiberacaoUsuario u)
     {
-        u.VerAnuncios = true;
         u.CriarAnuncios = u.PublicarAnuncios = u.AlterarPreco = u.EditarIdentidade =
         u.EditarBanner = u.EditarMargem = u.EditarLimiteFotos = u.EditarIndiceIa =
         u.ValidarPreco = false;

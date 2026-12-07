@@ -26,6 +26,7 @@ public static class MockJsonExporter
                 ["ad_template_version"] = cfg.TemplateVersao,
                 ["sales_fee_percent"] = cfg.TaxaVendaPercent,
                 ["page_size"] = cfg.ItensPorPagina,
+                ["price_page_size"] = cfg.ItensPorPaginaPrecos,
                 ["mock_enabled"] = cfg.MockAtivo,
                 ["api_endpoint"] = cfg.ApiEndpoint,
                 ["mock_endpoint"] = cfg.MockEndpoint,
@@ -46,7 +47,7 @@ public static class MockJsonExporter
             ["usuarios"] = new JsonArray((await db.Liberacoes.ToListAsync()).Select(u => (JsonNode)new JsonObject
             {
                 ["store_id"] = u.LojaId, ["username"] = u.Username, ["email"] = u.Email,
-                ["view_ads"] = u.VerAnuncios, ["create_ads"] = u.CriarAnuncios,
+                ["create_ads"] = u.CriarAnuncios,
                 ["publish_ads"] = u.PublicarAnuncios, ["change_price"] = u.AlterarPreco,
                 ["edit_identity"] = u.EditarIdentidade, ["edit_banner"] = u.EditarBanner,
                 ["edit_margin"] = u.EditarMargem, ["edit_photo_limit"] = u.EditarLimiteFotos,

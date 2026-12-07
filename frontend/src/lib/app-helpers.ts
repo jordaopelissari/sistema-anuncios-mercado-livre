@@ -108,7 +108,6 @@ export function permissionsFor(
     users.find((u) => u.username === username) ?? {
       username: username as UserPermissions["username"],
       email: null,
-      view_ads: true,
       create_ads: false,
       publish_ads: false,
       change_price: false,

@@ -1,82 +1,137 @@
-// A ÚNICA configuração de paginação do sistema, centralizada aqui
-// nas Configurações: a lista de cards do painel. Não existe área de
-// "Publicações" — nem tela, nem bloco de recentes, nem liberação:
-// os cards do painel já mostram tudo, com filtros por etapa e busca.
+// The "Paginações" settings: the two SEPARATE page sizes, together
+// in one section — the ads cards list's (10, 20 or 50 per page) and
+// the price-analysis list's own (5, 10 or 15 per page). Which of the
+// two shows follows the releases the user already holds (pagination
+// has no release of its own): the cards pagination is ALWAYS visible
+// (seeing the ads is for everyone — it is not a release), the price
+// pagination comes with a price release (validate prices or change
+// prices); with no price release, only the cards pagination shows.
+// Only the store's super user edits — everyone else sees the current
+// values read-only. The front asks the backend for ONE page at a
+// time (offset + limit), never bringing every element.
 
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api/client";
-import type { PageSize, PaginationConfig } from "../../components/shared";
 
-// A configuração de paginação: quantos cards a lista do painel traz
-// por página (10, 20 ou 50). O front pede ao backend SÓ os elementos
-// da página — a primeira página com offset 0 e limit = este tamanho,
-// a próxima com offset = tamanho, e assim por diante — em vez de
-// trazer todos os elementos e fatiar na tela. É um padrão da conta,
-// definido pelo super usuário dela, e vale para a lista inteira
-// (os filtros por etapa e a busca também são aplicados no backend,
-// antes de paginar).
-export function PaginationSettings(props: { config: PaginationConfig }) {
+export function PaginationSettings(props: {
+  pageSize: number;
+  pricePageSize: number;
+  editable: boolean;
+  showCards: boolean;
+  showPrice: boolean;
+  managerUsername: string;
+}) {
   const queryClient = useQueryClient();
-  const [savedNote, setSavedNote] = useState(false);
+  const [savedWhich, setSavedWhich] = useState<"cards" | "precos" | null>(
+    null,
+  );
   const mutation = useMutation({
-    mutationFn: async (vars: { pageSize?: PageSize }) =>
-      await api.updateSettings(vars),
-    onSuccess: () => {
-      setSavedNote(true);
+    mutationFn: async (vars: {
+      pageSize?: 10 | 20 | 50;
+      pricePageSize?: 5 | 10 | 15;
+    }) => await api.updateSettings(vars),
+    onSuccess: (_data, vars) => {
+      setSavedWhich(vars.pageSize !== undefined ? "cards" : "precos");
       queryClient.invalidateQueries({ queryKey: ["settings"] });
       queryClient.invalidateQueries({ queryKey: ["ads"] });
     },
     onError: () => {},
   });
 
+  const sizeButtons = (
+    sizes: readonly number[],
+    current: number,
+    onPick: (n: number) => void,
+    ariaLabel: string,
+  ) => (
+    <div className="mt-1.5 flex gap-2" role="group" aria-label={ariaLabel}>
+      {sizes.map((n) => {
+        const active = current === n;
+        return (
+          <button
+            key={n}
+            type="button"
+            aria-pressed={active}
+            disabled={mutation.isPending}
+            onClick={() => {
+              setSavedWhich(null);
+              onPick(n);
+            }}
+            className={`flex-1 rounded-lg border px-3 py-2.5 text-sm font-bold disabled:opacity-60 ${
+              active
+                ? "border-[var(--text)] bg-[var(--bg)]"
+                : "border-[var(--border)]"
+            }`}
+          >
+            {n} por página
+          </button>
+        );
+      })}
+    </div>
+  );
+
   return (
-    <div aria-label="Configuração de paginação da lista de cards">
-      <p className="text-sm leading-relaxed text-[var(--dim)]">
-        Aqui você escolhe quantos cards a lista do painel traz por
-        página: o painel pede ao servidor só os elementos da página
-        (offset e limit), sem trazer todos de uma vez. É o único lugar
-        de paginação do sistema.
-      </p>
-      <p className="mt-3 block text-xs font-bold tracking-wide text-[var(--dim)] uppercase">
-        Itens por página
-      </p>
-      <div
-        className="mt-1.5 flex gap-2"
-        role="group"
-        aria-label="Quantidade de itens por página da lista de cards"
-      >
-        {([10, 20, 50] as const).map((n) => {
-          const active = props.config.page_size === n;
-          return (
-            <button
-              key={n}
-              type="button"
-              aria-pressed={active}
-              disabled={mutation.isPending}
-              onClick={() => {
-                setSavedNote(false);
-                mutation.mutate({ pageSize: n });
-              }}
-              className={`flex-1 rounded-lg border px-3 py-2.5 text-sm font-bold disabled:opacity-60 ${
-                active
-                  ? "border-[var(--text)] bg-[var(--bg)]"
-                  : "border-[var(--border)]"
-              }`}
-            >
-              {n} por página
-            </button>
-          );
-        })}
-      </div>
-      {savedNote ? (
-        <p className="mt-2 text-sm font-semibold text-emerald-600 dark:text-emerald-400">
-          Preferência salva — a lista do painel já pagina assim.
-        </p>
+    <div aria-label="Configurações de paginação">
+      {props.showCards ? (
+        <div>
+          <p className="block text-xs font-bold tracking-wide text-[var(--dim)] uppercase">
+            Lista de anúncios (cards da tela inicial)
+          </p>
+          {props.editable ? (
+            sizeButtons(
+              [10, 20, 50],
+              props.pageSize,
+              (n) =>
+                mutation.mutate({ pageSize: n as 10 | 20 | 50 }),
+              "Itens por página da lista de anúncios",
+            )
+          ) : (
+            <p className="mt-1.5 text-sm font-semibold">
+              {props.pageSize} por página
+            </p>
+          )}
+          {savedWhich === "cards" ? (
+            <p className="mt-2 text-sm font-semibold text-emerald-600 dark:text-emerald-400">
+              Preferência salva.
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+      {props.showPrice ? (
+        <div className={props.showCards ? "mt-5" : ""}>
+          <p className="block text-xs font-bold tracking-wide text-[var(--dim)] uppercase">
+            Análise de preços
+          </p>
+          {props.editable ? (
+            sizeButtons(
+              [5, 10, 15],
+              props.pricePageSize,
+              (n) =>
+                mutation.mutate({ pricePageSize: n as 5 | 10 | 15 }),
+              "Itens por página da análise de preços",
+            )
+          ) : (
+            <p className="mt-1.5 text-sm font-semibold">
+              {props.pricePageSize} por página
+            </p>
+          )}
+          {savedWhich === "precos" ? (
+            <p className="mt-2 text-sm font-semibold text-emerald-600 dark:text-emerald-400">
+              Preferência salva.
+            </p>
+          ) : null}
+        </div>
       ) : null}
       {mutation.error ? (
         <p className="mt-2 text-sm text-red-600">
           Não foi possível salvar. Tente de novo.
+        </p>
+      ) : null}
+      {!props.editable ? (
+        <p className="mt-3 text-xs leading-relaxed text-[var(--dim)]">
+          As paginações são um padrão da conta — quem define é o super
+          usuário de controle dela (hoje: {props.managerUsername}).
         </p>
       ) : null}
     </div>

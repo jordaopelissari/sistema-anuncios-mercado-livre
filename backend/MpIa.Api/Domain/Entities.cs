@@ -84,7 +84,6 @@ public class LiberacaoUsuario
     public string Username { get; set; } = "";
     public string? Email { get; set; }
 
-    public bool VerAnuncios { get; set; }
     public bool CriarAnuncios { get; set; }
     public bool PublicarAnuncios { get; set; }
     public bool AlterarPreco { get; set; }
@@ -145,6 +144,11 @@ public class Configuracao
     /// O front pede uma página por vez (offset + limit) — sem lista separada
     /// de publicações recentes.</summary>
     public int ItensPorPagina { get; set; } = 10;
+
+    /// <summary>Itens por página da lista da Análise de preços: 5, 10 ou 15.
+    /// Configuração SEPARADA da lista de cards — as duas são editadas
+    /// juntas na seção "Paginações" das Configurações.</summary>
+    public int ItensPorPaginaPrecos { get; set; } = 10;
 
     // O interruptor do mock (o isMockEnabled) e os endpoints — lidos do servidor.
     public bool MockAtivo { get; set; } = true;

@@ -130,6 +130,73 @@ API real — trocar mock ↔ real é só trocar a base URL no front.
     mock), servidas em `GET /arquivos/fotos/<key>`. Gerador:
     `.src/generate-photos-base64.py` na pasta do artefato.
 
+19. **Paginação redesenhada, movimento no sistema todo, popups no
+    topo e os 300 da União** (esta etapa) — o pacote regenerado a
+    partir do estado atual do app principal:
+    - **Paginação redesenhada:** controles **em cima e embaixo** da
+      lista de cards do Painel e da Análise de preços; os números
+      mostram a página **1, a última e 3 ao redor da atual** (nas
+      bordas: `1 2 3 … 30`), **centrados**; **Anterior em azul** e
+      **Próxima em amarelo**, sempre **na mesma linha**, inclusive no
+      celular. O front continua pedindo **uma página por vez** com
+      `offset` + `limit` (cards 10/20/50; preços 5/10/15), sem trazer
+      todos os elementos. A seção **“Paginações”** das Configurações
+      fica **sempre visível** para os cards; a paginação de preços só
+      aparece com liberação de preço (validar ou mudar preços).
+    - **Rolagem direcional (vale para o sistema todo):** **Próxima**
+      sobe suavemente ao **topo da lista**, deixando a busca visível;
+      **Anterior fica no mesmo lugar** (não desce mais); o número
+      **1** leva ao topo a partir de qualquer paginador; números para
+      frente no paginador de cima também sobem, os demais ficam.
+    - **Cards com animação leve ao trocar de página:** entram com
+      delay escalonado e **uma** transparência bem leve (a opacidade
+      cai para 85% e volta), ao pousar no topo e no fim da lista; ao
+      pousar no topo, o **banner do logo e a busca fazem um brilho
+      sutil**.
+    - **União com 300 anúncios:** o catálogo de exemplo da União foi
+      completado para **300 anúncios** (SKUs `CAT-`, peças × veículos
+      determinísticos) para testar a paginação — o `mock.json` e o
+      `seed.sql` já trazem os 300, e a action `seedUniaoCatalog300`
+      (mock TS e API C#) completa até 300 em bancos já existentes,
+      sem tocar no que já existe.
+    - **Descrição do anúncio:** no desktop o modal tem **~80% da
+      largura** da tela, centralizado, com o botão **Fechar menor e
+      centralizado**; no celular a sobreposição fica **colada no
+      topo** (92vh) e a prévia do **HTML renderizado** ganhou mais
+      altura (52% da tela no celular, 384px no desktop). A descrição
+      continua sendo a **exceção** dos popups: abre **no lugar
+      mesmo**, sobre o card tocado, sem rolar a página.
+    - **Movimento no sistema todo:** hover nos botões muda a cor
+      (respeitando os estilos branco e preto); o botão das páginas
+      internas agora é **“Voltar”** (à página inicial), com animação
+      da seta; **transições de tela** em tudo (avançar desliza da
+      direita, Voltar desliza da esquerda, com fade); **loading ao
+      recarregar**, esperando carregar tudo para revelar a tela com
+      transição suave; links âncora com rolagem suave e seções
+      surgindo com fade-up ao entrar na tela — tudo respeitando
+      “reduzir movimento” (`prefers-reduced-motion`).
+    - **Análise de preços:** depois de analisar, a página mostra só
+      o **resumo e a tabela completa de baixo**; a fila de correção
+      virou uma **tela sobreposta** aberta pelo botão **“Corrigir
+      preços fora da faixa (N)”** — ao clicar, a página **primeiro
+      rola suavemente até o topo** e só então a sobreposição abre no
+      topo, cobrindo a tela inteira; fecha por X, Esc, toque fora ou
+      botão Fechar; o envio das correções funciona dentro dela como
+      antes (máximo 5 por vez, retorno “não alterado na
+      publicação”).
+    - **Popups no sistema todo:** ao clicar no botão, a página
+      **primeiro rola suavemente até o topo** e só quando a rolagem
+      pousa o popup abre (confirmação de exclusão, fila de correção
+      de preços, sobreposição de liberações do usuário). A rolagem
+      usa o rolador real da página — era ele o culpado do bug de o
+      popup abrir cortado com a página rolada para baixo.
+    - **`view_ads` removido de vez:** “ver anúncios” não é liberação
+      em nenhum lugar (front, mock, API C#, `mock.json` e seed) —
+      ficam só as **9 flags de edição**. No PostgreSQL a coluna
+      `ver_anuncios` ficou só como LEGACY (com default, nada lê nem
+      escreve nela). A página de Publicações e a action
+      `listPublications` continuam **sem existir**.
+
 ## Decisões que valem para o futuro
 
 - **Mock × real:** `isMockEnabled` é variável de ambiente/servidor.

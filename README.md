@@ -108,17 +108,19 @@ só. O `admin` não tem loja: ele administra a plataforma.
 
 | Loja | Super usuário | E-mail do super | Limite de fotos/anúncio (atual / teto do admin) | Índice IA | Anúncios |
 |------|---------------|-----------------|--------------------------------------------------|-----------|----------|
-| União Auto Peças (`uniao`) | `otavio` | otavio@asd.com | 4 / 4 | 0,65 | 40 (autopeças) |
+| União Auto Peças (`uniao`) | `otavio` | otavio@asd.com | 4 / 4 | 0,65 | 300 (autopeças — 40 originais + 260 do catálogo ampliado `CAT-`, para testar a paginação) |
 | Istranhu Auto Peças (`istranhu`) | `douglas` | douglas@istranhu.com | 50 / 50 | 0,65 | 40 (informática) |
 | Veste Bem Modas (`vestuario`) | — nenhum — | — | 50 / 50 | 0,65 | 0 — loja vazia de propósito, para testar o cadastro do primeiro super usuário pelo admin |
 
-**Liberações de cada usuário** (as 10 flags por usuário/loja, como
-estão hoje no `data/mock.json` / tabela `liberacoes_usuario`;
-✔ = liberado):
+**Liberações de cada usuário** (as **9 flags de edição** por
+usuário/loja, como estão hoje no `data/mock.json` / tabela
+`liberacoes_usuario`; ✔ = liberado). **Ver os anúncios NÃO é
+liberação**: todos os usuários de uma loja veem os anúncios (Painel,
+funil, busca, descrições e Relatórios) — é o mínimo da ferramenta;
+as flags abaixo são só de edição/ação:
 
 | Liberação | admin | otavio | jordao | jose | douglas | joao |
 |-----------|:-----:|:------:|:------:|:----:|:-------:|:----:|
-| Ver os anúncios (`view_ads`) | ✔* | ✔ | ✔ | ✔ | ✔ | — |
 | Cadastrar anúncios (`create_ads`) | ✔* | ✔ | — | — | — | — |
 | Publicar anúncios (`publish_ads`) | ✔* | ✔ | — | — | — | — |
 | Mudar preços (`change_price`) | ✔* | ✔ | — | — | — | — |
@@ -251,6 +253,49 @@ solução só**. O histórico completo, etapa por etapa, está no
   `mock.json` e no banco — nenhum arquivo binário no pacote, para
   versionar tudo no Git. Detalhes na seção “Fotos” mais abaixo.
 
+## O que mudou nesta versão (etapa 19 do HISTORICO)
+
+- **Paginação redesenhada** no Painel e na Análise de preços:
+  controles em cima e embaixo da lista, números com a página 1, a
+  última e 3 ao redor da atual (centrados), Anterior azul e Próxima
+  amarela numa linha só — inclusive no celular. Rolagem direcional:
+  Próxima (e o número 1, de qualquer paginador) sobe suavemente ao
+  topo da lista deixando a busca visível; Anterior fica no lugar.
+  Cards entram com delay escalonado e uma transparência leve única
+  (85%); ao pousar no topo, banner e busca ganham um brilho sutil.
+- **União Auto Peças com 300 anúncios** de exemplo (SKUs `CAT-`) no
+  `mock.json` e no `seed.sql`, para testar a paginação; a action
+  nova `seedUniaoCatalog300` completa até 300 em bancos existentes.
+- **Descrição do anúncio:** modal com ~80% da largura no desktop
+  (Fechar menor e centralizado); no celular, sobreposição colada no
+  topo (92vh) com a prévia do HTML renderizado mais alta (52dvh /
+  384px). Ela é a exceção dos popups: abre no lugar, sem rolar.
+- **Movimento no sistema todo:** transições de tela (avançar da
+  direita, Voltar da esquerda com fade), botão “Voltar” nas páginas
+  internas, hover de cor nos botões (branco e preto), loading ao
+  recarregar que espera tudo carregar antes de revelar, âncoras com
+  rolagem suave e seções com fade-up — tudo respeitando
+  `prefers-reduced-motion`.
+- **Análise de preços:** após analisar, a página mostra só o resumo
+  e a tabela completa; a correção virou **tela sobreposta no topo**
+  (botão “Corrigir preços fora da faixa (N)”) — a página rola ao
+  topo **antes** de ela abrir. A mesma regra de dois tempos vale
+  para todos os popups (exclusão, liberações): rola primeiro, abre
+  depois — era a rolagem na janela errada que cortava o popup com a
+  página para baixo.
+- **Seção “Paginações”** nas Configurações: sempre visível para os
+  cards (10/20/50); a de preços (5/10/15) só com liberação de preço.
+- **`view_ads` removido:** ver anúncios não é liberação — ficam só
+  as 9 flags de edição, no front, no mock, na API C#, no
+  `mock.json` e no seed (no Postgres, a coluna `ver_anuncios` ficou
+  LEGACY, com default).
+
+> **Validação desta versão:** o front passou por `typecheck` e
+> `vite build` aqui. O **backend C# não foi compilado neste
+> ambiente (não há `dotnet` instalado)** — a confirmação do
+> `dotnet build`/F5 a partir do clone é do Jordao, como nas etapas
+> anteriores.
+
 ## Rodar no terminal (sem VS e sem Docker)
 
 ```bash
@@ -285,7 +330,7 @@ X-XSRF-TOKEN: <antiforgery — token fixo ou desabilitado, tanto faz>
   mesmo nos dois modos.
 - **Toda validação é no servidor** (formato, liberação, regra de
   negócio): o front é um ambiente inseguro e só exibe o que a API
-  devolve. As 33 actions estão em `backend/MpIa.Api/Actions/` (uma
+  devolve. As 34 actions estão em `backend/MpIa.Api/Actions/` (uma
   classe por grupo, registradas em `Actions/Dispatcher.cs`) e, no
   mock, em `frontend/server/src/actions.ts`.
 - **Arquivos nunca são empurrados pelo front:** o logo do banner sobe
@@ -298,18 +343,22 @@ X-XSRF-TOKEN: <antiforgery — token fixo ou desabilitado, tanto faz>
   lista de publicações. O front chama `listAds` com `offset` +
   `limit` (e a etapa/busca, aplicadas no backend antes de fatiar) e
   recebe só os elementos da página — a primeira página é
-  `offset 0, limit = itens por página`. O tamanho da página é UMA
-  configuração só, em Configurações → “Paginação da lista de cards”:
-  **10, 20 ou 50** (padrão 10, salvo no servidor como `page_size`).
+  `offset 0, limit = itens por página`. Os tamanhos são DUAS
+  configurações separadas, editadas juntas em Configurações →
+  **“Paginações”**: a dos cards (**10, 20 ou 50**, padrão 10, salva
+  como `page_size`) — a seção é **sempre visível**, porque ver os
+  anúncios é de todos — e a da Análise de preços (**5, 10 ou 15**,
+  padrão 10, salva como `price_page_size`), que só aparece para
+  quem tem liberação de preço (validar ou mudar preços); sem
+  liberação de preço, só a paginação dos cards aparece.
   A resposta traz ainda `counts` (contagens completas por etapa),
   `total` (total da loja) e `filtered_total` (total do filtro) —
   sem `offset`/`limit`, `listAds` devolve todos os anúncios do
   filtro (é o que a tela de Relatórios usa). A action
   `listPublications` foi removida, e a área de Publicações deixou
-  de existir por completo: sem tela, sem bloco e sem a liberação
-  “Ver as publicações” (as liberações por usuário são 10 agora).
-  A configuração de paginação é uma só e centralizada: Configurações
-  → “Paginação da lista de cards”.
+  de existir por completo: sem tela, sem bloco e sem liberação —
+  “ver anúncios” não é liberação em nenhum lugar (as liberações por
+  usuário são as **9 flags de edição**).
 
 ## Fotos — tudo em base64, e também no banco
 
@@ -336,11 +385,11 @@ sempre resolvida a partir do base64.
 ## Banco de dados — PostgreSQL (pasta `database/`)
 
 8 tabelas, multi-empresa por loja: `lojas`, `anuncios`, `credenciais`
-(só hash), `liberacoes_usuario` (as 10 flags por usuário/loja),
+(só hash), `liberacoes_usuario` (as 9 flags de edição por usuário/loja; a coluna `ver_anuncios` ficou só como LEGACY, com default — nada lê nem escreve nela),
 `configuracoes`, `catalogo_consulta`, `arquivos` e
 `solicitacoes_credencial`. O `schema.sql` é gerado do modelo EF
 (`dotnet run -- --schema-sql` em `backend/MpIa.Api`) e o `seed.sql`
-do `data/mock.json` atual (3 lojas, 80 anúncios, usuários e
+do `data/mock.json` atual (3 lojas, 340 anúncios — 300 da União, usuários e
 liberações). Detalhes em `database/README.md`.
 
 > O **mock TypeScript** não usa banco nenhum: lê e grava direto no
