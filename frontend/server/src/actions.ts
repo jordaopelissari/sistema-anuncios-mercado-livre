@@ -409,6 +409,47 @@ const adFields = {
   notes: z.string().trim().max(500).nullable().optional(),
 };
 
+// The list organizer, server-side: the same five orders the front's
+// "Ordenar por" dropdown offers (see ListSort on the client). Both
+// listAds and getReportAds share it, so a list and a report never
+// disagree on what an order means. The ordering is applied BEFORE
+// the offset/limit cut — ordering only the page on screen would
+// scramble the list across pages. "recentes" is the default (most
+// recently updated first, the order the rows already arrive in);
+// price sorts keep ads without a price last, in both directions.
+export type ListSortValue =
+  | "recentes"
+  | "preco_crescente"
+  | "preco_decrescente"
+  | "nome_az"
+  | "nome_za";
+
+const listSortEnum = z.enum([
+  "recentes",
+  "preco_crescente",
+  "preco_decrescente",
+  "nome_az",
+  "nome_za",
+]);
+
+function sortAdRows<T extends AdRow>(rows: T[], sort?: ListSortValue): T[] {
+  if (!sort || sort === "recentes") return rows;
+  const sorted = [...rows];
+  const byTitle = (a: T, b: T) => a.title.localeCompare(b.title, "pt-BR");
+  if (sort === "nome_az") sorted.sort(byTitle);
+  else if (sort === "nome_za") sorted.sort((a, b) => -byTitle(a, b));
+  else {
+    const dir = sort === "preco_crescente" ? 1 : -1;
+    sorted.sort((a, b) => {
+      if (a.price == null && b.price == null) return 0;
+      if (a.price == null) return 1; // sem preço sempre por último
+      if (b.price == null) return -1;
+      return (a.price - b.price) * dir;
+    });
+  }
+  return sorted;
+}
+
 function blankToNull(value: string | null | undefined): string | null {
   if (value == null) return null;
   const trimmed = value.trim();
@@ -1277,13 +1318,16 @@ export const Actions = {
 
   listAds: defineAction({
     description:
-      "Lists ONE store's ads — the cards list of the painel, which IS the publications list (there is no separate recent-publications function). PAGINATED on the server: with offset/limit the backend returns ONLY that page of cards (page sizes are 10, 20 or 50, per the pagination config), applying the stage filter and the search BEFORE slicing, so the front never brings every element. counts always carries the full per-stage counts of the store and total the store's full ad count; filtered_total is how many ads match the stage/search filters. Without offset/limit it returns every matching ad (the Relatórios screen uses that). Each ad also carries template_outdated, validated HERE on the backend: true when a publicado/pausado ad's published identity state (template version or HTML switch state) differs from the current one.",
+      "Lists ONE store's ads — the cards list of the painel, which IS the publications list (there is no separate recent-publications function). PAGINATED on the server: with offset/limit the backend returns ONLY that page of cards (page sizes are 10, 20 or 50, per the pagination config), applying the stage filter, the search AND the sort (the organizer: recentes, preco_crescente, preco_decrescente, nome_az or nome_za) BEFORE slicing, so the front never brings every element. counts always carries the full per-stage counts of the store and total the store's full ad count; filtered_total is how many ads match the stage/search filters. Without offset/limit it returns every matching ad. Each ad also carries template_outdated, validated HERE on the backend: true when a publicado/pausado ad's published identity state (template version or HTML switch state) differs from the current one.",
     request: z.object({
       storeId: storeIdSchema,
       offset: z.number().int().min(0).optional(),
       limit: pageSizeEnum.optional(),
       stage: stageEnum.optional(),
       search: z.string().max(120).optional(),
+      // The organizer of the Painel: the same sort getReportAds
+      // takes, applied here before the page cut.
+      sort: listSortEnum.optional(),
     }),
     response: z.object({
       ads: z.array(adShape),
@@ -1315,9 +1359,11 @@ export const Actions = {
           (row.mlId ?? "").toLowerCase().includes(q)
         );
       });
+      // The organizer's order, before the page cut.
+      const ordered = sortAdRows(filtered, args.sort);
       const offset = args.offset ?? 0;
-      const limit = args.limit ?? filtered.length;
-      const page = filtered.slice(offset, offset + limit);
+      const limit = args.limit ?? ordered.length;
+      const page = ordered.slice(offset, offset + limit);
       return {
         ads: page.map((row) => toAd(row, current)),
         counts,
@@ -1325,6 +1371,60 @@ export const Actions = {
         filtered_total: filtered.length,
         offset,
         limit,
+      };
+    },
+  }),
+
+  getReportAds: defineAction({
+    description:
+      "Returns ONE page of ONE report of ONE store, paginated on the server with offset + limit — every paginated list in the system works this way: the front asks for exactly one page (offset = page × limit) and renders only it. The report kinds mirror the Relatórios screen: abertos (fotos/cadastro/revisao), publicados, pausados, finalizados and vendas (the finalizados, whose gain the front computes with the sales-fee percentage). The optional sort is the screen's organizer — recentes (default), preco_crescente, preco_decrescente, nome_az or nome_za — applied before the offset/limit cut. The response also carries the report's TOTAL row count, so the front knows how many pages exist. The PDF/Excel export calls this same action with offset 0 and a limit covering the whole report, in the sort on screen — the export always takes EVERYTHING, never just the page on screen.",
+    request: z.object({
+      storeId: storeIdSchema,
+      report: z.enum([
+        "abertos",
+        "publicados",
+        "pausados",
+        "finalizados",
+        "vendas",
+      ]),
+      offset: z.number().int().min(0).max(100000),
+      limit: z.number().int().min(1).max(1000),
+      // The organizer of the Relatórios screen: the ordering is
+      // applied HERE, before the offset/limit cut — ordering only
+      // the page on screen would scramble the report across pages.
+      // "recentes" is the default (most recently updated first);
+      // price sorts keep ads without a price last, in both
+      // directions.
+      sort: listSortEnum.optional(),
+    }),
+    response: z.object({
+      ads: z.array(adShape),
+      total: z.number(),
+    }),
+    async handler(ctx, args) {
+      const db = ctx.db<typeof schema>();
+      const stagesByReport: Record<string, Array<(typeof AD_STAGES)[number]>> = {
+        abertos: ["fotos", "cadastro", "revisao"],
+        publicados: ["publicado"],
+        pausados: ["pausado"],
+        finalizados: ["finalizado"],
+        vendas: ["finalizado"],
+      };
+      const stages = stagesByReport[args.report] ?? ["finalizado"];
+      const all = await db
+        .select()
+        .from(schema.ads)
+        .where(eq(schema.ads.storeId, args.storeId))
+        .orderBy(desc(schema.ads.updatedAt), desc(schema.ads.id));
+      // The json-db layer has no inArray — the stage filter runs in
+      // memory, like listAds's stage filter does.
+      const reportRows = all.filter((row) => stages.includes(row.stage));
+      const current = await currentTemplateState(ctx);
+      const sorted = sortAdRows(reportRows, args.sort);
+      const pageRows = sorted.slice(args.offset, args.offset + args.limit);
+      return {
+        ads: pageRows.map((row) => toAd(row, current)),
+        total: reportRows.length,
       };
     },
   }),
@@ -1705,7 +1805,7 @@ export const Actions = {
 
   getSettings: defineAction({
     description:
-      "Returns the app settings shown on the settings page: which field the cadastro page starts focused on, the admin appearance (branco or preto), the ads' visual identity — a single HTML model (enabled flag, the HTML itself, with frete/envio/garantia/pagamento written inside it, and its version) — the sales-fee percentage the Relatórios sales report uses to compute the real gain of sold ads (default 17), the pagination config (pagination.page_size: items per page of the home screen's ads cards list — 10, 20 or 50 — and pagination.price_page_size: the price-analysis list's OWN separate page size — 5, 10 or 15; the two sizes are separate settings, edited together in the Paginações section of Configurações; the front asks for one page at a time with offset/limit), and the function limits OF THE STORE named by storeId (photos per ad as configured for the store, the admin's photo ceiling of 2–50, and the vision-AI minimum score) — each store has its own; without a storeId the built-in defaults are served.",
+      "Returns the app settings shown on the settings page: which field the cadastro page starts focused on, the admin appearance (branco or preto), the ads' visual identity — a single HTML model (enabled flag, the HTML itself, with frete/envio/garantia/pagamento written inside it, and its version) — the sales-fee percentage the Relatórios sales report uses to compute the real gain of sold ads (default 17), the pagination config (pagination.page_size: items per page of the home screen's ads cards list — 10, 20 or 50 — pagination.price_page_size: the price-analysis list's OWN separate page size — 5, 10 or 15 — and pagination.report_page_size: the reports list's OWN separate page size — 10, 20 or 50; the three sizes are separate settings, edited together in the Paginações section of Configurações; the front asks for one page at a time with offset/limit), and the function limits OF THE STORE named by storeId (photos per ad as configured for the store, the admin's photo ceiling of 2–50, and the vision-AI minimum score) — each store has its own; without a storeId the built-in defaults are served.",
     request: z.object({ storeId: storeIdSchema.optional() }),
     response: z.object({
       settings: z.object({
@@ -1723,6 +1823,7 @@ export const Actions = {
         pagination: z.object({
           page_size: z.number(),
           price_page_size: z.number(),
+          report_page_size: z.number(),
         }),
       }),
     }),
@@ -1761,6 +1862,11 @@ export const Actions = {
             )
               ? (row?.pricePageSize ?? 10)
               : 10,
+            report_page_size: (PAGE_SIZES as readonly number[]).includes(
+              row?.reportPageSize ?? 10,
+            )
+              ? (row?.reportPageSize ?? 10)
+              : 10,
           },
         },
       };
@@ -1769,7 +1875,7 @@ export const Actions = {
 
   updateSettings: defineAction({
     description:
-      "Updates the app settings: which field the cadastro page starts focused on (fotos, codigo_barras or sku), the admin appearance (branco or preto), the ads' visual identity (the enabled/disabled switch and the single HTML model), and/or the sales-fee percentage used by the Relatórios sales report, and/or the two SEPARATE pagination sizes (pageSize: the home screen's ads cards list — 10, 20 or 50; pricePageSize: the price-analysis list's own — 5, 10 or 15). The response carries the BACKEND's validation of the identity: template_changed says whether this save changed the identity, and template_version is the version now in force. Any save touching the identity (HTML or switch) bumps the version — MVP mock: the backend always reports a change on an identity save; the real backend will compare for real. Published ads keep the version and switch state they were published with, so listAds flags them as template_outdated. The function limits are PER STORE: they are only saved when a storeId is sent, and land on that store's own row. photoLimitMax is the platform admin's ceiling for the photo count (2–50); photoLimitPerAd is the store's configured limit and is clamped to that ceiling — lowering the ceiling lowers the configured limit with it. Only the fields sent are changed.",
+      "Updates the app settings: which field the cadastro page starts focused on (fotos, codigo_barras or sku), the admin appearance (branco or preto), the ads' visual identity (the enabled/disabled switch and the single HTML model), and/or the sales-fee percentage used by the Relatórios sales report, and/or the three SEPARATE pagination sizes (pageSize: the home screen's ads cards list — 10, 20 or 50; pricePageSize: the price-analysis list's own — 5, 10 or 15; reportPageSize: the reports list's own — 10, 20 or 50). The response carries the BACKEND's validation of the identity: template_changed says whether this save changed the identity, and template_version is the version now in force. Any save touching the identity (HTML or switch) bumps the version — MVP mock: the backend always reports a change on an identity save; the real backend will compare for real. Published ads keep the version and switch state they were published with, so listAds flags them as template_outdated. The function limits are PER STORE: they are only saved when a storeId is sent, and land on that store's own row. photoLimitMax is the platform admin's ceiling for the photo count (2–50); photoLimitPerAd is the store's configured limit and is clamped to that ceiling — lowering the ceiling lowers the configured limit with it. Only the fields sent are changed.",
     request: z.object({
       storeId: storeIdSchema.optional(),
       cadastroStartField: cadastroStartFieldEnum.optional(),
@@ -1778,6 +1884,7 @@ export const Actions = {
       adTemplateHtml: z.string().max(6000).optional(),
       pageSize: pageSizeEnum.optional(),
       pricePageSize: pricePageSizeEnum.optional(),
+      reportPageSize: pageSizeEnum.optional(),
       salesFeePercent: z.number().min(0).max(90).optional(),
       photoLimitPerAd: z.number().int().min(2).max(50).optional(),
       photoLimitMax: z.number().int().min(2).max(50).optional(),
@@ -1827,6 +1934,7 @@ export const Actions = {
         args.adTemplateHtml !== undefined ||
         args.pageSize !== undefined ||
         args.pricePageSize !== undefined ||
+        args.reportPageSize !== undefined ||
         args.salesFeePercent !== undefined;
       // Whether this save touches the visual identity at all (the HTML
       // or the enabled/disabled switch). The backend validates whether
@@ -1867,6 +1975,7 @@ export const Actions = {
           adTemplateVersion: newVersion,
           pageSize: args.pageSize ?? 10,
           pricePageSize: args.pricePageSize ?? 10,
+          reportPageSize: args.reportPageSize ?? 10,
           salesFeePercent: args.salesFeePercent ?? 17,
           photoLimitPerAd: args.photoLimitPerAd ?? 50,
           aiConfidenceThreshold: args.aiConfidenceThreshold ?? 0.65,
@@ -1901,6 +2010,9 @@ export const Actions = {
               : {}),
             ...(args.pricePageSize !== undefined
               ? { pricePageSize: args.pricePageSize }
+              : {}),
+            ...(args.reportPageSize !== undefined
+              ? { reportPageSize: args.reportPageSize }
               : {}),
             ...(args.salesFeePercent !== undefined
               ? { salesFeePercent: args.salesFeePercent }
@@ -2317,7 +2429,7 @@ export const Actions = {
 
   getUserPermissions: defineAction({
     description:
-      "Returns the per-user permissions of every registered user of ONE store: what each one may EDIT and do — register ads, publish, change prices, edit the visual identity, the banner, the reports margin, the photo count per ad, the vision-AI accuracy index and validate prices (the Análise de preços button). Seeing the ads is NOT a permission: every user sees them, it is the minimum of the tool. Users without a saved row get their per-store defaults (União: jordao no editing release, otavio — its super user — register/list/publish; Istranhu: douglas — its super user — banner, joao nothing). Also returns the store's user limit (user_limit) and how many users the store has (total_users).",
+      "Returns the per-user permissions of every registered user of ONE store: what each one may EDIT and do — register ads, publish, change prices, edit the visual identity, the banner, the reports margin, the photo count per ad, the vision-AI accuracy index, validate prices (the Análise de preços button) and see the reports (the Relatórios button and page, with its paginated list and PDF/Excel export). Seeing the ads is NOT a permission: every user sees them, it is the minimum of the tool. Users without a saved row get their per-store defaults (União: jordao no editing release, otavio — its super user — register/list/publish and reports; Istranhu: douglas — its super user — banner and reports, joao nothing). Also returns the store's user limit (user_limit) and how many users the store has (total_users).",
     request: z.object({ storeId: storeIdSchema }),
     response: z.object({
       users: z.array(
@@ -2333,6 +2445,7 @@ export const Actions = {
           edit_photo_limit: z.boolean(),
           edit_ai_threshold: z.boolean(),
           validate_price: z.boolean(),
+          view_reports: z.boolean(),
         }),
       ),
       user_limit: z.number(),
@@ -2428,7 +2541,7 @@ export const Actions = {
 
   updateUserPermissions: defineAction({
     description:
-      "Releases or revokes one registered user's permissions in ONE store: register ads, publish, change prices, edit the visual identity, the banner, the reports margin, the photo count per ad, the vision-AI accuracy index and validate prices. (Seeing the ads is not releasable — every user sees them.) The platform admin makes these releases ONLY for the store's super user of control; the super user makes them for the store's users. Only the fields sent are changed; the user's row is created from their defaults on first save. Cascade: revoking a function from the store's super user also revokes it from every other user of that store (the releases he made only stand while he holds the function himself).",
+      "Releases or revokes one registered user's permissions in ONE store: register ads, publish, change prices, edit the visual identity, the banner, the reports margin, the photo count per ad, the vision-AI accuracy index, validate prices and see the reports. (Seeing the ads is not releasable — every user sees them.) The platform admin makes these releases ONLY for the store's super user of control; the super user makes them for the store's users. Only the fields sent are changed; the user's row is created from their defaults on first save. Cascade: revoking a function from the store's super user also revokes it from every other user of that store (the releases he made only stand while he holds the function himself).",
     request: z.object({
       storeId: storeIdSchema,
       username: z.string().trim().min(1).max(30),
@@ -2441,6 +2554,7 @@ export const Actions = {
       editPhotoLimit: z.boolean().optional(),
       editAiThreshold: z.boolean().optional(),
       validatePrice: z.boolean().optional(),
+      viewReports: z.boolean().optional(),
     }),
     response: z.object({ ok: z.literal(true) }),
     async handler(ctx, args): Promise<{ ok: true }> {
@@ -2465,6 +2579,7 @@ export const Actions = {
           edit_photo_limit: args.editPhotoLimit ?? d.edit_photo_limit,
           edit_ai_threshold: args.editAiThreshold ?? d.edit_ai_threshold,
           validate_price: args.validatePrice ?? d.validate_price,
+          view_reports: args.viewReports ?? d.view_reports,
         };
         await db.insert(schema.userPermissions).values({
           storeId: args.storeId,
@@ -2503,6 +2618,9 @@ export const Actions = {
             ...(args.validatePrice !== undefined
               ? { validatePrice: args.validatePrice }
               : {}),
+            ...(args.viewReports !== undefined
+              ? { viewReports: args.viewReports }
+              : {}),
             updatedAt: new Date(),
           })
           .where(
@@ -2531,6 +2649,7 @@ export const Actions = {
           { arg: "editPhotoLimit", snake: "edit_photo_limit" },
           { arg: "editAiThreshold", snake: "edit_ai_threshold" },
           { arg: "validatePrice", snake: "validate_price" },
+          { arg: "viewReports", snake: "view_reports" },
         ] as const;
         const everyone = registeredStoreUsers(args.storeId, allRows);
         for (const f of fields) {

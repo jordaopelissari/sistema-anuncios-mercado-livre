@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, FileCode2, ListChecks, Lock, LogOut, Plus, Search, Settings, ShieldCheck, TrendingUp, X } from "lucide-react";
+import { AlertTriangle, FileCode2, ListChecks, ListFilter, Lock, LogOut, Plus, Search, Settings, ShieldCheck, TrendingUp, X } from "lucide-react";
 import { api } from "./api/client";
-import { BodyPortal, FilterChip, ListPager, STAGES, openPopupAtTop, pagerGoesUp, scrollToAnchor, type Ad, type PaginationConfig, type PagerVia, type Stage } from "./components/shared";
+import { BodyPortal, ComboSelect, ListPager, STAGES, SortSelect, openPopupAtTop, pagerGoesUp, scrollToAnchor, type Ad, type ListSort, type PaginationConfig, type PagerVia, type Stage } from "./components/shared";
 import { AdminStoresPage } from "./features/admin/AdminStoresPage";
 import { CredentialApprovalCard } from "./features/admin/CredentialApprovalCard";
 import { AdCard } from "./features/anuncios/AdCard";
@@ -119,6 +119,7 @@ export function App() {
     settingsQuery.data?.settings.pagination ?? {
       page_size: 10,
       price_page_size: 10,
+      report_page_size: 10,
     };
   const pageSize = (
     [10, 20, 50].includes(paginationConfig.page_size)
@@ -133,35 +134,39 @@ export function App() {
       ? paginationConfig.price_page_size
       : 10
   ) as 5 | 10 | 15;
+  // The reports list's OWN page size (10, 20 or 50), a third separate
+  // setting in the same "Paginações" section — it only reaches the
+  // screen for whoever holds the view_reports release, like the
+  // reports themselves.
+  const reportPageSize = (
+    [10, 20, 50].includes(paginationConfig.report_page_size ?? 10)
+      ? (paginationConfig.report_page_size ?? 10)
+      : 10
+  ) as 10 | 20 | 50;
 
   // A lista de cards do painel é paginada NO SERVIDOR: o front pede
   // só os elementos da página atual (offset + limit, com a etapa e a
   // busca aplicadas no backend), nunca a lista inteira. O tamanho da
   // página vem da configuração de paginação (10, 20 ou 50).
   const [adsPage, setAdsPage] = useState(0);
+  // The cards list's organizer — the same SortSelect dropdown every
+  // list has (see ListSort in components/shared): recentes / preço /
+  // nome, applied by the server before the page slice, so the order
+  // holds across the whole list.
+  const [cardsSort, setCardsSort] = useState<ListSort>("recentes");
   // Scroll anchor of the cards list: the search/filters block right
   // above it — the ONLY landing a page change ever scrolls to (see
   // pagerGoesUp in components/shared); every other choice changes
   // the page in place.
   const cardsTopRef = useRef<HTMLDivElement | null>(null);
-  // Arrival glow by the logo: when a page change glides up to the
-  // top of the list, the store banner (the logo bar) and the search
-  // block right below it play one short highlight, so the landing
-  // shows on screen as a light transition. The glow is DELAYED to
-  // start as the smooth glide lands (~420 ms in).
-  const [topFx, setTopFx] = useState(false);
-  const topFxTimer = useRef<number | null>(null);
-  const topFxDelay = useRef<number | null>(null);
-  function playTopFx() {
-    if (topFxDelay.current != null)
-      window.clearTimeout(topFxDelay.current);
-    if (topFxTimer.current != null)
-      window.clearTimeout(topFxTimer.current);
-    topFxDelay.current = window.setTimeout(() => {
-      setTopFx(true);
-      topFxTimer.current = window.setTimeout(() => setTopFx(false), 1550);
-    }, 420);
-  }
+  // NO glow at the top, on purpose: an earlier version flashed
+  // the store banner and the search block (a yellow highlight
+  // swelling and fading) when the view arrived up by the logo —
+  // first fired from the pager, then from the scroll reaching
+  // the top. Both read as the menu blinking for no reason when
+  // clicking buttons, so the flash is gone for good: arriving at
+  // the top is plain, and the only motions left are the smooth
+  // scroll glide itself and the screens' enter transition.
   // Screen transition: every change of page remounts the screen root
   // under a fresh key with an enter animation — forward navigation
   // slides in from the right; arriving at the Painel or the Início
@@ -181,7 +186,7 @@ export function App() {
   const pageAnimClass =
     pageAnim.dir === "back" ? "page-enter-back" : "page-enter";
   const adsQuery = useQuery({
-    queryKey: ["ads", storeId, adsPage, pageSize, filter, search],
+    queryKey: ["ads", storeId, adsPage, pageSize, filter, search, cardsSort],
     queryFn: () =>
       api.listAds({
         storeId: storeId ?? "uniao",
@@ -189,6 +194,7 @@ export function App() {
         limit: pageSize,
         ...(filter !== "todos" ? { stage: filter } : {}),
         ...(search.trim() ? { search: search.trim() } : {}),
+        sort: cardsSort,
       }),
     enabled: !!storeId,
   });
@@ -201,11 +207,11 @@ export function App() {
     enabled: !!storeId && page === "relatorios",
   });
 
-  // Mudou a etapa, a busca, a loja ou o tamanho da página: volta
-  // para a primeira página (offset 0).
+  // Mudou a etapa, a busca, a ordem, a loja ou o tamanho da página:
+  // volta para a primeira página (offset 0).
   useEffect(() => {
     setAdsPage(0);
-  }, [filter, search, storeId, pageSize]);
+  }, [filter, search, cardsSort, storeId, pageSize]);
 
   const permissionsQuery = useQuery({
     queryKey: ["user-permissions", storeId],
@@ -238,6 +244,10 @@ export function App() {
   const canEditMargin = isAdmin || (myPermissions?.edit_margin ?? false);
   const canValidatePrice =
     isAdmin || (myPermissions?.validate_price ?? false);
+  // The reports are a RELEASED function (unlike seeing the ads, which
+  // is for everyone): the Relatórios button and page only exist for
+  // whoever holds the view_reports release.
+  const canViewReports = isAdmin || (myPermissions?.view_reports ?? false);
 
   // Applies the appearance picked in Configurações to the whole admin:
   // theme.css keys every color token (and the `dark:` variant) off this
@@ -393,10 +403,9 @@ export function App() {
 
   // Page change under the system-wide scroll rules (see pagerGoesUp):
   // Próxima, page 1 and forward numbers from the top pager glide up
-  // to the top of the list — and the arrival plays the subtle glow
-  // by the logo — while Anterior and the bottom pager's numbers just
-  // change the page in place, with no scroll at all. Clicking the
-  // current page's number does nothing.
+  // to the top of the list, while Anterior and the bottom pager's
+  // numbers just change the page in place, with no scroll at all.
+  // Clicking the current page's number does nothing.
   function goToCardsPage(
     target: number,
     via: PagerVia,
@@ -407,7 +416,6 @@ export function App() {
     setAdsPage(next);
     if (pagerGoesUp(from, via, next, currentPage)) {
       scrollToAnchor(cardsTopRef.current, "start");
-      playTopFx();
     }
   }
 
@@ -740,7 +748,7 @@ export function App() {
     );
   }
 
-  if (page === "relatorios") {
+  if (page === "relatorios" && canViewReports) {
     return (
       <div
         key={pageAnim.key}
@@ -748,9 +756,11 @@ export function App() {
       >
         <ReportsPage
           key={salesFeePercent}
+          storeId={storeId ?? "uniao"}
           ads={reportsAdsQuery.data?.ads ?? []}
           salesFeePercent={salesFeePercent}
           canEditMargin={canEditMargin}
+          pageSize={reportPageSize}
           onBack={() => setPage("painel")}
           onLogout={handleLogout}
         />
@@ -775,7 +785,7 @@ export function App() {
               uploading your own logo). It scrolls away with the page like
               everything else. */}
           <div
-            className={`mt-4 flex items-center gap-3 rounded-xl border px-3 py-2.5 ${bannerThemeMeta(banner.theme).barClass}${topFx ? " banner-arrive" : ""}`}
+            className={`mt-4 flex items-center gap-3 rounded-xl border px-3 py-2.5 ${bannerThemeMeta(banner.theme).barClass}`}
           >
             {bannerLogoSrc(banner) ? (
               <img
@@ -844,14 +854,16 @@ export function App() {
                 Análise de preços
               </button>
             ) : null}
-            <button
-              type="button"
-              onClick={() => setPage("relatorios")}
-              className="flex w-full items-center justify-center gap-2 rounded-[var(--radius)] border border-white/25 px-4 py-3 text-base font-bold sm:w-auto"
-            >
-              <ListChecks size={19} aria-hidden />
-              Relatórios
-            </button>
+            {canViewReports ? (
+              <button
+                type="button"
+                onClick={() => setPage("relatorios")}
+                className="flex w-full items-center justify-center gap-2 rounded-[var(--radius)] border border-white/25 px-4 py-3 text-base font-bold sm:w-auto"
+              >
+                <ListChecks size={19} aria-hidden />
+                Relatórios
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={() => setPage("configuracoes")}
@@ -897,6 +909,7 @@ export function App() {
                       ? "índice da IA"
                       : null,
                     myPermissions.validate_price ? "validar preços" : null,
+                    myPermissions.view_reports ? "relatórios" : null,
                   ]
                     .filter(Boolean)
                     .join(", ") || "nada por enquanto"}`
@@ -937,9 +950,12 @@ export function App() {
       </header>
 
       {/* Search + filters — part of the normal page flow: the whole page is
-          one single scroll, nothing stays pinned on screen. */}
+          one single scroll, nothing stays pinned on screen. This block
+          is also the landing anchor of a forward page change: the
+          scroll stops here, with the busca in view, not at the very
+          top of the screen. */}
       {(
-      <div ref={cardsTopRef} className={`border-b border-[var(--border)]${topFx ? " list-arrive" : ""}`}>
+      <div ref={cardsTopRef} className="scroll-mt-2 border-b border-[var(--border)]">
         <div className="mx-auto w-full max-w-5xl px-4">
           <div className="flex flex-col gap-2 py-3">
             <label className="relative block">
@@ -957,22 +973,35 @@ export function App() {
                 className="w-full rounded-full border border-[var(--border)] bg-[var(--surface)] py-2 pr-3 pl-9 text-sm"
               />
             </label>
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar por etapa">
-              <FilterChip
-                active={filter === "todos"}
-                onClick={() => setFilter("todos")}
-                label="Todos"
-                count={total}
+            <div className="flex items-start justify-between gap-2">
+              {/* The 2 filters share ONE line, on mobile and on
+                  desktop alike: the stage filter aligned to the
+                  LEFT, the organizer to the RIGHT, each combo sized
+                  to its own text (the caption on its own line above
+                  the select — see ComboSelect). The stage filter is
+                  the standardized combo box too — the counts ride
+                  inside the options, like any e-commerce filter. */}
+              <ComboSelect
+                caption="Filtrar por etapa"
+                captionIcon={<ListFilter size={13} aria-hidden />}
+                ariaLabel="Filtrar os anúncios por etapa"
+                value={filter}
+                onChange={(v) => setFilter(v as Stage | "todos")}
+                options={[
+                  { value: "todos", label: `Todos (${total})` },
+                  ...STAGES.map((stage) => ({
+                    value: stage.key,
+                    label: `${stage.label} (${counts[stage.key] ?? 0})`,
+                  })),
+                ]}
               />
-              {STAGES.map((stage) => (
-                <FilterChip
-                  key={stage.key}
-                  active={filter === stage.key}
-                  onClick={() => setFilter(stage.key)}
-                  label={stage.label}
-                  count={counts[stage.key] ?? 0}
-                />
-              ))}
+              {/* The organizer, like every list in the system: the
+                  e-commerce "Ordenar por" dropdown. */}
+              <SortSelect
+                value={cardsSort}
+                onChange={setCardsSort}
+                ariaLabel="Ordenar os anúncios"
+              />
             </div>
           </div>
         </div>
@@ -1058,7 +1087,7 @@ export function App() {
               />
             </div>
             <ul
-              key={`${filter}-${currentPage}`}
+              key={`${filter}-${cardsSort}-${currentPage}`}
               className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2"
             >
               {visible.map((ad, idx) => (
