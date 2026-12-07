@@ -1,0 +1,76 @@
+@import url('https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&display=swap');
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+@theme {
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-lg: 18px;
+  --text-lg--line-height: 28px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+  --text-3xl: 30px;
+  --text-3xl--line-height: 36px;
+  --text-4xl: 36px;
+  --text-4xl--line-height: 40px;
+  --text-5xl: 48px;
+  --text-5xl--line-height: 52px;
+  --font-sans: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+/* The `dark:` variant follows the admin appearance chosen in Configurações
+   (data-appearance on <html>), not the operating system. */
+@custom-variant dark (&:where([data-appearance="preto"], [data-appearance="preto"] *));
+
+:root {
+  color-scheme: light;
+  --bg: #f5f4f0;
+  --surface: #ffffff;
+  --text: #1a1a1e;
+  --dim: #6f6a5e;
+  --border: #e4e1d8;
+  --accent: #ffe600;
+  --accent-ink: #1a1a1e;
+  --header-bg: #1a1a1e;
+  --header-text: #f5f4f0;
+  --radius: 12px;
+  --space-surface: var(--surface);
+  --space-surface-alt: var(--surface);
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--accent);
+}
+
+/* "Preto" appearance (dark mode), picked on the Configurações page and
+   applied as data-appearance="preto" on <html>. The default (no attribute,
+   or "branco") is the clean light palette above. */
+:root[data-appearance="preto"] {
+  color-scheme: dark;
+  --bg: #131315;
+  --surface: #1e1e21;
+  --text: #f2f1ec;
+  --dim: #a39e92;
+  --border: #33322e;
+  --accent: #ffe600;
+  --accent-ink: #1a1a1e;
+  --header-bg: #0c0c0e;
+  --header-text: #f5f4f0;
+}
+
+body {
+  font-family: var(--font-sans);
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+/* Phone tap targets: at least 32px tall. */
+@layer base {
+  button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) {
+    min-height: 2rem;
+  }
+}

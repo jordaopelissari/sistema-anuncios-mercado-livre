@@ -1,0 +1,277 @@
+import { useState } from "react";
+import { ArrowLeft, ClipboardList, FileCode2, ListChecks, LogOut, Palette, ShieldCheck, SlidersHorizontal, Store, Users } from "lucide-react";
+import { type PaginationConfig } from "../../components/shared";
+import { AdTemplateSettings } from "./AdTemplateSettings";
+import { AppearanceSettings } from "./AppearanceSettings";
+import { BannerSettings } from "./BannerSettings";
+import { CadastroSettings } from "./CadastroSettings";
+import { LimitesSettings } from "./LimitesSettings";
+import { LockedSettingsCard } from "./LockedSettingsCard";
+import { MyPermissionsCard } from "./MyPermissionsCard";
+import { SettingsSection } from "./SettingsSection";
+import { UsersSettings } from "./UsersSettings";
+import { PaginationSettings } from "./PaginacaoSettings";
+import { permissionsFor, type AdTemplate, type Appearance, type Banner, type Page, type SessionUser, type StartField, type UserPermissions } from "../../lib/app-helpers";
+
+export function SettingsPage(props: {
+  banner: Banner;
+  // Real mode (mock off): the front pushes no files — the backend
+  // serves the assets and the front caches them for the session.
+  realMode: boolean;
+  storeId: string;
+  startField: StartField;
+  appearance: Appearance;
+  adTemplate: AdTemplate;
+  pagination: PaginationConfig;
+  photoLimit: number;
+  photoLimitMax: number;
+  aiThreshold: number;
+  session: SessionUser | null;
+  userPermissions: UserPermissions[];
+  userLimit: number;
+  totalUsers: number;
+  canEditIdentity: boolean;
+  canEditBanner: boolean;
+  isStoreManager: boolean;
+  managerUsername: string;
+  onBack: () => void;
+  onLogout: () => void;
+}) {
+  const myPerms = props.session
+    ? permissionsFor(props.userPermissions, props.session.username)
+    : null;
+  // Which function is open — none when the page arrives, one at a time.
+  const [openSection, setOpenSection] = useState<string | null>(null);
+  const toggle = (id: string) =>
+    setOpenSection((current) => (current === id ? null : id));
+
+  return (
+    <>
+      {/* Page top bar — same container and alignment as the other pages. */}
+      <div className="bg-[var(--header-bg)] text-[var(--header-text)]">
+        <div className="mx-auto w-full max-w-5xl px-4 pt-safe pb-5">
+          <div className="mt-4 flex items-center gap-3">
+            <button
+              type="button"
+              onClick={props.onBack}
+              aria-label="Voltar ao painel"
+              className="flex shrink-0 items-center gap-1.5 rounded-full border border-white/25 px-3 py-2 text-sm font-bold"
+            >
+              <ArrowLeft size={16} aria-hidden />
+              Painel
+            </button>
+            <div className="min-w-0 flex-1">
+              <h1 className="truncate text-lg leading-tight font-extrabold">
+                Configurações
+              </h1>
+              <p className="truncate text-xs opacity-70">
+                {props.isStoreManager
+                  ? "Você é o administrador desta conta · Toque numa função para abrir — uma de cada vez."
+                  : "Toque numa função para abrir — aparência e suas liberações."}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={props.onLogout}
+              aria-label="Sair da área do admin"
+              className="flex shrink-0 items-center gap-1.5 rounded-full border border-white/25 px-3 py-2 text-sm font-bold"
+            >
+              <LogOut size={16} aria-hidden />
+              Sair
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <main className="mx-auto w-full max-w-5xl px-4 pt-5 pb-10">
+        <div className="mx-auto flex w-full max-w-2xl flex-col gap-3">
+          {props.isStoreManager ? (
+            <p className="flex items-start gap-2 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-sm leading-relaxed">
+              <ShieldCheck
+                size={17}
+                aria-hidden
+                className="mt-0.5 shrink-0 text-emerald-600"
+              />
+              <span>
+                <strong>Você é o administrador desta conta</strong> — o super
+                usuário de controle dela. É você quem faz as liberações
+                aqui, e somente você: mais ninguém libera função nesta
+                conta.
+              </span>
+            </p>
+          ) : null}
+
+          <SettingsSection
+            icon={<Store size={17} aria-hidden />}
+            title="Loja e banner"
+            summary={
+              props.canEditBanner
+                ? "Nome, frase, cor e logo do banner da loja."
+                : "Só com a liberação do banner — quem libera é o super usuário da conta."
+            }
+            locked={!props.canEditBanner}
+            open={openSection === "banner"}
+            onToggle={() => toggle("banner")}
+          >
+            {props.canEditBanner ? (
+              <BannerSettings
+                key={`${props.banner.store_name}|${props.banner.theme}|${props.banner.logo}|${props.banner.custom_logo_url ?? ""}`}
+                banner={props.banner}
+                realMode={props.realMode}
+              />
+            ) : (
+              <LockedSettingsCard
+                title="Loja e banner"
+                text="O nome da loja, o logo e o tema do banner mudam com a liberação “Mudar o banner da loja”. Quem libera é o super usuário de controle desta conta, na função de usuários e liberações."
+              />
+            )}
+          </SettingsSection>
+
+          <SettingsSection
+            icon={<Palette size={17} aria-hidden />}
+            title="Aparência do painel"
+            summary="Branco (clean) ou preto (dark) — liberado para todos."
+            open={openSection === "aparencia"}
+            onToggle={() => toggle("aparencia")}
+          >
+            <AppearanceSettings appearance={props.appearance} />
+          </SettingsSection>
+
+          <SettingsSection
+            icon={<ClipboardList size={17} aria-hidden />}
+            title="Cadastro padrão"
+            summary={
+              props.isStoreManager
+                ? "Como o cadastro recebe a peça: fotos, SKU ou código de barras."
+                : "Padrão da conta — só o super usuário altera."
+            }
+            locked={!props.isStoreManager}
+            open={openSection === "cadastro"}
+            onToggle={() => toggle("cadastro")}
+          >
+            {props.isStoreManager ? (
+              <CadastroSettings startField={props.startField} />
+            ) : (
+              <LockedSettingsCard
+                title="Cadastro padrão"
+                text={`O campo inicial do cadastro (fotos, código de barras ou SKU) é um padrão da conta — quem define é o super usuário de controle dela (hoje: ${props.managerUsername}).`}
+              />
+            )}
+          </SettingsSection>
+
+          <SettingsSection
+            icon={<ListChecks size={17} aria-hidden />}
+            title="Paginação da lista de cards"
+            summary={
+              props.isStoreManager
+                ? "Quantos cards por página na lista do painel: 10, 20 ou 50."
+                : "Padrão da conta — só o super usuário altera."
+            }
+            locked={!props.isStoreManager}
+            open={openSection === "paginacao"}
+            onToggle={() => toggle("paginacao")}
+          >
+            {props.isStoreManager ? (
+              <PaginationSettings
+                key={`${props.pagination.page_size}`}
+                config={props.pagination}
+              />
+            ) : (
+              <LockedSettingsCard
+                title="Paginação da lista de cards"
+                text={`Quantos cards a lista do painel traz por página (10, 20 ou 50) é um padrão da conta — quem define é o super usuário de controle dela (hoje: ${props.managerUsername}). A lista de cards é a lista de publicações: o painel pede ao servidor só os elementos da página, com offset e limit.`}
+              />
+            )}
+          </SettingsSection>
+
+          <SettingsSection
+            icon={<SlidersHorizontal size={17} aria-hidden />}
+            title="Limites das funções"
+            summary={
+              props.isStoreManager
+                ? "Fotos por anúncio e acerto mínimo da IA de visão."
+                : "Limites da conta — só o super usuário altera."
+            }
+            locked={!props.isStoreManager}
+            open={openSection === "limites"}
+            onToggle={() => toggle("limites")}
+          >
+            {props.isStoreManager ? (
+              <LimitesSettings
+                key={`${props.photoLimit}|${props.photoLimitMax}|${props.aiThreshold}`}
+                storeId={props.storeId}
+                photoLimit={props.photoLimit}
+                photoLimitMax={props.photoLimitMax}
+                aiThreshold={props.aiThreshold}
+                mode="conta"
+                canEditPhotos={myPerms?.edit_photo_limit ?? false}
+                canEditAi={myPerms?.edit_ai_threshold ?? false}
+              />
+            ) : (
+              <LockedSettingsCard
+                title="Limites das funções"
+                text={`Os limites das funções (fotos por anúncio, acerto mínimo da IA) são definidos pelo super usuário de controle desta conta (hoje: ${props.managerUsername}) — e ele só mexe neles com a liberação do admin da ferramenta para cada um.`}
+              />
+            )}
+          </SettingsSection>
+
+          <SettingsSection
+            icon={<FileCode2 size={17} aria-hidden />}
+            title="Identidade visual dos anúncios (HTML)"
+            summary={
+              props.canEditIdentity
+                ? "O HTML único que monta a descrição dos anúncios."
+                : "Precisa da liberação de identidade visual do super usuário."
+            }
+            locked={!props.canEditIdentity}
+            open={openSection === "identidade"}
+            onToggle={() => toggle("identidade")}
+          >
+            {props.canEditIdentity ? (
+              <AdTemplateSettings
+                key={`${props.adTemplate.enabled}|${props.adTemplate.html.length}`}
+                template={props.adTemplate}
+              />
+            ) : (
+              <LockedSettingsCard
+                title="Identidade visual dos anúncios (HTML)"
+                text="Seu usuário não pode mexer na identidade visual dos anúncios. Quem libera é o super usuário de controle desta conta, na função de usuários e liberações."
+              />
+            )}
+          </SettingsSection>
+
+          {props.isStoreManager ? (
+            <SettingsSection
+              icon={<Users size={17} aria-hidden />}
+              title="Usuários e liberações"
+              summary={`${props.totalUsers} de ${props.userLimit} usuários nesta conta · busque pelo nome para mexer nas liberações.`}
+              open={openSection === "usuarios"}
+              onToggle={() => toggle("usuarios")}
+            >
+              <UsersSettings
+                storeId={props.storeId}
+                users={props.userPermissions}
+                userLimit={props.userLimit}
+                totalUsers={props.totalUsers}
+                canManage
+                canRegister
+                managerUsername={props.managerUsername}
+                currentUsername={props.session?.username ?? ""}
+              />
+            </SettingsSection>
+          ) : myPerms ? (
+            <SettingsSection
+              icon={<ShieldCheck size={17} aria-hidden />}
+              title="Suas permissões"
+              summary={`O que o super usuário (${props.managerUsername}) liberou para o seu usuário.`}
+              open={openSection === "usuarios"}
+              onToggle={() => toggle("usuarios")}
+            >
+              <MyPermissionsCard permissions={myPerms} />
+            </SettingsSection>
+          ) : null}
+        </div>
+      </main>
+    </>
+  );
+}
