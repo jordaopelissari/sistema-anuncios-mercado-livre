@@ -38,6 +38,9 @@ services:
       # Authority para o endereço que a API enxerga:
       Auth__Mode: Dev
       Auth__Keycloak__Authority: http://keycloak:8080/realms/MP-IA
+    # Se a API subir antes do Postgres ficar pronto ela cai na subida:
+    # com restart ela volta sozinha (a subida também espera o banco).
+    restart: unless-stopped
     ports:
       - "5080:8080"
     networks:
@@ -48,6 +51,7 @@ services:
       context: ./frontend
     environment:
       VITE_API_BASE_URL: http://localhost:5080
+    restart: unless-stopped
     ports:
       - "5173:5173"
     networks:

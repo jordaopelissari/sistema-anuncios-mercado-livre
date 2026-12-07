@@ -158,11 +158,61 @@ app.MapGet("/", () => Results.Redirect("/swagger"));
 app.UseAuthentication();
 app.UseAuthorization();
 
-// ── Subida: cria o banco e importa o mock.json se estiver vazio ─────────────
+// ── Subida: cria o banco, atualiza o schema e importa o mock.json ───────────
+// O banco do Docker (volume pgdata) sobrevive entre versões: o seed.sql só
+// roda no PRIMEIRO up com o volume vazio, e o EnsureCreatedAsync() NÃO
+// adiciona colunas em tabelas que já existem. Sem o upgrade abaixo, um
+// volume criado por uma versão antiga quebra a versão nova: a etapa 19
+// adicionou a coluna configuracoes.itens_por_pagina_precos, e o listAds
+// (que lê a configuração antes de listar) caía com "column does not
+// exist" — a API ficava no ar (Swagger abria, login funcionava) mas
+// nenhum anúncio carregava. Por isso a subida faz o upgrade do schema
+// aqui, idempotente (ADD COLUMN IF NOT EXISTS), sem apagar nenhum dado.
+// A subida também espera o Postgres ficar pronto: a API pode subir antes
+// dele, e sem o retry ela caía na subida e não voltava sozinha.
 using (var escopo = app.Services.CreateScope())
 {
     var db = escopo.ServiceProvider.GetRequiredService<AppDbContext>();
-    await db.Database.EnsureCreatedAsync();
+    var pronto = false;
+    for (var tentativa = 1; tentativa <= 10 && !pronto; tentativa++)
+    {
+        try
+        {
+            await db.Database.EnsureCreatedAsync();
+            pronto = true;
+        }
+        catch (Exception ex)
+        {
+            app.Logger.LogWarning(ex,
+                "Banco ainda não pronto (tentativa {Tentativa}/10). Tentando de novo em 3s.",
+                tentativa);
+            if (tentativa < 10)
+                await Task.Delay(TimeSpan.FromSeconds(3));
+        }
+    }
+    if (!pronto)
+        throw new InvalidOperationException(
+            "Não foi possível conectar ao banco após 10 tentativas.");
+    // Upgrade de schema para volumes criados por versões antigas.
+    // Postgres: ADD COLUMN IF NOT EXISTS é idempotente. No SQLite (dev
+    // local no VS) o EnsureCreated já cria as tabelas a partir do modelo,
+    // então o upgrade só roda no Postgres.
+    if (db.Database.IsNpgsql())
+    {
+        try
+        {
+            await db.Database.ExecuteSqlRawAsync(
+                "ALTER TABLE configuracoes " +
+                "ADD COLUMN IF NOT EXISTS itens_por_pagina_precos integer NOT NULL DEFAULT 10;");
+            app.Logger.LogInformation("Schema do banco atualizado (colunas que faltavam foram criadas).");
+        }
+        catch (Exception ex)
+        {
+            // O upgrade nunca pode derrubar a subida: registra e segue —
+            // o pior caso é o erro original aparecer de novo no log.
+            app.Logger.LogWarning(ex, "Não foi possível atualizar o schema do banco.");
+        }
+    }
     if (!await db.Lojas.AnyAsync())
     {
         var caminho = builder.Configuration["Database:MockJsonPath"] ?? "data/mock.json";

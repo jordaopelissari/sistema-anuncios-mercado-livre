@@ -224,6 +224,56 @@ API real — trocar mock ↔ real é só trocar a base URL no front.
     --build --no-cache` (a imagem antiga pode ser removida com
     `docker compose -f docker-compose.app.yml down` antes).
 
+## 21. Anúncios não carregavam no Docker — volume Postgres antigo sem a coluna nova (2026-12-06)
+
+Depois do `git pull` da correção MSB4018, o build passou, o front abria
+em http://localhost:5173 e o Swagger abria em http://localhost:5080/swagger,
+mas **os anúncios não carregavam**. O Jordao só tinha refeito o compose do
+app (`docker-compose.app.yml`), não a infra/banco — e suspeitou que precisava
+refazer o banco.
+
+**Causa raiz (confirmada no código, diff de schema):** o volume `pgdata` do
+Postgres sobrevive entre versões, e o `seed.sql` só roda no **primeiro** up
+com o volume vazio. O volume do Jordao foi criado pelas versões v2/v3/v4,
+cujo `schema.sql` **não tinha** a coluna `configuracoes.itens_por_pagina_precos`
+(diff do `schema.sql` v4 × atual: é a única coluna nova; a `ver_anuncios` já
+existia). A etapa 19 adicionou essa coluna à entidade `Configuracao` da API
+C#, e o `listAds` lê a configuração **antes** de listar (`ConfiguracaoAsync()`
+→ `FindAsync(1)` → SELECT com todas as colunas). Num volume antigo o SELECT
+caía com `column configuracoes.itens_por_pagina_precos does not exist` (erro
+500 no `POST /actions`). O sintoma batia exatamente: API no ar, Swagger
+abrindo, **login funcionando** (o login nunca toca em `Configuracao`) e só
+os anúncios — e as telas que leem a configuração — falhando. O `EnsureCreatedAsync()`
+não adiciona colunas em tabelas existentes, e a importação do `mock.json` só
+roda quando não há nenhuma loja — ou seja, nada curava o volume antigo
+sozinho. A base URL do front estava certa (`VITE_API_BASE_URL=http://localhost:5080`,
+o navegador chama a API fora do Docker) e o seed/mock.json tinham os 340
+anúncios (300 União + 40 Istranhu): o problema não era falta de dados nem
+de rota, era o schema.
+
+**Correção:**
+(1) `Program.cs` agora faz, na subida, um **upgrade idempotente do schema**
+(`ALTER TABLE configuracoes ADD COLUMN IF NOT EXISTS itens_por_pagina_precos
+integer NOT NULL DEFAULT 10`, só no Postgres, com try/catch para nunca
+derrubar a subida) — volume antigo passa a funcionar **sem apagar nenhum
+dado**; (2) a subida espera o Postgres ficar pronto (até 10 tentativas × 3s)
+em vez de cair se a API subir antes do banco; (3) `restart: unless-stopped`
+na API e no front no `docker-compose.app.yml`.
+
+**Repopular sem apagar (caminho recomendado):** depois do `git pull` e do
+`up -d --build` do app, os anúncios do volume antigo voltam a carregar (40
+da União, do seed antigo). Para completar a União até os 300 do estado atual
+do pacote, sem apagar nada: no Swagger (http://localhost:5080/swagger),
+`POST /actions` com o corpo `{"action": "seedUniaoCatalog300", "args": {}}`
+— a action é idempotente (só cria os que faltam, SKUs `CAT-`).
+
+**Recriar do zero (caminho alternativo):** `docker compose -f
+docker-compose.infra.yml down -v` **apaga os dados do banco** (só dados de
+exemplo — nada de produção) e depois `docker compose -f
+docker-compose.infra.yml up -d` + `docker compose -f docker-compose.app.yml
+up -d --build` recria tudo do `seed.sql` com os 340 anúncios. Só use se
+quiser começar limpo.
+
 ## Decisões que valem para o futuro
 
 - **Mock × real:** `isMockEnabled` é variável de ambiente/servidor.

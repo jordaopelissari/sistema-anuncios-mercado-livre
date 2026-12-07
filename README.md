@@ -201,6 +201,19 @@ docker compose -f docker-compose.infra.yml down -v # + apaga os dados do banco
 > Para refazer do zero: `git pull` e
 > `docker compose -f docker-compose.app.yml up -d --build --no-cache`.
 
+> **Se o front abrir mas os anúncios não carregarem (API no ar, Swagger
+> abrindo):** era o volume Postgres antigo, criado por uma versão anterior,
+> sem a coluna `configuracoes.itens_por_pagina_precos` (o `seed.sql` só roda
+> no primeiro up com o volume vazio). Já está corrigido: a API atualiza o
+> schema sozinha na subida, sem apagar dados. Para aplicar: `git pull` e
+> `docker compose -f docker-compose.app.yml up -d --build`. Os anúncios do
+> volume antigo voltam (40 da União). Para completar a União até os 300,
+> sem apagar nada: no Swagger, `POST /actions` com
+> `{"action": "seedUniaoCatalog300", "args": {}}`. Alternativa — recriar
+> do zero: `docker compose -f docker-compose.infra.yml down -v` (**apaga
+> os dados do banco**, só dados de exemplo) e depois subir a infra e o app
+> de novo, que o `seed.sql` recria os 340 anúncios.
+
 | Serviço   | Endereço               | O que é                                  |
 |-----------|------------------------|------------------------------------------|
 | Front     | http://localhost:5173  | O painel (sobe junto, sem profile)       |
