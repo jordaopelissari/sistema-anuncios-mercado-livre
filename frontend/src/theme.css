@@ -82,8 +82,9 @@ body {
    the rise landed; together with the old banner glow it read as
    the page flashing on every button click, so the pulse is gone
    and only the rise — the transition that looked right — stays.
-   The page change itself remounts the list (keyed by page), so
-   the rise replays on every page change. */
+   The rise replays on every page change because each page's
+   items are new elements (the list container itself is never
+   remounted — see the Painel list in App.tsx). */
 @keyframes pager-card-enter {
   from {
     opacity: 0;
@@ -102,6 +103,29 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .pager-card-enter {
+    animation: none;
+  }
+}
+
+/* Paginated lists and their pagers are never the browser's
+   scroll anchor: when a page change swaps the rows, Chrome's
+   scroll anchoring would otherwise "help" by adjusting the
+   scroll position to follow an anchor it picked among them —
+   on desktop that adjustment is the visible jump up (and the
+   one-frame flash of the page's top) on a change that was
+   supposed to stay exactly where it was. The app holds and
+   lands scroll positions itself (see holdScrollPosition and
+   landAnchor in components/shared.tsx), so the browser's anchoring stays
+   out of these blocks entirely. */
+.no-scroll-anchor {
+  overflow-anchor: none;
+}
+
+/* Skeleton placeholders (the loading treatment in
+   components/shared.tsx) hold an item's place with a soft pulse;
+   under reduced motion they simply sit still. */
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-block {
     animation: none;
   }
 }

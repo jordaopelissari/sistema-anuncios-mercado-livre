@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import { AlertTriangle, FileCode2, ListChecks, ListFilter, Lock, LogOut, Plus, Search, Settings, ShieldCheck, TrendingUp, X } from "lucide-react";
 import { api } from "./api/client";
-import { BodyPortal, ComboSelect, ListPager, STAGES, SortSelect, openPopupAtTop, pagerGoesUp, scrollToListTop, type Ad, type ListSort, type PaginationConfig, type PagerVia, type Stage } from "./components/shared";
+import { AguardePopup, BodyPortal, ComboSelect, ListPager, PagerPlaceholder, STAGES, SkeletonBlock, SkeletonCards, SortSelect, holdPagerInPlace, openPopupAtTop, pagerGoesUp, scrollToListTop, type Ad, type ListSort, type PaginationConfig, type PagerVia, type Stage } from "./components/shared";
 import { AdminStoresPage } from "./features/admin/AdminStoresPage";
 import { CredentialApprovalCard } from "./features/admin/CredentialApprovalCard";
 import { AdCard } from "./features/anuncios/AdCard";
@@ -196,6 +196,14 @@ export function App() {
         ...(search.trim() ? { search: search.trim() } : {}),
         sort: cardsSort,
       }),
+    // While the next page is on its way, the previous page's cards
+    // and total stay on screen: without this, `data` went undefined
+    // mid-flight and the list collapsed to a bare "Carregando…"
+    // line — the height collapse that clamped the scroll up and
+    // flashed the top of the site on desktop. The loading treatment
+    // below (skeleton + "Aguarde") then only ever shows on the
+    // FIRST load, when there is no previous page to hold.
+    placeholderData: keepPreviousData,
     enabled: !!storeId,
   });
 
@@ -404,21 +412,26 @@ export function App() {
   // Page change under the system-wide scroll rules (see pagerGoesUp):
   // in the top pager, Próxima, Anterior, page 1 and forward numbers
   // glide to the top of the list — only when the view is not already
-  // there; the bottom pager changes the page in place with no scroll
-  // at all, except its numbered "1", which glides up like the top
-  // pager's. Nothing flashes on arrival — the glide and the cards'
-  // own enter animation are the whole motion. Clicking the current
-  // page's number does nothing.
+  // there; the bottom pager changes the page in place, except its
+  // numbered "1", which glides up like the top pager's. An in-place
+  // change does not merely refrain from scrolling: it HOLDS the
+  // view (see holdScrollPosition) so the browser cannot move it
+  // either — no jump up, no flash of the top, on desktop or mobile.
+  // Clicking the current page's number does nothing.
   function goToCardsPage(
     target: number,
     via: PagerVia,
     from: "top" | "bottom",
+    pagerEl: HTMLElement | null,
   ) {
     const next = Math.max(0, Math.min(pageCount - 1, target));
     if (next === currentPage) return;
-    setAdsPage(next);
     if (pagerGoesUp(from, via, next, currentPage)) {
+      setAdsPage(next);
       scrollToListTop(cardsTopRef.current, 8);
+    } else {
+      holdPagerInPlace(pagerEl, cardsTopRef.current);
+      setAdsPage(next);
     }
   }
 
@@ -456,13 +469,30 @@ export function App() {
     return () => window.clearTimeout(timer);
   }, []);
 
+  // Boot loading: while the opening data is still arriving (see
+  // bootPending above) the app shows the loading treatment — the
+  // skeleton of the screen taking shape below (search bar, pagers
+  // and card boxes at their real sizes, so nothing collapses or
+  // jumps when the data lands) with the "Aguarde" popup in front —
+  // and reveals the real screen, with its enter transition, once
+  // everything has loaded.
   if (!booted) {
     return (
-      <div className="boot-screen flex min-h-screen flex-col items-center justify-center gap-4 bg-[var(--bg)] text-[var(--text)]">
-        <div className="boot-spinner" aria-hidden />
-        <p role="status" className="text-sm font-semibold text-[var(--dim)]">
-          Carregando…
-        </p>
+      <div className="boot-screen min-h-screen bg-[var(--bg)] text-[var(--text)]">
+        <div className="mx-auto w-full max-w-5xl px-4 pt-6 pb-10">
+          <SkeletonBlock className="h-12 w-56 max-w-full rounded-[var(--radius)]" />
+          <SkeletonBlock className="mt-4 h-10 w-full rounded-full" />
+          <div className="mt-4">
+            <PagerPlaceholder />
+          </div>
+          <div className="mt-3">
+            <SkeletonCards count={6} />
+          </div>
+          <div className="mt-4">
+            <PagerPlaceholder />
+          </div>
+        </div>
+        <AguardePopup />
       </div>
     );
   }
@@ -1018,9 +1048,16 @@ export function App() {
         {/* Sem bloco separado de "publicações recentes": a lista de
             cards abaixo É a lista de publicações da conta. */}
         {adsQuery.isPending ? (
-          <p className="py-16 text-center text-[var(--dim)]">
-            Carregando anúncios…
-          </p>
+          <>
+            <div className="mb-3">
+              <PagerPlaceholder />
+            </div>
+            <SkeletonCards count={pageSize} />
+            <div className="mt-4">
+              <PagerPlaceholder />
+            </div>
+            <AguardePopup />
+          </>
         ) : adsQuery.error ? (
           <div className="py-16 text-center">
             <p className="text-[var(--dim)]">
@@ -1086,13 +1123,18 @@ export function App() {
                     : "anúncios neste filtro"
                 }
                 ariaLabel="Paginação dos anúncios"
-                onGoTo={(pg, via) => goToCardsPage(pg, via, "top")}
+                onGoTo={(pg, via, el) => goToCardsPage(pg, via, "top", el)}
               />
             </div>
-            <ul
-              key={`${filter}-${cardsSort}-${currentPage}`}
-              className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2"
-            >
+            {/* No key on the list itself: a page change swaps the
+                CARDS (each keyed by its ad) inside the same list —
+                the container never unmounts, so its height never
+                collapses mid-change for the browser to clamp the
+                scroll against (one of the ways the view used to
+                flash the top on desktop). The cards' enter
+                animation still plays: each new page's cards are
+                new elements. */}
+            <ul className="no-scroll-anchor mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
               {visible.map((ad, idx) => (
                 <AdCard
                   key={ad.id}
@@ -1127,7 +1169,7 @@ export function App() {
                     : "anúncios neste filtro"
                 }
                 ariaLabel="Paginação dos anúncios"
-                onGoTo={(pg, via) => goToCardsPage(pg, via, "bottom")}
+                onGoTo={(pg, via, el) => goToCardsPage(pg, via, "bottom", el)}
               />
             </div>
           </>

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ArrowLeft, Check, CheckCircle2, ImageOff, ListChecks, Loader2, Lock, LogOut, Pencil, ScanSearch, X } from "lucide-react";
 import { api } from "../../api/client";
-import { BodyPortal, ListPager, SortSelect, formatPrice, openPopupAtTop, pagerGoesUp, scrollBoxToTop, scrollToListTop, sortByListSort, type ListSort, type PagerVia } from "../../components/shared";
+import { AguardePopup, BodyPortal, ListPager, SkeletonBlock, SkeletonRows, SortSelect, formatPrice, holdPagerInPlace, openPopupAtTop, pagerGoesUp, scrollBoxToTop, scrollToListTop, sortByListSort, type ListSort, type PagerVia } from "../../components/shared";
 import { parsePriceInput } from "../anuncios/ad-helpers";
 import { PriceFixCard } from "./PriceFixCard";
 import { FIX_PAGE_SIZE, deviationLabel, priceStatusMeta, type PriceItem } from "./price-helpers";
@@ -127,25 +127,36 @@ export function PriceAnalysisPage(props: {
     target: number,
     via: PagerVia,
     from: "top" | "bottom",
+    pagerEl: HTMLElement | null,
   ) {
     const next = Math.max(0, Math.min(fixPages - 1, target));
     if (next === safeFixPage) return;
-    setFixPage(next);
-    if (!pagerGoesUp(from, via, next, safeFixPage)) return;
-    // Land at the top of the overlay's own scroll box.
-    scrollBoxToTop(fixScrollRef.current, fixSectionRef.current, 4);
+    if (pagerGoesUp(from, via, next, safeFixPage)) {
+      setFixPage(next);
+      // Land at the top of the overlay's own scroll box.
+      scrollBoxToTop(fixScrollRef.current, fixSectionRef.current, 4);
+    } else {
+      // In place: hold the queue's pager inside the overlay's box.
+      holdPagerInPlace(pagerEl, fixSectionRef.current);
+      setFixPage(next);
+    }
   }
 
   function goToPriceListPage(
     target: number,
     via: PagerVia,
     from: "top" | "bottom",
+    pagerEl: HTMLElement | null,
   ) {
     const next = Math.max(0, Math.min(listPages - 1, target));
     if (next === safeListPage) return;
-    setListPage(next);
-    if (pagerGoesUp(from, via, next, safeListPage))
+    if (pagerGoesUp(from, via, next, safeListPage)) {
+      setListPage(next);
       scrollToListTop(priceListRef.current, 8);
+    } else {
+      holdPagerInPlace(pagerEl, priceListRef.current);
+      setListPage(next);
+    }
   }
 
   // Opening the correction overlay starts it at its top, and Esc
@@ -312,9 +323,34 @@ export function PriceAnalysisPage(props: {
           </section>
 
           {started && analyzing ? (
-            <p className="py-10 text-center text-[var(--dim)]">
-              Buscando os preços e as medianas de mercado…
-            </p>
+            <>
+              {/* While the (simulated) backend answers, the page
+                  holds the result's shape: four empty summary
+                  boxes and the list's skeleton rows inside its
+                  box, with the "Aguarde" popup in front — nothing
+                  collapses while it loads. */}
+              <section
+                className="grid grid-cols-2 gap-3 sm:grid-cols-4"
+                aria-hidden
+              >
+                {[0, 1, 2, 3].map((i) => (
+                  <div
+                    key={i}
+                    className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-3"
+                  >
+                    <SkeletonBlock className="h-3 w-2/3 rounded" />
+                    <SkeletonBlock className="mt-2 h-6 w-1/2 rounded" />
+                  </div>
+                ))}
+              </section>
+              <section className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4">
+                <SkeletonBlock className="h-5 w-56 max-w-full rounded" />
+                <div className="mt-3">
+                  <SkeletonRows count={pageSize} framed={false} />
+                </div>
+              </section>
+              <AguardePopup />
+            </>
           ) : null}
 
           {started && !analyzing && summary ? (
@@ -440,10 +476,7 @@ export function PriceAnalysisPage(props: {
                   </p>
                 ) : (
                   <>
-                    <ul
-                      key={safeFixPage}
-                      className="mt-3 flex flex-col gap-3"
-                    >
+                    <ul className="no-scroll-anchor mt-3 flex flex-col gap-3">
                       {fixItems.map((item, idx) => (
                         <PriceFixCard
                           key={item.id}
@@ -506,7 +539,7 @@ export function PriceAnalysisPage(props: {
                           ariaLabel="Paginação da fila de correção"
                           prevLabel="Anteriores"
                           nextLabel="Próximos 5"
-                          onGoTo={(p, via) => goToFixPage(p, via, "bottom")}
+                          onGoTo={(p, via, el) => goToFixPage(p, via, "bottom", el)}
                         />
                       </div>
                     </div>
@@ -577,14 +610,11 @@ export function PriceAnalysisPage(props: {
                     perPage={pageSize}
                     itemLabel="anúncios"
                     ariaLabel="Paginação da lista de preços"
-                    onGoTo={(p, via) => goToPriceListPage(p, via, "top")}
+                    onGoTo={(p, via, el) => goToPriceListPage(p, via, "top", el)}
                   />
                 </div>
 
-                <ul
-                  key={safeListPage}
-                  className="mt-3 flex flex-col divide-y divide-[var(--border)]"
-                >
+                <ul className="no-scroll-anchor mt-3 flex flex-col divide-y divide-[var(--border)]">
                   {listItems.map((item, idx) => {
                     const meta = priceStatusMeta(item.status);
                     const src = photoSrc(item.photo_key);
@@ -656,7 +686,7 @@ export function PriceAnalysisPage(props: {
                     perPage={pageSize}
                     itemLabel="anúncios"
                     ariaLabel="Paginação da lista de preços"
-                    onGoTo={(p, via) => goToPriceListPage(p, via, "bottom")}
+                    onGoTo={(p, via, el) => goToPriceListPage(p, via, "bottom", el)}
                   />
                 </div>
               </section>

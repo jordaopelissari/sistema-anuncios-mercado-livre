@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import { ArrowLeft, CircleDollarSign, ClipboardList, FileSpreadsheet, FileText, ImageOff, LogOut } from "lucide-react";
 import { api } from "../../api/client";
-import { ComboSelect, LIST_SORT_OPTIONS, ListPager, SortSelect, formatPrice, formatUpdated, pagerGoesUp, scrollToListTop, stageMeta, type Ad, type ListSort, type PagerVia, type Stage } from "../../components/shared";
+import { AguardePopup, ComboSelect, LIST_SORT_OPTIONS, ListPager, PagerPlaceholder, SkeletonRows, SortSelect, formatPrice, formatUpdated, holdPagerInPlace, pagerGoesUp, scrollToListTop, stageMeta, type Ad, type ListSort, type PagerVia, type Stage } from "../../components/shared";
 import { FIELDS } from "../../lib/app-helpers";
 import { photoSrc } from "../../lib/photos";
 
@@ -608,17 +608,24 @@ export function ReportsPage(props: {
   // Page change under the system-wide scroll rules (see pagerGoesUp):
   // the top pager's Próxima, Anterior, page 1 and forward numbers
   // glide to the top of the list; the bottom pager changes in place,
-  // except its numbered "1", which glides up too.
+  // except its numbered "1", which glides up too. An in-place change
+  // HOLDS the view (see holdScrollPosition) — the rows swap when the
+  // fetch lands, and the hold covers that swap too.
   function goToReportPage(
     target: number,
     via: PagerVia,
     from: "top" | "bottom",
+    pagerEl: HTMLElement | null,
   ) {
     const next = Math.max(0, Math.min(reportPages - 1, target));
     if (next === safePage) return;
-    setPage(next);
-    if (pagerGoesUp(from, via, next, safePage))
+    if (pagerGoesUp(from, via, next, safePage)) {
+      setPage(next);
       scrollToListTop(listTopRef.current);
+    } else {
+      holdPagerInPlace(pagerEl, listTopRef.current);
+      setPage(next);
+    }
   }
 
   function pickReport(key: ReportKind) {
@@ -950,28 +957,30 @@ export function ReportsPage(props: {
                 with the reports list's own page size (10, 20 or 50)
                 and the shared pager, above and below the list. */}
             <div className="flex flex-col gap-3">
-              <ListPager
-                page={safePage}
-                pages={reportPages}
-                total={reportTotal}
-                perPage={props.pageSize}
-                itemLabel="anúncios"
-                ariaLabel="Paginação dos relatórios"
-                onGoTo={(p, via) => goToReportPage(p, via, "top")}
-              />
               {reportQuery.isPending ? (
-                <p className="rounded-[var(--radius)] border border-dashed border-[var(--border)] px-4 py-8 text-center text-sm text-[var(--dim)]">
-                  Carregando o relatório…
-                </p>
+                <PagerPlaceholder />
+              ) : (
+                <ListPager
+                  page={safePage}
+                  pages={reportPages}
+                  total={reportTotal}
+                  perPage={props.pageSize}
+                  itemLabel="anúncios"
+                  ariaLabel="Paginação dos relatórios"
+                  onGoTo={(p, via, el) => goToReportPage(p, via, "top", el)}
+                />
+              )}
+              {reportQuery.isPending ? (
+                <>
+                  <SkeletonRows count={props.pageSize} />
+                  <AguardePopup />
+                </>
               ) : rows.length === 0 ? (
                 <p className="rounded-[var(--radius)] border border-dashed border-[var(--border)] px-4 py-8 text-center text-sm text-[var(--dim)]">
                   Nenhum anúncio neste relatório por enquanto.
                 </p>
               ) : (
-                <ul
-                  key={`${report}|${sort}|${safePage}`}
-                  className="flex flex-col gap-2"
-                >
+                <ul className="no-scroll-anchor flex flex-col gap-2">
                   {rows.map((ad, i) => {
                   const meta = stageMeta(ad.stage);
                   const StageIcon = meta.icon;
@@ -1035,15 +1044,19 @@ export function ReportsPage(props: {
                   })}
                 </ul>
               )}
-              <ListPager
-                page={safePage}
-                pages={reportPages}
-                total={reportTotal}
-                perPage={props.pageSize}
-                itemLabel="anúncios"
-                ariaLabel="Paginação dos relatórios"
-                onGoTo={(p, via) => goToReportPage(p, via, "bottom")}
-              />
+              {reportQuery.isPending ? (
+                <PagerPlaceholder />
+              ) : (
+                <ListPager
+                  page={safePage}
+                  pages={reportPages}
+                  total={reportTotal}
+                  perPage={props.pageSize}
+                  itemLabel="anúncios"
+                  ariaLabel="Paginação dos relatórios"
+                  onGoTo={(p, via, el) => goToReportPage(p, via, "bottom", el)}
+                />
+              )}
             </div>
           </div>
       </main>

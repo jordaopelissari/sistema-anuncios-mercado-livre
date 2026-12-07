@@ -152,6 +152,13 @@ export function PublicationRow(props: { ad: Ad }) {
 //    numbers in the top pager stay where they are.
 //  - If the view is ALREADY at the right place, a page change
 //    scrolls NOTHING — only the page changes.
+//  - An in-place change is not passive: it HOLDS the scroll
+//    position (holdScrollPosition below) and the lists opt out
+//    of the browser's scroll anchoring (.no-scroll-anchor), so
+//    the browser itself cannot move the view either — on desktop
+//    its anchoring/clamping reacted to the row swap and sent
+//    the view up, flashing the top of the site, which is why
+//    the desktop behaved differently from the phone.
 // Each list's right place is the block right above it, where the
 // user works: on the Painel it is the SEARCH block (where the
 // search is typed); on the Análise de preços and in the Relatórios
@@ -317,6 +324,88 @@ function landAnchor(
   }, 100);
 }
 
+// HOLD THE VIEW for a page change that does NOT go up. The rule
+// "the bottom pager changes the page right where the user is"
+// used to rest on nothing moving the scroll — but on real desktop
+// browsers the view still jumped up on some changes, flashing the
+// top of the site (the store header and the "Novo anúncio" button)
+// for a frame before settling back: the browser's own scroll
+// anchoring and scroll clamping react to the list's rows being
+// swapped, and which mechanism fires differs between the desktop
+// and mobile shells — that is why the desktop behaved differently
+// from the phone even though the click ran the same code. So an
+// in-place change now ENFORCES the rule instead of assuming it:
+// the scroll box's position is captured on the click and, for a
+// short window after it, any drift the browser introduces is
+// undone frame by frame, before it can paint as a jump. A real
+// scroll by the user (wheel / touch drag over the box) cancels
+// the hold at once, and so does a landing glide (below) — the
+// hold never fights the user or the pager's own glide.
+let activeHoldCancel: (() => void) | null = null;
+
+function holdScrollPosition(
+  box: HTMLElement | null,
+  followEl?: HTMLElement | null,
+) {
+  if (!box) return;
+  activeHoldCancel?.();
+  const y = box.scrollTop;
+  // Where the followed element (the pager the user clicked) sits
+  // on screen at the click: the hold keeps it exactly there.
+  const followTop = followEl
+    ? followEl.getBoundingClientRect().top
+    : null;
+  let stopped = false;
+  const stop = () => {
+    if (stopped) return;
+    stopped = true;
+    box.removeEventListener("wheel", stop);
+    box.removeEventListener("touchmove", stop);
+    if (activeHoldCancel === stop) activeHoldCancel = null;
+  };
+  activeHoldCancel = stop;
+  box.addEventListener("wheel", stop, { passive: true });
+  box.addEventListener("touchmove", stop, { passive: true });
+  const startedAt = performance.now();
+  const tick = () => {
+    if (stopped) return;
+    if (performance.now() - startedAt >= 1200) {
+      stop();
+      return;
+    }
+    if (followEl && followTop !== null && followEl.isConnected) {
+      // Keep the clicked pager at the same screen position: move
+      // the box by the pager's own displacement — a few px of
+      // layout variance between pages, never a runaway jump.
+      const delta = followEl.getBoundingClientRect().top - followTop;
+      if (Math.abs(delta) > SCROLL_SNAP_TOLERANCE_PX) {
+        box.scrollTop += delta;
+      }
+    } else if (Math.abs(box.scrollTop - y) > SCROLL_SNAP_TOLERANCE_PX) {
+      box.scrollTop = y;
+    }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
+// Hold a paginated list's view in place around the pager the user
+// clicked: resolve that pager's own scroll box (the page scroller
+// for the page lists, the overlay's box for the correction queue)
+// and hold the pager at its on-screen spot.
+export function holdPagerInPlace(
+  pagerEl: HTMLElement | null,
+  anchorEl: HTMLElement | null,
+) {
+  const ref = pagerEl ?? anchorEl;
+  const box = ref ? scrollContainerFor(ref) : pageScroller();
+  holdScrollPosition(box, pagerEl);
+}
+
+function cancelScrollHold() {
+  activeHoldCancel?.();
+}
+
 // Land a paginated list at its right place: glide the list's own
 // scroll container so the anchor (the block right above the list —
 // the search on the Painel, the "Ordenar por" on the other pages)
@@ -326,6 +415,7 @@ function landAnchor(
 // no timing guesses. Already there, nothing scrolls.
 export function scrollToListTop(anchor: HTMLElement | null, offsetPx = 0) {
   if (!anchor) return;
+  cancelScrollHold();
   const box = scrollContainerFor(anchor);
   if (!box) return;
   landAnchor(anchor, box, offsetPx, () => scrollContainerFor(anchor));
@@ -339,6 +429,7 @@ export function scrollBoxToTop(
   offsetPx = 0,
 ) {
   if (!box || !anchor) return;
+  cancelScrollHold();
   landAnchor(anchor, box, offsetPx, () => box);
 }
 
@@ -504,9 +595,17 @@ export function ListPager(props: {
   ariaLabel: string;
   prevLabel?: string;
   nextLabel?: string;
-  onGoTo: (page: number, via: PagerVia) => void;
+  // The third argument is THIS pager's own root element: an
+  // in-place page change holds the view by keeping the clicked
+  // pager at its on-screen spot (see holdPagerInPlace).
+  onGoTo: (
+    page: number,
+    via: PagerVia,
+    pagerEl: HTMLElement | null,
+  ) => void;
 }) {
   const { page, pages } = props;
+  const rootRef = useRef<HTMLDivElement | null>(null);
   if (pages <= 1) return null;
   // Anterior, the numbered window and Próxima ALWAYS stay on ONE
   // line — on the phone too: the row never wraps (flex-nowrap), the
@@ -515,7 +614,7 @@ export function ListPager(props: {
   const btnBase =
     "flex shrink-0 items-center justify-center gap-0.5 whitespace-nowrap rounded-full px-2 py-1.5 text-[11px] font-bold transition-opacity disabled:opacity-40 sm:gap-1 sm:px-3 sm:text-xs";
   return (
-    <div>
+    <div ref={rootRef} className="no-scroll-anchor">
       <p className="text-center text-xs text-[var(--dim)]">
         Página {page + 1} de {pages} · {props.total} {props.itemLabel} ·{" "}
         {props.perPage} por página
@@ -527,7 +626,7 @@ export function ListPager(props: {
       >
         <button
           type="button"
-          onClick={() => props.onGoTo(page - 1, "prev")}
+          onClick={() => props.onGoTo(page - 1, "prev", rootRef.current)}
           disabled={page === 0}
           aria-label={`Página anterior: ${props.ariaLabel}`}
           className={`${btnBase} bg-blue-600 text-white`}
@@ -549,7 +648,9 @@ export function ListPager(props: {
               <button
                 key={n}
                 type="button"
-                onClick={() => props.onGoTo(n - 1, "number")}
+                onClick={() =>
+                  props.onGoTo(n - 1, "number", rootRef.current)
+                }
                 disabled={n - 1 === page}
                 aria-label={`Ir para a página ${n}: ${props.ariaLabel}`}
                 aria-current={n - 1 === page ? "page" : undefined}
@@ -566,7 +667,7 @@ export function ListPager(props: {
         </div>
         <button
           type="button"
-          onClick={() => props.onGoTo(page + 1, "next")}
+          onClick={() => props.onGoTo(page + 1, "next", rootRef.current)}
           disabled={page >= pages - 1}
           aria-label={`Próxima página: ${props.ariaLabel}`}
           className={`${btnBase} bg-[var(--accent)] text-[var(--accent-ink)]`}
@@ -574,6 +675,143 @@ export function ListPager(props: {
           {props.nextLabel ?? "Próxima"}
           <ChevronRight size={14} aria-hidden className="hidden sm:block" />
         </button>
+      </div>
+    </div>
+  );
+}
+
+// ── Loading treatment: "Aguarde" popup + skeleton ────────────────
+// When a list's data is not on screen yet (the first visit to a
+// page/screen — later visits answer from cache and never show
+// this), the loading NEVER replaces the layout with a bare text:
+// a bare "Carregando…" paragraph is much shorter than the list,
+// so the page's height collapsed, the browser clamped the scroll
+// up and the top of the site (store header, "Novo anúncio")
+// flashed for a moment before the data landed — the blink the
+// user kept reporting on first visits. Instead, the structure
+// stays whole — pagers included — the items' places are held by
+// skeleton boxes (empty shapes with a soft pulse, no data), and
+// an "Aguarde" popup floats in front, in black, while it loads.
+export function AguardePopup() {
+  return (
+    <div
+      className="pointer-events-none fixed inset-0 z-[90] flex items-center justify-center p-4"
+      role="status"
+      aria-label="Aguarde, carregando"
+    >
+      <div className="flex items-center gap-3 rounded-2xl bg-[#1a1a1e] px-5 py-4 text-white shadow-2xl">
+        <span
+          className="h-6 w-6 animate-spin rounded-full border-[3px] border-white/30 border-t-white"
+          aria-hidden
+        />
+        <span className="text-base font-bold">Aguarde…</span>
+      </div>
+    </div>
+  );
+}
+
+// One empty placeholder block of a skeleton (see above).
+export function SkeletonBlock(props: { className: string }) {
+  return (
+    <div
+      aria-hidden
+      className={`skeleton-block animate-pulse bg-[var(--border)] ${props.className}`}
+    />
+  );
+}
+
+// Skeleton of the Painel's cards grid: same grid, same card shape
+// (photo box, title lines, price, action pills) — no data inside.
+export function SkeletonCards(props: { count: number }) {
+  return (
+    <ul aria-hidden className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      {Array.from({ length: props.count }, (_, i) => (
+        <li
+          key={i}
+          className="flex gap-3 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-3"
+        >
+          <SkeletonBlock className="h-24 w-24 shrink-0 rounded-lg" />
+          <div className="flex min-w-0 flex-1 flex-col gap-2">
+            <SkeletonBlock className="h-4 w-3/4 rounded" />
+            <SkeletonBlock className="h-4 w-1/2 rounded" />
+            <SkeletonBlock className="h-6 w-24 rounded" />
+            <SkeletonBlock className="h-3 w-2/3 rounded" />
+            <div className="mt-auto flex gap-1.5 pt-1">
+              <SkeletonBlock className="h-7 w-24 rounded-full" />
+              <SkeletonBlock className="h-7 w-20 rounded-full" />
+            </div>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+// Skeleton of a rows list (Relatórios, Análise de preços): one
+// empty row per item the page will hold — photo box, two text
+// lines, price block. `framed` rows carry their own border (the
+// Relatórios look); plain rows sit in a divided list (the price
+// analysis look).
+export function SkeletonRows(props: { count: number; framed?: boolean }) {
+  const framed = props.framed ?? true;
+  return (
+    <ul
+      aria-hidden
+      className={
+        framed ? "flex flex-col gap-2" : "flex flex-col divide-y divide-[var(--border)]"
+      }
+    >
+      {Array.from({ length: props.count }, (_, i) => (
+        <li
+          key={i}
+          className={
+            framed
+              ? "flex items-center gap-3 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5"
+              : "flex items-center gap-3 py-2.5"
+          }
+        >
+          <SkeletonBlock className="h-12 w-12 shrink-0 rounded-lg" />
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+            <SkeletonBlock className="h-3.5 w-1/2 rounded" />
+            <SkeletonBlock className="h-3 w-1/3 rounded" />
+          </div>
+          <SkeletonBlock className="h-4 w-16 shrink-0 rounded" />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+// The pager's placeholder while a list loads: the SAME shape as
+// ListPager — Anterior, the numbered window, Próxima — visible
+// but inert, so a loading list keeps its pagers above and below
+// instead of losing them until the data arrives.
+export function PagerPlaceholder() {
+  const btnBase =
+    "flex shrink-0 items-center justify-center gap-0.5 whitespace-nowrap rounded-full px-2 py-1.5 text-[11px] font-bold opacity-40 sm:gap-1 sm:px-3 sm:text-xs";
+  return (
+    <div aria-hidden className="no-scroll-anchor">
+      <p className="text-center text-xs text-[var(--dim)]">Carregando…</p>
+      <div className="mt-1.5 flex flex-nowrap items-center gap-1 sm:gap-1.5">
+        <span className={`${btnBase} bg-blue-600 text-white`}>
+          <ChevronLeft size={14} aria-hidden className="hidden sm:block" />
+          Anterior
+        </span>
+        <div className="flex flex-1 flex-nowrap items-center justify-center gap-0.5 sm:gap-1.5">
+          {[1, 2, 3].map((n) => (
+            <span
+              key={n}
+              className="min-w-6 shrink-0 rounded-full border border-[var(--border)] bg-[var(--surface)] px-1 py-1.5 text-center text-[11px] font-bold opacity-40 sm:min-w-8 sm:px-2 sm:text-xs"
+            >
+              {n}
+            </span>
+          ))}
+          <span className="text-[11px] font-bold text-[var(--dim)]">…</span>
+        </div>
+        <span className={`${btnBase} bg-[var(--accent)] text-[var(--accent-ink)]`}>
+          Próxima
+          <ChevronRight size={14} aria-hidden className="hidden sm:block" />
+        </span>
       </div>
     </div>
   );

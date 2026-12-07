@@ -621,6 +621,70 @@ neste ambiente** — o `docker compose up` e o `dotnet build` não
 foram executados aqui; a confirmação final é do Jordao após o
 `git pull`.
 
+## 29. O piscar do topo: a vista subia e o cabeçalho piscava no desktop (2026-12-07)
+
+- **O bug:** no desktop, ao trocar de página numa lista, a vista
+  subia sozinha e o topo do site (União Auto Peças / Novo anúncio)
+  piscava por um instante antes de voltar — nas páginas já
+  visitadas não acontecia, porque os dados já estavam em cache.
+- **A causa:** dois mecanismos do navegador, que no celular não
+  disparavam do mesmo jeito: (1) a ancoragem de rolagem e o
+  travamento de rolagem reagiam à troca das linhas da lista e
+  mexiam na rolagem por conta própria; (2) o carregamento era um
+  texto curto “Carregando…” — muito mais baixo que a lista — então
+  a altura da página colapsava, o navegador travava a rolagem
+  para cima e o topo aparecia piscando até os dados chegarem.
+- **A correção:** (1) toda troca de página que deve ficar no lugar
+  agora SEGURA o paginador clicado exatamente na posição em que
+  ele está na tela: `holdScrollPosition`/`holdPagerInPlace`
+  (`frontend/src/components/shared.tsx`) capturam a posição na
+  hora do clique e desfazem, quadro a quadro e por até 1,2s,
+  qualquer desvio que o navegador introduza — rolar com o mouse
+  ou o dedo cancela a segurada na hora, e o deslize de pouso
+  também a cancela, então ela nunca briga com o usuário nem com
+  o próprio paginador. E as listas saíram da ancoragem de rolagem
+  do navegador (`.no-scroll-anchor`, `overflow-anchor: none` em
+  `theme.css`): paginadores, lista de cards do Painel, linhas dos
+  Relatórios e as duas listas da Análise de preços (tabela e fila
+  de correção). As listas também não remontam mais o container na
+  troca de página (a `key` por página saiu das quatro listas —
+  só os itens são novos, a animação de entrada continua). (2) O
+  carregamento ganhou o tratamento que o Jordao desenhou: popup
+  preto “Aguarde…” na frente (`AguardePopup`), esqueleto embaixo
+  (caixas vazias animadas no formato dos itens —
+  `SkeletonCards`/`SkeletonRows`) e os paginadores mantidos
+  (`PagerPlaceholder`, com o mesmo formato do paginador) — na
+  abertura do app (a tela de boot agora é o esqueleto da tela
+  tomando forma), na primeira carga do Painel e dos Relatórios e
+  na consulta da Análise de preços (resumo e linhas em esqueleto
+  enquanto o backend responde). Nas trocas de página seguintes a
+  página anterior fica na tela enquanto a próxima carrega: a
+  consulta dos cards do Painel ganhou `placeholderData:
+  keepPreviousData` (o mesmo padrão dos Relatórios da etapa 25),
+  então o esqueleto só aparece na primeira carga.
+- **As regras de sempre continuam:** paginador de baixo só troca
+  a página no mesmo lugar (inclusive o Anterior voltando do 2
+  para o 1) e só o número “1” sobe, pousando na busca/Ordenar por.
+  `scrollToListTop`/`scrollBoxToTop` agora cancelam qualquer
+  segurada ativa antes de pousar.
+- **Ressalva honesta:** o salto/piscar original nunca se
+  reproduziu no navegador de teste — a correção foi feita por
+  construção, removendo os mecanismos que o causavam (ancoragem,
+  colapso de altura, falta de segurada). A confirmação final do
+  piscar transitório é no aparelho do Jordao, após o `git pull`.
+- **Para aplicar:** `git pull` e rebuild do front
+  (`docker compose -f docker-compose.app.yml up -d --build`).
+  Nada de banco, senha ou usuário muda nesta etapa. Nenhum
+  arquivo de backend (C# ou mock TS) precisou mudar — o fix é
+  só front.
+
+**Validação desta etapa:** `npm run typecheck` (front + mock)
+sem erros; `npm run build` passou em 4,67s. As 3 cópias do `mock.json`
+seguem idênticas. **Não há Docker nem `dotnet` neste
+ambiente** — o `docker compose up` e o `dotnet build` não foram
+executados aqui; a confirmação final é do Jordao após o
+`git pull`.
+
 ## Decisões que valem para o futuro
 
 - **Mock × real:** `isMockEnabled` é variável de ambiente/servidor.

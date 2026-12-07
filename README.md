@@ -309,8 +309,23 @@ solução só**. O histórico completo, etapa por etapa, está no
   `mock.json` e no banco — nenhum arquivo binário no pacote, para
   versionar tudo no Git. Detalhes na seção “Fotos” mais abaixo.
 
-## O que mudou nesta versão (etapas 26, 27 e 28 do HISTORICO)
+## O que mudou nesta versão (etapas 26, 27, 28 e 29 do HISTORICO)
 
+- **Fim do piscar do topo no desktop (etapa 29):** trocar de
+  página não deixa mais a vista subir sozinha e piscar o
+  cabeçalho (União Auto Peças / Novo anúncio). A troca que deve
+  ficar no lugar agora SEGURA o paginador clicado na posição
+  exata da tela, desfazendo qualquer desvio do navegador, e as
+  listas saíram da ancoragem de rolagem do navegador. O
+  carregamento ganhou o tratamento desenhado pelo Jordao: popup
+  preto “Aguarde…” na frente, esqueleto (caixas vazias animadas)
+  embaixo e os paginadores mantidos — na abertura do app, na
+  primeira carga do Painel e dos Relatórios e na consulta da
+  Análise de preços. Regras de sempre: paginador de baixo só
+  troca a página no lugar (inclusive o Anterior 2→1) e só o “1”
+  sobe. Ressalva: o piscar nunca se reproduziu no navegador de
+  teste — a correção foi por construção; a confirmação final é
+  no aparelho do Jordao.
 - **Rolagem da paginação refeita (etapa 26):** o mecanismo mede
   só o deslocamento visual atual da âncora e move o rolador dela
   exatamente esse tanto — se já estiver no lugar certo, não rola
