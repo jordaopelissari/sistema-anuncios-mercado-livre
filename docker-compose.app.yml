@@ -49,6 +49,13 @@ services:
   front:
     build:
       context: ./frontend
+      # A base da API é embutida NO BUILD do Vite (etapa 23): o front
+      # no Docker é build de produção servido pelo `preview`, e variável
+      # de ambiente em tempo de execução não muda o que foi embutido.
+      # Para o IP da máquina em vez de localhost, exporte antes do up:
+      #   $env:VITE_API_BASE_URL="http://192.168.0.15:5080"  # PowerShell
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:5080}
     environment:
       VITE_API_BASE_URL: http://localhost:5080
     restart: unless-stopped

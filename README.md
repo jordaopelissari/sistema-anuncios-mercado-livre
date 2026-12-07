@@ -205,6 +205,19 @@ docker compose -f docker-compose.infra.yml down -v # + apaga os dados do banco
 > Para refazer do zero: `git pull` e
 > `docker compose -f docker-compose.app.yml up -d --build --no-cache`.
 
+> **Se o front mostrar o overlay vermelho `[plugin:vite:esbuild] The
+> service is no longer running`:** era o servidor de desenvolvimento
+> do Vite rodando no Docker — o serviço do esbuild morria dentro do
+> container e restart/rebuild não resolviam. Já está corrigido: o
+> front no Docker agora é build de produção servido pelo
+> `vite preview` (não há mais esbuild em execução). Para aplicar,
+> `git pull`, `docker compose -f docker-compose.app.yml down --rmi local`
+> (apaga a imagem antiga do front) e
+> `docker compose -f docker-compose.app.yml up -d --build --no-cache`.
+> Lembrete: a base da API é embutida no build — para o IP da máquina,
+> exporte `VITE_API_BASE_URL` antes do up (ex.:
+> `$env:VITE_API_BASE_URL="http://192.168.0.15:5080"`).
+>
 > **Se o front abrir mas os anúncios não carregarem (API no ar, Swagger
 > abrindo):** era o volume Postgres antigo, criado por uma versão anterior,
 > sem a coluna `configuracoes.itens_por_pagina_precos` (o `seed.sql` só roda

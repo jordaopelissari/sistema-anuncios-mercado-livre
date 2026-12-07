@@ -337,6 +337,64 @@ C# não foi compilado neste ambiente (não há `dotnet` instalado)** —
 a confirmação do `dotnet build`/F5 a partir do clone é do Jordao,
 como nas etapas anteriores.
 
+## 23. Front no Docker: dev server do Vite trocado por build de produção (2026-12-07)
+
+- **O erro:** ao abrir `localhost:5173` o front mostrava o overlay
+  vermelho do Vite — `[plugin:vite:esbuild] The service is no longer
+  running` em `/app/src/main.tsx` — e a página não carregava.
+  **Restart e rebuild do front NÃO resolviam:** o erro voltava no
+  build novo, porque a causa sobrevivia ao rebuild.
+- **A causa:** o Dockerfile rodava o servidor de desenvolvimento do
+  Vite (`npm run dev`) dentro do container. No `vite dev` o esbuild
+  roda como um serviço em segundo plano (um processo filho que
+  transforma os arquivos sob demanda, com watcher); dentro do
+  container esse serviço morria — e, morto ele, o dev server não
+  transforma mais nada e só mostra o overlay. Não era volume montado
+  por cima do código (o compose não monta nenhum volume no front) nem
+  `node_modules` errado: era o próprio modo dev no Docker.
+- **A correção:** o front no Docker agora é **build de produção
+  servido pelo `vite preview`**. O esbuild roda uma única vez, na
+  construção da imagem, e o `preview` só serve arquivos estáticos:
+  não há serviço de esbuild em execução, não há watcher e o consumo
+  de memória é mínimo — o erro não tem mais como acontecer. O endereço
+  continua `http://localhost:5173`.
+- **Imagem base trocada:** `node:22-alpine` (musl) → `node:22-slim`
+  (glibc), o mesmo ambiente do desenvolvimento local — o binário
+  nativo do esbuild roda no build sem a camada musl no caminho.
+  O Dockerfile é multi-estágio (build + runtime, com o
+  `node_modules` vindo da etapa de build, porque o `vite preview`
+  precisa do próprio Vite) e o `.dockerignore` do front ganhou
+  `data/blobs` (imagens geradas em tempo de execução, fora do
+  contexto de build).
+- **A base da API agora é ARG de build:** o Vite congela as variáveis
+  `VITE_*` no `vite build`, então `VITE_API_BASE_URL` chega ao
+  Dockerfile como ARG (o compose passa
+  `${VITE_API_BASE_URL:-http://localhost:5080}`). Para apontar para
+  o IP da máquina em vez de localhost, exporte antes do up
+  (`$env:VITE_API_BASE_URL="http://192.168.0.15:5080"` no PowerShell)
+  e rebuild o front — trocar só a variável de ambiente em tempo de
+  execução não muda o que foi embutido no build. O `frontend/.env`
+  continua valendo como padrão (`http://localhost:5080`).
+- **O Visual Studio NÃO muda:** o F5 continua com `npm run dev`.
+  Só o Docker usa o build de produção. O `vite.config.ts` ganhou o
+  bloco `preview` (porta 5173) e o `package.json`, o script
+  `preview`, para o `npm run preview` funcionar também localmente.
+- **Para aplicar (remoção completa do front antigo):** `git pull` e
+  `docker compose -f docker-compose.app.yml down --rmi local` (apaga
+  a imagem antiga do front — o `up --build` sozinho reaproveita
+  camadas e o erro já sobreviveu a rebuild simples) e depois
+  `docker compose -f docker-compose.app.yml up -d --build --no-cache`.
+  Workaround imediato, se voltar a aparecer: `docker compose -f
+  docker-compose.app.yml restart front` — mas com o `preview` não
+  deve mais aparecer.
+
+**Validação desta etapa:** `npm run build` passou aqui (2324 módulos,
+13,7s) e o `vite preview` serviu a página com HTTP 200 em
+`localhost:5173`, com `localhost:5080` embutido no bundle. **Não há
+Docker nem `dotnet` neste ambiente** — o `docker compose up` e o
+`dotnet build` não foram executados aqui; a confirmação final é do
+Jordao após o `git pull`.
+
 ## Decisões que valem para o futuro
 
 - **Mock × real:** `isMockEnabled` é variável de ambiente/servidor.

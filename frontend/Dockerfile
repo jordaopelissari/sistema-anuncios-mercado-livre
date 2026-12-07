@@ -1,13 +1,47 @@
 # Front React + Vite — imagem do serviço "front" do docker-compose.
-# Roda o servidor de desenvolvimento do Vite (npm run dev) escutando em
-# 0.0.0.0:5173, que é o mesmo modo usado no Visual Studio/terminal.
-# A base da API NÃO é embutida na imagem: o Vite lê VITE_API_BASE_URL do
-# ambiente na subida (o compose passa http://localhost:5080 — quem chama é
-# o navegador do usuário, fora do Docker, por isso localhost funciona).
-FROM node:22-alpine
+#
+# COMO RODA (mudou na etapa 23): build de produção servido pelo
+# `vite preview`, NÃO mais o servidor de desenvolvimento do Vite.
+#
+# Por quê: no `vite dev` o esbuild roda como um serviço em segundo plano
+# dentro do container e, no Docker, ele morria ("[plugin:vite:esbuild]
+# The service is no longer running", overlay vermelho em localhost:5173)
+# — o dev server ficava inutilizável e só voltava com rebuild/restart.
+# No build de produção o esbuild roda uma única vez, na construção da
+# imagem, e o `preview` só serve arquivos estáticos: não há serviço de
+# esbuild em execução, não há watcher de arquivos e o consumo de memória
+# é mínimo. O endereço continua o mesmo: http://localhost:5173.
+#
+# A base da API é embutida NO BUILD (o Vite congela as variáveis
+# VITE_* no `vite build`): por isso ela chega aqui como ARG de build,
+# vinda do compose (docker-compose.app.yml passa
+# VITE_API_BASE_URL, padrão http://localhost:5080). Para apontar para o
+# IP da máquina em vez de localhost, exporte antes do up:
+#   $env:VITE_API_BASE_URL="http://192.168.0.15:5080"   # PowerShell
+#   docker compose -f docker-compose.app.yml up -d --build
+# Trocar só a variável de ambiente em tempo de execução NÃO funciona
+# num build de produção — é preciso rebuildar o front.
+#
+# Imagem base `node:22-slim` (glibc) em vez de `node:22-alpine` (musl):
+# o binário do esbuild é nativo e o Alpine já deu problema com ele;
+# no slim o build usa o mesmo binário do ambiente de desenvolvimento.
+#
+# O fluxo do Visual Studio NÃO muda: lá o F5 continua com `npm run dev`.
+FROM node:22-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm install --no-audit --no-fund
+RUN npm ci --no-audit --no-fund
 COPY . ./
+ARG VITE_API_BASE_URL=http://localhost:5080
+ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
+RUN npm run build
+
+FROM node:22-slim
+WORKDIR /app
+# O `vite preview` precisa do próprio Vite (devDependency), por isso o
+# node_modules vem da etapa de build em vez de um install só de produção.
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/dist ./dist
+COPY --from=build /app/package.json ./package.json
 EXPOSE 5173
-CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0", "--port", "5173"]
+CMD ["npx", "vite", "preview", "--host", "0.0.0.0", "--port", "5173"]

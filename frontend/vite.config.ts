@@ -19,4 +19,7 @@ export default defineConfig({
     },
   },
   server: { port: 5173 },
+  // O Docker serve o build de produção com `vite preview` (etapa 23):
+  // mesma porta do dev, para nada mudar para quem abre localhost:5173.
+  preview: { port: 5173, host: true },
 });
