@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.VisualStudio.JavaScript.Sdk/1.0.4462817">
+  <!--
+    Projeto do SERVIDOR MOCK para o Visual Studio 2022 (formato .esproj).
+    O mock e um servidor Bun (ver src/index.ts, que usa Bun.serve), entao o
+    StartupCommand chama o script "start" do package.json DESTA pasta, que
+    por sua vez roda "bun run src/index.ts" na porta 5057.
+
+      F5 / Ctrl+F5  ->  npm run start  ->  bun run src/index.ts
+      Build         ->  npm run typecheck (o servidor nao gera saida:
+                        conferir os tipos e o "build" dele)
+
+    Pre-requisito no Windows: Bun instalado (ver README da raiz do pacote).
+    O backend C# (MpIa.Api) ja esta na mesma solucao, na pasta backend/:
+    este projeto continua existindo como alternativa, para quem quiser
+    comparar mock x real (perfil "Front + Mock (Bun)" do .slnLaunch).
+  -->
+  <PropertyGroup>
+    <StartupCommand>npm run start</StartupCommand>
+    <BuildCommand>npm run typecheck</BuildCommand>
+    <ShouldRunBuildScript>false</ShouldRunBuildScript>
+  </PropertyGroup>
+</Project>

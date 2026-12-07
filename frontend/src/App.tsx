@@ -1,0 +1,1100 @@
+import { useEffect, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { AlertTriangle, ChevronLeft, ChevronRight, FileCode2, ListChecks, Lock, LogOut, Plus, Search, Settings, ShieldCheck, TrendingUp, X } from "lucide-react";
+import { api } from "./api/client";
+import { FilterChip, STAGES, type Ad, type PaginationConfig, type Stage } from "./components/shared";
+import { AdminStoresPage } from "./features/admin/AdminStoresPage";
+import { CredentialApprovalCard } from "./features/admin/CredentialApprovalCard";
+import { AdCard } from "./features/anuncios/AdCard";
+import { AdHtmlPreview } from "./features/anuncios/AdHtmlPreview";
+import { adStoredDescription } from "./features/anuncios/ad-helpers";
+import { LoginPage } from "./features/auth/LoginPage";
+import { CadastroPage } from "./features/cadastro/CadastroPage";
+import { CadastroRapidoPage } from "./features/cadastro/CadastroRapidoPage";
+import { SettingsPage } from "./features/configuracoes/SettingsPage";
+import { LandingPage } from "./features/inicio/LandingPage";
+import { IntegrationBadge, RealModeNotice, preloadSessionImage } from "./features/integracao/IntegrationPage";
+import { PriceAnalysisPage } from "./features/precos/PriceAnalysisPage";
+import { ReportsPage } from "./features/relatorios/ReportsPage";
+import { DEFAULT_AD_TEMPLATE, DEFAULT_BANNER, LOGO_CLASS, LOGO_SIZE_PX, SESSION_KEY, bannerLogoSrc, bannerThemeMeta, buildAdHtml, permissionsFor, readSession, type AdTemplate, type Appearance, type Banner, type Page, type SessionUser, type StartField, type Store, type UserPermissions, type UserRole } from "./lib/app-helpers";
+
+export function App() {
+  const queryClient = useQueryClient();
+  const [session, setSession] = useState<SessionUser | null>(() =>
+    readSession(),
+  );
+  const [page, setPage] = useState<Page>(() =>
+    readSession() ? "painel" : "inicio",
+  );
+  const [filter, setFilter] = useState<Stage | "todos">("todos");
+  const [search, setSearch] = useState("");
+  // The ad open on the cadastro page: an existing ad to edit, or null for a
+  // brand-new one.
+  const [cadastroAd, setCadastroAd] = useState<Ad | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<Ad | null>(null);
+  // The ad whose description is open in the "Ver descrição" modal.
+  const [descriptionAd, setDescriptionAd] = useState<Ad | null>(null);
+
+  const storeId = session?.storeId ?? null;
+
+  const storesQuery = useQuery({
+    queryKey: ["stores"],
+    queryFn: () => api.getStores({}),
+  });
+  const stores: Store[] = storesQuery.data?.stores ?? [];
+  const currentStore: Store | null =
+    stores.find((s) => s.id === storeId) ?? null;
+  // The stores this user belongs to (the platform admin belongs to none —
+  // he administers them all from the Lojas screen).
+  const myStores: Store[] =
+    session && session.role === "comum"
+      ? stores.filter((s) => s.members.includes(session.username))
+      : [];
+  // The store's super user of control: the ONE person who makes the
+  // releases in this store (and manages its defaults and limits).
+  const isStoreManager =
+    !!session &&
+    !!currentStore &&
+    currentStore.manager_username === session.username &&
+    !currentStore.manager_disabled;
+
+
+  // The ENVIRONMENT config (isMockEnabled / apiEndpoint), held on the
+  // server: the front only reads it to label the mode and to gate the
+  // mock data screens when the mock is off.
+  const integrationQuery = useQuery({
+    queryKey: ["integration"],
+    queryFn: () => api.getIntegration({}),
+    enabled: !!session,
+  });
+  const mockEnabled = integrationQuery.data?.mock_enabled ?? true;
+
+  const bannerQuery = useQuery({
+    queryKey: ["banner", storeId],
+    queryFn: () => api.getBanner({ storeId: storeId ?? "uniao" }),
+    enabled: !!storeId,
+  });
+  const banner: Banner =
+    bannerQuery.data?.banner ??
+    (currentStore
+      ? {
+          store_id: currentStore.id,
+          store_name: currentStore.name,
+          tagline: currentStore.tagline,
+          theme: currentStore.theme,
+          logo: currentStore.logo,
+          custom_logo_url: currentStore.custom_logo_url,
+        }
+      : DEFAULT_BANNER);
+
+  // Real mode only (mock off): the backend sends the assets and the
+  // front caches them for the session — preload the banner's custom
+  // logo once, so the screens render it from cache instead of fetching
+  // it again on every screen. Mock mode keeps the flow it has today.
+  useEffect(() => {
+    if (!mockEnabled) preloadSessionImage(banner.custom_logo_url);
+  }, [mockEnabled, banner.custom_logo_url]);
+
+  const settingsQuery = useQuery({
+    // The function limits inside the settings are per store, so the
+    // query is keyed by the current store and asks for its limits.
+    queryKey: ["settings", storeId],
+    queryFn: () => api.getSettings({ storeId: storeId ?? undefined }),
+  });
+  const startField: StartField =
+    settingsQuery.data?.settings.cadastro_start_field ?? "fotos";
+  const appearance: Appearance =
+    settingsQuery.data?.settings.appearance ?? "branco";
+  const adTemplate: AdTemplate =
+    settingsQuery.data?.settings.ad_template ?? DEFAULT_AD_TEMPLATE;
+  const salesFeePercent: number =
+    settingsQuery.data?.settings.sales_fee_percent ?? 17;
+  const photoLimit: number =
+    settingsQuery.data?.settings.photo_limit_per_ad ?? 50;
+  const photoLimitMax: number =
+    settingsQuery.data?.settings.photo_limit_max ?? 50;
+  const aiThreshold: number =
+    settingsQuery.data?.settings.ai_confidence_threshold ?? 0.65;
+  const paginationConfig: PaginationConfig =
+    settingsQuery.data?.settings.pagination ?? {
+      page_size: 10,
+    };
+  const pageSize = (
+    [10, 20, 50].includes(paginationConfig.page_size)
+      ? paginationConfig.page_size
+      : 10
+  ) as 10 | 20 | 50;
+
+  // A lista de cards do painel é paginada NO SERVIDOR: o front pede
+  // só os elementos da página atual (offset + limit, com a etapa e a
+  // busca aplicadas no backend), nunca a lista inteira. O tamanho da
+  // página vem da configuração de paginação (10, 20 ou 50).
+  const [adsPage, setAdsPage] = useState(0);
+  const adsQuery = useQuery({
+    queryKey: ["ads", storeId, adsPage, pageSize, filter, search],
+    queryFn: () =>
+      api.listAds({
+        storeId: storeId ?? "uniao",
+        offset: adsPage * pageSize,
+        limit: pageSize,
+        ...(filter !== "todos" ? { stage: filter } : {}),
+        ...(search.trim() ? { search: search.trim() } : {}),
+      }),
+    enabled: !!storeId,
+  });
+
+  // Os Relatórios precisam de TODOS os anúncios (não só da página):
+  // uma consulta separada, sem offset/limit, só quando a tela abre.
+  const reportsAdsQuery = useQuery({
+    queryKey: ["ads-all", storeId],
+    queryFn: () => api.listAds({ storeId: storeId ?? "uniao" }),
+    enabled: !!storeId && page === "relatorios",
+  });
+
+  // Mudou a etapa, a busca, a loja ou o tamanho da página: volta
+  // para a primeira página (offset 0).
+  useEffect(() => {
+    setAdsPage(0);
+  }, [filter, search, storeId, pageSize]);
+
+  const permissionsQuery = useQuery({
+    queryKey: ["user-permissions", storeId],
+    queryFn: () => api.getUserPermissions({ storeId: storeId ?? "uniao" }),
+    enabled: !!storeId,
+  });
+  const userPermissions: UserPermissions[] =
+    permissionsQuery.data?.users ?? [];
+  const userLimit: number = permissionsQuery.data?.user_limit ?? 10;
+  const totalUsers: number =
+    permissionsQuery.data?.total_users ?? userPermissions.length;
+
+  // Capabilities of the logged-in user in the CURRENT store. The platform
+  // admin does not work inside a store — he administers them. Each common
+  // user gets only what the store's super user released for THAT user in
+  // that store (the same person can have different releases per store).
+  // The cadastro padrão and the function limits belong to the store's
+  // super user; the banner and the reports margin are releasable
+  // functions (edit_banner / edit_margin); the appearance (cor) is open
+  // to everyone. Mock enforcement: front-end only.
+  const isAdmin = session?.role === "admin";
+  const myPermissions = session
+    ? permissionsFor(userPermissions, session.username)
+    : null;
+  const canViewAds = isAdmin || (myPermissions?.view_ads ?? false);
+  const canCreate = isAdmin || (myPermissions?.create_ads ?? false);
+  const canPublish = isAdmin || (myPermissions?.publish_ads ?? false);
+  const canChangePrice = isAdmin || (myPermissions?.change_price ?? false);
+  const canEditIdentity = isAdmin || (myPermissions?.edit_identity ?? false);
+  const canEditBanner = isAdmin || (myPermissions?.edit_banner ?? false);
+  const canEditMargin = isAdmin || (myPermissions?.edit_margin ?? false);
+  const canValidatePrice =
+    isAdmin || (myPermissions?.validate_price ?? false);
+
+  // Applies the appearance picked in Configurações to the whole admin:
+  // theme.css keys every color token (and the `dark:` variant) off this
+  // attribute, so the choice wins over the system preference.
+  useEffect(() => {
+    document.documentElement.dataset.appearance = appearance;
+  }, [appearance]);
+
+  // Route guard: public pages (inicio/login) only when logged out, the
+  // logged-in area only with an active session (any registered user).
+  useEffect(() => {
+    if (!session && page !== "inicio" && page !== "login") {
+      setPage("inicio");
+    }
+    if (session && (page === "inicio" || page === "login")) {
+      setPage("painel");
+    }
+  }, [session, page]);
+
+  function persistSession(user: SessionUser) {
+    try {
+      window.localStorage.setItem(SESSION_KEY, JSON.stringify(user));
+    } catch {
+      // storage unavailable — session lasts for this mount only
+    }
+    setSession(user);
+  }
+
+  function handleLoginSuccess(user: {
+    username: string;
+    role: UserRole;
+    token: string | null;
+  }) {
+    // The platform admin has no store. A common user belongs to exactly
+    // ONE store — usernames are unique across the whole tool, like an
+    // e-mail — so he enters his store directly and never picks between
+    // stores. If the store list has not loaded yet, the store stays
+    // unset for a moment and the auto-entry effect below lands him in
+    // his only store as soon as it arrives.
+    let sid: string | null = null;
+    if (user.role === "comum") {
+      const mine = stores.filter((s) => s.members.includes(user.username));
+      if (mine.length === 1) sid = mine[0]?.id ?? null;
+    }
+    persistSession({
+      username: user.username,
+      role: user.role,
+      storeId: sid,
+      token: user.token,
+    });
+    setPage("painel");
+  }
+
+  // Auto-entry: a common user enters his ONE store directly once the
+  // store list has loaded (the login may have happened before it
+  // arrived).
+  useEffect(() => {
+    if (
+      session &&
+      session.role === "comum" &&
+      !session.storeId &&
+      storesQuery.data &&
+      myStores.length === 1
+    ) {
+      chooseStore(myStores[0]?.id ?? null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session, storesQuery.data, myStores.length]);
+
+  // A saved session pointing at a store the user does NOT belong to
+  // (e.g. from when a username could sit in two stores) is dropped:
+  // the auto-entry above then lands him in his own store.
+  useEffect(() => {
+    if (
+      session &&
+      session.role === "comum" &&
+      session.storeId &&
+      storesQuery.data &&
+      currentStore &&
+      !currentStore.members.includes(session.username)
+    ) {
+      chooseStore(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session, storesQuery.data, currentStore?.id]);
+
+  function chooseStore(id: string | null) {
+    if (!session) return;
+    persistSession({ ...session, storeId: id });
+    setPage("painel");
+  }
+
+  function handleLogout() {
+    try {
+      window.localStorage.removeItem(SESSION_KEY);
+    } catch {
+      // ignore
+    }
+    setSession(null);
+    setCadastroAd(null);
+    setConfirmDelete(null);
+    setDescriptionAd(null);
+    setPage("inicio");
+  }
+
+  function openCadastro(ad: Ad | null) {
+    setCadastroAd(ad);
+    setPage("cadastro");
+  }
+
+  const invalidate = () =>
+    queryClient.invalidateQueries({ queryKey: ["ads"] });
+
+  const stageMutation = useMutation({
+    mutationFn: async (args: { id: number; stage: Stage }) =>
+      await api.setAdStage(args),
+    onSuccess: invalidate,
+    onError: () => {},
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: number) => await api.deleteAd({ id }),
+    onSuccess: () => {
+      setConfirmDelete(null);
+      invalidate();
+    },
+    onError: () => {},
+  });
+
+  const seedMutation = useMutation({
+    mutationFn: async () =>
+      await api.seedExampleAds({ storeId: storeId ?? "uniao" }),
+    onSuccess: invalidate,
+    onError: () => {},
+  });
+
+  // A página atual já vem filtrada e fatiada do servidor — nada de
+  // filtrar a lista inteira no front.
+  const ads = adsQuery.data?.ads ?? [];
+  const counts = adsQuery.data?.counts ?? {};
+  const total = adsQuery.data?.total ?? 0;
+  const filteredTotal = adsQuery.data?.filtered_total ?? ads.length;
+  const visible = ads;
+  const pageCount = Math.max(1, Math.ceil(filteredTotal / pageSize));
+  const currentPage = Math.min(adsPage, pageCount - 1);
+
+  // Se a lista encolheu (exclusão, filtro) e a página atual passou
+  // da última, volta para a última página válida.
+  useEffect(() => {
+    if (adsQuery.data && adsPage > pageCount - 1) setAdsPage(pageCount - 1);
+  }, [adsQuery.data, adsPage, pageCount]);
+
+
+  // Public initial page — presents the MVP, no admin data. The admin entry
+  // lives in a discreet menu on this page.
+  if (page === "inicio") {
+    return (
+      <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
+        <LandingPage
+          banner={banner}
+          onAdminClick={() => setPage("login")}
+        />
+      </div>
+    );
+  }
+
+  if (page === "login") {
+    return (
+      <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
+        <LoginPage
+          onBack={() => setPage("inicio")}
+          onLoginSuccess={handleLoginSuccess}
+        />
+      </div>
+    );
+  }
+
+  // The platform admin's home is the Lojas administration: he manages
+  // the stores' people and releases without entering any store — no
+  // ads, no panels from the inside.
+  if (isAdmin) {
+    return (
+      <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
+        <AdminStoresPage stores={stores} onLogout={handleLogout} />
+      </div>
+    );
+  }
+
+  // A common user belongs to exactly ONE store (usernames are unique
+  // across the tool), so there is no store to pick: while his store is
+  // still being resolved he sees a brief entering screen, and if his
+  // username is not registered in any store, a notice — never a chooser.
+  if (session && !storeId) {
+    return (
+      <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
+        <div className="bg-[var(--header-bg)] text-[var(--header-text)]">
+          <div className="mx-auto w-full max-w-5xl px-4 pt-safe pb-5">
+            <div className="mt-4 flex items-center gap-3">
+              <div className="min-w-0 flex-1">
+                <h1 className="truncate text-lg leading-tight font-extrabold">
+                  {storesQuery.isPending
+                    ? "Entrando na sua conta…"
+                    : "Usuário sem conta"}
+                </h1>
+                <p className="truncate text-xs opacity-70">
+                  Logado como {session.username}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleLogout}
+                aria-label="Sair da área logada"
+                className="flex shrink-0 items-center gap-1.5 rounded-full border border-white/25 px-3 py-2 text-sm font-bold"
+              >
+                <LogOut size={16} aria-hidden />
+                Sair
+              </button>
+            </div>
+          </div>
+        </div>
+        <main className="mx-auto w-full max-w-5xl px-4 pt-10 pb-10">
+          {storesQuery.isPending ? (
+            <p className="text-center text-sm text-[var(--dim)]">
+              Carregando a sua conta…
+            </p>
+          ) : (
+            <div className="mx-auto max-w-md text-center">
+              <p className="flex items-center justify-center gap-2 text-lg font-extrabold">
+                <Lock size={19} aria-hidden />
+                Seu usuário não está cadastrado em nenhuma conta
+              </p>
+              <p className="mt-2 text-sm leading-relaxed text-[var(--dim)]">
+                O usuário <strong className="text-[var(--text)]">{session.username}</strong>{" "}
+                não aparece em nenhuma conta da ferramenta. Quem cadastra
+                usuários é o administrador da ferramenta ou o super
+                usuário de controle da conta — procure um deles para ser
+                cadastrado.
+              </p>
+            </div>
+          )}
+        </main>
+      </div>
+    );
+  }
+
+  // An inactive store (the platform admin inactivated it, e.g. for
+  // non-payment) blocks everyone from entering it until reactivated.
+  if (session && storeId && currentStore && !currentStore.active) {
+    return (
+      <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
+        <div className="bg-[var(--header-bg)] text-[var(--header-text)]">
+          <div className="mx-auto w-full max-w-5xl px-4 pt-safe pb-5">
+            <div className="mt-4 flex items-center gap-3">
+              <div className="min-w-0 flex-1">
+                <h1 className="truncate text-lg leading-tight font-extrabold">
+                  Conta inativada
+                </h1>
+                <p className="truncate text-xs opacity-70">
+                  {currentStore.name}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleLogout}
+                aria-label="Sair da área logada"
+                className="flex shrink-0 items-center gap-1.5 rounded-full border border-white/25 px-3 py-2 text-sm font-bold"
+              >
+                <LogOut size={16} aria-hidden />
+                Sair
+              </button>
+            </div>
+          </div>
+        </div>
+        <main className="mx-auto w-full max-w-5xl px-4 pt-10 pb-10">
+          <div className="mx-auto max-w-md text-center">
+            <p className="flex items-center justify-center gap-2 text-lg font-extrabold">
+              <Lock size={19} aria-hidden />
+              Esta conta está inativada
+            </p>
+            <p className="mt-2 text-sm leading-relaxed text-[var(--dim)]">
+              O administrador da ferramenta inativou a conta{" "}
+              <strong className="text-[var(--text)]">
+                {currentStore.name}
+              </strong>
+              {currentStore.inactive_reason
+                ? ` — ${currentStore.inactive_reason}`
+                : ""}
+              . Enquanto ela estiver inativada, ninguém entra nas
+              publicações dela. Procure o administrador da ferramenta para
+              regularizar.
+            </p>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  // REAL MODE gate: with isMockEnabled OFF on the server, the mock data
+  // screens stop — the store workspace shows the real-mode notice
+  // instead of simulated data. Configurações stays reachable (local
+  // preferences and permissions live there); the platform admin flips
+  // the mode back on his Integração screen.
+  if (
+    session &&
+    storeId &&
+    page !== "configuracoes" &&
+    integrationQuery.data &&
+    !mockEnabled
+  ) {
+    return (
+      <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
+        <RealModeNotice
+          apiEndpoint={integrationQuery.data.api_endpoint}
+          onOpenSettings={() => setPage("configuracoes")}
+          onLogout={handleLogout}
+        />
+      </div>
+    );
+  }
+
+  // Admin area — only reachable with an active session (guard above).
+  // Painel, Cadastro and Configurações all live behind the login, and every
+  // admin top bar carries the Sair (logoff) button.
+  if (page === "cadastro") {
+    // The configured receive mode changes the whole cadastro flow: Fotos
+    // runs the full 6-step flow with photo analysis; SKU / código de
+    // barras run the short consultation flow, where the photo only fills
+    // the ad.
+    return (
+      <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
+        {startField === "fotos" ? (
+          <CadastroPage
+            key={cadastroAd?.id ?? "novo"}
+            ad={cadastroAd}
+            storeId={storeId ?? "uniao"}
+            photoLimit={photoLimit}
+            aiThreshold={aiThreshold}
+            startField={startField}
+            adTemplate={adTemplate}
+            canPublish={canPublish}
+            onBack={() => setPage("painel")}
+            onLogout={handleLogout}
+            onSaved={() => {
+              invalidate();
+              setPage("painel");
+            }}
+          />
+        ) : (
+          <CadastroRapidoPage
+            key={`${startField}-${cadastroAd?.id ?? "novo"}`}
+            ad={cadastroAd}
+            storeId={storeId ?? "uniao"}
+            mode={startField}
+            adTemplate={adTemplate}
+            canPublish={canPublish}
+            onBack={() => setPage("painel")}
+            onLogout={handleLogout}
+            onSaved={() => {
+              invalidate();
+              setPage("painel");
+            }}
+          />
+        )}
+      </div>
+    );
+  }
+
+  if (page === "configuracoes") {
+    return (
+      <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
+        <SettingsPage
+          banner={banner}
+          realMode={!mockEnabled}
+          storeId={storeId ?? "uniao"}
+          startField={startField}
+          appearance={appearance}
+          adTemplate={adTemplate}
+          pagination={paginationConfig}
+          photoLimit={photoLimit}
+          photoLimitMax={photoLimitMax}
+          aiThreshold={aiThreshold}
+          session={session}
+          userPermissions={userPermissions}
+          userLimit={userLimit}
+          totalUsers={totalUsers}
+          canEditIdentity={canEditIdentity}
+          canEditBanner={canEditBanner}
+          isStoreManager={isStoreManager}
+          managerUsername={currentStore?.manager_username ?? ""}
+          onBack={() => setPage("painel")}
+          onLogout={handleLogout}
+        />
+      </div>
+    );
+  }
+
+  if (page === "precos" && canValidatePrice) {
+    return (
+      <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
+        <PriceAnalysisPage
+          storeId={storeId ?? "uniao"}
+          canChangePrice={canChangePrice}
+          onBack={() => setPage("painel")}
+          onLogout={handleLogout}
+        />
+      </div>
+    );
+  }
+
+  if (page === "relatorios") {
+    return (
+      <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
+        <ReportsPage
+          key={salesFeePercent}
+          ads={reportsAdsQuery.data?.ads ?? []}
+          canViewAds={canViewAds}
+          salesFeePercent={salesFeePercent}
+          canEditMargin={canEditMargin}
+          onBack={() => setPage("painel")}
+          onLogout={handleLogout}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
+      {/* Brand header — part of the normal page flow on purpose: it scrolls
+          away with the content instead of staying fixed over the list. */}
+      <header className="bg-[var(--header-bg)] text-[var(--header-text)]">
+        <div className="mx-auto w-full max-w-5xl px-4 pt-safe pb-5">
+          {/* Store banner — small on purpose so it never covers the list.
+              The default logo is the app's own emblem (black shield, white
+              car, red gear), always rendered in the fixed 48 × 48 px slot
+              beside the store name; the whole banner is swappable from the
+              Configurações page (name, tagline, colors and logo, including
+              uploading your own logo). It scrolls away with the page like
+              everything else. */}
+          <div
+            className={`mt-4 flex items-center gap-3 rounded-xl border px-3 py-2.5 ${bannerThemeMeta(banner.theme).barClass}`}
+          >
+            {bannerLogoSrc(banner) ? (
+              <img
+                src={bannerLogoSrc(banner)!}
+                alt={`Logo de ${banner.store_name}`}
+                width={LOGO_SIZE_PX}
+                height={LOGO_SIZE_PX}
+                className={LOGO_CLASS}
+              />
+            ) : null}
+            <div className="min-w-0 flex-1">
+              <p className="text-[13px] leading-tight font-extrabold tracking-tight uppercase min-[480px]:text-[15px] [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:2] overflow-hidden">
+                {banner.store_name}
+              </p>
+              <p className="mt-0.5 truncate text-xs opacity-70">
+                {banner.tagline}
+              </p>
+            </div>
+            {canViewAds ? (
+              <div className="shrink-0 text-right">
+                <p className="text-xl leading-none font-extrabold">{total}</p>
+                <p className="mt-0.5 text-[10px] tracking-wide uppercase opacity-60">
+                  anúncios
+                </p>
+              </div>
+            ) : null}
+          </div>
+
+          {/* Funnel summary — one aligned cell per stage, counts in a row. */}
+          {canViewAds ? (
+          <ol
+            className="mt-5 grid grid-cols-3 gap-x-3 gap-y-3 sm:grid-cols-6"
+            aria-label="Funil de anúncios"
+          >
+            {STAGES.map((stage, i) => (
+              <li key={stage.key} className="min-w-0">
+                <p className="truncate text-xs tracking-wide uppercase opacity-60">
+                  {i + 1}. {stage.label}
+                </p>
+                <p className="mt-0.5 text-2xl leading-none font-extrabold text-[var(--accent)]">
+                  {counts[stage.key] ?? 0}
+                </p>
+              </li>
+            ))}
+          </ol>
+          ) : null}
+
+          <div className="mt-5 flex flex-col gap-2 sm:flex-row">
+            {canCreate ? (
+              <button
+                type="button"
+                onClick={() => openCadastro(null)}
+                className="flex w-full items-center justify-center gap-2 rounded-[var(--radius)] bg-[var(--accent)] px-4 py-3 text-base font-bold text-[var(--accent-ink)] sm:w-auto sm:flex-1"
+              >
+                <Plus size={20} strokeWidth={2.5} aria-hidden />
+                Novo anúncio
+              </button>
+            ) : null}
+            {canValidatePrice ? (
+              <button
+                type="button"
+                onClick={() => setPage("precos")}
+                className="flex w-full items-center justify-center gap-2 rounded-[var(--radius)] border border-white/25 px-4 py-3 text-base font-bold sm:w-auto"
+              >
+                <TrendingUp size={19} aria-hidden />
+                Análise de preços
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => setPage("relatorios")}
+              className="flex w-full items-center justify-center gap-2 rounded-[var(--radius)] border border-white/25 px-4 py-3 text-base font-bold sm:w-auto"
+            >
+              <ListChecks size={19} aria-hidden />
+              Relatórios
+            </button>
+            <button
+              type="button"
+              onClick={() => setPage("configuracoes")}
+              className="flex w-full items-center justify-center gap-2 rounded-[var(--radius)] border border-white/25 px-4 py-3 text-base font-bold sm:w-auto"
+            >
+              <Settings size={19} aria-hidden />
+              Configurações
+            </button>
+            <button
+              type="button"
+              onClick={handleLogout}
+              aria-label="Sair da área do admin"
+              className="flex w-full items-center justify-center gap-2 rounded-[var(--radius)] border border-white/25 px-4 py-3 text-base font-bold sm:w-auto"
+            >
+              <LogOut size={19} aria-hidden />
+              Sair
+            </button>
+          </div>
+
+          {session ? (
+            <p className="mt-3 text-xs opacity-70">
+              Logado como <strong>{session.username}</strong> ·{" "}
+              {isAdmin ? "administrador — pode tudo" : "usuário comum"}
+              {!isAdmin && currentStore ? (
+                <>
+                  {" "}
+                  · super usuário de controle desta conta:{" "}
+                  <strong>{currentStore.manager_username}</strong>
+                </>
+              ) : null}
+              {!isAdmin && myPermissions
+                ? ` — pode: ${[
+                    myPermissions.view_ads ? "ver anúncios" : null,
+                    myPermissions.create_ads ? "cadastrar" : null,
+                    myPermissions.publish_ads ? "publicar" : null,
+                    myPermissions.change_price ? "mudar preços" : null,
+                    myPermissions.edit_identity ? "identidade visual" : null,
+                    myPermissions.edit_banner ? "banner" : null,
+                    myPermissions.edit_margin ? "margem dos relatórios" : null,
+                    myPermissions.edit_photo_limit
+                      ? "quantidade de fotos"
+                      : null,
+                    myPermissions.edit_ai_threshold
+                      ? "índice da IA"
+                      : null,
+                    myPermissions.validate_price ? "validar preços" : null,
+                  ]
+                    .filter(Boolean)
+                    .join(", ") || "nada por enquanto"}`
+                : ""}
+            </p>
+          ) : null}
+          {integrationQuery.data ? (
+            <p className="mt-2">
+              <IntegrationBadge
+                mockEnabled={mockEnabled}
+                apiEndpoint={integrationQuery.data.api_endpoint}
+              />
+            </p>
+          ) : null}
+          {session && isStoreManager ? (
+            <p className="mt-2 flex items-start gap-1.5 text-xs font-semibold text-[var(--accent)]">
+              <ShieldCheck size={14} aria-hidden className="mt-px shrink-0" />
+              <span>
+                Você é o administrador desta conta (super usuário de
+                controle) — é você quem faz as liberações aqui.
+              </span>
+            </p>
+          ) : null}
+          {session &&
+          currentStore &&
+          currentStore.manager_username === session.username &&
+          currentStore.manager_disabled ? (
+            <p className="mt-2 flex items-start gap-1.5 text-xs font-semibold text-red-300">
+              <AlertTriangle size={14} aria-hidden className="mt-px shrink-0" />
+              <span>
+                Seu super usuário está desativado pelo administrador da
+                ferramenta — por enquanto você não faz liberações nesta
+                conta.
+              </span>
+            </p>
+          ) : null}
+        </div>
+      </header>
+
+      {/* Search + filters — part of the normal page flow: the whole page is
+          one single scroll, nothing stays pinned on screen. */}
+      {canViewAds ? (
+      <div className="border-b border-[var(--border)]">
+        <div className="mx-auto w-full max-w-5xl px-4">
+          <div className="flex flex-col gap-2 py-3">
+            <label className="relative block">
+              <Search
+                size={18}
+                aria-hidden
+                className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-[var(--dim)]"
+              />
+              <input
+                type="search"
+                aria-label="Buscar anúncio"
+                placeholder="Buscar por título, SKU, código de barras ou ML…"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="w-full rounded-full border border-[var(--border)] bg-[var(--surface)] py-2 pr-3 pl-9 text-sm"
+              />
+            </label>
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar por etapa">
+              <FilterChip
+                active={filter === "todos"}
+                onClick={() => setFilter("todos")}
+                label="Todos"
+                count={total}
+              />
+              {STAGES.map((stage) => (
+                <FilterChip
+                  key={stage.key}
+                  active={filter === stage.key}
+                  onClick={() => setFilter(stage.key)}
+                  label={stage.label}
+                  count={counts[stage.key] ?? 0}
+                />
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+      ) : null}
+
+      <main className="mx-auto w-full max-w-5xl px-4 pt-4 pb-10">
+        {session ? (
+          <CredentialApprovalCard username={session.username} />
+        ) : null}
+        {/* Sem bloco separado de "publicações recentes": a lista de
+            cards abaixo É a lista de publicações da conta. */}
+        {!canViewAds ? (
+          <div className="py-14 text-center">
+            <p className="flex items-center justify-center gap-2 text-lg font-bold">
+              <Lock size={19} aria-hidden />
+              Sem permissão para ver os anúncios
+            </p>
+            <p className="mx-auto mt-2 max-w-sm text-sm text-[var(--dim)]">
+              O super usuário de controle desta conta ainda não liberou a
+              visualização dos anúncios para o seu usuário. É ele quem faz
+              as liberações, nas Configurações da conta.
+            </p>
+          </div>
+        ) : adsQuery.isPending ? (
+          <p className="py-16 text-center text-[var(--dim)]">
+            Carregando anúncios…
+          </p>
+        ) : adsQuery.error ? (
+          <div className="py-16 text-center">
+            <p className="text-[var(--dim)]">
+              Não foi possível carregar os anúncios.
+            </p>
+            <button
+              type="button"
+              onClick={() => adsQuery.refetch()}
+              className="mt-3 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-4 py-2 font-semibold"
+            >
+              Tentar de novo
+            </button>
+          </div>
+        ) : total === 0 ? (
+          <div className="py-14 text-center">
+            <p className="text-lg font-bold">Nenhum anúncio por aqui ainda</p>
+            <p className="mx-auto mt-2 max-w-sm text-sm text-[var(--dim)]">
+              Comece do zero com o botão Novo anúncio, ou carregue os anúncios
+              de exemplo com fotos para ver o painel funcionando.
+            </p>
+            <div className="mt-5 flex flex-col items-center gap-2 sm:flex-row sm:justify-center">
+              <button
+                type="button"
+                onClick={() => seedMutation.mutate()}
+                disabled={seedMutation.isPending}
+                className="rounded-[var(--radius)] bg-[var(--accent)] px-4 py-2.5 font-bold text-[var(--accent-ink)] disabled:opacity-60"
+              >
+                {seedMutation.isPending
+                  ? "Carregando…"
+                  : "Carregar anúncios de exemplo"}
+              </button>
+              {canCreate ? (
+                <button
+                  type="button"
+                  onClick={() => openCadastro(null)}
+                  className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 font-semibold"
+                >
+                  Criar o primeiro anúncio
+                </button>
+              ) : null}
+            </div>
+            {seedMutation.error ? (
+              <p className="mt-3 text-sm text-red-600">
+                Não foi possível carregar os exemplos. Tente de novo.
+              </p>
+            ) : null}
+          </div>
+        ) : visible.length === 0 ? (
+          <p className="py-16 text-center text-[var(--dim)]">
+            Nenhum anúncio nesta etapa com esse filtro.
+          </p>
+        ) : (
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {visible.map((ad) => (
+              <AdCard
+                key={ad.id}
+                ad={ad}
+                canManage={canPublish}
+                canDelete={isAdmin}
+                templateOutdated={ad.template_outdated}
+                onAdvance={(stage) =>
+                  stageMutation.mutate({ id: ad.id, stage })
+                }
+                onEdit={() => openCadastro(ad)}
+                onDelete={() => setConfirmDelete(ad)}
+                onViewDescription={() => setDescriptionAd(ad)}
+              />
+            ))}
+          </ul>
+        )}
+
+        {canViewAds && !adsQuery.isPending && filteredTotal > 0 ? (
+          <nav
+            aria-label="Paginação da lista de anúncios"
+            className="mt-5 flex flex-wrap items-center gap-2"
+          >
+            <button
+              type="button"
+              disabled={currentPage === 0 || adsQuery.isFetching}
+              onClick={() => setAdsPage(currentPage - 1)}
+              className="flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-bold disabled:opacity-50"
+            >
+              <ChevronLeft size={14} aria-hidden />
+              Anterior
+            </button>
+            <span className="text-xs text-[var(--dim)]">
+              Página {currentPage + 1} de {pageCount} · {pageSize} por
+              página · {filteredTotal}{" "}
+              {filteredTotal === 1 ? "anúncio" : "anúncios"} neste filtro
+              — cada página é pedida ao servidor com offset e limit, sem
+              trazer todos.
+            </span>
+            <button
+              type="button"
+              disabled={currentPage >= pageCount - 1 || adsQuery.isFetching}
+              onClick={() => setAdsPage(currentPage + 1)}
+              className="ml-auto flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-bold disabled:opacity-50"
+            >
+              Próxima
+              <ChevronRight size={14} aria-hidden />
+            </button>
+          </nav>
+        ) : null}
+      </main>
+
+      {confirmDelete !== null ? (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-4 sm:items-center"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Excluir anúncio"
+        >
+          <div className="w-full max-w-sm rounded-[var(--radius)] bg-[var(--surface)] p-5">
+            <p className="font-bold">Excluir este anúncio?</p>
+            <p className="mt-1.5 text-sm text-[var(--dim)]">
+              “{confirmDelete.title}” sai do painel e não dá para desfazer.
+            </p>
+            {deleteMutation.error ? (
+              <p className="mt-2 text-sm text-red-600">
+                Não foi possível excluir. Tente de novo.
+              </p>
+            ) : null}
+            <div className="mt-4 flex gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmDelete(null)}
+                className="flex-1 rounded-[var(--radius)] border border-[var(--border)] px-4 py-2.5 font-semibold"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={() => deleteMutation.mutate(confirmDelete.id)}
+                disabled={deleteMutation.isPending}
+                className="flex-1 rounded-[var(--radius)] bg-red-600 px-4 py-2.5 font-bold text-white disabled:opacity-60"
+              >
+                {deleteMutation.isPending ? "Excluindo…" : "Excluir"}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {descriptionAd !== null ? (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-4 sm:items-center"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Descrição do anúncio ${descriptionAd.title}`}
+        >
+          <div className="flex max-h-[88vh] w-full max-w-lg flex-col rounded-[var(--radius)] bg-[var(--surface)] p-5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="font-bold">Descrição do anúncio</p>
+                <p className="mt-0.5 line-clamp-2 text-sm text-[var(--dim)]">
+                  {descriptionAd.title}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDescriptionAd(null)}
+                aria-label="Fechar descrição"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--border)]"
+              >
+                <X size={16} aria-hidden />
+              </button>
+            </div>
+            <div className="mt-3 overflow-y-auto">
+              <pre className="rounded-lg bg-[var(--bg)] px-3 py-2.5 font-sans text-sm whitespace-pre-wrap">
+                {adStoredDescription(descriptionAd)}
+              </pre>
+              {adTemplate.enabled ? (
+                <div className="mt-4">
+                  <p className="flex items-center gap-1.5 text-xs font-bold tracking-wide text-[var(--dim)] uppercase">
+                    <FileCode2 size={14} aria-hidden />
+                    Como fica no HTML da identidade visual
+                  </p>
+                  <div className="mt-1.5">
+                    <AdHtmlPreview
+                      startOpen
+                      html={buildAdHtml(
+                        adTemplate,
+                        adStoredDescription(descriptionAd),
+                      )}
+                    />
+                  </div>
+                  {!descriptionAd.template_outdated ? (
+                    <p className="mt-2 text-xs leading-relaxed text-[var(--dim)]">
+                      Esta prévia é montada com o HTML atual das
+                      Configurações — mexeu nele, já aparece aqui. Se o modelo
+                      mudou depois que este anúncio foi publicado, a versão
+                      publicada no Mercado Livre continua a anterior, diferente
+                      desta: salvar o HTML aqui não altera a publicação.
+                    </p>
+                  ) : null}
+                </div>
+              ) : (
+                <p className="mt-3 text-xs leading-relaxed text-[var(--dim)]">
+                  A identidade visual em HTML está desligada nas
+                  Configurações (uso avançado) — este anúncio vai só com a
+                  descrição acima, sem o HTML.
+                </p>
+              )}
+              {descriptionAd.template_outdated ? (
+                <p className="mt-2 flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2.5 text-xs leading-relaxed text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+                  <AlertTriangle
+                    size={14}
+                    aria-hidden
+                    className="mt-0.5 shrink-0"
+                  />
+                  <span>
+                    <strong>
+                      A identidade visual mudou depois que este anúncio
+                      foi publicado.
+                    </strong>{" "}
+                    A publicação no Mercado Livre está com a versão{" "}
+                    {descriptionAd.template_version ?? 1} do HTML, com o
+                    preenchimento{" "}
+                    {(descriptionAd.template_enabled ?? true)
+                      ? "ligado"
+                      : "desligado"}
+                    , e a identidade atual é a versão {adTemplate.version},
+                    com o preenchimento{" "}
+                    {adTemplate.enabled ? "ligado" : "desligado"} — são
+                    diferentes. Salvar a identidade nas Configurações não
+                    altera a publicação.
+                  </span>
+                </p>
+              ) : null}
+            </div>
+            <button
+              type="button"
+              onClick={() => setDescriptionAd(null)}
+              className="mt-4 w-full shrink-0 rounded-[var(--radius)] border border-[var(--border)] px-4 py-2.5 font-semibold"
+            >
+              Fechar
+            </button>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}

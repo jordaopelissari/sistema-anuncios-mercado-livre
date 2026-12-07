@@ -1,0 +1,1 @@
+{"configurations":[{"console":"integratedTerminal","cwd":"${workspaceFolder}","internalConsoleOptions":"neverOpen","name":"Mock API (Bun) - localhost:5057","request":"launch","runtimeArgs":["run","src/index.ts"],"runtimeExecutable":"bun","type":"node"}],"version":"0.2.0"}
