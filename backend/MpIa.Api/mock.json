@@ -10,6 +10,7 @@
     "sales_fee_percent": 17,
     "page_size": 10,
     "price_page_size": 10,
+    "report_page_size": 10,
     "mock_enabled": true,
     "api_endpoint": null,
     "mock_endpoint": null
@@ -64,6 +65,7 @@
       "edit_photo_limit": false,
       "edit_ai_threshold": false,
       "validate_price": false,
+      "view_reports": false,
       "updated_at": null
     },
     {
@@ -79,6 +81,7 @@
       "edit_photo_limit": false,
       "edit_ai_threshold": true,
       "validate_price": false,
+      "view_reports": true,
       "updated_at": "2026-12-06T03:26:56.088Z"
     },
     {
@@ -94,6 +97,7 @@
       "edit_photo_limit": false,
       "edit_ai_threshold": false,
       "validate_price": false,
+      "view_reports": false,
       "updated_at": "2026-12-06T01:56:54.795Z"
     },
     {
@@ -109,6 +113,7 @@
       "edit_photo_limit": false,
       "edit_ai_threshold": false,
       "validate_price": false,
+      "view_reports": true,
       "updated_at": "2026-12-06T01:30:48.994Z"
     },
     {
@@ -124,6 +129,7 @@
       "edit_photo_limit": false,
       "edit_ai_threshold": false,
       "validate_price": false,
+      "view_reports": false,
       "updated_at": "2026-12-06T01:30:48.994Z"
     }
   ],
@@ -8629,7 +8635,8 @@
           "edit_margin": false,
           "edit_photo_limit": false,
           "edit_ai_threshold": false,
-          "validate_price": false
+          "validate_price": false,
+          "view_reports": false
         },
         "otavio": {
           "create_ads": true,
@@ -8640,7 +8647,8 @@
           "edit_margin": false,
           "edit_photo_limit": false,
           "edit_ai_threshold": false,
-          "validate_price": false
+          "validate_price": false,
+          "view_reports": true
         }
       },
       "istranhu": {
@@ -8653,7 +8661,8 @@
           "edit_margin": false,
           "edit_photo_limit": false,
           "edit_ai_threshold": false,
-          "validate_price": false
+          "validate_price": false,
+          "view_reports": true
         },
         "joao": {
           "create_ads": false,
@@ -8664,7 +8673,8 @@
           "edit_margin": false,
           "edit_photo_limit": false,
           "edit_ai_threshold": false,
-          "validate_price": false
+          "validate_price": false,
+          "view_reports": false
         }
       }
     },
@@ -8677,7 +8687,8 @@
       "edit_margin": false,
       "edit_photo_limit": false,
       "edit_ai_threshold": false,
-      "validate_price": false
+      "validate_price": false,
+      "view_reports": false
     },
     "limite_usuarios_por_loja": 10,
     "catalogo_precos_alvo": 40,
