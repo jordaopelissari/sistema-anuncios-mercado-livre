@@ -87,6 +87,11 @@ export interface AppSettingsRow {
   salesFeePercent: number;
   pageSize: number;
   pricePageSize: number;
+  // The reports list's OWN page size — a third separate setting,
+  // edited in the same "Paginações" section: 10, 20 or 50 items per
+  // page, like the cards list. The reports list (and its pagination
+  // setting) only exists for whoever holds the view_reports release.
+  reportPageSize: number;
   // ENVIRONMENT config: mockEnabled ON (default) = everything runs on
   // the built-in mock; OFF = the system expects the real backend at
   // apiEndpoint, spoken to with Bearer + antiforgery. Only the platform
@@ -109,7 +114,7 @@ export const appSettings = createTable<AppSettingsRow, Partial<AppSettingsRow>>(
     "id", "cadastroStartField", "appearance", "adTemplateEnabled",
     "adTemplateHtml", "adTemplateVersion", "adTemplateFrete",
     "adTemplateEnvio", "adTemplateGarantia", "adTemplatePagamento",
-    "salesFeePercent", "pageSize", "pricePageSize",
+    "salesFeePercent", "pageSize", "pricePageSize", "reportPageSize",
     "mockEnabled", "apiEndpoint", "mockEndpoint", "photoLimitPerAd",
     "aiConfidenceThreshold", "updatedAt",
   ],
@@ -127,6 +132,7 @@ export const appSettings = createTable<AppSettingsRow, Partial<AppSettingsRow>>(
       salesFeePercent: 17,
       pageSize: 10,
       pricePageSize: 10,
+      reportPageSize: 10,
       mockEnabled: true,
       apiEndpoint: null,
       mockEndpoint: null,
@@ -257,6 +263,12 @@ export interface UserPermissionsRow {
   editAiThreshold: boolean;
   // Seeing the price-validation entry (Análise de preços).
   validatePrice: boolean;
+  // Seeing the Relatórios screen at all: unlike the ads (which every
+  // user of the store sees), the reports are a RELEASED function —
+  // the Relatórios button and page only appear for whoever holds
+  // this release (the store's super users hold it by default), and
+  // the reports pagination setting in Configurações follows it.
+  viewReports: boolean;
   updatedAt: Date;
 }
 
@@ -268,7 +280,7 @@ export const userPermissions = createTable<
   [
     "storeId", "username", "email", "createAds", "publishAds",
     "changePrice", "editIdentity", "editBanner", "editMargin",
-    "editPhotoLimit", "editAiThreshold", "validatePrice", "updatedAt",
+    "editPhotoLimit", "editAiThreshold", "validatePrice", "viewReports", "updatedAt",
   ],
   {
     defaults: {
@@ -283,6 +295,7 @@ export const userPermissions = createTable<
       editPhotoLimit: false,
       editAiThreshold: false,
       validatePrice: false,
+      viewReports: false,
       updatedAt: now,
     },
   },

@@ -117,6 +117,7 @@ export function permissionsFor(
       edit_photo_limit: false,
       edit_ai_threshold: false,
       validate_price: false,
+      view_reports: false,
     }
   );
 }

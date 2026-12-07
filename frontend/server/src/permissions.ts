@@ -13,8 +13,9 @@
 // updateUserPermissions, in actions.ts). Defaults served when a user
 // has no saved row yet, per store: in União, jordao has no editing
 // release and otavio — União's super user — can register, list and
-// publish (no prices); in Istranhu, douglas — its super user — can
-// change the banner, and joao has nothing released. Mock for the
+// publish (no prices) and see the reports; in Istranhu, douglas —
+// its super user — can change the banner and see the reports, and
+// joao has nothing released. Mock for the
 // MVP — enforced by the front-end only.
 
 import { userPermissions } from "./schema";
@@ -39,6 +40,12 @@ export type PermissionSet = {
   // screen — the ads cards list there is part of the Painel for
   // everyone who can view the ads.)
   validate_price: boolean;
+  // Seeing the Relatórios screen: unlike the ads, the reports ARE a
+  // released function — the button and the page only appear for
+  // whoever holds this release, and the reports pagination setting
+  // in Configurações follows it. The stores' super users hold it by
+  // default (see PERMISSION_DEFAULTS below).
+  view_reports: boolean;
 };
 
 export const ALL_PERMISSIONS: PermissionSet = {
@@ -51,6 +58,7 @@ export const ALL_PERMISSIONS: PermissionSet = {
   edit_photo_limit: true,
   edit_ai_threshold: true,
   validate_price: true,
+  view_reports: true,
 };
 
 export const NO_PERMISSIONS: PermissionSet = {
@@ -63,6 +71,7 @@ export const NO_PERMISSIONS: PermissionSet = {
   edit_photo_limit: false,
   edit_ai_threshold: false,
   validate_price: false,
+  view_reports: false,
 };
 
 // A user registered later starts with NO editing release — he sees
@@ -77,6 +86,7 @@ export const NEW_USER_DEFAULTS: PermissionSet = {
   edit_photo_limit: false,
   edit_ai_threshold: false,
   validate_price: false,
+  view_reports: false,
 };
 
 export const STORE_BUILTIN_USERS: Record<string, string[]> = {
@@ -114,6 +124,7 @@ export const PERMISSION_DEFAULTS: Record<
       edit_photo_limit: false,
       edit_ai_threshold: false,
       validate_price: false,
+      view_reports: true,
     },
   },
   istranhu: {
@@ -127,6 +138,7 @@ export const PERMISSION_DEFAULTS: Record<
       edit_photo_limit: false,
       edit_ai_threshold: false,
       validate_price: false,
+      view_reports: true,
     },
     joao: { ...NO_PERMISSIONS },
   },
@@ -151,6 +163,7 @@ export type PermissionColumns = {
   editPhotoLimit: boolean;
   editAiThreshold: boolean;
   validatePrice: boolean;
+  viewReports: boolean;
 };
 
 export function permissionColumns(p: PermissionSet): PermissionColumns {
@@ -164,6 +177,7 @@ export function permissionColumns(p: PermissionSet): PermissionColumns {
     editPhotoLimit: p.edit_photo_limit,
     editAiThreshold: p.edit_ai_threshold,
     validatePrice: p.validate_price,
+    viewReports: p.view_reports,
   };
 }
 
@@ -183,6 +197,7 @@ export function toPermissionSet(
     edit_photo_limit: row?.editPhotoLimit ?? defaults.edit_photo_limit,
     edit_ai_threshold: row?.editAiThreshold ?? defaults.edit_ai_threshold,
     validate_price: row?.validatePrice ?? defaults.validate_price,
+    view_reports: row?.viewReports ?? defaults.view_reports,
   };
 }
 

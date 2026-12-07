@@ -27,6 +27,7 @@ public static class MockJsonExporter
                 ["sales_fee_percent"] = cfg.TaxaVendaPercent,
                 ["page_size"] = cfg.ItensPorPagina,
                 ["price_page_size"] = cfg.ItensPorPaginaPrecos,
+                ["report_page_size"] = cfg.ItensPorPaginaRelatorios,
                 ["mock_enabled"] = cfg.MockAtivo,
                 ["api_endpoint"] = cfg.ApiEndpoint,
                 ["mock_endpoint"] = cfg.MockEndpoint,
@@ -53,6 +54,7 @@ public static class MockJsonExporter
                 ["edit_margin"] = u.EditarMargem, ["edit_photo_limit"] = u.EditarLimiteFotos,
                 ["edit_ai_threshold"] = u.EditarIndiceIa,
                 ["validate_price"] = u.ValidarPreco,
+                ["view_reports"] = u.VerRelatorios,
             }).ToArray()),
             ["credenciais"] = new JsonArray((await db.Credenciais.ToListAsync()).Select(c => (JsonNode)new JsonObject
             {

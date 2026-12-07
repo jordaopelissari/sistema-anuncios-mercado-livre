@@ -16,11 +16,12 @@ public static class AnunciosActions
     /// A lista de cards do painel — que É a lista de publicações (não
     /// existe função separada de publicações recentes). PAGINADA no
     /// servidor: com offset/limit devolve SÓ aquela página de cards
-    /// (10, 20 ou 50, pela configuração de paginação), com a etapa e a
-    /// busca aplicadas ANTES do Skip/Take. counts traz as contagens
-    /// completas por etapa e total o total da loja; filtered_total é
-    /// quantos anúncios casam com etapa/busca. Sem offset/limit,
-    /// devolve todos os que casam (a tela de Relatórios usa assim).
+    /// (10, 20 ou 50, pela configuração de paginação), com a etapa, a
+    /// busca E a ordenação (o organizador: recentes, preco_crescente,
+    /// preco_decrescente, nome_az ou nome_za) aplicados ANTES do
+    /// Skip/Take. counts traz as contagens completas por etapa e total
+    /// o total da loja; filtered_total é quantos anúncios casam com
+    /// etapa/busca. Sem offset/limit, devolve todos os que casam.
     /// </summary>
     public static async Task<JsonNode> ListAds(ActionContext ctx, JsonElement a)
     {
@@ -30,6 +31,7 @@ public static class AnunciosActions
         var limit = Args.IntOuNull(a, "limit");
         var stage = Args.StrOuNull(a, "stage");
         var search = Args.StrOuNull(a, "search")?.Trim().ToLowerInvariant();
+        var sort = Args.StrOuNull(a, "sort");
 
         var baseQ = ctx.Db.Anuncios.Where(x => x.LojaId == lojaId);
         var counts = new JsonObject();
@@ -45,15 +47,95 @@ public static class AnunciosActions
                 (x.CodigoBarras != null && x.CodigoBarras.ToLower().Contains(search)) ||
                 (x.MlId != null && x.MlId.ToLower().Contains(search)));
         var filteredTotal = await filtered.CountAsync();
-        var ordered = filtered.OrderByDescending(x => x.AtualizadoEm).ThenByDescending(x => x.Id);
+        var rows = await filtered
+            .OrderByDescending(x => x.AtualizadoEm).ThenByDescending(x => x.Id)
+            .ToListAsync();
+        // A ordem do organizador, antes do corte da página — a mesma
+        // que o mock TS aplica (ver OrdenarAnuncios).
+        var ordered = OrdenarAnuncios(rows, sort);
         var pageRows = limit is null
-            ? await ordered.ToListAsync()
-            : await ordered.Skip(offset).Take(limit.Value).ToListAsync();
+            ? ordered
+            : ordered.Skip(offset).Take(limit.Value).ToList();
         return Obj(
             ("ads", new JsonArray(pageRows.Select(r => (JsonNode?)Anuncio(r, cfg)).ToArray())),
             ("counts", counts), ("total", total),
             ("filtered_total", filteredTotal),
             ("offset", offset), ("limit", limit ?? filteredTotal));
+    }
+
+    /// <summary>
+    /// UMA página de UM relatório de UMA loja, paginada no servidor
+    /// com offset + limit — toda lista paginada do sistema funciona
+    /// assim: o front pede exatamente uma página (offset = página ×
+    /// limit) e renderiza só ela. Os tipos espelham a tela de
+    /// Relatórios: abertos (fotos/cadastro/revisao), publicados,
+    /// pausados, finalizados e vendas (os finalizados, cujo ganho o
+    /// front calcula com a taxa de venda). A ordenação opcional é o
+    /// organizador da tela — recentes (padrão), preco_crescente,
+    /// preco_decrescente, nome_az ou nome_za — aplicada antes do
+    /// corte offset/limit. A resposta traz também o TOTAL de linhas
+    /// do relatório, para o front saber quantas páginas existem. A
+    /// exportação para PDF/Excel chama esta mesma action com offset 0
+    /// e um limit que cobre o relatório inteiro, na ordenação da tela
+    /// — a exportação leva SEMPRE tudo, nunca só a página na tela.
+    /// </summary>
+    public static async Task<JsonNode> GetReportAds(ActionContext ctx, JsonElement a)
+    {
+        var lojaId = Args.Str(a, "storeId");
+        var cfg = await ctx.ConfiguracaoAsync();
+        var report = Args.Str(a, "report");
+        var offset = Math.Clamp(Args.IntOuNull(a, "offset") ?? 0, 0, 100000);
+        var limit = Math.Clamp(Args.IntOuNull(a, "limit") ?? 10, 1, 1000);
+        var sort = Args.StrOuNull(a, "sort");
+
+        string[] stages = report switch
+        {
+            "abertos" => ["fotos", "cadastro", "revisao"],
+            "publicados" => ["publicado"],
+            "pausados" => ["pausado"],
+            "finalizados" => ["finalizado"],
+            "vendas" => ["finalizado"],
+            _ => ["finalizado"],
+        };
+        var rows = await ctx.Db.Anuncios
+            .Where(x => x.LojaId == lojaId && stages.Contains(x.Estagio))
+            .OrderByDescending(x => x.AtualizadoEm).ThenByDescending(x => x.Id)
+            .ToListAsync();
+        var ordered = OrdenarAnuncios(rows, sort);
+        var pageRows = ordered.Skip(offset).Take(limit).ToList();
+        return Obj(
+            ("ads", new JsonArray(pageRows.Select(r => (JsonNode?)Anuncio(r, cfg)).ToArray())),
+            ("total", rows.Count));
+    }
+
+    /// <summary>O organizador das listas, no servidor: as mesmas cinco
+    /// ordens do seletor "Ordenar por" do front (ver ListSort no
+    /// cliente) e do mock TS. Aplicada ANTES do corte offset/limit —
+    /// ordenar só a página na tela embaralharia a lista entre as
+    /// páginas. "recentes" é o padrão (atualizados por último primeiro,
+    /// a ordem em que as linhas já chegam); nas ordens por preço, os
+    /// anúncios sem preço ficam sempre por último, nas duas direções.</summary>
+    private static List<Anuncio> OrdenarAnuncios(List<Anuncio> rows, string? sort)
+    {
+        if (string.IsNullOrEmpty(sort) || sort == "recentes") return rows;
+        var ordered = rows.ToList();
+        var cmp = System.Globalization.CultureInfo.GetCultureInfo("pt-BR").CompareInfo;
+        if (sort == "nome_az")
+            ordered.Sort((x, y) => cmp.Compare(x.Titulo, y.Titulo, System.Globalization.CompareOptions.IgnoreCase));
+        else if (sort == "nome_za")
+            ordered.Sort((x, y) => -cmp.Compare(x.Titulo, y.Titulo, System.Globalization.CompareOptions.IgnoreCase));
+        else if (sort == "preco_crescente" || sort == "preco_decrescente")
+        {
+            var dir = sort == "preco_crescente" ? 1 : -1;
+            ordered.Sort((x, y) =>
+            {
+                if (x.Preco is null && y.Preco is null) return 0;
+                if (x.Preco is null) return 1; // sem preço sempre por último
+                if (y.Preco is null) return -1;
+                return decimal.Compare(x.Preco.Value, y.Preco.Value) * dir;
+            });
+        }
+        return ordered;
     }
 
     /// <summary>Lê os campos editáveis de um anúncio dos argumentos da action.</summary>

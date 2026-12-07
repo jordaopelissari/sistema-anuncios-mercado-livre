@@ -177,7 +177,7 @@ public static class LiberacoesService
     {
         u.CriarAnuncios = u.PublicarAnuncios = u.AlterarPreco =
         u.EditarIdentidade = u.EditarBanner = u.EditarMargem = u.EditarLimiteFotos =
-        u.EditarIndiceIa = u.ValidarPreco = true;
+        u.EditarIndiceIa = u.ValidarPreco = u.VerRelatorios = true;
         u.AtualizadoEm = DateTime.UtcNow;
     }
 
@@ -187,7 +187,7 @@ public static class LiberacoesService
     {
         u.CriarAnuncios = u.PublicarAnuncios = u.AlterarPreco = u.EditarIdentidade =
         u.EditarBanner = u.EditarMargem = u.EditarLimiteFotos = u.EditarIndiceIa =
-        u.ValidarPreco = false;
+        u.ValidarPreco = u.VerRelatorios = false;
         u.AtualizadoEm = DateTime.UtcNow;
     }
 }

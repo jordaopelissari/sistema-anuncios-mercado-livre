@@ -166,7 +166,10 @@ app.UseAuthorization();
 // adicionou a coluna configuracoes.itens_por_pagina_precos, e o listAds
 // (que lê a configuração antes de listar) caía com "column does not
 // exist" — a API ficava no ar (Swagger abria, login funcionava) mas
-// nenhum anúncio carregava. Por isso a subida faz o upgrade do schema
+// nenhum anúncio carregava. A etapa 22 adicionou mais duas colunas —
+// configuracoes.itens_por_pagina_relatorios e
+// liberacoes_usuario.ver_relatorios — com o mesmo risco, e o mesmo
+// upgrade as cobre. Por isso a subida faz o upgrade do schema
 // aqui, idempotente (ADD COLUMN IF NOT EXISTS), sem apagar nenhum dado.
 // A subida também espera o Postgres ficar pronto: a API pode subir antes
 // dele, e sem o retry ela caía na subida e não voltava sozinha.
@@ -204,6 +207,12 @@ using (var escopo = app.Services.CreateScope())
             await db.Database.ExecuteSqlRawAsync(
                 "ALTER TABLE configuracoes " +
                 "ADD COLUMN IF NOT EXISTS itens_por_pagina_precos integer NOT NULL DEFAULT 10;");
+            await db.Database.ExecuteSqlRawAsync(
+                "ALTER TABLE configuracoes " +
+                "ADD COLUMN IF NOT EXISTS itens_por_pagina_relatorios integer NOT NULL DEFAULT 10;");
+            await db.Database.ExecuteSqlRawAsync(
+                "ALTER TABLE liberacoes_usuario " +
+                "ADD COLUMN IF NOT EXISTS ver_relatorios boolean NOT NULL DEFAULT false;");
             app.Logger.LogInformation("Schema do banco atualizado (colunas que faltavam foram criadas).");
         }
         catch (Exception ex)

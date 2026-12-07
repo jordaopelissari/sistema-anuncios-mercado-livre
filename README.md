@@ -112,12 +112,15 @@ só. O `admin` não tem loja: ele administra a plataforma.
 | Istranhu Auto Peças (`istranhu`) | `douglas` | douglas@istranhu.com | 50 / 50 | 0,65 | 40 (informática) |
 | Veste Bem Modas (`vestuario`) | — nenhum — | — | 50 / 50 | 0,65 | 0 — loja vazia de propósito, para testar o cadastro do primeiro super usuário pelo admin |
 
-**Liberações de cada usuário** (as **9 flags de edição** por
+**Liberações de cada usuário** (as **10 flags** por
 usuário/loja, como estão hoje no `data/mock.json` / tabela
 `liberacoes_usuario`; ✔ = liberado). **Ver os anúncios NÃO é
 liberação**: todos os usuários de uma loja veem os anúncios (Painel,
-funil, busca, descrições e Relatórios) — é o mínimo da ferramenta;
-as flags abaixo são só de edição/ação:
+funil, busca e descrições) — é o mínimo da ferramenta; as flags
+abaixo são só de edição/ação — com uma exceção: **ver os
+Relatórios é liberação** (`view_reports`), porque os relatórios
+não fazem parte do mínimo (o botão Relatórios e a tela só aparecem
+para quem a tem):
 
 | Liberação | admin | otavio | jordao | jose | douglas | joao |
 |-----------|:-----:|:------:|:------:|:----:|:-------:|:----:|
@@ -130,6 +133,7 @@ as flags abaixo são só de edição/ação:
 | Editar limite de fotos (`edit_photo_limit`) | ✔* | — | — | — | — | — |
 | Editar índice da IA (`edit_ai_threshold`) | ✔* | ✔ | — | — | — | — |
 | Validar preços (`validate_price`) | ✔* | — | — | — | — | — |
+| Ver relatórios (`view_reports`) | ✔* | ✔ | — | — | ✔ | — |
 
 \* O `admin` da plataforma não usa flags: ele tem acesso total às
 telas de administração (Lojas e Integração). Quem manda nas
@@ -251,9 +255,15 @@ solução só**. O histórico completo, etapa por etapa, está no
   via `{{descricao}}`), com aviso de divergência quando o modelo muda
   e a publicação não foi atualizada, e prévia “ver como ficou” no
   cadastro e em cada anúncio.
-- **Relatórios** de anúncios abertos, passados, finalizados,
-  cancelados e finalizados vendidos, com margem do Mercado Pago
-  configurável e ganho real.
+- **Relatórios** de anúncios abertos, publicados, pausados,
+  finalizados e finalizados vendidos, com margem do Mercado Pago
+  configurável e ganho real — lista paginada (10/20/50, terceira
+  configuração em “Paginações”), organizador estilo e-commerce
+  (“Ordenar por”: Mais recentes, Menor preço, Maior preço, Nome A–Z,
+  Nome Z–A) e exportação do relatório INTEIRO para PDF e Excel, na
+  ordem escolhida. **Ver relatórios é uma liberação** (`view_reports`,
+  a 10ª flag): o botão e a tela só aparecem para quem a tem — hoje os
+  super usuários Otavio e Douglas.
 - **Configurações** por loja e globais: banner (tema, logo, nome),
   aparência (branco/clean ou preto/dark), limites de fotos e índice
   da IA, campo inicial do cadastro, modelo HTML e as paginações.
@@ -305,9 +315,33 @@ solução só**. O histórico completo, etapa por etapa, está no
   depois — era a rolagem na janela errada que cortava o popup com a
   página para baixo.
 - **Seção “Paginações”** nas Configurações: sempre visível para os
-  cards (10/20/50); a de preços (5/10/15) só com liberação de preço.
+  cards (10/20/50); a de preços (5/10/15) só com liberação de preço;
+  a de relatórios (10/20/50) só com a liberação “Ver relatórios”.
+- **Relatórios paginados + exportação:** a lista de relatórios é
+  paginada no servidor (`getReportAds`, com `offset`/`limit` e o
+  total do relatório) e o PDF/Excel exporta o relatório INTEIRO, na
+  ordem da tela — nunca só a página visível.
+- **Ordenação estilo e-commerce:** o organizador “Ordenar por”
+  (Mais recentes, Menor preço, Maior preço, Nome A–Z, Nome Z–A) é o
+  mesmo seletor em todo lugar que tem lista — Painel, Análise de
+  preços (e a fila de correção), Relatórios — com os filtros no
+  mesmo combo box (etapa no Painel, tipo de relatório). A ordenação
+  é aplicada no servidor, antes do corte da página (`listAds` aceita
+  `sort`; `getReportAds` também).
+- **Sem brilho no topo:** o brilho/piscar de chegada
+  (`banner-arrive`/`list-arrive`) e o pulso de transparência dos
+  cards foram removidos — ficou só a transição (rolagem suave e
+  subida escalonada dos cards).
+- **Tela sobreposta trava o fundo:** a descrição do anúncio e a
+  fila de correção de preços travam a rolagem da página de trás
+  (rolagem interna continua funcionando).
+- **Alinhamento:** botões Exportar PDF/Excel centralizados nos
+  Relatórios, descrição do relatório em uma linha, combo box com
+  rótulo em linha própria e largura fixa ao texto, filtros do Painel
+  na mesma linha (etapa à esquerda, ordenar à direita) no mobile e
+  no desktop.
 - **`view_ads` removido:** ver anúncios não é liberação — ficam só
-  as 9 flags de edição, no front, no mock, na API C#, no
+  as 10 flags, no front, no mock, na API C#, no
   `mock.json` e no seed (no Postgres, a coluna `ver_anuncios` ficou
   LEGACY, com default).
 
@@ -351,7 +385,7 @@ X-XSRF-TOKEN: <antiforgery — token fixo ou desabilitado, tanto faz>
   mesmo nos dois modos.
 - **Toda validação é no servidor** (formato, liberação, regra de
   negócio): o front é um ambiente inseguro e só exibe o que a API
-  devolve. As 34 actions estão em `backend/MpIa.Api/Actions/` (uma
+  devolve. As 35 actions estão em `backend/MpIa.Api/Actions/` (uma
   classe por grupo, registradas em `Actions/Dispatcher.cs`) e, no
   mock, em `frontend/server/src/actions.ts`.
 - **Arquivos nunca são empurrados pelo front:** o logo do banner sobe
@@ -364,22 +398,36 @@ X-XSRF-TOKEN: <antiforgery — token fixo ou desabilitado, tanto faz>
   lista de publicações. O front chama `listAds` com `offset` +
   `limit` (e a etapa/busca, aplicadas no backend antes de fatiar) e
   recebe só os elementos da página — a primeira página é
-  `offset 0, limit = itens por página`. Os tamanhos são DUAS
+  `offset 0, limit = itens por página`. Os tamanhos são TRÊS
   configurações separadas, editadas juntas em Configurações →
   **“Paginações”**: a dos cards (**10, 20 ou 50**, padrão 10, salva
   como `page_size`) — a seção é **sempre visível**, porque ver os
-  anúncios é de todos — e a da Análise de preços (**5, 10 ou 15**,
+  anúncios é de todos —, a da Análise de preços (**5, 10 ou 15**,
   padrão 10, salva como `price_page_size`), que só aparece para
-  quem tem liberação de preço (validar ou mudar preços); sem
-  liberação de preço, só a paginação dos cards aparece.
-  A resposta traz ainda `counts` (contagens completas por etapa),
-  `total` (total da loja) e `filtered_total` (total do filtro) —
-  sem `offset`/`limit`, `listAds` devolve todos os anúncios do
-  filtro (é o que a tela de Relatórios usa). A action
-  `listPublications` foi removida, e a área de Publicações deixou
-  de existir por completo: sem tela, sem bloco e sem liberação —
-  “ver anúncios” não é liberação em nenhum lugar (as liberações por
-  usuário são as **9 flags de edição**).
+  quem tem liberação de preço (validar ou mudar preços), e a dos
+  Relatórios (**10, 20 ou 50**, padrão 10, salva como
+  `report_page_size`), que só aparece para quem tem a liberação
+  “Ver relatórios”; sem liberação de preço, só a paginação dos cards
+  aparece. A resposta traz ainda `counts` (contagens completas por
+  etapa), `total` (total da loja) e `filtered_total` (total do
+  filtro). A action `listPublications` foi removida, e a área de
+  Publicações deixou de existir por completo: sem tela, sem bloco e
+  sem liberação — “ver anúncios” não é liberação em nenhum lugar
+  (as liberações por usuário são as **10 flags**).
+- **A lista de Relatórios também é paginada no servidor**, pela
+  action `getReportAds` (`storeId`, `report` — abertos, publicados,
+  pausados, finalizados ou vendas — `offset`, `limit` até 1000 e o
+  `sort` opcional), que devolve a página e o `total` do relatório.
+  O PDF e o Excel exportam o relatório INTEIRO: o front chama
+  `getReportAds` em páginas de 1000 até cobrir o total, na ordem
+  que está na tela.
+- **Ordenação no servidor:** tanto `listAds` quanto `getReportAds`
+  aceitam `sort` — `recentes` (padrão), `preco_crescente`,
+  `preco_decrescente`, `nome_az` ou `nome_za` — aplicado antes do
+  corte da página; anúncios sem preço ficam por último nas duas
+  ordens por preço. No front, o mesmo seletor “Ordenar por” serve
+  o Painel, a Análise de preços (e a fila de correção) e os
+  Relatórios.
 
 ## Fotos — tudo em base64, e também no banco
 
@@ -406,7 +454,7 @@ sempre resolvida a partir do base64.
 ## Banco de dados — PostgreSQL (pasta `database/`)
 
 8 tabelas, multi-empresa por loja: `lojas`, `anuncios`, `credenciais`
-(só hash), `liberacoes_usuario` (as 9 flags de edição por usuário/loja; a coluna `ver_anuncios` ficou só como LEGACY, com default — nada lê nem escreve nela),
+(só hash), `liberacoes_usuario` (as 10 flags por usuário/loja; a coluna `ver_anuncios` ficou só como LEGACY, com default — nada lê nem escreve nela),
 `configuracoes`, `catalogo_consulta`, `arquivos` e
 `solicitacoes_credencial`. O `schema.sql` é gerado do modelo EF
 (`dotnet run -- --schema-sql` em `backend/MpIa.Api`) e o `seed.sql`

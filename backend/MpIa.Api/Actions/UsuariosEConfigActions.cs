@@ -67,6 +67,7 @@ public static class UsuariosEConfigActions
         Aplica("editPhotoLimit", v => u.EditarLimiteFotos = v);
         Aplica("editAiThreshold", v => u.EditarIndiceIa = v);
         Aplica("validatePrice", v => u.ValidarPreco = v);
+        Aplica("viewReports", v => u.VerRelatorios = v);
         u.AtualizadoEm = DateTime.UtcNow;
 
         // Cascata: se o SUPER USUÁRIO perdeu uma função, quem ele liberou
@@ -83,6 +84,7 @@ public static class UsuariosEConfigActions
                 o.EditarIdentidade &= u.EditarIdentidade; o.EditarBanner &= u.EditarBanner;
                 o.EditarMargem &= u.EditarMargem; o.EditarLimiteFotos &= u.EditarLimiteFotos;
                 o.EditarIndiceIa &= u.EditarIndiceIa; o.ValidarPreco &= u.ValidarPreco;
+                o.VerRelatorios &= u.VerRelatorios;
             }
         }
         await ctx.Db.SaveChangesAsync();
@@ -159,7 +161,8 @@ public static class UsuariosEConfigActions
             ("ai_confidence_threshold", loja?.IndiceConfiancaIa ?? 0.65),
             ("pagination", Obj(
                 ("page_size", cfg.ItensPorPagina),
-                ("price_page_size", cfg.ItensPorPaginaPrecos))))));
+                ("price_page_size", cfg.ItensPorPaginaPrecos),
+                ("report_page_size", cfg.ItensPorPaginaRelatorios))))));
     }
 
     public static async Task<JsonNode> UpdateSettings(ActionContext ctx, JsonElement a)
@@ -178,6 +181,11 @@ public static class UsuariosEConfigActions
         {
             var ps = Args.IntOuNull(a, "pricePageSize") ?? 10;
             if (ps is 5 or 10 or 15) cfg.ItensPorPaginaPrecos = ps;
+        }
+        if (Args.Tem(a, "reportPageSize"))
+        {
+            var ps = Args.IntOuNull(a, "reportPageSize") ?? 10;
+            if (ps is 10 or 20 or 50) cfg.ItensPorPaginaRelatorios = ps;
         }
         if (Args.Tem(a, "salesFeePercent")) cfg.TaxaVendaPercent = Args.DecOuNull(a, "salesFeePercent") ?? cfg.TaxaVendaPercent;
 

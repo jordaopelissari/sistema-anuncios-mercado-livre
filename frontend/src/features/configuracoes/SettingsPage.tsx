@@ -44,11 +44,15 @@ export function SettingsPage(props: {
   // ALWAYS shown: the cards pagination comes with seeing the ads,
   // which every user does. Only the PRICE pagination inside it is
   // conditional — it appears with a price release (validate prices
-  // or change prices) and stays hidden without one.
+  // or change prices) — and the REPORTS pagination, which appears
+  // with the reports release (view_reports) and stays hidden
+  // without it, like the reports themselves.
   const showCardsPagination = true;
   const showPricePagination =
     (myPerms?.validate_price ?? false) || (myPerms?.change_price ?? false);
-  const showPaginacoes = showCardsPagination || showPricePagination;
+  const showReportsPagination = myPerms?.view_reports ?? false;
+  const showPaginacoes =
+    showCardsPagination || showPricePagination || showReportsPagination;
   // Which function is open — none when the page arrives, one at a time.
   const [openSection, setOpenSection] = useState<string | null>(null);
   const toggle = (id: string) =>
@@ -178,7 +182,7 @@ export function SettingsPage(props: {
               title="Paginações"
               summary={
                 props.isStoreManager
-                  ? "Itens por página das listas: os cards do painel e a análise de preços."
+                  ? "Itens por página das listas: os cards do painel, a análise de preços e os relatórios."
                   : "Itens por página das listas que você pode ver — quem define é o super usuário da conta."
               }
               locked={!props.isStoreManager}
@@ -186,12 +190,14 @@ export function SettingsPage(props: {
               onToggle={() => toggle("paginacao")}
             >
               <PaginationSettings
-                key={`${props.pagination.page_size}|${props.pagination.price_page_size}`}
+                key={`${props.pagination.page_size}|${props.pagination.price_page_size}|${props.pagination.report_page_size}`}
                 pageSize={props.pagination.page_size}
                 pricePageSize={props.pagination.price_page_size}
+                reportPageSize={props.pagination.report_page_size}
                 editable={props.isStoreManager}
                 showCards={showCardsPagination}
                 showPrice={showPricePagination}
+                showReports={showReportsPagination}
                 managerUsername={props.managerUsername}
               />
             </SettingsSection>

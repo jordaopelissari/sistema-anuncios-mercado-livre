@@ -93,6 +93,7 @@ public class LiberacaoUsuario
     public bool EditarLimiteFotos { get; set; }
     public bool EditarIndiceIa { get; set; }
     public bool ValidarPreco { get; set; }
+    public bool VerRelatorios { get; set; }
 
     public DateTime? AtualizadoEm { get; set; }
 }
@@ -149,6 +150,12 @@ public class Configuracao
     /// Configuração SEPARADA da lista de cards — as duas são editadas
     /// juntas na seção "Paginações" das Configurações.</summary>
     public int ItensPorPaginaPrecos { get; set; } = 10;
+
+    /// <summary>Itens por página da lista de Relatórios: 10, 20 ou 50.
+    /// Uma TERCEIRA configuração separada, na mesma seção
+    /// "Paginações" — a lista de relatórios (e esta configuração) só
+    /// existe para quem tem a liberação "Ver relatórios".</summary>
+    public int ItensPorPaginaRelatorios { get; set; } = 10;
 
     // O interruptor do mock (o isMockEnabled) e os endpoints — lidos do servidor.
     public bool MockAtivo { get; set; } = true;

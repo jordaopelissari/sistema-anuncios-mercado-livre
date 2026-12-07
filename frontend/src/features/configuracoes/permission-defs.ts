@@ -12,7 +12,8 @@ export const PERMISSION_DEFS: Array<{
     | "edit_margin"
     | "edit_photo_limit"
     | "edit_ai_threshold"
-    | "validate_price";
+    | "validate_price"
+    | "view_reports";
   field:
     | "createAds"
     | "publishAds"
@@ -22,7 +23,8 @@ export const PERMISSION_DEFS: Array<{
     | "editMargin"
     | "editPhotoLimit"
     | "editAiThreshold"
-    | "validatePrice";
+    | "validatePrice"
+    | "viewReports";
   label: string;
   hint: string;
 }> = [
@@ -80,6 +82,12 @@ export const PERMISSION_DEFS: Array<{
     label: "Validar preços",
     hint: "Vê o botão Análise de preços e confere se o preço está de acordo com a mediana do mercado. Enviar as correções continua pedindo a liberação “Mudar preços”.",
   },
+  {
+    key: "view_reports",
+    field: "viewReports",
+    label: "Ver relatórios",
+    hint: "Vê o botão Relatórios e abre a tela de relatórios (abertos, publicados, pausados, finalizados e vendas), com a lista paginada e a exportação para PDF e Excel. A paginação dos relatórios nas Configurações acompanha esta liberação.",
+  },
 ];
 
 // Short summary of what a user may do, shown in the search suggestions:
@@ -95,6 +103,7 @@ export function permissionSummary(user: UserPermissions): string {
   if (user.edit_photo_limit) parts.push("fotos");
   if (user.edit_ai_threshold) parts.push("IA");
   if (user.validate_price) parts.push("validar preços");
+  if (user.view_reports) parts.push("relatórios");
   if (parts.length === 0) return "só vê os anúncios (nada de edição liberado)";
   return `pode: ${parts.join(", ")}`;
 }

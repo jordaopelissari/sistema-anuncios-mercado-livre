@@ -8,7 +8,9 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
   AlertTriangle,
+  ArrowUpDown,
   Camera,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   CheckCircle2,
@@ -243,6 +245,53 @@ export function openPopupAtTop(open: () => void) {
   }, 40);
 }
 
+// SCROLL LOCK for overlays: while a "tela sobreposta" (modal) is
+// open, the page BEHIND it must not scroll — the wheel or a finger
+// drag over the dimmed backdrop used to keep rolling the list
+// underneath (the ad-description overlay was the reported case).
+// The lock lands on the page's REAL scroller (see pageScroller
+// above) plus body/html for good measure: each gets
+// `overflow: hidden` for as long as at least one overlay is open,
+// and its previous inline overflow comes back when the LAST one
+// closes (a counter, so stacked overlays never unlock early).
+// Scrolling INSIDE the overlay is untouched — the panels carry
+// their own overflow-y-auto areas, which keep working.
+let pageScrollLockCount = 0;
+let pageScrollLockSaved: Array<{ el: HTMLElement; overflow: string }> = [];
+
+function lockPageScroll() {
+  if (pageScrollLockCount === 0) {
+    const targets = new Set<HTMLElement>();
+    const scroller = pageScroller();
+    if (scroller) targets.add(scroller);
+    targets.add(document.body);
+    targets.add(document.documentElement);
+    pageScrollLockSaved = [...targets].map((el) => {
+      const overflow = el.style.overflow;
+      el.style.overflow = "hidden";
+      return { el, overflow };
+    });
+  }
+  pageScrollLockCount += 1;
+}
+
+function unlockPageScroll() {
+  pageScrollLockCount = Math.max(0, pageScrollLockCount - 1);
+  if (pageScrollLockCount === 0) {
+    for (const { el, overflow } of pageScrollLockSaved) {
+      el.style.overflow = overflow;
+    }
+    pageScrollLockSaved = [];
+  }
+}
+
+function useLockPageScroll() {
+  useEffect(() => {
+    lockPageScroll();
+    return unlockPageScroll;
+  }, []);
+}
+
 // Overlays render through this portal, straight onto document.body —
 // the same route the user-releases overlay already took. An overlay
 // rendered INSIDE the page sits under the shell scroller and the
@@ -252,8 +301,10 @@ export function openPopupAtTop(open: () => void) {
 // anchored to the end it dropped to the very bottom of the page.
 // On body, `fixed inset-0` is the real viewport, always — the popup
 // covers exactly what the user is looking at, wherever the page is
-// scrolled to.
+// scrolled to. Mounting a BodyPortal also locks the page scroll
+// (see useLockPageScroll above) for as long as the overlay is open.
 export function BodyPortal(props: { children: ReactNode }) {
+  useLockPageScroll();
   return createPortal(props.children, document.body);
 }
 
@@ -369,6 +420,128 @@ export function ListPager(props: {
         </button>
       </div>
     </div>
+  );
+}
+
+// ── Sort selector — the organizer of EVERY list ──────────────────
+// The same e-commerce pattern everywhere a list appears (the
+// Painel's cards, the price analysis and its correction queue, the
+// Relatórios): a labelled dropdown — "Ordenar por" + a native
+// <select> — never a row of buttons. The options are the same in
+// every list: recentes (each list's natural order), price low→high,
+// price high→low, name A→Z, name Z→A. Where the list is paginated
+// on the server (Relatórios, and the Painel's cards via listAds)
+// the server applies the order before the offset/limit cut; where
+// the front already holds the whole list (análise de preços)
+// sortByListSort applies the same order before the page slice —
+// either way the order holds across the WHOLE list, not just the
+// page on screen.
+export type ListSort =
+  | "recentes"
+  | "preco_crescente"
+  | "preco_decrescente"
+  | "nome_az"
+  | "nome_za";
+
+export const LIST_SORT_OPTIONS: Array<{ key: ListSort; label: string }> = [
+  { key: "recentes", label: "Mais recentes" },
+  { key: "preco_crescente", label: "Menor preço" },
+  { key: "preco_decrescente", label: "Maior preço" },
+  { key: "nome_az", label: "Nome A–Z" },
+  { key: "nome_za", label: "Nome Z–A" },
+];
+
+// Client-side twin of the server ordering (listAds / getReportAds):
+// returns a NEW array in the chosen order; "recentes" keeps the
+// order the list already has (most recently updated first, as
+// served). Price sorts keep items without a price last, in both
+// directions — the same rule the backend applies.
+export function sortByListSort<T extends { title: string; price: number | null }>(
+  items: readonly T[],
+  sort: ListSort,
+): T[] {
+  const sorted = [...items];
+  if (sort === "nome_az" || sort === "nome_za") {
+    const dir = sort === "nome_az" ? 1 : -1;
+    sorted.sort((a, b) => dir * a.title.localeCompare(b.title, "pt-BR"));
+  } else if (sort === "preco_crescente" || sort === "preco_decrescente") {
+    const dir = sort === "preco_crescente" ? 1 : -1;
+    sorted.sort((a, b) => {
+      if (a.price == null && b.price == null) return 0;
+      if (a.price == null) return 1; // sem preço sempre por último
+      if (b.price == null) return -1;
+      return (a.price - b.price) * dir;
+    });
+  }
+  return sorted;
+}
+
+// THE standardized combo box of the whole site: wherever a FILTER
+// is chosen — the organizer of a list, the Painel's stage filter,
+// the Relatórios report picker — it is THIS component, never a row
+// of chips or buttons: the caption (the filter's description) on
+// its OWN single line, above a native <select> with its chevron,
+// the e-commerce pattern. The select's width is fixed by its text
+// (the longest option), never stretched — so two combos can share
+// one line, one aligned left and the other right, on mobile and
+// desktop alike. One component, one look, everywhere.
+export function ComboSelect(props: {
+  caption: string;
+  captionIcon?: ReactNode;
+  ariaLabel: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: Array<{ value: string; label: string }>;
+}) {
+  return (
+    <label className="flex flex-col items-start gap-1">
+      <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs font-bold tracking-wide uppercase text-[var(--dim)]">
+        {props.captionIcon}
+        {props.caption}
+      </span>
+      <span className="relative block">
+        <select
+          aria-label={props.ariaLabel}
+          value={props.value}
+          onChange={(e) => props.onChange(e.target.value)}
+          className="w-auto appearance-none rounded-lg border border-[var(--border)] bg-[var(--surface)] py-2 pr-8 pl-3 text-sm font-semibold text-[var(--text)]"
+        >
+          {props.options.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+        <ChevronDown
+          size={15}
+          aria-hidden
+          className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-[var(--dim)]"
+        />
+      </span>
+    </label>
+  );
+}
+
+// The organizer as a ComboSelect ("Ordenar por" + the shared sort
+// options). Changing it is the caller's cue to restart the list at
+// page 1.
+export function SortSelect(props: {
+  value: ListSort;
+  onChange: (sort: ListSort) => void;
+  ariaLabel: string;
+}) {
+  return (
+    <ComboSelect
+      caption="Ordenar por"
+      captionIcon={<ArrowUpDown size={13} aria-hidden />}
+      ariaLabel={props.ariaLabel}
+      value={props.value}
+      onChange={(v) => props.onChange(v as ListSort)}
+      options={LIST_SORT_OPTIONS.map((o) => ({
+        value: o.key,
+        label: o.label,
+      }))}
+    />
   );
 }
 

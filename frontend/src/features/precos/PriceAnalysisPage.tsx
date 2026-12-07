@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ArrowLeft, Check, CheckCircle2, ImageOff, ListChecks, Loader2, Lock, LogOut, Pencil, ScanSearch, X } from "lucide-react";
 import { api } from "../../api/client";
-import { BodyPortal, ListPager, formatPrice, openPopupAtTop, pagerGoesUp, scrollToAnchor, type PagerVia } from "../../components/shared";
+import { BodyPortal, ListPager, SortSelect, formatPrice, openPopupAtTop, pagerGoesUp, scrollToAnchor, sortByListSort, type ListSort, type PagerVia } from "../../components/shared";
 import { parsePriceInput } from "../anuncios/ad-helpers";
 import { PriceFixCard } from "./PriceFixCard";
 import { FIX_PAGE_SIZE, deviationLabel, priceStatusMeta, type PriceItem } from "./price-helpers";
@@ -22,6 +22,15 @@ export function PriceAnalysisPage(props: {
   const [analyzing, setAnalyzing] = useState(false);
   const [fixPage, setFixPage] = useState(0);
   const [listPage, setListPage] = useState(0);
+  // The organizer of this page's lists — the same SortSelect
+  // dropdown every list has (see ListSort). ONE choice drives both
+  // lists here: the full analyzed list and the correction queue
+  // follow the same order.
+  const [listSort, setListSort] = useState<ListSort>("recentes");
+  useEffect(() => {
+    setListPage(0);
+    setFixPage(0);
+  }, [listSort]);
   const [fixOpen, setFixOpen] = useState(false);
   const [edits, setEdits] = useState<Record<number, string>>({});
   const [results, setResults] = useState<
@@ -64,9 +73,16 @@ export function PriceAnalysisPage(props: {
 
   const items = analysisQuery.data?.items ?? [];
   const summary = analysisQuery.data?.summary ?? null;
+  // The organizer's order, applied to the whole analysis before
+  // any page slice — the queue below inherits it (it filters this
+  // same sorted list), so both lists read in the chosen order.
+  const sortedItems = useMemo(
+    () => sortByListSort(items, listSort),
+    [items, listSort],
+  );
   const wrongItems = useMemo(
-    () => items.filter((i) => i.status !== "ok"),
-    [items],
+    () => sortedItems.filter((i) => i.status !== "ok"),
+    [sortedItems],
   );
 
   // Prefill each wrong ad's new-price field with the market median (the
@@ -93,9 +109,9 @@ export function PriceAnalysisPage(props: {
     safeFixPage * FIX_PAGE_SIZE + FIX_PAGE_SIZE,
   );
 
-  const listPages = Math.max(1, Math.ceil(items.length / pageSize));
+  const listPages = Math.max(1, Math.ceil(sortedItems.length / pageSize));
   const safeListPage = Math.min(listPage, listPages - 1);
-  const listItems = items.slice(
+  const listItems = sortedItems.slice(
     safeListPage * pageSize,
     safeListPage * pageSize + pageSize,
   );
@@ -400,10 +416,20 @@ export function PriceAnalysisPage(props: {
                     >
                       <section ref={fixSectionRef}>
                         {wrongItems.length > 0 ? (
-                          <p className="text-xs text-[var(--dim)]">
-                            Editando {fixItems.length} de {wrongItems.length}{" "}
-                            · página {safeFixPage + 1} de {fixPages}
-                          </p>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p className="text-xs text-[var(--dim)]">
+                              Editando {fixItems.length} de {wrongItems.length}{" "}
+                              · página {safeFixPage + 1} de {fixPages}
+                            </p>
+                            {/* The organizer here too — the queue is
+                                a list like any other, and follows
+                                the same order chosen on the page. */}
+                            <SortSelect
+                              value={listSort}
+                              onChange={setListSort}
+                              ariaLabel="Ordenar a fila de correção"
+                            />
+                          </div>
                         ) : null}
 
                 {!props.canChangePrice ? (
@@ -537,17 +563,28 @@ export function PriceAnalysisPage(props: {
                     <ListChecks size={19} aria-hidden className="text-[var(--dim)]" />
                     Todos os anúncios analisados
                   </h2>
-                  <p className="text-sm text-[var(--dim)]">
-                    {pageSize} por página · definido em Configurações →
-                    Paginações
-                  </p>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    {/* The organizer, like every list in the
+                        system: the e-commerce "Ordenar por"
+                        dropdown — it also drives the correction
+                        queue's order. */}
+                    <SortSelect
+                      value={listSort}
+                      onChange={setListSort}
+                      ariaLabel="Ordenar a lista de preços"
+                    />
+                    <p className="text-sm text-[var(--dim)]">
+                      {pageSize} por página · definido em Configurações →
+                      Paginações
+                    </p>
+                  </div>
                 </div>
 
                 <div className="mt-3">
                   <ListPager
                     page={safeListPage}
                     pages={listPages}
-                    total={items.length}
+                    total={sortedItems.length}
                     perPage={pageSize}
                     itemLabel="anúncios"
                     ariaLabel="Paginação da lista de preços"
@@ -626,7 +663,7 @@ export function PriceAnalysisPage(props: {
                   <ListPager
                     page={safeListPage}
                     pages={listPages}
-                    total={items.length}
+                    total={sortedItems.length}
                     perPage={pageSize}
                     itemLabel="anúncios"
                     ariaLabel="Paginação da lista de preços"

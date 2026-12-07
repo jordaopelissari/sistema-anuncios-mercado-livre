@@ -16,6 +16,7 @@ public static class Dispatcher
         ["login"] = AuthELojasActions.Login,
 
         ["listAds"] = AnunciosActions.ListAds,
+        ["getReportAds"] = AnunciosActions.GetReportAds,
         ["createAd"] = AnunciosActions.CreateAd,
         ["updateAd"] = AnunciosActions.UpdateAd,
         ["setAdStage"] = AnunciosActions.SetAdStage,

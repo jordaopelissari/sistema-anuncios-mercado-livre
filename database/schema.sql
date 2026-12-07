@@ -35,6 +35,7 @@ CREATE TABLE configuracoes (
     taxa_venda_percent numeric(6,2) NOT NULL,
     itens_por_pagina integer NOT NULL,
     itens_por_pagina_precos integer NOT NULL,
+    itens_por_pagina_relatorios integer NOT NULL,
     mock_ativo boolean NOT NULL,
     api_endpoint text,
     mock_endpoint text,
@@ -130,6 +131,7 @@ CREATE TABLE liberacoes_usuario (
     editar_limite_fotos boolean NOT NULL,
     editar_indice_ia boolean NOT NULL,
     validar_preco boolean NOT NULL,
+    ver_relatorios boolean NOT NULL,
     atualizado_em timestamp with time zone,
     CONSTRAINT p_k_liberacoes_usuario PRIMARY KEY (id),
     CONSTRAINT f_k_liberacoes_usuario_lojas_loja_id FOREIGN KEY (loja_id) REFERENCES lojas (id) ON DELETE CASCADE

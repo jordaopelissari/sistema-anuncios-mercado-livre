@@ -274,6 +274,69 @@ docker-compose.infra.yml up -d` + `docker compose -f docker-compose.app.yml
 up -d --build` recria tudo do `seed.sql` com os 340 anúncios. Só use se
 quiser começar limpo.
 
+## 22. Relatórios paginados, exportação PDF/Excel e ordenação estilo e-commerce (2026-12-07)
+
+- **Sem brilho no topo:** o brilho/piscar de chegada (`banner-arrive`/
+  `list-arrive`) ao trocar de página e o pulso de transparência dos
+  cards foram removidos — ficou só a transição boa (rolagem suave e
+  subida escalonada dos cards). O flash do paginador virou só um
+  apelido da mesma animação de subida.
+- **Tela sobreposta trava o fundo:** a descrição do anúncio e a fila de
+  correção de preços travam a rolagem da página de trás (`BodyPortal`
+  com scroll lock por contador — telas sobrepostas empilhadas nunca
+  destravam cedo), e a rolagem interna da tela sobreposta continua
+  funcionando.
+- **Relatórios paginados:** a lista de relatórios é paginada no
+  servidor, como a de cards — nova action `getReportAds` (`storeId`,
+  `report` — abertos, publicados, pausados, finalizados ou vendas —,
+  `offset`, `limit` até 1000, `sort` opcional), que devolve a página e
+  o `total` do relatório. Terceira configuração em Configurações →
+  “Paginações”: **10, 20 ou 50** itens por página, salva como
+  `report_page_size` (coluna nova `configuracoes.itens_por_pagina_relatorios`).
+- **Nova liberação “Ver relatórios” (`view_reports`) — a 10ª flag:**
+  o botão Relatórios e a tela só aparecem para quem a tem. Os super
+  usuários já a têm por padrão (Otavio na União, Douglas na Istranhu);
+  Jordao, Jose e João não; usuário novo começa sem ela. A paginação
+  dos relatórios nas Configurações acompanha a liberação, e revogar
+  a função do super usuário revoga em cascata, como as outras.
+  Ver os anúncios continua não sendo liberação — os relatórios é que
+  não fazem parte do mínimo.
+- **Exportação do relatório INTEIRO:** Exportar PDF e Exportar Excel
+  levam o relatório todo, na ordem que está na tela — nunca só a
+  página visível. O front chama `getReportAds` em páginas de 1000
+  até cobrir o total. Os dois escritores são sem dependências, no
+  próprio front: o Excel é um `.xlsx` de verdade (ZIP + Office Open
+  XML, preços como células numéricas em R$) e o PDF é um PDF 1.4
+  (A4 paisagem, cabeçalho repetido, numeração de páginas; o de vendas
+  traz as colunas Taxa e Ganho real).
+- **Ordenação estilo e-commerce:** o organizador “Ordenar por”
+  (Mais recentes, Menor preço, Maior preço, Nome A–Z, Nome Z–A) é o
+  mesmo seletor em todo lugar que tem lista — Painel, Análise de
+  preços (e a fila de correção, que segue a mesma ordem da lista),
+  Relatórios — com os filtros no mesmo combo box (etapa no Painel,
+  tipo de relatório). A ordenação é aplicada **no servidor, antes do
+  corte da página** (`listAds` aceita `sort`; `getReportAds` também;
+  anúncios sem preço ficam por último nas duas ordens por preço), e o
+  front espelha a mesma ordem com `sortByListSort`.
+- **Alinhamento:** botões Exportar PDF/Excel centralizados nos
+  Relatórios, descrição do relatório em uma linha, combo box com
+  rótulo em linha própria e largura fixa ao texto, filtros do Painel
+  na mesma linha (etapa à esquerda, ordenar à direita) no mobile e
+  no desktop.
+- **Compatibilidade com volume antigo:** a subida da API aplica o
+  upgrade idempotente também para as duas colunas novas
+  (`configuracoes.itens_por_pagina_relatorios` e
+  `liberacoes_usuario.ver_relatorios`), como a etapa 21 fez para a
+  de preços — volume antigo funciona sem apagar nenhum dado.
+
+**Validação desta etapa:** o front passou por `typecheck` e
+`vite build` aqui, e o mock TypeScript foi testado rodando
+(`listAds` com `sort`, `getReportAds` com paginação/ordenação/total,
+`getSettings` e `getUserPermissions` com `view_reports`). O **backend
+C# não foi compilado neste ambiente (não há `dotnet` instalado)** —
+a confirmação do `dotnet build`/F5 a partir do clone é do Jordao,
+como nas etapas anteriores.
+
 ## Decisões que valem para o futuro
 
 - **Mock × real:** `isMockEnabled` é variável de ambiente/servidor.

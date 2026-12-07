@@ -226,6 +226,7 @@ export async function buildMockDocument(
         sales_fee_percent: s.salesFeePercent,
         page_size: s.pageSize,
         price_page_size: s.pricePageSize,
+        report_page_size: s.reportPageSize,
         mock_enabled: s.mockEnabled,
         api_endpoint: s.apiEndpoint,
         mock_endpoint: s.mockEndpoint,
@@ -269,6 +270,7 @@ export async function buildMockDocument(
         edit_photo_limit: u.edit_photo_limit,
         edit_ai_threshold: u.edit_ai_threshold,
         validate_price: u.validate_price,
+        view_reports: u.view_reports,
         updated_at: iso(
           userRows.find(
             (r) => r.storeId === store.id && r.username === u.username,
@@ -581,6 +583,7 @@ export async function applyMockDocument(
       editPhotoLimit: bool(r, "edit_photo_limit", false),
       editAiThreshold: bool(r, "edit_ai_threshold", false),
       validatePrice: bool(r, "validate_price", false),
+      viewReports: bool(r, "view_reports", false),
       updatedAt: dateOrNull(r, "updated_at") ?? now,
     });
   }
@@ -701,6 +704,16 @@ export async function applyMockDocument(
         schema.PRICE_PAGE_SIZES as readonly number[]
       ).includes(c["price_page_size"] as number)
         ? (c["price_page_size"] as number)
+        : 10;
+    // Paginação dos relatórios: report_page_size é 10, 20 ou 50 —
+    // uma terceira configuração SEPARADA, na mesma seção
+    // "Paginações"; a lista de relatórios (e esta configuração) só
+    // existe para quem tem a liberação view_reports.
+    if (typeof c["report_page_size"] === "number")
+      patch.reportPageSize = (
+        schema.PAGE_SIZES as readonly number[]
+      ).includes(c["report_page_size"] as number)
+        ? (c["report_page_size"] as number)
         : 10;
     if (typeof c["mock_enabled"] === "boolean")
       patch.mockEnabled = c["mock_enabled"];

@@ -1,14 +1,16 @@
-// The "Paginações" settings: the two SEPARATE page sizes, together
-// in one section — the ads cards list's (10, 20 or 50 per page) and
-// the price-analysis list's own (5, 10 or 15 per page). Which of the
-// two shows follows the releases the user already holds (pagination
-// has no release of its own): the cards pagination is ALWAYS visible
-// (seeing the ads is for everyone — it is not a release), the price
-// pagination comes with a price release (validate prices or change
-// prices); with no price release, only the cards pagination shows.
-// Only the store's super user edits — everyone else sees the current
-// values read-only. The front asks the backend for ONE page at a
-// time (offset + limit), never bringing every element.
+// The "Paginações" settings: the THREE SEPARATE page sizes, together
+// in one section — the ads cards list's (10, 20 or 50 per page), the
+// price-analysis list's own (5, 10 or 15 per page) and the reports
+// list's own (10, 20 or 50 per page). Which of them shows follows
+// the releases the user already holds (pagination has no release of
+// its own): the cards pagination is ALWAYS visible (seeing the ads
+// is for everyone — it is not a release), the price pagination comes
+// with a price release (validate prices or change prices), and the
+// reports pagination comes with the reports release (view_reports);
+// with no price release, only the cards pagination shows. Only the
+// store's super user edits — everyone else sees the current values
+// read-only. The front asks the backend for ONE page at a time
+// (offset + limit), never bringing every element.
 
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -17,22 +19,31 @@ import { api } from "../../api/client";
 export function PaginationSettings(props: {
   pageSize: number;
   pricePageSize: number;
+  reportPageSize: number;
   editable: boolean;
   showCards: boolean;
   showPrice: boolean;
+  showReports: boolean;
   managerUsername: string;
 }) {
   const queryClient = useQueryClient();
-  const [savedWhich, setSavedWhich] = useState<"cards" | "precos" | null>(
-    null,
-  );
+  const [savedWhich, setSavedWhich] = useState<
+    "cards" | "precos" | "relatorios" | null
+  >(null);
   const mutation = useMutation({
     mutationFn: async (vars: {
       pageSize?: 10 | 20 | 50;
       pricePageSize?: 5 | 10 | 15;
+      reportPageSize?: 10 | 20 | 50;
     }) => await api.updateSettings(vars),
     onSuccess: (_data, vars) => {
-      setSavedWhich(vars.pageSize !== undefined ? "cards" : "precos");
+      setSavedWhich(
+        vars.pageSize !== undefined
+          ? "cards"
+          : vars.reportPageSize !== undefined
+            ? "relatorios"
+            : "precos",
+      );
       queryClient.invalidateQueries({ queryKey: ["settings"] });
       queryClient.invalidateQueries({ queryKey: ["ads"] });
     },
@@ -117,6 +128,31 @@ export function PaginationSettings(props: {
             </p>
           )}
           {savedWhich === "precos" ? (
+            <p className="mt-2 text-sm font-semibold text-emerald-600 dark:text-emerald-400">
+              Preferência salva.
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+      {props.showReports ? (
+        <div className={props.showCards || props.showPrice ? "mt-5" : ""}>
+          <p className="block text-xs font-bold tracking-wide text-[var(--dim)] uppercase">
+            Relatórios
+          </p>
+          {props.editable ? (
+            sizeButtons(
+              [10, 20, 50],
+              props.reportPageSize,
+              (n) =>
+                mutation.mutate({ reportPageSize: n as 10 | 20 | 50 }),
+              "Itens por página dos relatórios",
+            )
+          ) : (
+            <p className="mt-1.5 text-sm font-semibold">
+              {props.reportPageSize} por página
+            </p>
+          )}
+          {savedWhich === "relatorios" ? (
             <p className="mt-2 text-sm font-semibold text-emerald-600 dark:text-emerald-400">
               Preferência salva.
             </p>

@@ -46,6 +46,12 @@ public static class MockJsonImporter
                     I(cfg, "price_page_size") ?? 10)
                     ? (I(cfg, "price_page_size") ?? 10)
                     : 10,
+                // report_page_size (10/20/50) — a TERCEIRA paginação
+                // separada, a da lista de Relatórios.
+                ItensPorPaginaRelatorios = new[] { 10, 20, 50 }.Contains(
+                    I(cfg, "report_page_size") ?? 10)
+                    ? (I(cfg, "report_page_size") ?? 10)
+                    : 10,
                 MockAtivo = B(cfg, "mock_enabled") ?? true,
                 ApiEndpoint = S(cfg, "api_endpoint"),
                 MockEndpoint = S(cfg, "mock_endpoint"),
@@ -115,6 +121,7 @@ public static class MockJsonImporter
                     EditarLimiteFotos = B(u, "edit_photo_limit") ?? false,
                     EditarIndiceIa = B(u, "edit_ai_threshold") ?? false,
                     ValidarPreco = B(u, "validate_price") ?? false,
+                    VerRelatorios = B(u, "view_reports") ?? false,
                     AtualizadoEm = DT(u, "updated_at"),
                 });
 

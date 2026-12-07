@@ -75,16 +75,17 @@ body {
   }
 }
 
-/* Paginated-list motion: when a list changes page, its items come in
-   with a soft staggered rise (the delay rides in on --enter-delay),
-   and once the rise lands every item pulses ONCE with a very light
-   transparency — a subtle dip and back, no ring, no color — the
-   market-standard "look, the list changed" cue. It rides on ALL the
-   page's items, so the pulse is there wherever the view lands:
-   glided up to the top of the list, or in place when the choice
-   does not scroll (Anterior, the bottom pager's numbers). The page
-   change itself remounts the list (keyed by page), so the animation
-   replays on every page change. */
+/* Paginated-list motion: when a list changes page, its items come
+   in with ONE soft staggered rise (the delay rides in on
+   --enter-delay) and settle — nothing pulses or blinks after the
+   rise. An earlier version added a light transparency pulse once
+   the rise landed; together with the old banner glow it read as
+   the page flashing on every button click, so the pulse is gone
+   and only the rise — the transition that looked right — stays.
+   The page change itself remounts the list (keyed by page), so
+   the rise replays on every page change. (.pager-card-flash is
+   kept as an alias of the rise for the call sites that pass a
+   `flash` flag; it no longer flashes anything.) */
 @keyframes pager-card-enter {
   from {
     opacity: 0;
@@ -96,28 +97,14 @@ body {
   }
 }
 
-@keyframes pager-card-flash {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  40% {
-    opacity: 0.85;
-  }
-}
-
 .pager-card-enter {
   animation: pager-card-enter 0.55s cubic-bezier(0.22, 0.61, 0.36, 1) both;
   animation-delay: var(--enter-delay, 0s);
 }
 
 .pager-card-flash {
-  animation:
-    pager-card-enter 0.55s cubic-bezier(0.22, 0.61, 0.36, 1) both,
-    pager-card-flash 1.6s ease-in-out both;
-  animation-delay:
-    var(--enter-delay, 0s),
-    calc(var(--enter-delay, 0s) + 0.55s);
+  animation: pager-card-enter 0.55s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+  animation-delay: var(--enter-delay, 0s);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -127,57 +114,11 @@ body {
   }
 }
 
-/* Arrival glow at the top of the Painel: when a page change glides
-   up to the top of the list, the store banner (the logo bar) and the
-   search block right below it play ONE short highlight — an accent
-   glow that swells as the glide lands and fades away on its own —
-   so the landing clearly shows on screen, up by the logo, as a
-   light transition. (Strengthened after the first version proved
-   too faint to notice, and timed in App to start as the scroll
-   arrives, not at the click.) */
-@keyframes banner-arrive {
-  0% {
-    box-shadow: 0 0 0 0 rgb(255 230 0 / 0);
-    filter: brightness(1);
-    transform: translateY(-5px);
-  }
-  30% {
-    box-shadow:
-      0 0 0 3px rgb(255 230 0 / 0.6),
-      0 10px 34px rgb(255 230 0 / 0.28);
-    filter: brightness(1.13);
-    transform: translateY(0);
-  }
-  100% {
-    box-shadow: 0 0 0 0 rgb(255 230 0 / 0);
-    filter: brightness(1);
-    transform: translateY(0);
-  }
-}
-
-@keyframes list-arrive {
-  0% {
-    background-color: rgb(255 230 0 / 0.26);
-  }
-  100% {
-    background-color: rgb(255 230 0 / 0);
-  }
-}
-
-.banner-arrive {
-  animation: banner-arrive 1.45s ease-out both;
-}
-
-.list-arrive {
-  animation: list-arrive 1.45s ease-out both;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .banner-arrive,
-  .list-arrive {
-    animation: none;
-  }
-}
+/* No arrival glow at the top: the banner/search highlight that
+   used to flash when the view landed up by the logo was removed —
+   it read as the menu blinking on button clicks. The screen
+   transitions below and the smooth scroll glide are the motion
+   that stays. */
 
 /* Screen transitions: EVERY screen change plays a short enter
    transition, so moving around never reads as a static cut —
