@@ -1,0 +1,15 @@
+# .dockerignore da API — o contexto de build é esta pasta (backend/MpIa.Api).
+# Sem este arquivo, o `COPY . ./` do Dockerfile mandava para dentro da
+# imagem Linux as pastas obj/ e bin/ geradas no Windows pelo Visual
+# Studio / `dotnet build` local. O obj/project.assets.json do Windows
+# registra a pasta de fallback
+#   C:\Program Files\Microsoft Visual Studio\Shared\NuGetPackages
+# que não existe no Linux — e o `dotnet publish --no-restore` lia esse
+# arquivo velho e quebrava com MSB4018 ("Unable to find fallback
+# package folder"). Estas pastas nunca entram no contexto de build.
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.db

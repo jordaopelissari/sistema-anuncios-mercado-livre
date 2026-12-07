@@ -193,6 +193,14 @@ docker compose -f docker-compose.infra.yml down -v # + apaga os dados do banco
 > junto com a do VS — as duas usam a porta 5080. Para desenvolver no
 > VS, suba só a infra: `docker compose -f docker-compose.infra.yml up -d`.
 
+> **Se o build da API quebrar com `MSB4018` / `Unable to find fallback
+> package folder 'C:\Program Files\Microsoft Visual
+> Studio\Shared\NuGetPackages'`:** era o `obj/` gerado no Windows
+> entrando no contexto do Docker. Já está corrigido
+> (`.dockerignore` na API + `publish` com restore dentro do Linux).
+> Para refazer do zero: `git pull` e
+> `docker compose -f docker-compose.app.yml up -d --build --no-cache`.
+
 | Serviço   | Endereço               | O que é                                  |
 |-----------|------------------------|------------------------------------------|
 | Front     | http://localhost:5173  | O painel (sobe junto, sem profile)       |

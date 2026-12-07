@@ -197,6 +197,33 @@ API real — trocar mock ↔ real é só trocar a base URL no front.
       escreve nela). A página de Publicações e a action
       `listPublications` continuam **sem existir**.
 
+20. **Correção do build Docker da API (MSB4018)** — ao rodar o
+    compose no Windows, o build da API quebrava na etapa
+    `dotnet publish` com
+    `error MSB4018: The "ResolvePackageAssets" task failed
+    unexpectedly` / `Unable to find fallback package folder
+    'C:\Program Files\Microsoft Visual Studio\Shared\NuGetPackages'`.
+    **Causa raiz:** a API não tinha `.dockerignore`, então o
+    `COPY . ./` do Dockerfile mandava para dentro da imagem Linux
+    as pastas `obj/` e `bin/` geradas no Windows pelo Visual Studio
+    (F5 / `dotnet build` local). O `obj/project.assets.json` do
+    Windows registra aquela pasta de fallback `C:\...`, que não
+    existe no Linux — e o `publish --no-restore` lia esse arquivo
+    velho por cima do restore feito no container. Não era nada
+    commitado no GitHub: o `search_code` não achou nenhum
+    `project.assets.json` no repo e o `.gitignore` já excluía
+    `bin/` e `obj/`; o problema era só o contexto de build do
+    Docker na máquina do Jordao. **Correção (dupla proteção):**
+    (1) novo `backend/MpIa.Api/.dockerignore` excluindo `bin/`,
+    `obj/`, `.vs/`, `*.user`, `*.suo` e `*.db` do contexto;
+    (2) o Dockerfile agora apaga qualquer `obj/`/`bin/` que
+    escapar e roda `dotnet publish` **com** restore dentro do
+    Linux (sem `--no-restore`), então o `project.assets.json`
+    usado é sempre o gerado no container. Para refazer do zero:
+    `git pull` e `docker compose -f docker-compose.app.yml up -d
+    --build --no-cache` (a imagem antiga pode ser removida com
+    `docker compose -f docker-compose.app.yml down` antes).
+
 ## Decisões que valem para o futuro
 
 - **Mock × real:** `isMockEnabled` é variável de ambiente/servidor.
