@@ -9,7 +9,6 @@ export function PriceFixCard(props: {
   item: PriceItem;
   // Paginated-list entrance (same motion as the Painel cards).
   enterDelayMs?: number;
-  flash?: boolean;
   editValue: string;
   onEditChange: (value: string) => void;
   onUseMedian: () => void;
@@ -33,9 +32,7 @@ export function PriceFixCard(props: {
           "--enter-delay": `${props.enterDelayMs ?? 0}ms`,
         } as CSSProperties
       }
-      className={`rounded-[var(--radius)] border border-[var(--border)] bg-[var(--bg)] p-3 ${
-        props.flash ? "pager-card-flash" : "pager-card-enter"
-      }`}
+      className={`rounded-[var(--radius)] border border-[var(--border)] bg-[var(--bg)] p-3 pager-card-enter`}
     >
       <div className="flex gap-3">
         {src ? (

@@ -14,11 +14,9 @@ export function AdCard(props: {
   // The visual-identity HTML changed after this ad was published: its
   // Mercado Livre description still carries the previous version.
   templateOutdated: boolean;
-  // Paginated-list entrance: stagger delay (ms) for the rise-in, and
-  // whether the card plays the one-time light transparency pulse when
-  // the page lands (see .pager-card-* in theme.css).
+  // Paginated-list entrance: stagger delay (ms) for the rise-in
+  // (see .pager-card-enter in theme.css).
   enterDelayMs?: number;
-  flash?: boolean;
   onAdvance: (stage: Stage) => void;
   onEdit: () => void;
   onDelete: () => void;
@@ -37,9 +35,7 @@ export function AdCard(props: {
           "--enter-delay": `${props.enterDelayMs ?? 0}ms`,
         } as CSSProperties
       }
-      className={`flex h-full min-w-0 gap-3 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-3 ${
-        props.flash ? "pager-card-flash" : "pager-card-enter"
-      }`}
+      className={`flex h-full min-w-0 gap-3 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-3 pager-card-enter`}
     >
       {src ? (
         <img

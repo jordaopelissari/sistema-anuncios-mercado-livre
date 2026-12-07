@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import { ArrowLeft, CircleDollarSign, ClipboardList, FileSpreadsheet, FileText, ImageOff, LogOut } from "lucide-react";
 import { api } from "../../api/client";
-import { ComboSelect, LIST_SORT_OPTIONS, ListPager, SortSelect, formatPrice, formatUpdated, pagerGoesUp, scrollToAnchor, stageMeta, type Ad, type ListSort, type PagerVia, type Stage } from "../../components/shared";
+import { ComboSelect, LIST_SORT_OPTIONS, ListPager, SortSelect, formatPrice, formatUpdated, pagerGoesUp, scrollListToTop, stageMeta, type Ad, type ListSort, type PagerVia, type Stage } from "../../components/shared";
 import { FIELDS } from "../../lib/app-helpers";
 import { photoSrc } from "../../lib/photos";
 
@@ -585,6 +585,12 @@ export function ReportsPage(props: {
         offset: page * props.pageSize,
         limit: props.pageSize,
       }),
+    // Keep the previous page's data on screen while the next one
+    // loads: without it the total collapsed to 0 mid-flight, the
+    // page clamp below read page 0 as the only valid page and the
+    // state jumped back to 1 — "vai ao 2 e volta ao 1" on every
+    // second Próxima click.
+    placeholderData: keepPreviousData,
   });
   const rows = reportQuery.data?.ads ?? [];
   const reportTotal = reportQuery.data?.total ?? 0;
@@ -594,9 +600,10 @@ export function ReportsPage(props: {
     if (page !== safePage) setPage(safePage);
   }, [page, safePage]);
 
-  // Page change under the system-wide scroll rules (see pagerGoesUp):
-  // Próxima, page 1 and forward numbers from the top pager glide up
-  // to the top of the list; everything else changes in place.
+  // Page change under the system-wide scroll rules (see pagerGoesUp
+  // and scrollListToTop): Próxima, page 1 and the top pager's
+  // Anterior glide up to the top of the list — only when the view
+  // is not already there; everything else changes in place.
   function goToReportPage(
     target: number,
     via: PagerVia,
@@ -606,7 +613,7 @@ export function ReportsPage(props: {
     if (next === safePage) return;
     setPage(next);
     if (pagerGoesUp(from, via, next, safePage))
-      scrollToAnchor(listTopRef.current, "start");
+      scrollListToTop(listTopRef.current);
   }
 
   function pickReport(key: ReportKind) {

@@ -140,20 +140,28 @@ export function PublicationRow(props: { ad: Ad }) {
 // ── Paginação, popups e movimento (regras do sistema todo) ─────────
 // Scroll rules for paginated lists, as the user settled them — they
 // apply to EVERY paginated list in the system (Painel cards, price
-// analysis, the correction queue):
-//  - Próxima always glides UP to the top of the list — the block
-//    right above it (the search/filters on the Painel) stays in view
-//    and the page never jumps back to the very top of the screen.
+// analysis, the correction queue, Relatórios):
+//  - Próxima always glides UP to the top of the list — but ONLY when
+//    the view is not already there: already at the top of the list,
+//    the page just changes and nothing scrolls.
+//  - The top pager's Anterior does the same: it lands at the top of
+//    the list, again only when the view is outside that position.
+//  - The BOTTOM pager's Anterior never scrolls: it stays right where
+//    it is, even when it goes back to page 1.
 //  - Page number 1 always lands at the TOP of the list too, from
 //    whichever pager it was clicked in.
 //  - A forward page number clicked in the TOP pager also goes up.
-//  - Everything else changes the page WITHOUT scrolling: Anterior
-//    stays right where it is (it does NOT dive down to the bottom
-//    pager), backward numbers stay, and numbers chosen in the
-//    BOTTOM pager stay — only the "1" ever leaves the bottom.
-// Two frame waits let the new page render (and its entrance
-// animation start) before the scroll is measured, so the motion is
-// one fluid glide instead of a jump.
+//  - Everything else changes the page WITHOUT scrolling: backward
+//    numbers stay, and numbers chosen in the BOTTOM pager stay —
+//    only the "1" ever leaves the bottom.
+// The glide itself is one mechanism (scrollListToTop below): it
+// moves the page's REAL scroller straight to the measured top of
+// the list's anchor. The anchor sits above the list and does not
+// move when the page changes, so the position can be measured right
+// away — no frame waits, and no scrollIntoView rolling every
+// scrollable ancestor (that rolled the header too, which read as
+// the menu blinking on each click, and intermittently swallowed
+// the scroll entirely, leaving the view stuck).
 export type PagerVia = "prev" | "next" | "number";
 
 export function pagerGoesUp(
@@ -162,28 +170,44 @@ export function pagerGoesUp(
   target: number,
   current: number,
 ): boolean {
-  if (target === 0) return true; // page "1" always lands at the top
+  // Page "1" always lands at the top, from either pager.
+  if (via === "number" && target === 0) return true;
   if (via === "next") return true; // Próxima always goes up
+  // The top pager's Anterior lands at the top of the list too;
+  // the bottom pager's Anterior stays right where it is.
+  if (via === "prev") return from === "top";
   // A forward number only leaves its place from the top pager.
-  return via === "number" && from === "top" && target > current;
+  return from === "top" && target > current;
 }
 
-export function scrollToAnchor(
+// THE one scroll mechanism for paginated lists: move `scroller`
+// (the page's real scroller by default, or an overlay's own scroll
+// box, e.g. the correction queue's) so the top of `el` — the
+// list's anchor, the search/filters block right above it — lands
+// at the top of the scroller, honouring the anchor's scroll
+// margin. And ONLY when the view is not already there: if the
+// anchor is already at the top (within a couple of pixels), the
+// page just changes and nothing scrolls. That check is the whole
+// point — a scroll that fires when the view is already in place
+// is what read as the header blinking and the view getting stuck.
+// Reduced motion scrolls instantly instead of gliding.
+export function scrollListToTop(
   el: HTMLElement | null,
-  block: ScrollLogicalPosition,
+  scroller: HTMLElement | null = pageScroller(),
 ) {
-  if (!el) return;
-  requestAnimationFrame(() => {
-    requestAnimationFrame(() => {
-      const reduce = window.matchMedia(
-        "(prefers-reduced-motion: reduce)",
-      ).matches;
-      el.scrollIntoView({
-        behavior: reduce ? "auto" : "smooth",
-        block,
-      });
-    });
-  });
+  if (!el || !scroller) return;
+  const reduce = window.matchMedia(
+    "(prefers-reduced-motion: reduce)",
+  ).matches;
+  const margin =
+    parseFloat(getComputedStyle(el).scrollMarginTop) || 0;
+  const target =
+    scroller.scrollTop +
+    el.getBoundingClientRect().top -
+    scroller.getBoundingClientRect().top -
+    margin;
+  if (Math.abs(scroller.scrollTop - target) <= 2) return;
+  scroller.scrollTo({ top: target, behavior: reduce ? "auto" : "smooth" });
 }
 
 // THE PAGE'S REAL SCROLLER. The window itself never scrolls in this

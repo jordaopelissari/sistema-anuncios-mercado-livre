@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ArrowLeft, Check, CheckCircle2, ImageOff, ListChecks, Loader2, Lock, LogOut, Pencil, ScanSearch, X } from "lucide-react";
 import { api } from "../../api/client";
-import { BodyPortal, ListPager, SortSelect, formatPrice, openPopupAtTop, pagerGoesUp, scrollToAnchor, sortByListSort, type ListSort, type PagerVia } from "../../components/shared";
+import { BodyPortal, ListPager, SortSelect, formatPrice, openPopupAtTop, pagerGoesUp, scrollListToTop, sortByListSort, type ListSort, type PagerVia } from "../../components/shared";
 import { parsePriceInput } from "../anuncios/ad-helpers";
 import { PriceFixCard } from "./PriceFixCard";
 import { FIX_PAGE_SIZE, deviationLabel, priceStatusMeta, type PriceItem } from "./price-helpers";
@@ -125,26 +125,10 @@ export function PriceAnalysisPage(props: {
     if (next === safeFixPage) return;
     setFixPage(next);
     if (!pagerGoesUp(from, via, next, safeFixPage)) return;
-    // Land at the top of the overlay's own scroll box.
-    const container = fixScrollRef.current;
-    const el = fixSectionRef.current;
-    if (!container || !el) return;
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        const reduce = window.matchMedia(
-          "(prefers-reduced-motion: reduce)",
-        ).matches;
-        const top =
-          el.getBoundingClientRect().top -
-          container.getBoundingClientRect().top +
-          container.scrollTop -
-          4;
-        container.scrollTo({
-          top,
-          behavior: reduce ? "auto" : "smooth",
-        });
-      });
-    });
+    // Land at the top of the overlay's own scroll box, through the
+    // same shared helper as the page lists — no duplicated scroll
+    // math here anymore.
+    scrollListToTop(fixSectionRef.current, fixScrollRef.current);
   }
 
   function goToPriceListPage(
@@ -156,7 +140,7 @@ export function PriceAnalysisPage(props: {
     if (next === safeListPage) return;
     setListPage(next);
     if (pagerGoesUp(from, via, next, safeListPage))
-      scrollToAnchor(priceListRef.current, "start");
+      scrollListToTop(priceListRef.current);
   }
 
   // Opening the correction overlay starts it at its top, and Esc
@@ -460,7 +444,6 @@ export function PriceAnalysisPage(props: {
                           key={item.id}
                           item={item}
                           enterDelayMs={idx * 70}
-                          flash
                           editValue={edits[item.id] ?? ""}
                           onEditChange={(value) =>
                             setEdits((prev) => ({ ...prev, [item.id]: value }))
@@ -607,7 +590,7 @@ export function PriceAnalysisPage(props: {
                             "--enter-delay": `${idx * 60}ms`,
                           } as CSSProperties
                         }
-                        className="flex items-center gap-3 py-2.5 pager-card-flash"
+                        className="flex items-center gap-3 py-2.5 pager-card-enter"
                       >
                         {src ? (
                           <img

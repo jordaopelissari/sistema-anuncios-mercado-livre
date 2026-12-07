@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, FileCode2, ListChecks, ListFilter, Lock, LogOut, Plus, Search, Settings, ShieldCheck, TrendingUp, X } from "lucide-react";
 import { api } from "./api/client";
-import { BodyPortal, ComboSelect, ListPager, STAGES, SortSelect, openPopupAtTop, pagerGoesUp, scrollToAnchor, type Ad, type ListSort, type PaginationConfig, type PagerVia, type Stage } from "./components/shared";
+import { BodyPortal, ComboSelect, ListPager, STAGES, SortSelect, openPopupAtTop, pagerGoesUp, scrollListToTop, type Ad, type ListSort, type PaginationConfig, type PagerVia, type Stage } from "./components/shared";
 import { AdminStoresPage } from "./features/admin/AdminStoresPage";
 import { CredentialApprovalCard } from "./features/admin/CredentialApprovalCard";
 import { AdCard } from "./features/anuncios/AdCard";
@@ -401,11 +401,12 @@ export function App() {
   }, [adsQuery.data, adsPage, pageCount]);
 
 
-  // Page change under the system-wide scroll rules (see pagerGoesUp):
-  // Próxima, page 1 and forward numbers from the top pager glide up
-  // to the top of the list, while Anterior and the bottom pager's
-  // numbers just change the page in place, with no scroll at all.
-  // Clicking the current page's number does nothing.
+  // Page change under the system-wide scroll rules (see pagerGoesUp
+  // and scrollListToTop): Próxima, page 1 and the top pager's
+  // Anterior glide up to the top of the list — but only when the
+  // view is not already there — while the bottom pager's Anterior
+  // and numbers just change the page in place, with no scroll at
+  // all. Clicking the current page's number does nothing.
   function goToCardsPage(
     target: number,
     via: PagerVia,
@@ -415,7 +416,7 @@ export function App() {
     if (next === currentPage) return;
     setAdsPage(next);
     if (pagerGoesUp(from, via, next, currentPage)) {
-      scrollToAnchor(cardsTopRef.current, "start");
+      scrollListToTop(cardsTopRef.current);
     }
   }
 
@@ -1098,7 +1099,6 @@ export function App() {
                   canDelete={isAdmin}
                   templateOutdated={ad.template_outdated}
                   enterDelayMs={idx * 70}
-                  flash
                   onAdvance={(stage) =>
                     stageMutation.mutate({ id: ad.id, stage })
                   }

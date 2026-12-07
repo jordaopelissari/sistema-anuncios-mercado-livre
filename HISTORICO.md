@@ -444,6 +444,65 @@ página com HTTP 200 em `localhost:5173`. **Não há Docker nem
 não foram executados aqui; a confirmação final é do Jordao após o
 `git pull`.
 
+## 25. Paginação: Próximo travava sem rolar e Relatórios voltavam ao 1 (2026-12-07)
+
+- **O bug no PC (Painel):** ao clicar em Próximo com a página
+  aberta sem rolar, a vista ficava presa e não descia; clicando
+  mais, na página 3 e na 4 também não ia para baixo; só na 5
+  descia e alinhava — mas a cada clique o cabeçalho piscava.
+  Clicando em Anterior o bug sumia; nas páginas que não tinham
+  passado pelo Anterior, permanecia. O erro era intermitente.
+- **A causa:** o giro de página usava `scrollIntoView` no
+  `scrollToAnchor` (com espera de dois frames). O `scrollIntoView`
+  rola TODOS os ancestrais roláveis — no shell do desktop isso
+  movia o cabeçalho junto (o “piscar” a cada clique) — e,
+  intermitentemente, a rolagem era engolida e a vista ficava presa
+  na página de onde veio.
+- **A correção:** um único mecanismo, `scrollListToTop` em
+  `frontend/src/components/shared.tsx`, move DIRETAMENTE o
+  rolador real da página até a posição medida da âncora da lista
+  (o bloco de busca/filtros logo acima dela, que não se move quando
+  a página troca — por isso não precisa mais de espera de frames).
+  E só rola se a vista estiver fora da posição: já estando no topo
+  da lista, só troca a página e nada rola. As regras finais,
+  fechadas com o Jordao: **Próximo sempre sobe de forma sutil**
+  (como se tivesse rolado o mouse); **o Anterior de cima também
+  pousa no topo da lista** (só rolando se estiver fora da posição
+  de cima); **o Anterior de baixo fica no mesmo lugar** (inclusive
+  voltando à página 1); **o número “1” sobe, de qualquer
+  paginador**. A fila de correção de preços, que tinha sua própria
+  matemática de rolagem duplicada, agora usa o mesmo helper
+  compartilhado (com a caixa de rolagem da sobreposição).
+- **O bug nos Relatórios:** clicando em Próximo ia ao 2
+  perfeitamente, mas o próximo clique voltava ao 1. A causa: a
+  consulta trocava de página e, enquanto a próxima carregava, os
+  dados sumiam — o total colapsava para 0, o ajuste de página lia
+  0 como única página válida e devolvia o estado ao 1. A correção:
+  a consulta de relatórios agora mantém os dados da página
+  anterior enquanto a próxima carrega (`placeholderData:
+  keepPreviousData`, do React Query) — o total não colapsa mais
+  no meio da troca e o ajuste não devolve o estado ao 1.
+- **Limpeza (clean code):** removidos o `scrollToAnchor` com
+  espera de frames, a matemática de rolagem duplicada da fila de
+  correção e a prop/classe legada `flash` dos cards (`AdCard`,
+  `PriceFixCard` e a linha da lista de preços usam só
+  `pager-card-enter`; a classe-álibi `.pager-card-flash` saiu do
+  `theme.css`). Um helper, uma regra, em todo o sistema.
+- **Para aplicar:** `git pull` e rebuild do front
+  (`docker compose -f docker-compose.app.yml up -d --build`).
+  Nada de banco, senha ou usuário muda nesta etapa.
+
+**Validação desta etapa:** `npm run typecheck` (front + mock)
+sem erros; `npm run build` passou em 4,52s; mock no ar com
+`getReportAds` respondendo páginas 2 e 3 distintas (offset 10 e
+20). Verificado no app (probe, desktop 1440×900, otavio/União,
+300 anúncios): Painel 1→2→5 com a busca fixa no topo, Anterior
+de baixo 2→1 ficando embaixo, Relatórios 1→2→3 sem retorno, e
+Publicados com 4 cliques em Próxima = páginas 2, 3, 4, 5.
+**Não há Docker nem `dotnet` neste ambiente** — o `docker compose
+up` e o `dotnet build` não foram executados aqui; a confirmação
+final é do Jordao após o `git pull`.
+
 ## Decisões que valem para o futuro
 
 - **Mock × real:** `isMockEnabled` é variável de ambiente/servidor.

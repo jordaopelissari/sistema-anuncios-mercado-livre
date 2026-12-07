@@ -309,16 +309,24 @@ solução só**. O histórico completo, etapa por etapa, está no
   `mock.json` e no banco — nenhum arquivo binário no pacote, para
   versionar tudo no Git. Detalhes na seção “Fotos” mais abaixo.
 
-## O que mudou nesta versão (etapa 19 do HISTORICO)
+## O que mudou nesta versão (etapa 25 do HISTORICO)
 
+- **Paginação sem travar nem piscar (etapa 25):** o Próximo do
+  Painel não usa mais `scrollIntoView` — um único mecanismo move
+  o rolador real da página até o topo da lista, e só rola se a
+  vista estiver fora da posição (já no topo, só troca a página).
+  Próximo sempre sobe de forma sutil; o Anterior de cima também
+  pousa no topo da lista; o Anterior de baixo fica no mesmo lugar
+  (inclusive voltando à página 1); o número “1” sobe de qualquer
+  paginador. Nos Relatórios, o “vai ao 2 e volta ao 1” acabou: a
+  consulta mantém a página anterior enquanto a próxima carrega.
+  Limpeza: sem `scrollToAnchor`, sem rolagem duplicada na fila de
+  correção e sem a prop/classe `flash` dos cards.
 - **Paginação redesenhada** no Painel e na Análise de preços:
   controles em cima e embaixo da lista, números com a página 1, a
   última e 3 ao redor da atual (centrados), Anterior azul e Próxima
-  amarela numa linha só — inclusive no celular. Rolagem direcional:
-  Próxima (e o número 1, de qualquer paginador) sobe suavemente ao
-  topo da lista deixando a busca visível; Anterior fica no lugar.
-  Cards entram com delay escalonado e uma transparência leve única
-  (85%); ao pousar no topo, banner e busca ganham um brilho sutil.
+  amarela numa linha só — inclusive no celular. Cards entram com
+  delay escalonado; sem piscar nem brilho ao pousar no topo.
 - **União Auto Peças com 300 anúncios** de exemplo (SKUs `CAT-`) no
   `mock.json` e no `seed.sql`, para testar a paginação; a action
   nova `seedUniaoCatalog300` completa até 300 em bancos existentes.
