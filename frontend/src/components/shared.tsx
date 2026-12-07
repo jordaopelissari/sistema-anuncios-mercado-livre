@@ -140,28 +140,37 @@ export function PublicationRow(props: { ad: Ad }) {
 // ── Paginação, popups e movimento (regras do sistema todo) ─────────
 // Scroll rules for paginated lists, as the user settled them — they
 // apply to EVERY paginated list in the system (Painel cards, price
-// analysis, the correction queue, Relatórios):
-//  - Próxima always glides UP to the top of the list — but ONLY when
-//    the view is not already there: already at the top of the list,
-//    the page just changes and nothing scrolls.
-//  - The top pager's Anterior does the same: it lands at the top of
-//    the list, again only when the view is outside that position.
-//  - The BOTTOM pager's Anterior never scrolls: it stays right where
-//    it is, even when it goes back to page 1.
-//  - Page number 1 always lands at the TOP of the list too, from
-//    whichever pager it was clicked in.
-//  - A forward page number clicked in the TOP pager also goes up.
+// analysis, reports, the correction queue):
+//  - The BOTTOM pager never sends the view up: its Próxima,
+//    Anterior and numbered pages change the page right where the
+//    user is — at ANY page count. The single exception is the
+//    numbered "1" down there, which still lands at the list's
+//    RIGHT PLACE (below).
+//  - In the TOP pager, Próxima, Anterior and a forward page number
+//    glide up to the right place, and the numbered "1" does too.
 //  - Everything else changes the page WITHOUT scrolling: backward
-//    numbers stay, and numbers chosen in the BOTTOM pager stay —
-//    only the "1" ever leaves the bottom.
-// The glide itself is one mechanism (scrollListToTop below): it
-// moves the page's REAL scroller straight to the measured top of
-// the list's anchor. The anchor sits above the list and does not
-// move when the page changes, so the position can be measured right
-// away — no frame waits, and no scrollIntoView rolling every
-// scrollable ancestor (that rolled the header too, which read as
-// the menu blinking on each click, and intermittently swallowed
-// the scroll entirely, leaving the view stuck).
+//    numbers in the top pager stay where they are.
+//  - If the view is ALREADY at the right place, a page change
+//    scrolls NOTHING — only the page changes.
+// Each list's right place is the block right above it, where the
+// user works: on the Painel it is the SEARCH block (where the
+// search is typed); on the Análise de preços and in the Relatórios
+// it is the "Ordenar por" organizer (on the price page the
+// organizer sits OUTSIDE and above the list's box). The page never
+// jumps back to the very top of the screen.
+// The glide (glideAnchorToLanding below) deliberately does NOT use
+// scrollIntoView — that API scrolls EVERY scrollable ancestor, in
+// this shell also the page hosting the app, which made the header
+// flash — and it does NOT compute an absolute content offset
+// either: an earlier version derived the target from the anchor's
+// offset inside one assumed scroller, and wherever the shell's
+// root and the window share the scrolling, that math mixed the
+// two, landing the view too far down (hiding the buttons) or all
+// the way up at the page's top. Instead the glide measures only
+// the anchor's CURRENT displacement from its landing spot on
+// screen and moves the anchor's own scroll container by exactly
+// that delta: already in place, the delta is zero and nothing
+// moves at all.
 export type PagerVia = "prev" | "next" | "number";
 
 export function pagerGoesUp(
@@ -170,44 +179,167 @@ export function pagerGoesUp(
   target: number,
   current: number,
 ): boolean {
-  // Page "1" always lands at the top, from either pager.
+  // The numbered "1" always lands at the right place, from either
+  // pager — it is the ONLY control that ever leaves the bottom
+  // pager.
   if (via === "number" && target === 0) return true;
-  if (via === "next") return true; // Próxima always goes up
-  // The top pager's Anterior lands at the top of the list too;
-  // the bottom pager's Anterior stays right where it is.
-  if (via === "prev") return from === "top";
-  // A forward number only leaves its place from the top pager.
-  return from === "top" && target > current;
+  // The bottom pager stays put: Próxima, Anterior and the other
+  // numbers change the page in place, at any page count.
+  if (from === "bottom") return false;
+  // The top pager: Próxima and Anterior land at the right place,
+  // and so does a forward number; backward numbers stay.
+  return via === "next" || via === "prev" || target > current;
 }
 
-// THE one scroll mechanism for paginated lists: move `scroller`
-// (the page's real scroller by default, or an overlay's own scroll
-// box, e.g. the correction queue's) so the top of `el` — the
-// list's anchor, the search/filters block right above it — lands
-// at the top of the scroller, honouring the anchor's scroll
-// margin. And ONLY when the view is not already there: if the
-// anchor is already at the top (within a couple of pixels), the
-// page just changes and nothing scrolls. That check is the whole
-// point — a scroll that fires when the view is already in place
-// is what read as the header blinking and the view getting stuck.
-// Reduced motion scrolls instantly instead of gliding.
-export function scrollListToTop(
-  el: HTMLElement | null,
-  scroller: HTMLElement | null = pageScroller(),
+// How close (px) the anchor may sit to its landing spot and still
+// count as "already there" — near enough that a glide would be
+// invisible, so a page change from there scrolls nothing at all.
+const SCROLL_SNAP_TOLERANCE_PX = 2;
+
+function scrollBehavior(): ScrollBehavior {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ? "auto"
+    : "smooth";
+}
+
+// The scroll box that actually moves an element: its NEAREST
+// scrollable ancestor. The shell's root is the usual answer, but
+// asking the anchor itself — instead of assuming one global
+// scroller — keeps the landing right wherever the scrolling really
+// happens (the root, a nested box, or the window).
+// When NO ancestor is a scroll box, the scrolling belongs to the
+// document itself: in shells where the app root grows with its
+// content instead of scrolling inside a fixed box, the WINDOW is
+// what moves the page. The document's scrolling element is then
+// the answer — but only when it can actually move (content taller
+// than the viewport). Gliding the shell root in that case, as an
+// earlier version did, is a silent no-op: the element cannot
+// scroll, so the page changed and nothing ever went up — the
+// "clico no 1 e não manda pra cima" bug. The shell root stays as
+// the last resort, for a page too short to scroll anywhere.
+function scrollContainerFor(el: HTMLElement): HTMLElement | null {
+  let node: HTMLElement | null = el.parentElement;
+  while (node) {
+    const overflowY = window.getComputedStyle(node).overflowY;
+    if (
+      (overflowY === "auto" || overflowY === "scroll") &&
+      node.scrollHeight > node.clientHeight
+    ) {
+      return node;
+    }
+    node = node.parentElement;
+  }
+  const doc = document.scrollingElement as HTMLElement | null;
+  if (doc && doc.scrollHeight > doc.clientHeight) return doc;
+  return pageScroller();
+}
+
+function isWindowScroller(box: HTMLElement): boolean {
+  return (
+    box === document.scrollingElement ||
+    box === document.documentElement ||
+    box === document.body
+  );
+}
+
+// Glide ONE scroll box by `delta` px — unless the delta is within
+// the tolerance, in which case nothing moves at all: the view is
+// already at the right place, and only the page changes.
+function glideBoxBy(box: HTMLElement, delta: number) {
+  if (Math.abs(delta) <= SCROLL_SNAP_TOLERANCE_PX) return;
+  box.scrollTo({
+    top: box.scrollTop + delta,
+    behavior: scrollBehavior(),
+  });
+}
+
+// Land an anchor at the top of its scroll box's view, minus a small
+// breathing offset where the list wants one. The ONLY measurement
+// is the anchor's current on-screen displacement from that landing
+// spot: for a normal box, the distance from the box's own top edge;
+// for the window scroller, the distance from the viewport's top
+// (the document element's rect moves WITH the scroll, so it is no
+// reference). Moving the box by exactly that delta puts the anchor
+// at the spot — no absolute offset is ever computed, so nested
+// scrollers can no longer mix their positions into the result.
+function glideAnchorToLanding(
+  anchor: HTMLElement,
+  box: HTMLElement,
+  offsetPx: number,
 ) {
-  if (!el || !scroller) return;
-  const reduce = window.matchMedia(
-    "(prefers-reduced-motion: reduce)",
-  ).matches;
-  const margin =
-    parseFloat(getComputedStyle(el).scrollMarginTop) || 0;
-  const target =
-    scroller.scrollTop +
-    el.getBoundingClientRect().top -
-    scroller.getBoundingClientRect().top -
-    margin;
-  if (Math.abs(scroller.scrollTop - target) <= 2) return;
-  scroller.scrollTo({ top: target, behavior: reduce ? "auto" : "smooth" });
+  const boxTop = isWindowScroller(box)
+    ? 0
+    : box.getBoundingClientRect().top;
+  const delta = anchor.getBoundingClientRect().top - boxTop - offsetPx;
+  glideBoxBy(box, delta);
+}
+
+// Land an anchor at its landing spot — and CONFIRM the landing.
+// The glide alone is fire-and-forget: a smooth scroll can be
+// fought on its way by the browser's own scroll anchoring, by the
+// page change's re-render, or by content still settling above the
+// anchor, and then the view simply never arrives (the repeated
+// "clico e não manda pra cima" reports). So after the glide has
+// had its time, the landing is re-measured ONCE: if the anchor is
+// still away from its spot, ONE instant correction moves the
+// (freshly re-detected) scroll box by exactly the remaining delta.
+// Already at the spot — within the tolerance — nothing moves at
+// all, and a landing that happened on its own is left untouched.
+function landAnchor(
+  anchor: HTMLElement,
+  box: HTMLElement,
+  offsetPx: number,
+  resolveBox: () => HTMLElement | null,
+) {
+  glideAnchorToLanding(anchor, box, offsetPx);
+  const startedAt = Date.now();
+  const timer = window.setInterval(() => {
+    const elapsed = Date.now() - startedAt;
+    if (!anchor.isConnected || elapsed >= 1600) {
+      window.clearInterval(timer);
+      return;
+    }
+    // The smooth glide gets its time first; correcting mid-flight
+    // would cancel it and read as a jump.
+    if (elapsed < 550) return;
+    window.clearInterval(timer);
+    const current = resolveBox();
+    if (!current) return;
+    const boxTop = isWindowScroller(current)
+      ? 0
+      : current.getBoundingClientRect().top;
+    const delta = anchor.getBoundingClientRect().top - boxTop - offsetPx;
+    if (Math.abs(delta) <= SCROLL_SNAP_TOLERANCE_PX) return;
+    current.scrollTo({
+      top: current.scrollTop + delta,
+      behavior: "instant" as ScrollBehavior,
+    });
+  }, 100);
+}
+
+// Land a paginated list at its right place: glide the list's own
+// scroll container so the anchor (the block right above the list —
+// the search on the Painel, the "Ordenar por" on the other pages)
+// sits at the top of the view. The anchor always sits ABOVE its
+// list, so its position does not depend on the incoming page's
+// content and can be measured right on the click — no frame waits,
+// no timing guesses. Already there, nothing scrolls.
+export function scrollToListTop(anchor: HTMLElement | null, offsetPx = 0) {
+  if (!anchor) return;
+  const box = scrollContainerFor(anchor);
+  if (!box) return;
+  landAnchor(anchor, box, offsetPx, () => scrollContainerFor(anchor));
+}
+
+// The same landing inside the correction queue's own scroll box:
+// page landings there move that box, never the page behind it.
+export function scrollBoxToTop(
+  box: HTMLElement | null,
+  anchor: HTMLElement | null,
+  offsetPx = 0,
+) {
+  if (!box || !anchor) return;
+  landAnchor(anchor, box, offsetPx, () => box);
 }
 
 // THE PAGE'S REAL SCROLLER. The window itself never scrolls in this

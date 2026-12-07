@@ -309,8 +309,31 @@ solução só**. O histórico completo, etapa por etapa, está no
   `mock.json` e no banco — nenhum arquivo binário no pacote, para
   versionar tudo no Git. Detalhes na seção “Fotos” mais abaixo.
 
-## O que mudou nesta versão (etapa 25 do HISTORICO)
+## O que mudou nesta versão (etapas 26, 27 e 28 do HISTORICO)
 
+- **Rolagem da paginação refeita (etapa 26):** o mecanismo mede
+  só o deslocamento visual atual da âncora e move o rolador dela
+  exatamente esse tanto — se já estiver no lugar certo, não rola
+  nada, só troca a página. Lugares certos: Painel = onde digita a
+  busca; Relatórios = no “Ordenar por”; Análise de preços = no
+  “Ordenar por”, que saiu de dentro da caixa e agora fica fora,
+  acima da lista. O ajuste de página dos Relatórios só vale contra
+  dados reais (enquanto a próxima página carrega, o clamp não
+  reage).
+- **Paginador de baixo não manda mais para cima (etapa 27):**
+  Próxima, Anterior e números do paginador inferior só trocam a
+  página e a vista fica no mesmo lugar, em qualquer página —
+  inclusive da 10 em diante. A única exceção é o número “1”, que
+  sobe até o lugar certo. O paginador de cima não mudou.
+- **O “1” agora sobe de verdade + layout dos Relatórios
+  (etapa 28):** o rolador real agora é detectado certo (o
+  elemento de rolagem do documento quando ele é quem se move) e
+  o pouso é confirmado com uma correção única pós-deslize, então
+  o “1” chega ao lugar certo mesmo quando o deslize é combatido
+  no caminho. Nos Relatórios, Exportar PDF/Excel fica no começo
+  da página, antes do texto do relatório, e os dois filtros
+  (Relatório à esquerda, Ordenar por à direita) ficam na mesma
+  linha, onde o Ordenar estava.
 - **Paginação sem travar nem piscar (etapa 25):** o Próximo do
   Painel não usa mais `scrollIntoView` — um único mecanismo move
   o rolador real da página até o topo da lista, e só rola se a
@@ -368,8 +391,10 @@ solução só**. O histórico completo, etapa por etapa, está no
 - **Tela sobreposta trava o fundo:** a descrição do anúncio e a
   fila de correção de preços travam a rolagem da página de trás
   (rolagem interna continua funcionando).
-- **Alinhamento:** botões Exportar PDF/Excel centralizados nos
-  Relatórios, descrição do relatório em uma linha, combo box com
+- **Alinhamento:** nos Relatórios, Exportar PDF/Excel fica no
+  começo da página (antes do texto do relatório) e os dois
+  filtros ficam na mesma linha (Relatório à esquerda, Ordenar à
+  direita); descrição do relatório em uma linha, combo box com
   rótulo em linha própria e largura fixa ao texto, filtros do Painel
   na mesma linha (etapa à esquerda, ordenar à direita) no mobile e
   no desktop.

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, FileCode2, ListChecks, ListFilter, Lock, LogOut, Plus, Search, Settings, ShieldCheck, TrendingUp, X } from "lucide-react";
 import { api } from "./api/client";
-import { BodyPortal, ComboSelect, ListPager, STAGES, SortSelect, openPopupAtTop, pagerGoesUp, scrollListToTop, type Ad, type ListSort, type PaginationConfig, type PagerVia, type Stage } from "./components/shared";
+import { BodyPortal, ComboSelect, ListPager, STAGES, SortSelect, openPopupAtTop, pagerGoesUp, scrollToListTop, type Ad, type ListSort, type PaginationConfig, type PagerVia, type Stage } from "./components/shared";
 import { AdminStoresPage } from "./features/admin/AdminStoresPage";
 import { CredentialApprovalCard } from "./features/admin/CredentialApprovalCard";
 import { AdCard } from "./features/anuncios/AdCard";
@@ -401,12 +401,14 @@ export function App() {
   }, [adsQuery.data, adsPage, pageCount]);
 
 
-  // Page change under the system-wide scroll rules (see pagerGoesUp
-  // and scrollListToTop): Próxima, page 1 and the top pager's
-  // Anterior glide up to the top of the list — but only when the
-  // view is not already there — while the bottom pager's Anterior
-  // and numbers just change the page in place, with no scroll at
-  // all. Clicking the current page's number does nothing.
+  // Page change under the system-wide scroll rules (see pagerGoesUp):
+  // in the top pager, Próxima, Anterior, page 1 and forward numbers
+  // glide to the top of the list — only when the view is not already
+  // there; the bottom pager changes the page in place with no scroll
+  // at all, except its numbered "1", which glides up like the top
+  // pager's. Nothing flashes on arrival — the glide and the cards'
+  // own enter animation are the whole motion. Clicking the current
+  // page's number does nothing.
   function goToCardsPage(
     target: number,
     via: PagerVia,
@@ -416,7 +418,7 @@ export function App() {
     if (next === currentPage) return;
     setAdsPage(next);
     if (pagerGoesUp(from, via, next, currentPage)) {
-      scrollListToTop(cardsTopRef.current);
+      scrollToListTop(cardsTopRef.current, 8);
     }
   }
 

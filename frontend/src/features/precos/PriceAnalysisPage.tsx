@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ArrowLeft, Check, CheckCircle2, ImageOff, ListChecks, Loader2, Lock, LogOut, Pencil, ScanSearch, X } from "lucide-react";
 import { api } from "../../api/client";
-import { BodyPortal, ListPager, SortSelect, formatPrice, openPopupAtTop, pagerGoesUp, scrollListToTop, sortByListSort, type ListSort, type PagerVia } from "../../components/shared";
+import { BodyPortal, ListPager, SortSelect, formatPrice, openPopupAtTop, pagerGoesUp, scrollBoxToTop, scrollToListTop, sortByListSort, type ListSort, type PagerVia } from "../../components/shared";
 import { parsePriceInput } from "../anuncios/ad-helpers";
 import { PriceFixCard } from "./PriceFixCard";
 import { FIX_PAGE_SIZE, deviationLabel, priceStatusMeta, type PriceItem } from "./price-helpers";
@@ -36,9 +36,16 @@ export function PriceAnalysisPage(props: {
   const [results, setResults] = useState<
     Record<number, { ml_updated: boolean; message: string }>
   >({});
+  // Scroll anchors of the two paginated lists, under the same
+  // system-wide rules as the Painel (see the scroll rules above):
+  // the only landing is each list's right place — the analyzed
+  // list's "Ordenar por" row, which sits OUTSIDE and above the
+  // list's box, and the queue's top inside the overlay's own scroll
+  // box (page landings in the overlay scroll that box, never the
+  // page behind it).
   const fixScrollRef = useRef<HTMLDivElement | null>(null);
   const fixSectionRef = useRef<HTMLElement | null>(null);
-  const priceListRef = useRef<HTMLElement | null>(null);
+  const priceListRef = useRef<HTMLDivElement | null>(null);
   const pageSize = props.pageSize;
 
   const analysisQuery = useQuery({
@@ -125,10 +132,8 @@ export function PriceAnalysisPage(props: {
     if (next === safeFixPage) return;
     setFixPage(next);
     if (!pagerGoesUp(from, via, next, safeFixPage)) return;
-    // Land at the top of the overlay's own scroll box, through the
-    // same shared helper as the page lists — no duplicated scroll
-    // math here anymore.
-    scrollListToTop(fixSectionRef.current, fixScrollRef.current);
+    // Land at the top of the overlay's own scroll box.
+    scrollBoxToTop(fixScrollRef.current, fixSectionRef.current, 4);
   }
 
   function goToPriceListPage(
@@ -140,7 +145,7 @@ export function PriceAnalysisPage(props: {
     if (next === safeListPage) return;
     setListPage(next);
     if (pagerGoesUp(from, via, next, safeListPage))
-      scrollListToTop(priceListRef.current);
+      scrollToListTop(priceListRef.current, 8);
   }
 
   // Opening the correction overlay starts it at its top, and Esc
@@ -533,35 +538,36 @@ export function PriceAnalysisPage(props: {
                 </BodyPortal>
               ) : null}
 
+              {/* The organizer of the analyzed list sits OUTSIDE
+                  the list's box, above it — and it is this list's
+                  RIGHT PLACE (see the scroll rules above): a page
+                  change that goes up lands here, at the "Ordenar
+                  por", not inside the box below. The organizer also
+                  drives the correction queue's order. */}
+              <div
+                ref={priceListRef}
+                className="flex flex-wrap items-end justify-between gap-2"
+              >
+                <p className="text-sm text-[var(--dim)]">
+                  {pageSize} por página · definido em Configurações →
+                  Paginações
+                </p>
+                <SortSelect
+                  value={listSort}
+                  onChange={setListSort}
+                  ariaLabel="Ordenar a lista de preços"
+                />
+              </div>
+
               {/* Full analyzed list — paginated with the price list's
                   own page size (5, 10 or 15), set in Configurações →
                   Paginações; it is a separate setting from the cards
                   list's page size. */}
-              <section
-                ref={priceListRef}
-                className="scroll-mt-4 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="flex items-center gap-2 text-base font-extrabold">
-                    <ListChecks size={19} aria-hidden className="text-[var(--dim)]" />
-                    Todos os anúncios analisados
-                  </h2>
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    {/* The organizer, like every list in the
-                        system: the e-commerce "Ordenar por"
-                        dropdown — it also drives the correction
-                        queue's order. */}
-                    <SortSelect
-                      value={listSort}
-                      onChange={setListSort}
-                      ariaLabel="Ordenar a lista de preços"
-                    />
-                    <p className="text-sm text-[var(--dim)]">
-                      {pageSize} por página · definido em Configurações →
-                      Paginações
-                    </p>
-                  </div>
-                </div>
+              <section className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4">
+                <h2 className="flex items-center gap-2 text-base font-extrabold">
+                  <ListChecks size={19} aria-hidden className="text-[var(--dim)]" />
+                  Todos os anúncios analisados
+                </h2>
 
                 <div className="mt-3">
                   <ListPager

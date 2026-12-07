@@ -503,6 +503,124 @@ Publicados com 4 cliques em Próxima = páginas 2, 3, 4, 5.
 up` e o `dotnet build` não foram executados aqui; a confirmação
 final é do Jordao após o `git pull`.
 
+## 26. Rolagem da paginação refeita: pouso no lugar certo, sem mandar para baixo (2026-12-07)
+
+- **O bug (tela principal, preços e Relatórios):** a rolagem ainda
+  ficava fora do lugar. Se a vista já estava lá em cima, alinhava
+  certo; mas se já estava no lugar certo, mandava para baixo e
+  escondia o botão. O Próximo de baixo voltava lá para cima em vez
+  de começar na busca; o “1” de baixo não ia para cima; os números
+  de cima e o Anterior de cima tinham o mesmo bug — jogavam para
+  baixo. No celular, só o voltar ao clicar no “1” do rodapé não
+  voltava. A funcionalidade global estava errada.
+- **A causa:** o cálculo antigo transformava a posição da âncora
+  num deslocamento absoluto de um único rolador — e a rolagem é
+  dividida entre a raiz do shell e a janela, então essa conta
+  misturava os dois e a vista pousava longe demais (escondendo
+  botões) ou no topo da página.
+- **A correção:** o mecanismo agora mede só o deslocamento visual
+  atual da âncora e move o rolador dela exatamente esse tanto
+  (`glideAnchorToLanding` em `frontend/src/components/shared.tsx`):
+  se já estiver no lugar certo, não rola nada — só troca a página.
+  Os lugares certos: **Painel = onde digita a busca**;
+  **Relatórios = no “Ordenar por”**; **Análise de preços = no
+  “Ordenar por”, que saiu de dentro da caixa e agora fica fora,
+  acima da lista** (`PriceAnalysisPage.tsx`: o organizador foi
+  para uma linha própria fora da caixa, com o texto “N por
+  página” à esquerda). As regras dos botões seguem as mesmas da
+  etapa 25 (Próximo e o “1” sobem de qualquer paginador,
+  Anterior de cima pousa no topo da lista, Anterior de baixo
+  fica no lugar). A fila de correção voltou a usar o helper
+  compartilhado da caixa dela (`scrollBoxToTop`, com a caixa de
+  rolagem da sobreposição) em vez da chamada errada que passava
+  o elemento da caixa como deslocamento. O ajuste de página dos
+  Relatórios só vale contra dados reais — enquanto a próxima
+  página carrega, o clamp não reage aos dados da página anterior
+  (`isPlaceholderData`).
+- **Validação:** verificado no app (probe, otavio/União, 300
+  anúncios): desktop — Próxima de cima já no lugar certo manteve
+  a busca em y=20 e só trocou a página; “1” do rodapé voltou à
+  página 1 com a busca em y=20; Relatórios — Próxima do rodapé
+  pousou no Ordenar e avançou à página 2 sem retornar à 1;
+  celular (390px) — Próxima pousou na busca e o “1” do rodapé
+  voltou à página 1.
+
+## 27. Paginador de baixo não manda mais para cima (2026-12-07)
+
+- **A decisão do Jordao:** pensando bem, o filtro/paginador de
+  baixo não deveria mandar para cima — a página troca certinho e
+  a parte de baixo fica no mesmo lugar. Só o “1” manda para cima.
+- **A correção:** a regra vive na função compartilhada
+  `pagerGoesUp` (`frontend/src/components/shared.tsx`), então
+  vale para o sistema todo de uma vez, no PC e no celular: no
+  Painel, na Análise de preços, nos Relatórios e na fila de
+  correção, o Próxima, o Anterior e os números do paginador
+  inferior agora só trocam a página e a vista fica exatamente no
+  mesmo lugar — em qualquer página, inclusive da 10 em diante.
+  A única exceção é o número **“1”** do paginador de baixo, que
+  continua subindo até o lugar certo da lista (a busca no Painel,
+  o Ordenar por nos Relatórios e na Análise de preços). O
+  paginador de cima não mudou: Próxima, Anterior, “1” e números
+  à frente sobem de forma sutil, e se a vista já está no lugar
+  certo nada rola, só a página troca.
+- **Validação:** verificado no app (probe, otavio/União, 300
+  anúncios, 30 páginas) em celular 390px e desktop 1440px:
+  Próxima de baixo 1→2, número 3 e Anterior trocaram a página
+  com o paginador parado (y=772 no celular, y=828 no desktop);
+  na zona das páginas 29/30, números 30 e 29 e Próxima 29→30
+  também sem mover; o “1” de baixo voltou à página 1 com a
+  busca/Ordenar no topo.
+
+## 28. O clique no “1” ainda não subia + layout dos Relatórios (2026-12-07)
+
+- **O bug do “1”:** mesmo depois da etapa 27, clicar no “1”
+  ainda não mandava para cima. A causa: o `scrollContainerFor`
+  devolvia a raiz do shell mesmo quando ela não é o elemento que
+  rola — o glide virava um no-op silencioso. E o pouso não tinha
+  confirmação: um deslize suave pode ser combatido no caminho
+  pela ancoragem de rolagem do navegador, pelo re-render da troca
+  de página ou por conteúdo ainda assentando acima da âncora, e
+  a vista simplesmente nunca chegava.
+- **A correção:** (1) quando nenhum ancestral da âncora é uma
+  caixa de rolagem, o `scrollContainerFor` agora devolve o
+  elemento de rolagem do documento — mas só quando ele pode
+  mesmo se mover (conteúdo mais alto que a viewport); a raiz do
+  shell fica só como último recurso. (2) O pouso agora é
+  CONFIRMADO (`landAnchor`): depois do deslize, a âncora é
+  medida de novo uma vez (~550ms depois, teto de 1,6s); se
+  ainda estiver fora do lugar, UMA correção instantânea move o
+  rolador recém-detectado pelo delta restante. Já no lugar,
+  nada se move. Vale para Painel, Análise de preços, fila de
+  correção e Relatórios. O nome da função no pacote passou a ser
+  `scrollToListTop`, igual ao do app (antes `scrollListToTop`).
+- **Layout dos Relatórios:** Exportar PDF/Excel agora fica no
+  COMEÇO da página, antes do texto “Anúncios em andamento…”,
+  com a nota de que a exportação traz o relatório inteiro; e os
+  dois filtros ficam na MESMA linha, onde o Ordenar estava —
+  Relatório à esquerda e Ordenar por à direita, como no Painel.
+  Essa linha de filtros é a âncora da lista (o lugar certo para
+  onde o “1” e o Próximo de cima pousam).
+- **Para aplicar:** `git pull` e rebuild do front
+  (`docker compose -f docker-compose.app.yml up -d --build`).
+  Nada de banco, senha ou usuário muda nestas etapas. Nenhum
+  arquivo de backend (C# ou mock TS) precisou mudar — o fix é
+  só front.
+
+**Validação destas etapas:** `npm run typecheck` (front + mock)
+sem erros; `npm run build` passou em 4,66s; mock no ar com
+`getReportAds` respondendo páginas 2 e 3 distintas (offset 10 →
+id 132, offset 20 → id 195) e login otavio OK. As 3 cópias do
+`mock.json` seguem idênticas (md5
+`613d1bb8c73c9eaee2e6887052f463ea`). Verificado no app (probe,
+otavio/União, 300 anúncios): “1” de baixo nos Relatórios voltou
+à página 1 com os filtros em y=20; “1” de baixo no Painel
+(celular) página 2 → 1 com a busca em y=20; celular Relatórios
+com o exportar no topo (y=95) antes do texto e os dois combos
+lado a lado sem estouro horizontal. **Não há Docker nem `dotnet`
+neste ambiente** — o `docker compose up` e o `dotnet build` não
+foram executados aqui; a confirmação final é do Jordao após o
+`git pull`.
+
 ## Decisões que valem para o futuro
 
 - **Mock × real:** `isMockEnabled` é variável de ambiente/servidor.

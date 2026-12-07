@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import { ArrowLeft, CircleDollarSign, ClipboardList, FileSpreadsheet, FileText, ImageOff, LogOut } from "lucide-react";
 import { api } from "../../api/client";
-import { ComboSelect, LIST_SORT_OPTIONS, ListPager, SortSelect, formatPrice, formatUpdated, pagerGoesUp, scrollListToTop, stageMeta, type Ad, type ListSort, type PagerVia, type Stage } from "../../components/shared";
+import { ComboSelect, LIST_SORT_OPTIONS, ListPager, SortSelect, formatPrice, formatUpdated, pagerGoesUp, scrollToListTop, stageMeta, type Ad, type ListSort, type PagerVia, type Stage } from "../../components/shared";
 import { FIELDS } from "../../lib/app-helpers";
 import { photoSrc } from "../../lib/photos";
 
@@ -567,6 +567,8 @@ export function ReportsPage(props: {
   const [sort, setSort] = useState<ListSort>("recentes");
   const [exporting, setExporting] = useState<"pdf" | "excel" | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
+  // Scroll anchor of the reports list: the "Ordenar por" row above
+  // the rows — this list's right place (see the scroll rules).
   const listTopRef = useRef<HTMLDivElement | null>(null);
   const reportQuery = useQuery({
     queryKey: [
@@ -597,13 +599,16 @@ export function ReportsPage(props: {
   const reportPages = Math.max(1, Math.ceil(reportTotal / props.pageSize));
   const safePage = Math.min(page, reportPages - 1);
   useEffect(() => {
-    if (page !== safePage) setPage(safePage);
-  }, [page, safePage]);
+    // Clamp only against REAL data: while a page fetch is in flight
+    // the numbers above still describe the previous page.
+    if (!reportQuery.isPlaceholderData && page !== safePage)
+      setPage(safePage);
+  }, [page, safePage, reportQuery.isPlaceholderData]);
 
-  // Page change under the system-wide scroll rules (see pagerGoesUp
-  // and scrollListToTop): Próxima, page 1 and the top pager's
-  // Anterior glide up to the top of the list — only when the view
-  // is not already there; everything else changes in place.
+  // Page change under the system-wide scroll rules (see pagerGoesUp):
+  // the top pager's Próxima, Anterior, page 1 and forward numbers
+  // glide to the top of the list; the bottom pager changes in place,
+  // except its numbered "1", which glides up too.
   function goToReportPage(
     target: number,
     via: PagerVia,
@@ -613,7 +618,7 @@ export function ReportsPage(props: {
     if (next === safePage) return;
     setPage(next);
     if (pagerGoesUp(from, via, next, safePage))
-      scrollListToTop(listTopRef.current);
+      scrollToListTop(listTopRef.current);
   }
 
   function pickReport(key: ReportKind) {
@@ -734,20 +739,42 @@ export function ReportsPage(props: {
 
       <main className="mx-auto w-full max-w-5xl px-4 pt-5 pb-10">
           <div className="flex flex-col gap-4">
-            {/* Pick the report — the standardized combo box
-                (ComboSelect), like every filter choice in the
-                site; the counts ride inside the options. */}
-            <ComboSelect
-              caption="Relatório"
-              captionIcon={<ClipboardList size={13} aria-hidden />}
-              ariaLabel="Escolher relatório"
-              value={report}
-              onChange={(v) => pickReport(v as ReportKind)}
-              options={REPORT_DEFS.map((r) => ({
-                value: r.key,
-                label: `${r.label} (${props.ads.filter((ad) => r.stages.includes(ad.stage)).length})`,
-              }))}
-            />
+            {/* Export FIRST — at the very beginning of the page,
+                before the chosen report's description text: the
+                export takes the WHOLE report in the order chosen
+                below — never just the page being viewed. */}
+            <div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => exportReport("pdf")}
+                  disabled={exporting != null || reportTotal === 0}
+                  className="flex items-center gap-1.5 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-sm font-bold disabled:opacity-60"
+                >
+                  <FileText size={16} aria-hidden />
+                  {exporting === "pdf" ? "Gerando…" : "Exportar PDF"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => exportReport("excel")}
+                  disabled={exporting != null || reportTotal === 0}
+                  className="flex items-center gap-1.5 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-sm font-bold disabled:opacity-60"
+                >
+                  <FileSpreadsheet size={16} aria-hidden />
+                  {exporting === "excel" ? "Gerando…" : "Exportar Excel"}
+                </button>
+              </div>
+              <p className="mt-2 text-xs leading-relaxed text-[var(--dim)]">
+                A exportação traz o relatório inteiro ({reportTotal}{" "}
+                anúncio(s)), na ordem escolhida — não só a página que está
+                na tela.
+              </p>
+              {exportError ? (
+                <p className="mt-1.5 text-sm text-red-600" role="alert">
+                  {exportError}
+                </p>
+              ) : null}
+            </div>
 
             {/* The chosen report's description — ONE line only,
                 the full text stays available as the tooltip. */}
@@ -883,57 +910,46 @@ export function ReportsPage(props: {
               </section>
             )}
 
-            {/* Organizer + export: the order is chosen in the
-                shared e-commerce-style dropdown (SortSelect) and
-                applied by the server before the page cut; the
-                export takes the WHOLE report in that same order. */}
-            <div className="flex flex-col gap-2 sm:grid sm:grid-cols-[1fr_auto_1fr] sm:items-end">
-              <div className="sm:justify-self-start">
-                <SortSelect
-                  value={sort}
-                  onChange={(next) => {
-                    setSort(next);
-                    setPage(0);
-                  }}
-                  ariaLabel="Ordenar o relatório"
-                />
-              </div>
-              <div className="flex flex-wrap justify-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => exportReport("pdf")}
-                  disabled={exporting != null || reportTotal === 0}
-                  className="flex items-center gap-1.5 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-sm font-bold disabled:opacity-60"
-                >
-                  <FileText size={16} aria-hidden />
-                  {exporting === "pdf" ? "Gerando…" : "Exportar PDF"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => exportReport("excel")}
-                  disabled={exporting != null || reportTotal === 0}
-                  className="flex items-center gap-1.5 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-sm font-bold disabled:opacity-60"
-                >
-                  <FileSpreadsheet size={16} aria-hidden />
-                  {exporting === "excel" ? "Gerando…" : "Exportar Excel"}
-                </button>
-              </div>
+            {/* The TWO filters on ONE line, where the organizer
+                used to sit alone: the report picker (ComboSelect)
+                on the LEFT and the "Ordenar por" organizer
+                (SortSelect) on the RIGHT — the same left/right
+                pairing as the Painel's filter row. The order is
+                applied by the server before the page cut, and the
+                export (up at the top of the page) follows it. This
+                row is also the list's RIGHT PLACE (see the scroll
+                rules above): a page change that goes up lands
+                here, at the filters — not at the rows below it,
+                and never at the top of the screen. */}
+            <div
+              ref={listTopRef}
+              className="flex items-start justify-between gap-2"
+            >
+              <ComboSelect
+                caption="Relatório"
+                captionIcon={<ClipboardList size={13} aria-hidden />}
+                ariaLabel="Escolher relatório"
+                value={report}
+                onChange={(v) => pickReport(v as ReportKind)}
+                options={REPORT_DEFS.map((r) => ({
+                  value: r.key,
+                  label: `${r.label} (${props.ads.filter((ad) => r.stages.includes(ad.stage)).length})`,
+                }))}
+              />
+              <SortSelect
+                value={sort}
+                onChange={(next) => {
+                  setSort(next);
+                  setPage(0);
+                }}
+                ariaLabel="Ordenar o relatório"
+              />
             </div>
-            <p className="text-xs leading-relaxed text-[var(--dim)]">
-              A exportação traz o relatório inteiro ({reportTotal}{" "}
-              anúncio(s)), na ordem escolhida — não só a página que está
-              na tela.
-            </p>
-            {exportError ? (
-              <p className="text-sm text-red-600" role="alert">
-                {exportError}
-              </p>
-            ) : null}
 
             {/* The report rows: ONE page of the report, paginated
                 with the reports list's own page size (10, 20 or 50)
                 and the shared pager, above and below the list. */}
-            <div ref={listTopRef} className="flex flex-col gap-3">
+            <div className="flex flex-col gap-3">
               <ListPager
                 page={safePage}
                 pages={reportPages}
