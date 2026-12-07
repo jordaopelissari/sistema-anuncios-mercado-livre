@@ -1474,6 +1474,28 @@ export const Actions = {
     },
   }),
 
+  getRepublishCount: defineAction({
+    description:
+      "Counts ONE store's ads the backend currently flags template_outdated — the size of the bulk-republish queue, searched ON ITS OWN. The home screen asks for this count when it is entered (and after anything that can move it), because the number changes two ways — the identity changes in Configurações, or an ad is moved into Publicado — and the cached ads list alone would keep showing the old value: the 'Republicar identidade' button only exists when this count is above zero, and its badge is this count.",
+    request: z.object({
+      storeId: storeIdSchema,
+    }),
+    response: z.object({
+      count: z.number(),
+    }),
+    async handler(ctx, args) {
+      const db = ctx.db<typeof schema>();
+      const all = await db
+        .select()
+        .from(schema.ads)
+        .where(eq(schema.ads.storeId, args.storeId));
+      const current = await currentTemplateState(ctx);
+      return {
+        count: all.filter((row) => templateOutdated(row, current)).length,
+      };
+    },
+  }),
+
   createAd: defineAction({
     description: "Creates a new ad in ONE store's funnel with the given fields.",
     request: z.object({ storeId: storeIdSchema, ...adFields }),

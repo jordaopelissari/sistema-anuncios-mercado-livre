@@ -40,6 +40,19 @@ export function AdTemplateSettings(props: { template: AdTemplate }) {
         setSavedVersion(data.template_version);
       }
       queryClient.invalidateQueries({ queryKey: ["settings"] });
+      // An identity save changes which published ads the backend
+      // flags template_outdated: EVERY published ad falls behind
+      // the new version — including the ones just republished under
+      // the previous version. The Painel's "Republicar identidade"
+      // button and its count, the cards' badges and the queue all
+      // read that flag from the ads list, so the list is
+      // invalidated together with the settings; entering the
+      // Painel also runs a fresh ads search (see the effect in
+      // App), so the button and the count are right as soon as he
+      // comes back.
+      queryClient.invalidateQueries({ queryKey: ["ads"] });
+      queryClient.invalidateQueries({ queryKey: ["republish-queue"] });
+      queryClient.invalidateQueries({ queryKey: ["republish-count"] });
     },
     onError: () => {},
   });

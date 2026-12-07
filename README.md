@@ -313,8 +313,17 @@ solução só**. O histórico completo, etapa por etapa, está no
   `mock.json` e no banco — nenhum arquivo binário no pacote, para
   versionar tudo no Git. Detalhes na seção “Fotos” mais abaixo.
 
-## O que mudou nesta versão (etapas 26, 27, 28, 29 e 30 do HISTORICO)
+## O que mudou nesta versão (etapas 26, 27, 28, 29, 30 e 31 do HISTORICO)
 
+- **O botão "Republicar identidade" agora pesquisa a contagem de
+  verdade (etapa 31):** o número do botão não sai mais da lista em
+  cache nem do total da fila — é uma pesquisa própria
+  (`getRepublishCount`), refeita toda vez que a tela inicial é
+  aberta. O valor é invalidado em tudo que pode mexer nele: salvar
+  a identidade nas Configurações, republicar um lote e mover um
+  anúncio para Publicado. A lista de anúncios também é invalidada
+  ao salvar a identidade e buscada de novo ao entrar no Painel, então
+  os selos dos cartões acompanham. Nenhuma coluna nova no banco.
 - **Republicação em massa com a nova identidade (etapa 30):**
   publicados com a identidade desatualizada ganham o botão
   "Republicar com nova identidade" no cartão e o botão "Republicar

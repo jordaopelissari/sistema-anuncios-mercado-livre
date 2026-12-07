@@ -220,6 +220,23 @@ export function App() {
     enabled: !!storeId,
   });
 
+  // Entering the home screen (Painel) runs a FRESH search of the
+  // ads: the "Republicar identidade" button only exists when there
+  // ARE ads to republish, and that verdict (template_outdated) is
+  // computed by the backend — so with a cached list the button
+  // would not appear after changing the identity in Configurações
+  // and coming back, and the cards' badges would keep the old
+  // verdict. The App never unmounts between screens, so arrival
+  // here is what re-checks. The very first load is already a
+  // fetch — this only re-runs once the list has data and the
+  // screen is (re)entered.
+  useEffect(() => {
+    if (page === "painel" && storeId && adsQuery.data) {
+      void adsQuery.refetch();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, storeId]);
+
   // Os Relatórios precisam de TODOS os anúncios (não só da página):
   // uma consulta separada, sem offset/limit, só quando a tela abre.
   const reportsAdsQuery = useQuery({
@@ -276,24 +293,29 @@ export function App() {
   // button nor the queue page exists.
   const canRepublish = canEditIdentity;
 
-  // How many published ads carry an outdated visual identity — the
-  // bulk-republish queue's size, for the header button's count. The
-  // Painel's cards list is paginated on the server, so the count
-  // cannot come from the page on screen: one cheap queue call
-  // (offset 0, limit 1) brings just the total. The queue page
-  // invalidates the ["republish-queue"] prefix when it republishes,
-  // so this count refreshes with it.
+  // The number on the "Republicar identidade" button is SEARCHED
+  // on its own (getRepublishCount), not derived from the cached ads
+  // list: that count moves two ways — the identity changes in
+  // Configurações, or an ad is moved into Publicado — and either
+  // way the list fetched earlier would keep the old value, so the
+  // button would not appear (or would show a stale number) when
+  // coming back to the home screen. Entering the Painel re-runs
+  // this search, like the ads search above; the button below falls
+  // back to the page on screen's own flags only while the count
+  // search has not answered yet.
   const outdatedCountQuery = useQuery({
-    queryKey: ["republish-queue", storeId, "total"],
+    queryKey: ["republish-count", storeId],
     queryFn: () =>
-      api.getRepublishQueue({
-        storeId: storeId ?? "uniao",
-        offset: 0,
-        limit: 1,
-      }),
+      api.getRepublishCount({ storeId: storeId ?? "uniao" }),
     enabled: !!storeId && canRepublish,
   });
-  const outdatedTotal = outdatedCountQuery.data?.total ?? 0;
+  useEffect(() => {
+    if (page === "painel" && storeId && outdatedCountQuery.data) {
+      void outdatedCountQuery.refetch();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, storeId]);
+
 
   // Applies the appearance picked in Configurações to the whole admin:
   // theme.css keys every color token (and the `dark:` variant) off this
@@ -404,8 +426,13 @@ export function App() {
     setPage("cadastro");
   }
 
-  const invalidate = () =>
+  // Every ad mutation refreshes the ads list AND the searched
+  // republication count together: moving an ad into Publicado (or
+  // out of it), deleting or saving one can all move that count.
+  const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ["ads"] });
+    queryClient.invalidateQueries({ queryKey: ["republish-count"] });
+  };
 
   const stageMutation = useMutation({
     mutationFn: async (args: { id: number; stage: Stage }) =>
@@ -437,6 +464,12 @@ export function App() {
   const total = adsQuery.data?.total ?? 0;
   const filteredTotal = adsQuery.data?.filtered_total ?? ads.length;
   const visible = ads;
+  // The button's number: the count searched on its own
+  // (getRepublishCount above) — the page on screen's flags are only
+  // the fallback while that search has not answered yet.
+  const republishCount =
+    outdatedCountQuery.data?.count ??
+    ads.filter((ad) => ad.template_outdated).length;
   const pageCount = Math.max(1, Math.ceil(filteredTotal / pageSize));
   const currentPage = Math.min(adsPage, pageCount - 1);
 
@@ -952,7 +985,7 @@ export function App() {
                 Relatórios
               </button>
             ) : null}
-            {canRepublish && outdatedTotal > 0 ? (
+            {canRepublish && republishCount > 0 ? (
               <button
                 type="button"
                 onClick={() => setPage("republicar")}
@@ -961,7 +994,7 @@ export function App() {
                 <RefreshCw size={19} aria-hidden />
                 Republicar identidade
                 <span className="rounded-full bg-amber-400 px-2 py-0.5 text-xs font-extrabold text-amber-950">
-                  {outdatedTotal}
+                  {republishCount}
                 </span>
               </button>
             ) : null}

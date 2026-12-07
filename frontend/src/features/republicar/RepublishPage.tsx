@@ -146,6 +146,7 @@ export function RepublishPage(props: {
       });
       queryClient.invalidateQueries({ queryKey: ["ads"] });
       queryClient.invalidateQueries({ queryKey: ["republish-queue"] });
+      queryClient.invalidateQueries({ queryKey: ["republish-count"] });
     },
     onError: () => {},
   });

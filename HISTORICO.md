@@ -794,6 +794,76 @@ ambiente** — o `docker compose up` e o `dotnet build` não foram
 executados aqui; a confirmação final é do Jordao após o
 `git pull`.
 
+## 31. O botão "Republicar identidade" agora pesquisa a contagem de verdade (2026-12-07)
+
+- **A causa:** o número do botão vinha do total de uma chamada à
+  fila (`getRepublishQueue`, offset 0, limit 1) — e a fila só era
+  invalidada ao republicar. A contagem muda de dois jeitos — a
+  identidade muda nas Configurações, ou um anúncio é movido para
+  Publicado — e nos dois a lista em cache continuava com o valor
+  velho: depois de trocar a identidade e voltar ao Painel, o botão
+  nem aparecia (ou mostrava um número defasado), e os selos dos
+  cartões também não acompanhavam.
+- **A correção:** nova action `getRepublishCount`, que devolve
+  quantos anúncios publicados da loja o backend marca
+  `template_outdated` no momento — o tamanho da fila, pesquisado
+  por conta própria, sem trazer anúncio nenhum. O Painel refaz
+  essa pesquisa toda vez que a tela inicial é aberta (efeito de
+  entrada no Painel, como a pesquisa de anúncios), e o valor é
+  invalidado em tudo que pode mexer nele: salvar a identidade nas
+  Configurações, republicar um lote na página da fila e mover um
+  anúncio para Publicado (qualquer mutação de anúncio — mudar de
+  etapa, excluir ou salvar — invalida a lista e a contagem
+  juntas). A lista de anúncios também passou a ser invalidada ao
+  salvar a identidade e buscada de novo ao entrar no Painel, então
+  os selos dos cartões acompanham. Enquanto a pesquisa da contagem
+  não respondeu, o botão usa como reserva só os selos da página na
+  tela.
+- **Espelho no pacote:** no mock TS a action nova fica logo depois
+  de `getRepublishQueue` em `frontend/server/src/actions.ts`
+  (mesma regra de `templateOutdated` da fila, sem ordenação nem
+  corte — ordem não importa para contar); no front, `App.tsx`
+  troca a consulta da fila pela `getRepublishCount` (chave
+  `["republish-count", storeId]`, só com a liberação
+  `edit_identity`), com o efeito de refazer a pesquisa ao entrar
+  no Painel e o efeito de refazer a pesquisa de anúncios ao entrar
+  no Painel, `AdTemplateSettings.tsx` invalida `["ads"]`,
+  `["republish-queue"]` e `["republish-count"]` ao salvar a
+  identidade, `RepublishPage.tsx` invalida `["republish-count"]`
+  ao republicar o lote, e o `invalidate()` do `App.tsx` (mudar de
+  etapa, excluir, salvar/cadastrar) invalida `["ads"]` e
+  `["republish-count"]` juntos. No backend C# a action nova é
+  `GetRepublishCount` em `AnunciosActions.cs` (registrada no
+  `Dispatcher.cs`), contando com a mesma regra
+  `IdentidadeDesatualizada` da fila — **nenhuma coluna nova**, por
+  isso não há upgrade de schema nesta etapa nem mudança em
+  `schema.sql`/`seed.sql`.
+- **Para aplicar:** `git pull` e rebuild do front e da API
+  (`docker compose -f docker-compose.app.yml up -d --build`).
+  Nada de banco, senha ou usuário muda nesta etapa.
+
+**Validação desta etapa:** `npm run typecheck` (front + mock) sem
+erros; `npm run build` passou em 4,78s. Smoke test do mock TS
+(porta 5059, União): `getRepublishCount` antes de mudar a
+identidade devolve count 0; após `updateSettings` mudar o HTML
+(versão 1 → 2) o count é 231 (no app eram 232 — no `mock.json` do
+pacote são 231 publicados/pausados da União); `getRepublishQueue`
+traz a fila com total 231 e a primeira página de 10;
+`republishAdsWithNewIdentity` nos 10 ids da primeira página
+devolve `republished_count: 10` e o count cai para 221; mudar a
+identidade de novo (versão 2 → 3) faz os 10 republicados voltarem
+e o count retorna a 231 — o cenário verificado no app, com os
+números do pacote. `listAds` confirma um republicado com
+`template_version: 2` e `template_republished_at` gravado, e
+`template_outdated: true` de novo após a identidade ir para a
+versão 3. O `mock.json` reescrito pelo teste foi restaurado da
+cópia canônica (`data/mock.json`) — as 3 cópias seguem idênticas
+(md5 613d1bb8c73c9eaee2e6887052f463ea) — e os blobs conferidos
+contra o `mock.json` estão intactos. **Não há Docker nem `dotnet`
+neste ambiente** — o `docker compose up` e o `dotnet build` não
+foram executados aqui; a confirmação final é do Jordao após o
+`git pull`.
+
 ## Decisões que valem para o futuro
 
 - **Mock × real:** `isMockEnabled` é variável de ambiente/servidor.

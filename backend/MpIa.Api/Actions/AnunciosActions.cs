@@ -142,6 +142,32 @@ public static class AnunciosActions
     }
 
     /// <summary>
+    /// Quantos anúncios de UMA loja o backend marca template_outdated
+    /// no momento — o tamanho da fila de republicação em massa,
+    /// pesquisado POR CONTA PRÓPRIA. A tela inicial pede essa contagem
+    /// ao entrar nela (e depois de tudo que pode mexer nela), porque o
+    /// número muda de dois jeitos — a identidade muda nas
+    /// Configurações, ou um anúncio é movido para Publicado — e a
+    /// lista de anúncios em cache sozinha continuaria mostrando o
+    /// valor velho: o botão "Republicar identidade" só existe quando
+    /// essa contagem está acima de zero, e o selo dele é essa contagem.
+    /// Nenhuma coluna nova: a contagem usa a mesma regra da fila
+    /// (IdentidadeDesatualizada, que lê o carimbo nulo como versão 1
+    /// com o HTML ligado, como o mock TS).
+    /// </summary>
+    public static async Task<JsonNode> GetRepublishCount(ActionContext ctx, JsonElement a)
+    {
+        var lojaId = Args.Str(a, "storeId");
+        var cfg = await ctx.ConfiguracaoAsync();
+
+        var rows = await ctx.Db.Anuncios
+            .Where(x => x.LojaId == lojaId)
+            .ToListAsync();
+        var count = rows.Count(r => IdentidadeDesatualizada(r, cfg));
+        return Obj(("count", count));
+    }
+
+    /// <summary>
     /// Republicação em massa com a nova identidade visual: os anúncios
     /// publicados da loja que o usuário selecionou na fila de
     /// republicação são recarimbados com o estado ATUAL da identidade
