@@ -363,6 +363,9 @@ const adShape = z.object({
   // (version or switch state) from the current one — computed by
   // listAds, so the panel never has to guess it on the front-end.
   template_outdated: z.boolean(),
+  // When the ad was last republished with the then-current identity
+  // by the bulk-republish function (ISO string; null when never).
+  template_republished_at: z.string().nullable(),
   market_price: z.number().nullable(),
   ml_sync_status: z.enum(["sincronizado", "falhou"]).nullable(),
   ml_sync_message: z.string().nullable(),
@@ -387,6 +390,9 @@ function toAd(row: AdRow, current: TemplateState): z.infer<typeof adShape> {
     template_version: row.templateVersion,
     template_enabled: row.templateEnabled,
     template_outdated: templateOutdated(row, current),
+    template_republished_at: row.templateRepublishedAt
+      ? row.templateRepublishedAt.toISOString()
+      : null,
     market_price: row.marketPrice,
     ml_sync_status: row.mlSyncStatus,
     ml_sync_message: row.mlSyncMessage,
@@ -1429,6 +1435,45 @@ export const Actions = {
     },
   }),
 
+  getRepublishQueue: defineAction({
+    description:
+      "Returns ONE page of ONE store's bulk-republish queue — the live publications (publicado/pausado) the backend flags template_outdated — paginated on the server with offset + limit, like every paginated list in the system: the front asks for exactly one page (offset = page × limit, the queue's own page size of 10, 20 or 50) and renders only it, so the queue is worked little by little, one batch at a time. The optional sort is the screen's organizer — recentes (default), preco_crescente, preco_decrescente, nome_az or nome_za — applied before the offset/limit cut. The response also carries the queue's TOTAL row count, so the front knows how many pages exist.",
+    request: z.object({
+      storeId: storeIdSchema,
+      offset: z.number().int().min(0).max(100000),
+      limit: z.number().int().min(1).max(1000),
+      // The organizer of the republication screen: the ordering is
+      // applied HERE, before the offset/limit cut — ordering only
+      // the page on screen would scramble the queue across pages.
+      // "recentes" is the default (most recently updated first);
+      // price sorts keep ads without a price last, in both
+      // directions.
+      sort: listSortEnum.optional(),
+    }),
+    response: z.object({
+      ads: z.array(adShape),
+      total: z.number(),
+    }),
+    async handler(ctx, args) {
+      const db = ctx.db<typeof schema>();
+      const all = await db
+        .select()
+        .from(schema.ads)
+        .where(eq(schema.ads.storeId, args.storeId))
+        .orderBy(desc(schema.ads.updatedAt), desc(schema.ads.id));
+      const current = await currentTemplateState(ctx);
+      const queue = all.filter((row) => templateOutdated(row, current));
+      // The organizer's order, before the page cut — the same shared
+      // sort listAds and getReportAds use.
+      const sorted = sortAdRows(queue, args.sort);
+      const pageRows = sorted.slice(args.offset, args.offset + args.limit);
+      return {
+        ads: pageRows.map((row) => toAd(row, current)),
+        total: queue.length,
+      };
+    },
+  }),
+
   createAd: defineAction({
     description: "Creates a new ad in ONE store's funnel with the given fields.",
     request: z.object({ storeId: storeIdSchema, ...adFields }),
@@ -1805,7 +1850,7 @@ export const Actions = {
 
   getSettings: defineAction({
     description:
-      "Returns the app settings shown on the settings page: which field the cadastro page starts focused on, the admin appearance (branco or preto), the ads' visual identity — a single HTML model (enabled flag, the HTML itself, with frete/envio/garantia/pagamento written inside it, and its version) — the sales-fee percentage the Relatórios sales report uses to compute the real gain of sold ads (default 17), the pagination config (pagination.page_size: items per page of the home screen's ads cards list — 10, 20 or 50 — pagination.price_page_size: the price-analysis list's OWN separate page size — 5, 10 or 15 — and pagination.report_page_size: the reports list's OWN separate page size — 10, 20 or 50; the three sizes are separate settings, edited together in the Paginações section of Configurações; the front asks for one page at a time with offset/limit), and the function limits OF THE STORE named by storeId (photos per ad as configured for the store, the admin's photo ceiling of 2–50, and the vision-AI minimum score) — each store has its own; without a storeId the built-in defaults are served.",
+      "Returns the app settings shown on the settings page: which field the cadastro page starts focused on, the admin appearance (branco or preto), the ads' visual identity — a single HTML model (enabled flag, the HTML itself, with frete/envio/garantia/pagamento written inside it, and its version) — the sales-fee percentage the Relatórios sales report uses to compute the real gain of sold ads (default 17), the pagination config (pagination.page_size: items per page of the home screen's ads cards list — 10, 20 or 50 — pagination.price_page_size: the price-analysis list's OWN separate page size — 5, 10 or 15 — pagination.report_page_size: the reports list's OWN separate page size — 10, 20 or 50 — and pagination.republish_page_size: the bulk-republish queue's OWN separate page size — 10, 20 or 50, also the batch size of each republication round; the four sizes are separate settings, edited together in the Paginações section of Configurações; the front asks for one page at a time with offset/limit), and the function limits OF THE STORE named by storeId (photos per ad as configured for the store, the admin's photo ceiling of 2–50, and the vision-AI minimum score) — each store has its own; without a storeId the built-in defaults are served.",
     request: z.object({ storeId: storeIdSchema.optional() }),
     response: z.object({
       settings: z.object({
@@ -1824,6 +1869,7 @@ export const Actions = {
           page_size: z.number(),
           price_page_size: z.number(),
           report_page_size: z.number(),
+          republish_page_size: z.number(),
         }),
       }),
     }),
@@ -1867,6 +1913,11 @@ export const Actions = {
             )
               ? (row?.reportPageSize ?? 10)
               : 10,
+            republish_page_size: (PAGE_SIZES as readonly number[]).includes(
+              row?.republishPageSize ?? 10,
+            )
+              ? (row?.republishPageSize ?? 10)
+              : 10,
           },
         },
       };
@@ -1875,7 +1926,7 @@ export const Actions = {
 
   updateSettings: defineAction({
     description:
-      "Updates the app settings: which field the cadastro page starts focused on (fotos, codigo_barras or sku), the admin appearance (branco or preto), the ads' visual identity (the enabled/disabled switch and the single HTML model), and/or the sales-fee percentage used by the Relatórios sales report, and/or the three SEPARATE pagination sizes (pageSize: the home screen's ads cards list — 10, 20 or 50; pricePageSize: the price-analysis list's own — 5, 10 or 15; reportPageSize: the reports list's own — 10, 20 or 50). The response carries the BACKEND's validation of the identity: template_changed says whether this save changed the identity, and template_version is the version now in force. Any save touching the identity (HTML or switch) bumps the version — MVP mock: the backend always reports a change on an identity save; the real backend will compare for real. Published ads keep the version and switch state they were published with, so listAds flags them as template_outdated. The function limits are PER STORE: they are only saved when a storeId is sent, and land on that store's own row. photoLimitMax is the platform admin's ceiling for the photo count (2–50); photoLimitPerAd is the store's configured limit and is clamped to that ceiling — lowering the ceiling lowers the configured limit with it. Only the fields sent are changed.",
+      "Updates the app settings: which field the cadastro page starts focused on (fotos, codigo_barras or sku), the admin appearance (branco or preto), the ads' visual identity (the enabled/disabled switch and the single HTML model), and/or the sales-fee percentage used by the Relatórios sales report, and/or the four SEPARATE pagination sizes (pageSize: the home screen's ads cards list — 10, 20 or 50; pricePageSize: the price-analysis list's own — 5, 10 or 15; reportPageSize: the reports list's own — 10, 20 or 50; republishPageSize: the bulk-republish queue's own — 10, 20 or 50, also the batch size of each republication round). The response carries the BACKEND's validation of the identity: template_changed says whether this save changed the identity, and template_version is the version now in force. Any save touching the identity (HTML or switch) bumps the version — MVP mock: the backend always reports a change on an identity save; the real backend will compare for real. Published ads keep the version and switch state they were published with, so listAds flags them as template_outdated. The function limits are PER STORE: they are only saved when a storeId is sent, and land on that store's own row. photoLimitMax is the platform admin's ceiling for the photo count (2–50); photoLimitPerAd is the store's configured limit and is clamped to that ceiling — lowering the ceiling lowers the configured limit with it. Only the fields sent are changed.",
     request: z.object({
       storeId: storeIdSchema.optional(),
       cadastroStartField: cadastroStartFieldEnum.optional(),
@@ -1885,6 +1936,7 @@ export const Actions = {
       pageSize: pageSizeEnum.optional(),
       pricePageSize: pricePageSizeEnum.optional(),
       reportPageSize: pageSizeEnum.optional(),
+      republishPageSize: pageSizeEnum.optional(),
       salesFeePercent: z.number().min(0).max(90).optional(),
       photoLimitPerAd: z.number().int().min(2).max(50).optional(),
       photoLimitMax: z.number().int().min(2).max(50).optional(),
@@ -1935,6 +1987,7 @@ export const Actions = {
         args.pageSize !== undefined ||
         args.pricePageSize !== undefined ||
         args.reportPageSize !== undefined ||
+        args.republishPageSize !== undefined ||
         args.salesFeePercent !== undefined;
       // Whether this save touches the visual identity at all (the HTML
       // or the enabled/disabled switch). The backend validates whether
@@ -1976,6 +2029,7 @@ export const Actions = {
           pageSize: args.pageSize ?? 10,
           pricePageSize: args.pricePageSize ?? 10,
           reportPageSize: args.reportPageSize ?? 10,
+          republishPageSize: args.republishPageSize ?? 10,
           salesFeePercent: args.salesFeePercent ?? 17,
           photoLimitPerAd: args.photoLimitPerAd ?? 50,
           aiConfidenceThreshold: args.aiConfidenceThreshold ?? 0.65,
@@ -2013,6 +2067,9 @@ export const Actions = {
               : {}),
             ...(args.reportPageSize !== undefined
               ? { reportPageSize: args.reportPageSize }
+              : {}),
+            ...(args.republishPageSize !== undefined
+              ? { republishPageSize: args.republishPageSize }
               : {}),
             ...(args.salesFeePercent !== undefined
               ? { salesFeePercent: args.salesFeePercent }
@@ -3555,6 +3612,88 @@ export const Actions = {
       await persistMockQuiet(ctx);
       ctx.invalidateQueries();
       return { results };
+    },
+  }),
+
+  republishAdsWithNewIdentity: defineAction({
+    description:
+      "Republishes, in bulk, ONE store's published ads whose visual identity is outdated (template_outdated): the ads the user selected in the republication queue are re-stamped with the CURRENT identity state (template version + HTML switch state), so the outdated warning disappears, and the republication is RECORDED on each ad (template_republished_at). The Mercado Livre republication itself is simulated in the MVP mock, like the price sync: the description would go out again with the current identity HTML (or plain text, when the identity is off). Ads that are not outdated — or do not belong to the store — are skipped and reported per ad. This function belongs to whoever holds the 'Mudar a identidade visual' release (edit_identity) — the same release that changes the identity; enforcement is front-end mock, like the other releases.",
+    request: z.object({
+      storeId: storeIdSchema,
+      ids: z.array(z.number().int().positive()).min(1).max(500),
+    }),
+    response: z.object({
+      results: z.array(
+        z.object({
+          id: z.number(),
+          republished: z.boolean(),
+          message: z.string(),
+        }),
+      ),
+      republished_count: z.number(),
+      // The identity version now in force — the one the republished
+      // ads were stamped with.
+      template_version: z.number(),
+    }),
+    async handler(ctx, args) {
+      const db = ctx.db<typeof schema>();
+      const current = await currentTemplateState(ctx);
+      const now = new Date();
+      const results: Array<{
+        id: number;
+        republished: boolean;
+        message: string;
+      }> = [];
+      let republishedCount = 0;
+      for (const id of args.ids) {
+        const rows = await db
+          .select()
+          .from(schema.ads)
+          .where(
+            and(eq(schema.ads.id, id), eq(schema.ads.storeId, args.storeId)),
+          )
+          .limit(1);
+        const row = rows[0];
+        if (!row) {
+          results.push({
+            id,
+            republished: false,
+            message: "Anúncio não encontrado nesta conta.",
+          });
+          continue;
+        }
+        if (!templateOutdated(row, current)) {
+          results.push({
+            id,
+            republished: false,
+            message:
+              "Este anúncio já está com a identidade atual — nada para republicar.",
+          });
+          continue;
+        }
+        await db
+          .update(schema.ads)
+          .set({
+            templateVersion: current.version,
+            templateEnabled: current.enabled,
+            templateRepublishedAt: now,
+            updatedAt: now,
+          })
+          .where(eq(schema.ads.id, id));
+        republishedCount += 1;
+        results.push({
+          id,
+          republished: true,
+          message: `Republicado com a nova identidade (versão ${current.version}) — a descrição foi atualizada na publicação do Mercado Livre (simulação do MVP).`,
+        });
+      }
+      await persistMockQuiet(ctx);
+      ctx.invalidateQueries();
+      return {
+        results,
+        republished_count: republishedCount,
+        template_version: current.version,
+      };
     },
   }),
 

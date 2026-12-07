@@ -52,6 +52,14 @@ public static class MockJsonImporter
                     I(cfg, "report_page_size") ?? 10)
                     ? (I(cfg, "report_page_size") ?? 10)
                     : 10,
+                // republish_page_size (10/20/50) — a QUARTA paginação
+                // separada, a da fila de republicação (também o lote
+                // de cada republicação). Documento antigo não traz a
+                // chave: vale o padrão 10.
+                ItensPorPaginaRepublicacao = new[] { 10, 20, 50 }.Contains(
+                    I(cfg, "republish_page_size") ?? 10)
+                    ? (I(cfg, "republish_page_size") ?? 10)
+                    : 10,
                 MockAtivo = B(cfg, "mock_enabled") ?? true,
                 ApiEndpoint = S(cfg, "api_endpoint"),
                 MockEndpoint = S(cfg, "mock_endpoint"),
@@ -154,6 +162,7 @@ public static class MockJsonImporter
                     Observacoes = S(a, "notes"),
                     TemplateVersao = I(a, "template_version"),
                     TemplateAtivo = B(a, "template_enabled"),
+                    TemplateRepublicadoEm = DT(a, "template_republished_at"),
                     PrecoMercado = D(a, "market_price"),
                     MlSyncStatus = S(a, "ml_sync_status"),
                     MlSyncMensagem = S(a, "ml_sync_message"),

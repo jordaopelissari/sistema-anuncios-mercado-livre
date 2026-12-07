@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { AlertTriangle, ArrowRight, CircleDollarSign, Eye, ImageOff, Pencil, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowRight, BadgeCheck, CircleDollarSign, Eye, ImageOff, Pencil, RefreshCw, Trash2 } from "lucide-react";
 import { STAGES, formatPrice, formatUpdated, stageMeta, type Ad, type Stage } from "../../components/shared";
 import { nextStage } from "../../lib/app-helpers";
 import { photoSrc } from "../../lib/photos";
@@ -21,6 +21,10 @@ export function AdCard(props: {
   onEdit: () => void;
   onDelete: () => void;
   onViewDescription: () => void;
+  // Opens the bulk-republish queue — only passed for outdated ads
+  // when the user holds the identity release (the function rides on
+  // edit_identity; without it the button does not exist).
+  onRepublish?: () => void;
 }) {
   const { ad } = props;
   const meta = stageMeta(ad.stage);
@@ -90,9 +94,22 @@ export function AdCard(props: {
         {props.templateOutdated ? (
           <p className="mt-1.5 flex items-start gap-1.5 rounded-lg bg-amber-50 px-2 py-1.5 text-xs leading-snug font-semibold text-amber-900 dark:bg-amber-950 dark:text-amber-200">
             <AlertTriangle size={13} aria-hidden className="mt-0.5 shrink-0" />
-            Identidade visual mudou depois da publicação: este anúncio
-            está no Mercado Livre com a versão anterior do HTML,
-            diferente da atual.
+            <span>
+              <strong>Identidade desatualizada:</strong> este anúncio
+              está no Mercado Livre com a versão anterior do HTML,
+              diferente da atual.
+            </span>
+          </p>
+        ) : null}
+        {!props.templateOutdated && ad.template_republished_at ? (
+          <p className="mt-1.5 flex items-start gap-1.5 rounded-lg bg-emerald-50 px-2 py-1.5 text-xs leading-snug font-semibold text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">
+            <BadgeCheck size={13} aria-hidden className="mt-0.5 shrink-0" />
+            Republicado com a nova identidade em{" "}
+            {new Date(ad.template_republished_at).toLocaleDateString(
+              "pt-BR",
+              { day: "2-digit", month: "short", year: "numeric" },
+            )}
+            .
           </p>
         ) : null}
 
@@ -136,6 +153,17 @@ export function AdCard(props: {
             <Eye size={13} aria-hidden />
             Descrição
           </button>
+          {props.onRepublish ? (
+            <button
+              type="button"
+              onClick={props.onRepublish}
+              aria-label={`Republicar ${ad.title} com a nova identidade`}
+              className="flex items-center gap-1 rounded-full bg-amber-400 px-3 py-1.5 text-xs font-bold text-amber-950"
+            >
+              <RefreshCw size={13} aria-hidden />
+              Republicar com nova identidade
+            </button>
+          ) : null}
           {props.canManage ? (
             <button
               type="button"

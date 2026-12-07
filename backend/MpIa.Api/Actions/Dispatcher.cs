@@ -17,6 +17,8 @@ public static class Dispatcher
 
         ["listAds"] = AnunciosActions.ListAds,
         ["getReportAds"] = AnunciosActions.GetReportAds,
+        ["getRepublishQueue"] = AnunciosActions.GetRepublishQueue,
+        ["republishAdsWithNewIdentity"] = AnunciosActions.RepublishAdsWithNewIdentity,
         ["createAd"] = AnunciosActions.CreateAd,
         ["updateAd"] = AnunciosActions.UpdateAd,
         ["setAdStage"] = AnunciosActions.SetAdStage,

@@ -108,6 +108,97 @@ public static class AnunciosActions
             ("total", rows.Count));
     }
 
+    /// <summary>
+    /// UMA página da fila de republicação em massa de UMA loja — as
+    /// publicações vivas (publicado/pausado) que o backend marca
+    /// template_outdated — paginada no servidor com offset + limit,
+    /// como toda lista paginada do sistema: o front pede exatamente
+    /// uma página (offset = página × limit, o tamanho próprio da fila,
+    /// 10, 20 ou 50) e renderiza só ela, para a fila ser trabalhada
+    /// de pouco em pouco, um lote por vez. A ordenação opcional é o
+    /// organizador da tela — recentes (padrão), preco_crescente,
+    /// preco_decrescente, nome_az ou nome_za — aplicada antes do
+    /// corte offset/limit. A resposta traz também o TOTAL de linhas
+    /// da fila, para o front saber quantas páginas existem.
+    /// </summary>
+    public static async Task<JsonNode> GetRepublishQueue(ActionContext ctx, JsonElement a)
+    {
+        var lojaId = Args.Str(a, "storeId");
+        var cfg = await ctx.ConfiguracaoAsync();
+        var offset = Math.Clamp(Args.IntOuNull(a, "offset") ?? 0, 0, 100000);
+        var limit = Math.Clamp(Args.IntOuNull(a, "limit") ?? 10, 1, 1000);
+        var sort = Args.StrOuNull(a, "sort");
+
+        var rows = await ctx.Db.Anuncios
+            .Where(x => x.LojaId == lojaId)
+            .OrderByDescending(x => x.AtualizadoEm).ThenByDescending(x => x.Id)
+            .ToListAsync();
+        var queue = rows.Where(r => IdentidadeDesatualizada(r, cfg)).ToList();
+        var ordered = OrdenarAnuncios(queue, sort);
+        var pageRows = ordered.Skip(offset).Take(limit).ToList();
+        return Obj(
+            ("ads", new JsonArray(pageRows.Select(r => (JsonNode?)Anuncio(r, cfg)).ToArray())),
+            ("total", queue.Count));
+    }
+
+    /// <summary>
+    /// Republicação em massa com a nova identidade visual: os anúncios
+    /// publicados da loja que o usuário selecionou na fila de
+    /// republicação são recarimbados com o estado ATUAL da identidade
+    /// (versão do modelo + interruptor do HTML), para o aviso de
+    /// desatualizado sumir, e a republicação fica REGISTRADA em cada
+    /// anúncio (template_republicado_em). A republicação no Mercado
+    /// Livre em si é simulada no MVP, como o sync de preço: a
+    /// descrição sairia de novo com o HTML atual da identidade (ou só
+    /// o texto, com a identidade desligada). Anúncios que não estão
+    /// desatualizados — ou não são da loja — são pulados e relatados
+    /// um a um. A função é de quem tem a liberação "Mudar a
+    /// identidade visual" (edit_identity) — a mesma que muda a
+    /// identidade; a cobrança é no front (mock), como nas outras
+    /// liberações.
+    /// </summary>
+    public static async Task<JsonNode> RepublishAdsWithNewIdentity(ActionContext ctx, JsonElement a)
+    {
+        var lojaId = Args.Str(a, "storeId");
+        var cfg = await ctx.ConfiguracaoAsync();
+        if (!a.TryGetProperty("ids", out var ids) || ids.ValueKind != JsonValueKind.Array)
+            throw new Common.AppException("Nenhum anúncio enviado.");
+        var listaIds = ids.EnumerateArray().Select(e => e.GetInt32()).ToList();
+        if (listaIds.Count is < 1 or > 500)
+            throw new Common.AppException("Envie de 1 a 500 anúncios por vez.");
+        var agora = DateTime.UtcNow;
+        var resultados = new JsonArray();
+        var republicados = 0;
+        foreach (var id in listaIds)
+        {
+            var ad = await ctx.Db.Anuncios
+                .FirstOrDefaultAsync(x => x.Id == id && x.LojaId == lojaId);
+            if (ad is null)
+            {
+                resultados.Add(Obj(("id", id), ("republished", false),
+                    ("message", "Anúncio não encontrado nesta conta.")));
+                continue;
+            }
+            if (!IdentidadeDesatualizada(ad, cfg))
+            {
+                resultados.Add(Obj(("id", id), ("republished", false),
+                    ("message", "Este anúncio já está com a identidade atual — nada para republicar.")));
+                continue;
+            }
+            ad.TemplateVersao = cfg.TemplateVersao;
+            ad.TemplateAtivo = cfg.TemplateAtivo;
+            ad.TemplateRepublicadoEm = agora;
+            ad.AtualizadoEm = agora;
+            republicados++;
+            resultados.Add(Obj(("id", id), ("republished", true),
+                ("message", $"Republicado com a nova identidade (versão {cfg.TemplateVersao}) — a descrição foi atualizada na publicação do Mercado Livre (simulação do MVP).")));
+        }
+        await ctx.Db.SaveChangesAsync();
+        return Obj(("results", resultados),
+            ("republished_count", republicados),
+            ("template_version", cfg.TemplateVersao));
+    }
+
     /// <summary>O organizador das listas, no servidor: as mesmas cinco
     /// ordens do seletor "Ordenar por" do front (ver ListSort no
     /// cliente) e do mock TS. Aplicada ANTES do corte offset/limit —

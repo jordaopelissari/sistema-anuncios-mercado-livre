@@ -227,6 +227,7 @@ export async function buildMockDocument(
         page_size: s.pageSize,
         price_page_size: s.pricePageSize,
         report_page_size: s.reportPageSize,
+        republish_page_size: s.republishPageSize,
         mock_enabled: s.mockEnabled,
         api_endpoint: s.apiEndpoint,
         mock_endpoint: s.mockEndpoint,
@@ -314,6 +315,7 @@ export async function buildMockDocument(
       notes: r.notes,
       template_version: r.templateVersion,
       template_enabled: r.templateEnabled,
+      template_republished_at: iso(r.templateRepublishedAt),
       market_price: r.marketPrice,
       ml_sync_status: r.mlSyncStatus,
       ml_sync_message: r.mlSyncMessage,
@@ -640,6 +642,7 @@ export async function applyMockDocument(
       notes: strOrNull(r, "notes"),
       templateVersion: numOrNull(r, "template_version"),
       templateEnabled: boolOrNull(r, "template_enabled"),
+      templateRepublishedAt: dateOrNull(r, "template_republished_at"),
       marketPrice: numOrNull(r, "market_price"),
       mlSyncStatus:
         r["ml_sync_status"] === "sincronizado" ||
@@ -714,6 +717,18 @@ export async function applyMockDocument(
         schema.PAGE_SIZES as readonly number[]
       ).includes(c["report_page_size"] as number)
         ? (c["report_page_size"] as number)
+        : 10;
+    // Paginação da fila de republicação: republish_page_size é 10,
+    // 20 ou 50 — uma quarta configuração SEPARADA, na mesma seção
+    // "Paginações"; a fila (e esta configuração) só existe para quem
+    // tem a liberação edit_identity, e o tamanho é também o lote de
+    // cada republicação. Documento antigo não traz a chave: o padrão
+    // 10 vale.
+    if (typeof c["republish_page_size"] === "number")
+      patch.republishPageSize = (
+        schema.PAGE_SIZES as readonly number[]
+      ).includes(c["republish_page_size"] as number)
+        ? (c["republish_page_size"] as number)
         : 10;
     if (typeof c["mock_enabled"] === "boolean")
       patch.mockEnabled = c["mock_enabled"];

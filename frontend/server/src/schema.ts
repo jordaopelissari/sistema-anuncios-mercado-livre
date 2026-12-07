@@ -92,6 +92,14 @@ export interface AppSettingsRow {
   // page, like the cards list. The reports list (and its pagination
   // setting) only exists for whoever holds the view_reports release.
   reportPageSize: number;
+  // The bulk-republish queue's OWN page size — a fourth separate
+  // setting, edited in the same "Paginações" section: 10, 20 or 50
+  // items per page, like the cards and reports lists. The queue is
+  // worked little by little — one page at a time — so its size is
+  // also the batch size of each republication round. The queue (and
+  // its pagination setting) only exists for whoever holds the
+  // edit_identity release, which the republish function rides on.
+  republishPageSize: number;
   // ENVIRONMENT config: mockEnabled ON (default) = everything runs on
   // the built-in mock; OFF = the system expects the real backend at
   // apiEndpoint, spoken to with Bearer + antiforgery. Only the platform
@@ -115,6 +123,7 @@ export const appSettings = createTable<AppSettingsRow, Partial<AppSettingsRow>>(
     "adTemplateHtml", "adTemplateVersion", "adTemplateFrete",
     "adTemplateEnvio", "adTemplateGarantia", "adTemplatePagamento",
     "salesFeePercent", "pageSize", "pricePageSize", "reportPageSize",
+    "republishPageSize",
     "mockEnabled", "apiEndpoint", "mockEndpoint", "photoLimitPerAd",
     "aiConfidenceThreshold", "updatedAt",
   ],
@@ -133,6 +142,7 @@ export const appSettings = createTable<AppSettingsRow, Partial<AppSettingsRow>>(
       pageSize: 10,
       pricePageSize: 10,
       reportPageSize: 10,
+      republishPageSize: 10,
       mockEnabled: true,
       apiEndpoint: null,
       mockEndpoint: null,
@@ -413,6 +423,13 @@ export interface AdRow {
   // against the current identity and answers template_outdated.
   templateVersion: number | null;
   templateEnabled: boolean | null;
+  // When this ad was last REPUBLISHED with the then-current visual
+  // identity by the bulk-republish function (republishAdsWithNewIdentity
+  // in actions.ts): the record that the republication happened — the
+  // ad's stamps move to the current version/switch state and this
+  // timestamp stays as the proof, shown on the card. Null on ads
+  // never republished that way.
+  templateRepublishedAt: Date | null;
   // Price-analysis reference: the market median found for this ad.
   marketPrice: number | null;
   // Result of the last simulated sync of a price correction to the
@@ -428,7 +445,8 @@ export const ads = createTable<AdRow, Partial<AdRow>>(
   [
     "storeId", "id", "title", "photoKey", "price", "stock", "sku",
     "barcode", "partNumber", "oemCode", "mlId", "stage", "notes",
-    "templateVersion", "templateEnabled", "marketPrice", "mlSyncStatus",
+    "templateVersion", "templateEnabled", "templateRepublishedAt",
+    "marketPrice", "mlSyncStatus",
     "mlSyncMessage", "createdAt", "updatedAt",
   ],
   {
@@ -447,6 +465,7 @@ export const ads = createTable<AdRow, Partial<AdRow>>(
       notes: null,
       templateVersion: null,
       templateEnabled: null,
+      templateRepublishedAt: null,
       marketPrice: null,
       mlSyncStatus: null,
       mlSyncMessage: null,

@@ -35,7 +35,7 @@ export type Store = ApiResponse<typeof api, "getStores">["stores"][number];
 export type LookupProduct = NonNullable<
   ApiResponse<typeof api, "lookupByCode">["product"]
 >;
-export type Page = "inicio" | "login" | "painel" | "cadastro" | "configuracoes" | "precos" | "relatorios";
+export type Page = "inicio" | "login" | "painel" | "cadastro" | "configuracoes" | "precos" | "relatorios" | "republicar";
 
 // MVP admin access — hardcoded on purpose for now, per the user's request
 // ("pode ser até chapada no código que posteriormente isso será uma

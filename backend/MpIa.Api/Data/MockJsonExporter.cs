@@ -28,6 +28,7 @@ public static class MockJsonExporter
                 ["page_size"] = cfg.ItensPorPagina,
                 ["price_page_size"] = cfg.ItensPorPaginaPrecos,
                 ["report_page_size"] = cfg.ItensPorPaginaRelatorios,
+                ["republish_page_size"] = cfg.ItensPorPaginaRepublicacao,
                 ["mock_enabled"] = cfg.MockAtivo,
                 ["api_endpoint"] = cfg.ApiEndpoint,
                 ["mock_endpoint"] = cfg.MockEndpoint,
@@ -68,6 +69,10 @@ public static class MockJsonExporter
                 ["sku"] = a.Sku, ["barcode"] = a.CodigoBarras,
                 ["part_number"] = a.PartNumber, ["oem_code"] = a.CodigoOem,
                 ["ml_id"] = a.MlId, ["stage"] = a.Estagio, ["notes"] = a.Observacoes,
+                ["template_version"] = a.TemplateVersao,
+                ["template_enabled"] = a.TemplateAtivo,
+                ["template_republished_at"] = a.TemplateRepublicadoEm is null
+                    ? null : a.TemplateRepublicadoEm.Value.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffZ"),
                 ["market_price"] = a.PrecoMercado,
                 ["ml_sync_status"] = a.MlSyncStatus, ["ml_sync_message"] = a.MlSyncMensagem,
             }).ToArray()),

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from "@tanstack/react-query";
-import { AlertTriangle, FileCode2, ListChecks, ListFilter, Lock, LogOut, Plus, Search, Settings, ShieldCheck, TrendingUp, X } from "lucide-react";
+import { AlertTriangle, FileCode2, ListChecks, ListFilter, Lock, LogOut, Plus, RefreshCw, Search, Settings, ShieldCheck, TrendingUp, X } from "lucide-react";
 import { api } from "./api/client";
 import { AguardePopup, BodyPortal, ComboSelect, ListPager, PagerPlaceholder, STAGES, SkeletonBlock, SkeletonCards, SortSelect, holdPagerInPlace, openPopupAtTop, pagerGoesUp, scrollToListTop, type Ad, type ListSort, type PaginationConfig, type PagerVia, type Stage } from "./components/shared";
 import { AdminStoresPage } from "./features/admin/AdminStoresPage";
@@ -15,6 +15,7 @@ import { SettingsPage } from "./features/configuracoes/SettingsPage";
 import { LandingPage } from "./features/inicio/LandingPage";
 import { IntegrationBadge, RealModeNotice, preloadSessionImage } from "./features/integracao/IntegrationPage";
 import { PriceAnalysisPage } from "./features/precos/PriceAnalysisPage";
+import { RepublishPage } from "./features/republicar/RepublishPage";
 import { ReportsPage } from "./features/relatorios/ReportsPage";
 import { DEFAULT_AD_TEMPLATE, DEFAULT_BANNER, LOGO_CLASS, LOGO_SIZE_PX, SESSION_KEY, bannerLogoSrc, bannerThemeMeta, buildAdHtml, permissionsFor, readSession, type AdTemplate, type Appearance, type Banner, type Page, type SessionUser, type StartField, type Store, type UserPermissions, type UserRole } from "./lib/app-helpers";
 
@@ -120,6 +121,7 @@ export function App() {
       page_size: 10,
       price_page_size: 10,
       report_page_size: 10,
+      republish_page_size: 10,
     };
   const pageSize = (
     [10, 20, 50].includes(paginationConfig.page_size)
@@ -141,6 +143,17 @@ export function App() {
   const reportPageSize = (
     [10, 20, 50].includes(paginationConfig.report_page_size ?? 10)
       ? (paginationConfig.report_page_size ?? 10)
+      : 10
+  ) as 10 | 20 | 50;
+  // The bulk-republish queue's OWN page size (10, 20 or 50), a fourth
+  // separate setting in the same "Paginações" section — also the
+  // batch size of each republication round, since the queue is
+  // worked one page at a time. It only reaches the screen for
+  // whoever holds the edit_identity release, like the republish
+  // function itself.
+  const republishPageSize = (
+    [10, 20, 50].includes(paginationConfig.republish_page_size ?? 10)
+      ? (paginationConfig.republish_page_size ?? 10)
       : 10
   ) as 10 | 20 | 50;
 
@@ -256,6 +269,31 @@ export function App() {
   // is for everyone): the Relatórios button and page only exist for
   // whoever holds the view_reports release.
   const canViewReports = isAdmin || (myPermissions?.view_reports ?? false);
+  // Republishing in bulk with the new identity is NOT a new release:
+  // it rides on the identity release itself — whoever may change the
+  // visual identity (edit_identity) gets the "Republicar com nova
+  // identidade" function; without the release, neither the header
+  // button nor the queue page exists.
+  const canRepublish = canEditIdentity;
+
+  // How many published ads carry an outdated visual identity — the
+  // bulk-republish queue's size, for the header button's count. The
+  // Painel's cards list is paginated on the server, so the count
+  // cannot come from the page on screen: one cheap queue call
+  // (offset 0, limit 1) brings just the total. The queue page
+  // invalidates the ["republish-queue"] prefix when it republishes,
+  // so this count refreshes with it.
+  const outdatedCountQuery = useQuery({
+    queryKey: ["republish-queue", storeId, "total"],
+    queryFn: () =>
+      api.getRepublishQueue({
+        storeId: storeId ?? "uniao",
+        offset: 0,
+        limit: 1,
+      }),
+    enabled: !!storeId && canRepublish,
+  });
+  const outdatedTotal = outdatedCountQuery.data?.total ?? 0;
 
   // Applies the appearance picked in Configurações to the whole admin:
   // theme.css keys every color token (and the `dark:` variant) off this
@@ -781,6 +819,23 @@ export function App() {
     );
   }
 
+  if (page === "republicar" && canRepublish) {
+    return (
+      <div
+        key={pageAnim.key}
+        className={`min-h-screen bg-[var(--bg)] text-[var(--text)] ${pageAnimClass}`}
+      >
+        <RepublishPage
+          storeId={storeId ?? "uniao"}
+          pageSize={republishPageSize}
+          adTemplate={adTemplate}
+          onBack={() => setPage("painel")}
+          onLogout={handleLogout}
+        />
+      </div>
+    );
+  }
+
   if (page === "relatorios" && canViewReports) {
     return (
       <div
@@ -895,6 +950,19 @@ export function App() {
               >
                 <ListChecks size={19} aria-hidden />
                 Relatórios
+              </button>
+            ) : null}
+            {canRepublish && outdatedTotal > 0 ? (
+              <button
+                type="button"
+                onClick={() => setPage("republicar")}
+                className="flex w-full items-center justify-center gap-2 rounded-[var(--radius)] border border-amber-300/60 bg-amber-400/15 px-4 py-3 text-base font-bold sm:w-auto"
+              >
+                <RefreshCw size={19} aria-hidden />
+                Republicar identidade
+                <span className="rounded-full bg-amber-400 px-2 py-0.5 text-xs font-extrabold text-amber-950">
+                  {outdatedTotal}
+                </span>
               </button>
             ) : null}
             <button
@@ -1154,6 +1222,11 @@ export function App() {
                   // popups-open-at-the-top rule: it opens right where
                   // it is, over the card the user tapped.
                   onViewDescription={() => setDescriptionAd(ad)}
+                  onRepublish={
+                    canRepublish && ad.template_outdated
+                      ? () => setPage("republicar")
+                      : undefined
+                  }
                 />
               ))}
             </ul>

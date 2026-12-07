@@ -685,6 +685,115 @@ ambiente** — o `docker compose up` e o `dotnet build` não foram
 executados aqui; a confirmação final é do Jordao após o
 `git pull`.
 
+## 30. Republicação em massa com a nova identidade visual (2026-12-07)
+
+- **A necessidade:** quando a identidade visual muda (o HTML ou o
+  interruptor), os anúncios já publicados continuam no Mercado Livre
+  com a descrição antiga — e não havia como republicá-los com a
+  identidade nova senão um a um, republicando o anúncio inteiro.
+- **A funcionalidade:** publicados com identidade diferente ganham o
+  selo "Identidade desatualizada" no cartão (que já existia) e o
+  botão "Republicar com nova identidade" no cartão, mais o botão
+  "Republicar identidade" no topo do Painel, com a contagem da fila.
+  A fila é uma página própria — "Republicar com nova identidade" —
+  no mesmo padrão da Análise de preços: ao entrar, nada é buscado;
+  escolhe-se a ordenação no filtro "Ordenar por" e clica-se em
+  "Buscar fila" para trazer a fila naquela ordem. A lista é paginada
+  no servidor com offset + limit (nova action `getRepublishQueue`,
+  que devolve só a página pedida e o total da fila), com
+  paginadores acima e abaixo nas regras de rolagem de sempre, e cada
+  página é um lote: "Selecionar todos desta página" marca só o que
+  está na tela (a página nova já chega toda selecionada),
+  "Republicar selecionados" republica só esse lote, os republicados
+  saem da fila e os próximos entram no lugar. Cada linha mostra a
+  versão/HTML da publicação contra a identidade atual e a prévia de
+  antes/depois. Ao republicar, o backend carimba a versão atual no
+  anúncio (o selo some) e grava o registro
+  (`template_republished_at`) — o cartão passa a mostrar
+  "Republicado com a nova identidade em <data>".
+- **Sem liberação nova:** a republicação em massa usa a liberação
+  existente "Mudar a identidade visual" (`edit_identity`) — a mesma
+  que muda a identidade. Sem ela, não existe botão no Painel, nem
+  botão no cartão, nem a página da fila. A quantidade por página é
+  configurável — 10, 20 ou 50 — numa quarta opção da seção
+  Paginações das Configurações ("Fila de republicação (nova
+  identidade)"), visível só para quem tem a liberação de mudar a
+  identidade; o tamanho é também o lote de cada republicação
+  (`republish_page_size`, padrão 10, em `getSettings` /
+  `updateSettings`). A marcação usa a flag `template_outdated`;
+  nenhum estágio/status novo.
+- **Adaptação do pacote (lista paginada no servidor):** no app
+  monolítico o Painel tinha a lista inteira e contava os
+  desatualizados nela; no pacote a lista de cards é paginada no
+  servidor, então a contagem do botão do Painel vem do total da
+  fila — uma chamada barata a `getRepublishQueue` (offset 0, limit
+  1), que a página da fila invalida ao republicar, então a contagem
+  acompanha. O resto é o espelho direto do app: nova página
+  `frontend/src/features/republicar/RepublishPage.tsx` (mesmo
+  padrão da `PriceAnalysisPage.tsx`), `AdCard.tsx` (botão
+  "Republicar com nova identidade" + linha verde da republicação),
+  `App.tsx` (rota "republicar", `canRepublish = canEditIdentity`,
+  botão âmbar no topo do Painel com a contagem),
+  `PaginacaoSettings.tsx` + `SettingsPage.tsx` (quarta paginação,
+  só com `edit_identity`), e no mock TS as actions
+  `getRepublishQueue` (offset/limit, sort antes do corte, total) e
+  `republishAdsWithNewIdentity` (recarimba versão + interruptor,
+  grava `template_republished_at`, pula e relata quem já está
+  atual ou não é da loja), o campo `template_republished_at` no
+  `adShape`/`schema.ts`/`mock-json.ts` e `republish_page_size` nas
+  configurações (upgrade idempotente: documento antigo sem a chave
+  vale o padrão 10). No backend C# as duas actions espelhadas em
+  `AnunciosActions.cs` (+ registro no `Dispatcher.cs`), o campo
+  `ItensPorPaginaRepublicacao` na entidade `Configuracao` (+
+  `getSettings`/`updateSettings`), o campo
+  `TemplateRepublicadoEm` na entidade `Anuncio`, o upgrade
+  idempotente na subida da API (`Program.cs`: `ADD COLUMN IF NOT
+  EXISTS itens_por_pagina_republicacao` e
+  `template_republicado_em`) e as colunas novas no
+  `database/schema.sql` e no `seed.sql` (só a linha de
+  `configuracoes`; os anúncios do seed ficam com o registro nulo).
+  O importador/exportador do `mock.json` também leem/escrevem os
+  dois campos novos.
+- **Correção incluída nesta etapa (C#):** o `template_outdated` do
+  C# (`Saida.Anuncio`) tratava o carimbo nulo como desatualizado
+  (`null != versão`), enquanto o mock TS lê carimbo nulo como
+  versão 1 com o HTML ligado — com a identidade na versão 1, o
+  Painel em C# marcava todos os publicados antigos como
+  desatualizados e a fila (que segue o TS) vinha vazia. Agora o C#
+  usa a mesma regra do TS (novo `Saida.IdentidadeDesatualizada`,
+  usado pelo cartão, pela fila e pela republicação). De quebra, o
+  exportador do `mock.json` passou a escrever `template_version`,
+  `template_enabled` e `template_republished_at` dos anúncios — o
+  importador já os lia, mas a exportação os perdia e uma volta
+  completa apagava os carimbos.
+- **Para aplicar:** `git pull` e rebuild do front e da API
+  (`docker compose -f docker-compose.app.yml up -d --build`).
+  Nada de banco, senha ou usuário muda nesta etapa — as colunas
+  novas são criadas pelo upgrade da subida em volumes antigos.
+
+**Validação desta etapa:** `npm run typecheck` (front + mock) sem
+erros; `npm run build` passou em 4,96s. Smoke test do mock TS
+(porta 5059, União): `getSettings` serve
+`pagination.republish_page_size` (10); `getRepublishQueue` antes
+de mudar a identidade devolve total 0; após `updateSettings`
+mudar o HTML (versão 1 → 2) a fila tem total 231 (os
+publicados/pausados da União — no app a fila tinha 232, aqui são
+231, os publicados/pausados da União no `mock.json` do pacote);
+primeira página de 10 via offset+limit, `nome_az` ordena a página
+2; `republishAdsWithNewIdentity` nos 10 ids da primeira página
+devolve `republished_count: 10` e o total cai para 221, com os
+próximos entrando na página; `listAds` confirma um republicado com
+`template_outdated: false` e `template_republished_at` gravado;
+`republishPageSize: 20` persiste em `getSettings`; republicar de
+novo o mesmo id é pulado ("já está com a identidade atual"). O
+`mock.json` reescrito pelo teste foi restaurado da cópia canônica
+(`data/mock.json`) — as 3 cópias seguem idênticas (md5
+613d1bb8c73c9eaee2e6887052f463ea) — e os blobs conferidos contra o
+`mock.json` estão intactos. **Não há Docker nem `dotnet` neste
+ambiente** — o `docker compose up` e o `dotnet build` não foram
+executados aqui; a confirmação final é do Jordao após o
+`git pull`.
+
 ## Decisões que valem para o futuro
 
 - **Mock × real:** `isMockEnabled` é variável de ambiente/servidor.

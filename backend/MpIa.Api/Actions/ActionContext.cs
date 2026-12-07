@@ -120,9 +120,7 @@ public static class Saida
     /// <summary>Um anúncio no formato `adShape` do front.</summary>
     public static JsonObject Anuncio(Anuncio a, Configuracao cfgAtual)
     {
-        var publicado = a.Estagio is "publicado" or "pausado";
-        var desatualizado = publicado &&
-            (a.TemplateVersao != cfgAtual.TemplateVersao || a.TemplateAtivo != cfgAtual.TemplateAtivo);
+        var desatualizado = IdentidadeDesatualizada(a, cfgAtual);
         return Obj(
             ("id", a.Id), ("title", a.Titulo), ("photo_key", N(a.FotoKey)),
             ("price", N(a.Preco)), ("stock", N(a.Estoque)), ("sku", N(a.Sku)),
@@ -132,10 +130,26 @@ public static class Saida
             ("template_version", N(a.TemplateVersao)),
             ("template_enabled", N(a.TemplateAtivo)),
             ("template_outdated", desatualizado),
+            ("template_republished_at", a.TemplateRepublicadoEm is null
+                ? null : Iso(a.TemplateRepublicadoEm.Value)),
             ("market_price", N(a.PrecoMercado)),
             ("ml_sync_status", N(a.MlSyncStatus)),
             ("ml_sync_message", N(a.MlSyncMensagem)),
             ("created_at", Iso(a.CriadoEm)), ("updated_at", Iso(a.AtualizadoEm)));
+    }
+
+    /// <summary>A validação do backend de UM anúncio contra a identidade
+    /// atual — a mesma do mock TS (ver templateOutdated em template.ts):
+    /// uma publicação viva (publicado/pausado) está desatualizada quando
+    /// a identidade com que saiu — versão ou interruptor — difere da
+    /// atual. Carimbos antigos nulos valem como versão 1 com o HTML
+    /// ligado (o estado padrão da identidade quando aqueles anúncios
+    /// foram publicados).</summary>
+    public static bool IdentidadeDesatualizada(Anuncio a, Configuracao cfgAtual)
+    {
+        if (a.Estagio is not ("publicado" or "pausado")) return false;
+        return (a.TemplateVersao ?? 1) != cfgAtual.TemplateVersao
+            || (a.TemplateAtivo ?? true) != cfgAtual.TemplateAtivo;
     }
 
     /// <summary>As 10 flags de liberação de um usuário, no formato do front.

@@ -279,7 +279,11 @@ solução só**. O histórico completo, etapa por etapa, está no
 - **Identidade visual em HTML** único e editável (descrição no meio,
   via `{{descricao}}`), com aviso de divergência quando o modelo muda
   e a publicação não foi atualizada, e prévia “ver como ficou” no
-  cadastro e em cada anúncio.
+  cadastro e em cada anúncio. Publicados desatualizados podem ser
+  republicados em massa com a identidade nova — botão no cartão e no
+  topo do Painel (com a contagem) e página própria da fila, um lote
+  por página — sem liberação nova: tudo usa `edit_identity`, a
+  mesma que muda a identidade.
 - **Relatórios** de anúncios abertos, publicados, pausados,
   finalizados e finalizados vendidos, com margem do Mercado Pago
   configurável e ganho real — lista paginada (10/20/50, terceira
@@ -309,8 +313,20 @@ solução só**. O histórico completo, etapa por etapa, está no
   `mock.json` e no banco — nenhum arquivo binário no pacote, para
   versionar tudo no Git. Detalhes na seção “Fotos” mais abaixo.
 
-## O que mudou nesta versão (etapas 26, 27, 28 e 29 do HISTORICO)
+## O que mudou nesta versão (etapas 26, 27, 28, 29 e 30 do HISTORICO)
 
+- **Republicação em massa com a nova identidade (etapa 30):**
+  publicados com a identidade desatualizada ganham o botão
+  "Republicar com nova identidade" no cartão e o botão "Republicar
+  identidade" no topo do Painel, com a contagem da fila — e uma
+  página própria da fila, no padrão da Análise de preços (entra sem
+  buscar; escolhe a ordenação e clica em "Buscar fila"). Cada página
+  é um lote (10, 20 ou 50, quarta opção de "Paginações", só para
+  quem tem a liberação de mudar a identidade): seleciona só a página
+  na tela, republica só o lote, os republicados saem da fila e os
+  próximos entram. Republicar carimba a versão atual e grava o
+  registro — o cartão mostra "Republicado com a nova identidade em
+  <data>". Sem liberação nova: tudo usa `edit_identity`.
 - **Fim do piscar do topo no desktop (etapa 29):** trocar de
   página não deixa mais a vista subir sozinha e piscar o
   cabeçalho (União Auto Peças / Novo anúncio). A troca que deve
@@ -387,7 +403,10 @@ solução só**. O histórico completo, etapa por etapa, está no
   página para baixo.
 - **Seção “Paginações”** nas Configurações: sempre visível para os
   cards (10/20/50); a de preços (5/10/15) só com liberação de preço;
-  a de relatórios (10/20/50) só com a liberação “Ver relatórios”.
+  a de relatórios (10/20/50) só com a liberação “Ver relatórios”; e
+  a da fila de republicação (10/20/50) só com a liberação “Mudar a
+  identidade visual” — o tamanho é também o lote de cada
+  republicação.
 - **Relatórios paginados + exportação:** a lista de relatórios é
   paginada no servidor (`getReportAds`, com `offset`/`limit` e o
   total do relatório) e o PDF/Excel exporta o relatório INTEIRO, na
@@ -471,17 +490,20 @@ X-XSRF-TOKEN: <antiforgery — token fixo ou desabilitado, tanto faz>
   lista de publicações. O front chama `listAds` com `offset` +
   `limit` (e a etapa/busca, aplicadas no backend antes de fatiar) e
   recebe só os elementos da página — a primeira página é
-  `offset 0, limit = itens por página`. Os tamanhos são TRÊS
+  `offset 0, limit = itens por página`. Os tamanhos são QUATRO
   configurações separadas, editadas juntas em Configurações →
   **“Paginações”**: a dos cards (**10, 20 ou 50**, padrão 10, salva
   como `page_size`) — a seção é **sempre visível**, porque ver os
   anúncios é de todos —, a da Análise de preços (**5, 10 ou 15**,
   padrão 10, salva como `price_page_size`), que só aparece para
-  quem tem liberação de preço (validar ou mudar preços), e a dos
+  quem tem liberação de preço (validar ou mudar preços), a dos
   Relatórios (**10, 20 ou 50**, padrão 10, salva como
   `report_page_size`), que só aparece para quem tem a liberação
-  “Ver relatórios”; sem liberação de preço, só a paginação dos cards
-  aparece. A resposta traz ainda `counts` (contagens completas por
+  “Ver relatórios”, e a da fila de republicação (**10, 20 ou 50**,
+  padrão 10, salva como `republish_page_size`), que só aparece para
+  quem tem a liberação “Mudar a identidade visual” — e é também o
+  lote de cada republicação em massa; sem liberação de preço, só a
+  paginação dos cards aparece. A resposta traz ainda `counts` (contagens completas por
   etapa), `total` (total da loja) e `filtered_total` (total do
   filtro). A action `listPublications` foi removida, e a área de
   Publicações deixou de existir por completo: sem tela, sem bloco e
@@ -494,6 +516,16 @@ X-XSRF-TOKEN: <antiforgery — token fixo ou desabilitado, tanto faz>
   O PDF e o Excel exportam o relatório INTEIRO: o front chama
   `getReportAds` em páginas de 1000 até cobrir o total, na ordem
   que está na tela.
+- **A fila de republicação também é paginada no servidor**, pela
+  action `getRepublishQueue` (`storeId`, `offset`, `limit` até 1000
+  e o `sort` opcional), que devolve só a página pedida e o `total`
+  da fila (só os publicados/pausados com `template_outdated`). A
+  action `republishAdsWithNewIdentity` (`storeId`, `ids` — 1 a 500)
+  recarimba os selecionados com a identidade atual, grava
+  `template_republished_at` em cada um e devolve por anúncio se
+  republicou ou foi pulado, com `republished_count` e a
+  `template_version` em vigor. As duas andam na liberação
+  `edit_identity` — não há liberação nova.
 - **Ordenação no servidor:** tanto `listAds` quanto `getReportAds`
   aceitam `sort` — `recentes` (padrão), `preco_crescente`,
   `preco_decrescente`, `nome_az` ou `nome_za` — aplicado antes do

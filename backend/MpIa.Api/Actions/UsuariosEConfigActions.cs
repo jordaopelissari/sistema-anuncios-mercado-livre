@@ -162,7 +162,8 @@ public static class UsuariosEConfigActions
             ("pagination", Obj(
                 ("page_size", cfg.ItensPorPagina),
                 ("price_page_size", cfg.ItensPorPaginaPrecos),
-                ("report_page_size", cfg.ItensPorPaginaRelatorios))))));
+                ("report_page_size", cfg.ItensPorPaginaRelatorios),
+                ("republish_page_size", cfg.ItensPorPaginaRepublicacao))))));
     }
 
     public static async Task<JsonNode> UpdateSettings(ActionContext ctx, JsonElement a)
@@ -186,6 +187,11 @@ public static class UsuariosEConfigActions
         {
             var ps = Args.IntOuNull(a, "reportPageSize") ?? 10;
             if (ps is 10 or 20 or 50) cfg.ItensPorPaginaRelatorios = ps;
+        }
+        if (Args.Tem(a, "republishPageSize"))
+        {
+            var ps = Args.IntOuNull(a, "republishPageSize") ?? 10;
+            if (ps is 10 or 20 or 50) cfg.ItensPorPaginaRepublicacao = ps;
         }
         if (Args.Tem(a, "salesFeePercent")) cfg.TaxaVendaPercent = Args.DecOuNull(a, "salesFeePercent") ?? cfg.TaxaVendaPercent;
 

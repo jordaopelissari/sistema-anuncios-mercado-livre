@@ -62,6 +62,13 @@ public class Anuncio
     public int? TemplateVersao { get; set; }
     public bool? TemplateAtivo { get; set; }
 
+    /// <summary>Quando o anúncio foi republicado com a identidade então
+    /// atual, pela republicação em massa (republishAdsWithNewIdentity):
+    /// o registro de que a republicação aconteceu — os carimbos passam
+    /// para a versão/estado atuais e este instante fica como prova,
+    /// mostrada no cartão. Nulo em anúncios nunca republicados assim.</summary>
+    public DateTime? TemplateRepublicadoEm { get; set; }
+
     /// <summary>Preço de mercado (comparáveis do ML — mock) p/ análise de preço.</summary>
     public decimal? PrecoMercado { get; set; }
     /// <summary>sincronizado | falhou | null (retorno simulado da publicação).</summary>
@@ -156,6 +163,14 @@ public class Configuracao
     /// "Paginações" — a lista de relatórios (e esta configuração) só
     /// existe para quem tem a liberação "Ver relatórios".</summary>
     public int ItensPorPaginaRelatorios { get; set; } = 10;
+
+    /// <summary>Itens por página da fila de republicação (nova
+    /// identidade): 10, 20 ou 50. Uma QUARTA configuração separada,
+    /// na mesma seção "Paginações" — a fila é trabalhada de pouco
+    /// em pouco, uma página por vez, então o tamanho é também o lote
+    /// de cada republicação. A fila (e esta configuração) só existe
+    /// para quem tem a liberação "Mudar a identidade visual".</summary>
+    public int ItensPorPaginaRepublicacao { get; set; } = 10;
 
     // O interruptor do mock (o isMockEnabled) e os endpoints — lidos do servidor.
     public bool MockAtivo { get; set; } = true;
