@@ -218,6 +218,18 @@ docker compose -f docker-compose.infra.yml down -v # + apaga os dados do banco
 > exporte `VITE_API_BASE_URL` antes do up (ex.:
 > `$env:VITE_API_BASE_URL="http://192.168.0.15:5080"`).
 >
+> **Se o build de produção do front falhar no Docker com
+> `[vite:esbuild] The service was stopped` no meio do `npm run build`
+> (ex.: em `src/assets-base64/embreagem.ts`):** era falta de memória
+> no build — as fotos em base64 eram milhares de literais `"..." +
+> "..."` concatenados e o esbuild morria transformando a AST gigante
+> (o build chegava a ~3 GB de pico). Já está corrigido: cada foto/logo
+> agora é um único literal, e o pico caiu para menos de 1 GB. Para
+> aplicar, `git pull`, `docker compose -f docker-compose.app.yml down
+> --rmi local` e `docker compose -f docker-compose.app.yml up -d
+> --build --no-cache`. Se persistir, aumente a memória do Docker
+> Desktop em Settings > Resources > Memory para 4 GB ou mais.
+>
 > **Se o front abrir mas os anúncios não carregarem (API no ar, Swagger
 > abrindo):** era o volume Postgres antigo, criado por uma versão anterior,
 > sem a coluna `configuracoes.itens_por_pagina_precos` (o `seed.sql` só roda

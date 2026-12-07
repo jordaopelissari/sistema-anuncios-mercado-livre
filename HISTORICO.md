@@ -395,6 +395,55 @@ Docker nem `dotnet` neste ambiente** — o `docker compose up` e o
 `dotnet build` não foram executados aqui; a confirmação final é do
 Jordao após o `git pull`.
 
+## 24. Build de produção do front falhava no Docker: esbuild morria no meio do build (2026-12-07)
+
+- **O erro:** depois da etapa 23, o `docker compose up --build`
+  passou a falhar no `RUN npm run build` do front:
+  `✓ 2322 modules transformed. X Build failed in 4.58s —
+  [vite:esbuild] The service was stopped`, no arquivo
+  `/app/src/assets-base64/embreagem.ts`. Não era mais o dev server
+  — era o build de produção.
+- **A causa (medida, não palpite):** o build do front chegava a
+  ~3 GB de pico de RAM (medido aqui: 2.964 MB). O culpado eram os
+  18 módulos em `frontend/src/assets-base64/`: cada foto/logo em
+  base64 era um arquivo `.ts` com a data URI quebrada em milhares
+  de literais `"..." + "..."` concatenados. O esbuild/Babel montava
+  uma AST gigante por arquivo (o maior, `embreagem.ts`, tem 415 KB)
+  e o serviço do esbuild era morto por falta de memória dentro do
+  container — o Docker Desktop, em muitas máquinas, tem só 2 GB.
+  O teto de heap do Node (`NODE_OPTIONS=--max-old-space-size`) NÃO
+  resolveu: medido aqui, o pico continuou em ~2,5–3,2 GB com o heap
+  travado em 1 GB, porque a memória era nativa (esbuild/Babel), não
+  heap do V8.
+- **A correção:** cada módulo base64 agora é **um único literal**
+  (a data URI inteira numa só linha), sem concatenação. Nada mais
+  muda: os mesmos 18 arquivos, os mesmos imports, o mesmo bundle —
+  o hash do `dist` saiu idêntico ao do build original
+  (`index-BF9o6PWy.js`, 2.797.251 bytes, 18 data URIs,
+  `localhost:5080` embutido). O pico de RAM do build caiu para
+  ~734 MB e o tempo para 4,8s (antes 8,6s) — cabe com folga num
+  container de 2 GB. O cabeçalho de cada arquivo avisa para não
+  voltar a quebrar em vários literais, e o gerador
+  `.src/generate-photos-base64.py` foi atualizado para emitir o
+  literal único.
+- **Tudo continua no localhost:** `VITE_API_BASE_URL` continua
+  `http://localhost:5080` por padrão (nada de IP da máquina).
+- **Para aplicar:** `git pull` e
+  `docker compose -f docker-compose.app.yml down --rmi local` (apaga
+  a imagem antiga do front) e depois
+  `docker compose -f docker-compose.app.yml up -d --build --no-cache`.
+  Se o erro persistir na máquina dele, é memória do Docker Desktop:
+  aumentar em Settings > Resources > Memory para 4 GB ou mais (o
+  build agora precisa de menos de 1 GB, mas o Docker divide a
+  memória com o resto do sistema).
+
+**Validação desta etapa:** `npm run build` passou aqui (pico medido
+de 734 MB, 4,8s), `tsc --noEmit` OK e o `vite preview` serviu a
+página com HTTP 200 em `localhost:5173`. **Não há Docker nem
+`dotnet` neste ambiente** — o `docker compose up` e o `dotnet build`
+não foram executados aqui; a confirmação final é do Jordao após o
+`git pull`.
+
 ## Decisões que valem para o futuro
 
 - **Mock × real:** `isMockEnabled` é variável de ambiente/servidor.
