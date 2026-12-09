@@ -1100,25 +1100,38 @@ como o sistema é montado por dentro.
   tinha sido publicado (commit `04b31ef5`), então a run desta
   correção é a primeira com backend e infra corrigidos juntos.
 
-- **Hotfix do CI 7 (09/12/2026):** a run #10 falhou em 2 jobs:
-  - `backend` — `Program.cs#L8`: "The type or namespace name 'Models'
-    does not exist in the namespace 'Microsoft.OpenApi'". Causa: o
-    Swashbuckle 10 usa `Microsoft.OpenApi` 2.x, que achatou o
-    namespace — os tipos (`OpenApiInfo`, `OpenApiSecurityScheme`,
-    `OpenApiReference`...) saíram de `Microsoft.OpenApi.Models` e
-    vivem direto em `Microsoft.OpenApi`. Corrigido: o using passou a
-    `using Microsoft.OpenApi;` (o `Reference` do
-    `OpenApiSecurityScheme` continua existindo na v2).
-  - `infra-smoke` — o passo "Subir a infra" falhou depois de 2m18s
-    (o tempo dos retries do healthcheck), mesmo com o `\gexec`
-    corrigido e o health na porta 9000. Causa real, confirmada na
-    documentação do Keycloak: **a imagem oficial não traz curl nem
-    wget** — o healthcheck com `wget` sempre falhava (127) e o
-    container nunca ficava healthy. Corrigido: healthcheck com o
-    probe de bash que a documentação sugere —
-    `exec 3<>/dev/tcp/localhost/9000 && printf 'GET /health/ready
-    HTTP/1.1...' >&3 && grep -q 'HTTP/1.1 200' <&3` — mais
-    `start_period: 30s` (o Keycloak leva ~17 s para subir).
+- **Hotfix do CI 8 (09/12/2026):** a run #11 foi a primeira com a
+  infra verde — `validate`, `frontend`, `database` e `infra-smoke`
+  passaram — e só o `backend` falhou, com 4 erros em
+  `backend/src/MpIa.Api/Api/Program.cs`:
+  - `Program.cs(106,17)` CS0117 e `(106,33)` CS0246:
+    "'OpenApiSecurityScheme' does not contain a definition for
+    'Reference'" / "The type or namespace name 'OpenApiReference'
+    could not be found". Causa: no Microsoft.OpenApi 2.x (Swashbuckle
+    10) o `OpenApiReference` saiu de vez — a suposição do hotfix 7
+    ("o `Reference` continua existindo na v2") estava errada. Corrigido
+    para o padrão v2: `o.AddSecurityRequirement(document => new
+    OpenApiSecurityRequirement { [new
+    OpenApiSecuritySchemeReference("Bearer", document)] =
+    Array.Empty<string>() })`, sem downgrade do Swashbuckle.
+  - `Program.cs(148,51)` CS0246: "The type or namespace name
+    'KeycloakClaimsTransformation' could not be found". Causa: a classe
+    existe em `Api/KeycloakClaimsTransformation.cs`, no namespace
+    `MpIa.Api`, mas o `Program.cs` (top-level statements) não tinha o
+    using. Corrigido: `using MpIa.Api;` no topo do `Program.cs`.
+  - `Program.cs(212,6)` CS1061: "'RouteHandlerBuilder' does not
+    contain a definition for 'ValidateAntiforgery'". Causa: esse
+    método **não existe** no ASP.NET Core — a classe
+    `RoutingEndpointConventionBuilderExtensions`
+    (`Microsoft.AspNetCore.Builder`) só tem `DisableAntiforgery`.
+    Corrigido sem tirar a proteção: o endpoint minimal
+    `/antiforgery/validate` passou a usar `.WithMetadata(new
+    RequireAntiforgeryTokenAttribute())` — o metadado que o
+    `app.UseAntiforgery()` do pipeline já valida (400 sem token).
+  - De quebra, o warning CS8604 em
+    `KeycloakClaimsTransformation.cs:32` (possível null no `Claim` do
+    papel) foi corrigido com `.OfType<string>()` no lugar do
+    `.Where(r => r is not null)` + `roles!`.
 
 ## Decisões que valem para o futuro
 

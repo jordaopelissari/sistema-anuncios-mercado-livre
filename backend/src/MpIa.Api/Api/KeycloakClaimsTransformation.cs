@@ -26,9 +26,9 @@ public sealed class KeycloakClaimsTransformation : IClaimsTransformation
                     .RootElement.GetProperty("roles")
                     .EnumerateArray()
                     .Select(r => r.GetString())
-                    .Where(r => r is not null)
+                    .OfType<string>()
                     .ToList();
-                foreach (var role in roles!)
+                foreach (var role in roles)
                     identity.AddClaim(new Claim(ClaimTypes.Role, role));
                 var papel = roles.Contains("admin") ? "admin" : "comum";
                 if (principal.FindFirst("papel") is null)

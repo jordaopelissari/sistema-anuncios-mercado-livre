@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
+using MpIa.Api;
 using MpIa.Service;
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -98,19 +99,14 @@ builder.Services.AddSwaggerGen(o =>
         In = ParameterLocation.Header,
         Description = "Token de acesso do Keycloak (mpia-front). Cole só o token.",
     });
-    o.AddSecurityRequirement(new OpenApiSecurityRequirement
-    {
+    // Microsoft.OpenApi 2.x (Swashbuckle 10): OpenApiReference saiu — a
+    // referência ao esquema é OpenApiSecuritySchemeReference(document).
+    o.AddSecurityRequirement(document =>
+        new OpenApiSecurityRequirement
         {
-            new OpenApiSecurityScheme
-            {
-                Reference = new OpenApiReference
-                {
-                    Type = ReferenceType.SecurityScheme, Id = "Bearer",
-                },
-            },
-            Array.Empty<string>()
-        },
-    });
+            [new OpenApiSecuritySchemeReference("Bearer", document)] =
+                Array.Empty<string>(),
+        });
 });
 
 // ── Autenticação: UM esquema ("Bearer"), dois emissores ─────────────────────
@@ -209,7 +205,10 @@ app.MapGet("/antiforgery/token", (IAntiforgery antiforgery, HttpContext http) =>
 
 app.MapPost("/antiforgery/validate", () => Results.Ok(new { ok = true }))
     .RequireAuthorization()
-    .ValidateAntiforgery()
+    // Não existe .ValidateAntiforgery() no ASP.NET Core — a forma de exigir
+    // a validação num endpoint minimal é o metadado RequireAntiforgeryToken;
+    // o app.UseAntiforgery() do pipeline faz a validação (400 sem token).
+    .WithMetadata(new RequireAntiforgeryTokenAttribute())
     .WithTags("Sistema").WithSummary("Revalida o token antiforgery");
 
 app.MapGet("/health", (CacheService cache) => Results.Ok(new
