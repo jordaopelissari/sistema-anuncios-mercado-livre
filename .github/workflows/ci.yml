@@ -1,0 +1,194 @@
+# CI — Sistema de Anúncios Mercado Livre (etapa 33)
+#
+# Garante que a versão no GitHub está sempre saudável: a cada push e a cada
+# pull request na main, todos os jobs abaixo têm que passar. Se um deles
+# ficar vermelho, o problema é real — não suba nada por cima sem olhar a
+# aba Actions do repositório.
+#
+# O que cada job verifica (e por que ele existe):
+#   validate  — YAML de TODOS os .yml/.yaml do repo + `docker compose
+#               config -q` dos dois composes. É o que teria pegado o
+#               hotfix da etapa 32 (linhas de senha sem indentação que
+#               quebravam o `docker compose up` com "mapping values are
+#               not allowed in this context").
+#   frontend  — `npm ci` + `npm run typecheck` + `npm run build` em
+#               frontend/ (Node 22, igual ao Dockerfile do front).
+#   backend   — `dotnet build` da solução .NET 10
+#               (backend/SistemaAnuncios.slnx, Release). Não há projeto
+#               de testes no repo — quando houver, este job ganha um
+#               `dotnet test`.
+#   database  — sobe um Postgres 16 de verdade (service do Actions) e
+#               roda database/schema.sql, procedures.sql e seed.sql em
+#               ordem, com ON_ERROR_STOP=1. Depois confere as contagens
+#               do seed: 340 anúncios, 3 lojas, 18 arquivos.
+#   infra-smoke — sobe a infra de verdade com o docker-compose.infra.yml
+#               (Postgres + Keycloak + MailHog) e espera o Keycloak
+#               ficar healthy em /health/ready, conferindo também o
+#               realm MP-IA. É o que teria pegado o segundo hotfix da
+#               etapa 32 (Keycloak subia, mas ficava unhealthy porque
+#               faltava --health-enabled=true).
+#
+# Nada aqui publica, sobe versão ou toca em produção: só validação.
+# Os segredos dos composes são só de desenvolvimento local.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: YAML + compose config
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validar YAML de todos os .yml/.yaml do repo
+        run: |
+          python3 - <<'PY'
+          import pathlib, sys
+          import yaml
+          root = pathlib.Path('.')
+          excluidos = {'node_modules', 'dist', '.git'}
+          arquivos = sorted(
+              p for p in root.rglob('*.yml')
+              if not excluidos & set(p.parts)
+          ) + sorted(
+              p for p in root.rglob('*.yaml')
+              if not excluidos & set(p.parts)
+          )
+          assert arquivos, 'nenhum arquivo YAML encontrado'
+          for f in arquivos:
+              with open(f, encoding='utf-8') as fh:
+                  docs = list(yaml.safe_load_all(fh))
+              assert docs, f'{f}: arquivo YAML vazio'
+              print(f'OK {f}')
+          print(f'{len(arquivos)} arquivos YAML validados')
+          PY
+
+      - name: Validar sintaxe dos composes (sem subir nada)
+        run: |
+          docker compose -f docker-compose.infra.yml -f docker-compose.app.yml config -q
+          echo "docker compose config OK"
+
+  frontend:
+    name: Front (typecheck + build)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Instalar dependências
+        working-directory: frontend
+        run: npm ci
+
+      - name: Typecheck
+        working-directory: frontend
+        run: npm run typecheck
+
+      - name: Build de produção
+        working-directory: frontend
+        run: npm run build
+
+  backend:
+    name: Backend (.NET 10)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Build da solução (Release)
+        run: dotnet build backend/SistemaAnuncios.slnx -c Release --nologo
+
+  database:
+    name: Banco (schema + procedures + seed)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: mpia
+          POSTGRES_USER: mpia
+          POSTGRES_PASSWORD: mpia-dev
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U mpia -d mpia"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Rodar schema, procedures e seed (em ordem)
+        env:
+          PGPASSWORD: mpia-dev
+        run: |
+          which psql || sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
+          for f in database/schema.sql database/procedures.sql database/seed.sql; do
+            echo "== $f"
+            psql -h localhost -U mpia -d mpia -v ON_ERROR_STOP=1 -f "$f"
+          done
+
+      - name: Conferir as contagens do seed
+        env:
+          PGPASSWORD: mpia-dev
+        run: |
+          test "$(psql -h localhost -U mpia -d mpia -tA -c 'SELECT count(*) FROM anuncios;')" = "340"
+          test "$(psql -h localhost -U mpia -d mpia -tA -c 'SELECT count(*) FROM lojas;')" = "3"
+          test "$(psql -h localhost -U mpia -d mpia -tA -c 'SELECT count(*) FROM arquivos;')" = "18"
+          echo "seed OK: 340 anúncios, 3 lojas, 18 arquivos"
+
+  infra-smoke:
+    name: Infra sobe (Keycloak healthy)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Subir a infra
+        run: docker compose -f docker-compose.infra.yml up -d
+
+      - name: Esperar o Keycloak ficar healthy (/health/ready)
+        run: |
+          timeout 300 bash -c 'until curl -fsS http://localhost:8080/health/ready; do sleep 10; done'
+          echo "Keycloak healthy"
+
+      - name: Conferir o realm MP-IA e o MailHog
+        run: |
+          curl -fsS http://localhost:8080/realms/MP-IA/.well-known/openid-configuration | grep -q 'MP-IA'
+          curl -fsS http://localhost:8025/ > /dev/null
+          docker compose -f docker-compose.infra.yml ps
+
+      - name: Logs da infra (sempre, para depurar)
+        if: always()
+        run: docker compose -f docker-compose.infra.yml logs --tail 100 || true
+
+      - name: Derrubar a infra
+        if: always()
+        run: docker compose -f docker-compose.infra.yml down -v
