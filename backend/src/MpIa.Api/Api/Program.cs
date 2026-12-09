@@ -105,7 +105,7 @@ builder.Services.AddSwaggerGen(o =>
         new OpenApiSecurityRequirement
         {
             [new OpenApiSecuritySchemeReference("Bearer", document)] =
-                Array.Empty<string>(),
+                new List<string>(),
         });
 });
 

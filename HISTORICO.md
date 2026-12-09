@@ -1132,6 +1132,14 @@ como o sistema é montado por dentro.
     `KeycloakClaimsTransformation.cs:32` (possível null no `Claim` do
     papel) foi corrigido com `.OfType<string>()` no lugar do
     `.Where(r => r is not null)` + `roles!`.
+- **Hotfix do CI 9 (09/12/2026):** a run #12 manteve `validate`,
+  `frontend`, `database` e `infra-smoke` verdes e o `backend` falhou
+  com um único erro: `Program.cs(108,17)` CS0029 — "Cannot implicitly
+  convert type 'string[]' to 'System.Collections.Generic.List<string>'".
+  Causa: o valor do `OpenApiSecurityRequirement` na API do
+  Microsoft.OpenApi 2.x é `List<string>`, não `string[]`, e o hotfix 8
+  tinha passado `Array.Empty<string>()`. Corrigido para
+  `new List<string>()`, sem mexer em mais nada.
 
 ## Decisões que valem para o futuro
 
