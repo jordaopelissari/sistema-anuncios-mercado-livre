@@ -22,10 +22,13 @@ done
 pg_isready -h "${PGHOST:-postgres}" -U "${PGUSER:-mpia}" -d postgres \
   || { echo "init-keycloak-db: postgres não ficou pronto"; exit 1; }
 
-# Uma só chamada, idempotente: o SELECT devolve a instrução CREATE só quando
-# o banco não existe, e o \gexec executa o resultado. Se já existir, o
-# SELECT devolve 0 linhas, nada é executado e o psql sai com 0.
-psql -v ON_ERROR_STOP=1 -h "${PGHOST:-postgres}" -U "${PGUSER:-mpia}" -d postgres \
-  -c "SELECT 'CREATE DATABASE keycloak' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'keycloak')\gexec"
+# Uma só checagem idempotente: se o banco não existe, cria. Sem \gexec:
+# dentro de `psql -c "..."` a barra não é interpretada como meta-comando
+# e o Postgres devolve "syntax error at or near \" — o que derrubava o
+# job de infra do CI (init-keycloak-db exit 1).
+if [ "$(psql -tAc "SELECT 1 FROM pg_database WHERE datname='keycloak'" -h "${PGHOST:-postgres}" -U "${PGUSER:-mpia}" -d postgres)" != "1" ]; then
+  psql -v ON_ERROR_STOP=1 -h "${PGHOST:-postgres}" -U "${PGUSER:-mpia}" -d postgres \
+    -c "CREATE DATABASE keycloak"
+fi
 
 echo "init-keycloak-db: banco keycloak pronto"

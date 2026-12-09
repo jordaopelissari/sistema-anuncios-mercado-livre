@@ -1084,6 +1084,22 @@ como o sistema é montado por dentro.
   completo do job é necessário para fechar o diagnóstico (o passo
   "Logs da infra" do workflow existe para isso).
 
+- **Hotfix do CI 6 (09/12/2026):** o log da run #8 (lido no navegador,
+  já logado no GitHub) deu o erro exato da infra:
+  `init-keycloak-db-1 | ERROR: syntax error at or near "\"` na linha
+  `... WHERE datname = 'keycloak')\gexec`. Causa: o `\gexec` dentro de
+  `psql -c "...\gexec"` não é interpretado como meta-comando — o
+  Postgres recebe a barra e dá erro de sintaxe, o script sai com exit
+  1 e o `docker compose up -d` aborta por dependência. Ou seja, o
+  `\gexec` que o hotfix anterior apresentou como solução era o próprio
+  bug. Corrigido: o `keycloak/init-keycloak-db.sh` passou a checar com
+  `psql -tAc "SELECT 1 FROM pg_database WHERE datname='keycloak'"` e
+  só rodar `CREATE DATABASE keycloak` quando o resultado não é "1"
+  (mantendo a espera por `pg_isready` e o `set -eu`; validado com
+  `sh -n`). O fix do `MapperConfiguration` com `ILoggerFactory` já
+  tinha sido publicado (commit `04b31ef5`), então a run desta
+  correção é a primeira com backend e infra corrigidos juntos.
+
 ## Decisões que valem para o futuro
 
 - **Mock × real:** `isMockEnabled` é variável de ambiente/servidor.
