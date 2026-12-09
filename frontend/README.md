@@ -1,26 +1,48 @@
-# Front React — parte da solução única
+# Front React — projeto apartado do backend
 
-Este front é um projeto da solução **`../SistemaAnuncios.sln`** (pasta
-“01 - Front (React)”). O jeito principal de rodar é por ela: abra a
-solução no Visual Studio 2022, escolha o perfil **“Front + Backend
-C#”** e aperte F5 — front e API C# sobem juntos. O passo a passo
-completo está no **README da raiz** do pacote.
+Este front é um projeto **apartado** da solução C# (`../backend/SistemaAnuncios.slnx`,
+só backend). Ele vive no mesmo repositório, mas roda e é publicado sozinho.
 
-Para rodar só o front no terminal:
+## Como roda
 
 ```bash
 npm install
 npm run dev        # http://localhost:5173
-npm run build      # conferência de produção (dist/)
-npm run typecheck  # tipos do front e do servidor mock
+npm run typecheck  # tsc --noEmit
+npm run build      # build de produção em dist/
+npm run preview    # serve o build em http://localhost:5173
 ```
 
-- O `.env` desta pasta já aponta para a API C#:
-  `VITE_API_BASE_URL=http://localhost:5080`. Para usar o mock
-  TypeScript da pasta `server/`, troque para
-  `http://localhost:5057` e rode `npm run mock` aqui (ou use o
-  perfil “Front + Mock (Bun)” da solução).
-- A pasta `server/` é o mock TypeScript (Bun): as mesmas actions da
-  API C#, salvando tudo no `data/mock.json` desta pasta. Ele é a
-  alternativa de desenvolvimento — o backend de verdade é o
-  `../backend/MpIa.Api`.
+O backend precisa estar no ar: API em http://localhost:5080, Keycloak em
+http://localhost:8080 (ver o README da raiz para subir tudo com Docker).
+
+## Base URL da API — sem rebuild
+
+A base URL da API é resolvida em tempo de execução, nesta ordem:
+
+1. a base URL trocada na tela **Integração** do admin (salva no navegador);
+2. `public/config.json` (servido junto com o front — edite o arquivo e
+   recarregue; no Docker, o compose monta ele por cima do `dist/`);
+3. `VITE_API_BASE_URL` (padrão inicial da build, `.env`);
+4. `http://localhost:5080`.
+
+O mesmo vale para o Keycloak (`keycloakUrl` no `config.json` /
+`VITE_KEYCLOAK_URL`). Para apontar para outra API, basta trocar a base URL
+— não é preciso rebuildar o front nem mexer no código.
+
+## Como fala com o backend
+
+- **REST**: cada tela chama a sua rota (`/api/anuncios`, `/api/lojas`,
+  `/api/configuracoes`, …) — não existe mais uma única chamada para tudo.
+  O cliente está em `src/api/client.ts` e os tipos do protocolo em
+  `src/api/types.ts`.
+- **Login**: a página de login é a do Keycloak (realm MP-IA, client
+  `mpia-front`, PKCE). O front guarda o access token (+ refresh token) na
+  sessão do navegador e envia `Authorization: Bearer` em cada chamada.
+  "Esqueci minha senha" abre a recuperação do Keycloak, que envia o
+  e-mail (em dev, MailHog em http://localhost:8025).
+- **Antiforgery**: `GET /antiforgery/token` na primeira escrita, token
+  guardado só em memória e enviado no header `X-XSRF-TOKEN`, com
+  `credentials: include`.
+- **Sem mock**: não existe mais dado simulado no front — tudo vem do
+  Postgres, semeado pelo `database/seed.sql` quando o compose sobe.

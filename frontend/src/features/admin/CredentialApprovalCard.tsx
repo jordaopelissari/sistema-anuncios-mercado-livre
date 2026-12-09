@@ -16,7 +16,7 @@ export function CredentialApprovalCard(props: { username: string }) {
   const queryClient = useQueryClient();
   const query = useQuery({
     queryKey: ["credential-requests"],
-    queryFn: () => api.listCredentialRequests({}),
+    queryFn: () => api.listCredentialRequests(),
   });
   const [done, setDone] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);

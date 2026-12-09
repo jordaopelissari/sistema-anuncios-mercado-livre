@@ -1,0 +1,438 @@
+# Manifests básicos para Kubernetes (etapa 32) — PONTO DE PARTIDA, não
+# produção pronta. O que falta antes de produção: Secrets de verdade
+# (estes aqui usam as senhas de DEV do compose — troque), TLS no Ingress,
+# persistência/backup do Postgres, Keycloak em modo produção (sem
+# start-dev, com hostname e banco externo gerenciado) e HPA/PDB.
+#
+# Como usar (a partir da raiz do repo):
+#   # 1. Build + push das imagens (ajuste o registry):
+#   docker build -t <registry>/mpia-api:latest -f backend/src/MpIa.Api/Dockerfile .
+#   docker build -t <registry>/mpia-front:latest ./frontend
+#   docker push <registry>/mpia-api:latest
+#   docker push <registry>/mpia-front:latest
+#   # 2. Realm do Keycloak como ConfigMap (o import só vale na 1ª subida):
+#   kubectl -n mpia create configmap mpia-realm \
+#     --from-file=MP-IA-realm.json=keycloak/realm-export/MP-IA-realm.json
+#   # 3. Aplicar:
+#   kubectl apply -f k8s/
+#   # 4. Troque o host do Ingress (ingress.yaml) e a base URL do front
+#   #    (configmap.yaml → front-config.json) para o seu domínio.
+# O seed do banco entra pelo bootstrap da API quando o banco está vazio
+# (o initdb do Postgres não roda aqui — não há volume de scripts).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: mpia
+  labels:
+    app.kubernetes.io/name: mpia
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: mpia-secrets
+  namespace: mpia
+type: Opaque
+stringData:
+  # SENHAS DE DEV — as mesmas do docker-compose. Troque antes de produção.
+  postgres-password: "mpia-dev"
+  keycloak-admin-password: "admin"
+  # Senha do admin do Keycloak usada pelo provisionamento de usuários.
+  keycloak-provisioning-password: "admin"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mpia-config
+  namespace: mpia
+data:
+  api-base-url: "http://mpia-api:8080"
+  keycloak-url: "http://mpia-keycloak:8080"
+  # O front lê este config.json em tempo de execução (montado em
+  # /app/dist/config.json) — trocar a base URL é trocar aqui, sem rebuild.
+  front-config.json: |
+    {
+      "apiBaseUrl": "http://mpia.local/api",
+      "keycloakUrl": "http://auth.mpia.local",
+      "keycloakRealm": "MP-IA",
+      "keycloakClientId": "mpia-front"
+    }
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: mpia-postgres
+  namespace: mpia
+spec:
+  serviceName: mpia-postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mpia-postgres
+  template:
+    metadata:
+      labels:
+        app: mpia-postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_DB
+              value: mpia
+            - name: POSTGRES_USER
+              value: mpia
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mpia-secrets
+                  key: postgres-password
+          volumeMounts:
+            - name: pgdata
+              mountPath: /var/lib/postgresql/data
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "mpia", "-d", "mpia"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+  volumeClaimTemplates:
+    - metadata:
+        name: pgdata
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 5Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mpia-postgres
+  namespace: mpia
+spec:
+  selector:
+    app: mpia-postgres
+  ports:
+    - port: 5432
+      targetPort: 5432
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mpia-keycloak
+  namespace: mpia
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mpia-keycloak
+  template:
+    metadata:
+      labels:
+        app: mpia-keycloak
+    spec:
+      containers:
+        - name: keycloak
+          image: quay.io/keycloak/keycloak:26.0
+          args: ["start-dev", "--import-realm"]
+          ports:
+            - containerPort: 8080
+          env:
+            - name: KEYCLOAK_ADMIN
+              value: admin
+            - name: KEYCLOAK_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mpia-secrets
+                  key: keycloak-admin-password
+            - name: KC_DB
+              value: postgres
+            - name: KC_DB_URL
+              value: jdbc:postgresql://mpia-postgres:5432/keycloak
+            - name: KC_DB_USERNAME
+              value: mpia
+            - name: KC_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mpia-secrets
+                  key: postgres-password
+            # SMTP do realm (e-mail de "Esqueci minha senha"): em produção
+            # aponte para o seu SMTP e preencha usuário/senha.
+            - name: KC_SMTP_HOST
+              value: mailhog
+            - name: KC_SMTP_PORT
+              value: "1025"
+            - name: KC_SMTP_FROM
+              value: noreply@mpia.local
+          volumeMounts:
+            # Realm importado na primeira subida (ConfigMap criado à mão,
+            # ver o cabeçalho deste arquivo).
+            - name: realm
+              mountPath: /opt/keycloak/data/import
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: 8080
+            initialDelaySeconds: 15
+            periodSeconds: 10
+      volumes:
+        - name: realm
+          configMap:
+            name: mpia-realm
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mpia-keycloak
+  namespace: mpia
+spec:
+  selector:
+    app: mpia-keycloak
+  ports:
+    - port: 8080
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mpia-redis
+  namespace: mpia
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mpia-redis
+  template:
+    metadata:
+      labels:
+        app: mpia-redis
+    spec:
+      containers:
+        - name: redis
+          image: redis:7-alpine
+          args: ["redis-server", "--appendonly", "yes"]
+          ports:
+            - containerPort: 6379
+          volumeMounts:
+            - name: redisdata
+              mountPath: /data
+          readinessProbe:
+            exec:
+              command: ["redis-cli", "ping"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+      volumes:
+        - name: redisdata
+          persistentVolumeClaim:
+            claimName: mpia-redis-data
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mpia-redis-data
+  namespace: mpia
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mpia-redis
+  namespace: mpia
+spec:
+  selector:
+    app: mpia-redis
+  ports:
+    - port: 6379
+      targetPort: 6379
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mpia-api
+  namespace: mpia
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mpia-api
+  template:
+    metadata:
+      labels:
+        app: mpia-api
+    spec:
+      containers:
+        - name: api
+          # Troque pelo seu registry (ver o cabeçalho deste arquivo).
+          image: mpia-api:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          env:
+            - name: ASPNETCORE_ENVIRONMENT
+              value: Production
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mpia-secrets
+                  key: postgres-password
+            - name: ConnectionStrings__Postgres
+              value: "Host=mpia-postgres;Port=5432;Database=mpia;Username=mpia;Password=$(POSTGRES_PASSWORD)"
+            - name: Database__SqlPath
+              value: database
+            - name: Auth__ExigirAutenticacao
+              value: "true"
+            - name: Auth__LegacyLogin__Enabled
+              value: "false"
+            - name: Auth__Keycloak__Authority
+              value: "http://mpia-keycloak:8080/realms/MP-IA"
+            - name: Auth__Keycloak__Audience
+              value: mpia-api
+            - name: Keycloak__Url
+              value: "http://mpia-keycloak:8080"
+            - name: Keycloak__Realm
+              value: MP-IA
+            - name: Keycloak__Provisioning__Enabled
+              value: "true"
+            - name: Keycloak__Provisioning__AdminUsername
+              value: admin
+            - name: Keycloak__Provisioning__AdminPassword
+              valueFrom:
+                secretKeyRef:
+                  name: mpia-secrets
+                  key: keycloak-provisioning-password
+            - name: Cache__Provider
+              value: Redis
+            - name: Cache__Redis
+              value: mpia-redis:6379
+            - name: Cors__AllowedOrigins__0
+              value: "http://mpia.local"
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mpia-api
+  namespace: mpia
+spec:
+  selector:
+    app: mpia-api
+  ports:
+    - port: 8080
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mpia-front
+  namespace: mpia
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mpia-front
+  template:
+    metadata:
+      labels:
+        app: mpia-front
+    spec:
+      containers:
+        - name: front
+          # Troque pelo seu registry (ver o cabeçalho deste arquivo).
+          image: mpia-front:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 5173
+          volumeMounts:
+            # Base URL em tempo de execução, sem rebuild.
+            - name: front-config
+              mountPath: /app/dist/config.json
+              subPath: front-config.json
+      volumes:
+        - name: front-config
+          configMap:
+            name: mpia-config
+            items:
+              - key: front-config.json
+                path: front-config.json
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mpia-front
+  namespace: mpia
+spec:
+  selector:
+    app: mpia-front
+  ports:
+    - port: 5173
+      targetPort: 5173
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: mpia-ingress
+  namespace: mpia
+  annotations:
+    # Troque os hosts pelo seu domínio e ative o TLS (cert-manager) antes
+    # de produção. Sem rewrite: /api, /swagger e /antiforgery chegam
+    # inteiros na API, que já serve esses caminhos.
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: mpia.local
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: mpia-api
+                port:
+                  number: 8080
+          - path: /swagger
+            pathType: Prefix
+            backend:
+              service:
+                name: mpia-api
+                port:
+                  number: 8080
+          - path: /antiforgery
+            pathType: Prefix
+            backend:
+              service:
+                name: mpia-api
+                port:
+                  number: 8080
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: mpia-front
+                port:
+                  number: 5173
+    - host: auth.mpia.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: mpia-keycloak
+                port:
+                  number: 8080

@@ -1,21 +1,29 @@
 # ─────────────────────────────────────────────────────────────────────────────
-# APP — API + front (parte 2 de 2)
+# APP — API + front + Redis (parte 2 de 2)
 #
-# Suba a INFRA primeiro (banco + Keycloak):
+# Suba a INFRA primeiro (banco + Keycloak + MailHog):
 #   docker compose -f docker-compose.infra.yml up -d
 # Depois o app:
 #   docker compose -f docker-compose.app.yml up -d --build
 #
-#   api    → http://localhost:5080 (o backend C#; o front aponta pra cá)
+#   api    → http://localhost:5080 (o backend C# .NET 10, DDD + Dapper)
 #            Swagger da API em http://localhost:5080/swagger
-#            Fotos do banco em http://localhost:5080/arquivos/fotos/<key>
-#   front  → http://localhost:5173
+#            Fotos do banco em http://localhost:5080/api/arquivos/fotos/<key>
+#   front  → http://localhost:5173 (Vite/React, projeto apartado)
+#   redis  → cache da API (porta 6379) — configurações, lojas e contagens;
+#            sem ele a API cai para cache em memória (Cache:Provider).
+#
+# A base URL da API que o FRONT usa NÃO é embutida no build: o front lê
+# frontend/public/config.json em tempo de execução (montado aqui por
+# volume). Para apontar para outra API, edite o config.json e reinicie
+# o front — sem rebuild. A variável VITE_API_BASE_URL continua como
+# padrão inicial do config.json (ver frontend/README.md).
 #
 # Os dois arquivos se falam pela rede "mpia-net", criada pelo compose
 # da infra — por isso aqui ela é `external: true` e NÃO há depends_on
 # para postgres/keycloak: quem garante a ordem é você subir a infra
-# antes. Se a API subir sem o banco no ar, ela cai na subida: basta
-# subir a infra e rodar este compose de novo.
+# antes. Se a API subir sem o banco no ar, ela espera o Postgres na
+# subida (bootstrap com retry) e volta sozinha.
 #
 # Parar: pare o app ANTES da infra (senão o Docker reclama que a rede
 # ainda está em uso):
@@ -26,38 +34,67 @@
 services:
   api:
     build:
-      context: ./backend/MpIa.Api
+      context: .
+      dockerfile: backend/src/MpIa.Api/Dockerfile
     environment:
       ASPNETCORE_URLS: http://+:8080
-      Database__Provider: Postgres
-      # "postgres" e "keycloak" resolvem pela rede mpia-net, mesmo
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Postgres: "Host=postgres;Port=5432;Database=mpia;Username=mpia;Password=<redacted>"
+      Database__SqlPath: database
+      Api__BaseUrl: http://localhost:5080
+      Auth__ExigirAutenticacao: "true"
+      Auth__LegacyLogin__Enabled: "false"
+      # "keycloak" e "postgres" resolvem pela rede mpia-net, mesmo
       # estando em outro arquivo compose.
-      ConnectionStrings__Postgres: "Host=postgres;Port=5432;Database=mpia;Username=mpia;Password=mpia-dev"
-      Database__MockJsonPath: mock.json
-      # Para ligar o Keycloak de verdade, troque para Keycloak e ajuste a
-      # Authority para o endereço que a API enxerga:
-      Auth__Mode: Dev
       Auth__Keycloak__Authority: http://keycloak:8080/realms/MP-IA
-    # Se a API subir antes do Postgres ficar pronto ela cai na subida:
-    # com restart ela volta sozinha (a subida também espera o banco).
+      Auth__Keycloak__Audience: mpia-api
+      Keycloak__Url: http://keycloak:8080
+      Keycloak__Realm: MP-IA
+      # Provisionamento de usuários no Keycloak (criar usuário + senha
+      # quando o admin cadastra alguém no painel). Em dev, o admin do
+      # Keycloak; em produção, use um service account dedicado.
+      Keycloak__Provisioning__Enabled: "true"
+      Keycloak__Provisioning__AdminUsername: admin
+Keycloak__Provisioning__AdminPassword: <redacted>
+      Cache__Provider: Redis
+      Cache__Redis: redis:6379
+      Cors__AllowedOrigins__0: http://localhost:5173
+      Cors__AllowedOrigins__1: http://localhost:4173
     restart: unless-stopped
     ports:
       - "5080:8080"
     networks:
       - mpia-net
+    depends_on:
+      - redis
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+    networks:
+      - mpia-net
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
   front:
     build:
       context: ./frontend
-      # A base da API é embutida NO BUILD do Vite (etapa 23): o front
-      # no Docker é build de produção servido pelo `preview`, e variável
-      # de ambiente em tempo de execução não muda o que foi embutido.
-      # Para o IP da máquina em vez de localhost, exporte antes do up:
-      #   $env:VITE_API_BASE_URL="http://192.168.0.15:5080"  # PowerShell
       args:
         VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:5080}
+        VITE_KEYCLOAK_URL: ${VITE_KEYCLOAK_URL:-http://localhost:8080}
     environment:
       VITE_API_BASE_URL: http://localhost:5080
+    volumes:
+      # A base URL em tempo de execução: edite este arquivo e reinicie o
+      # front — sem rebuild. (O build usa VITE_API_BASE_URL só como padrão.)
+      - ./frontend/public/config.json:/app/dist/config.json:ro
     restart: unless-stopped
     ports:
       - "5173:5173"
@@ -65,6 +102,9 @@ services:
       - mpia-net
     depends_on:
       - api
+
+volumes:
+  redisdata:
 
 networks:
   mpia-net:

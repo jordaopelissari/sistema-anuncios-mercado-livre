@@ -1,0 +1,14 @@
+# .dockerignore da raiz — o build da API usa a raiz do repo como contexto
+# (dockerfile backend/src/MpIa.Api/Dockerfile), então tudo que não é do
+# backend precisa ficar fora da imagem.
+node_modules/
+dist/
+bin/
+obj/
+.git/
+frontend/node_modules/
+frontend/dist/
+frontend/data/
+.vs/
+*.user
+*.suo

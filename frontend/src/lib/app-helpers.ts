@@ -1,26 +1,34 @@
 // Tipos, sessão, constantes e helpers compartilhados por todas as telas
 // (banner, identidade visual, liberações). Extraído do antigo App.tsx
 // monolítico na reorganização em features — comportamento inalterado.
-import { SESSION_KEY, setFailureNoticeText } from "@hatch/space-sdk/client";
-import { actionFields } from "@hatch/space-sdk/fields";
-import type { Actions } from "../../server/src/actions";
-import { api, type ApiRequest, type ApiResponse } from "../api/client";
+import { SESSION_KEY, readStoredSession, setFailureNoticeText } from "./space-sdk/client";
+import { actionFields } from "./space-sdk/fields";
+import { api, type ApiRequest } from "../api/client";
+import type {
+  AppSettings as ApiAppSettings,
+  Banner as ApiBanner,
+  LookupProduct as ApiLookupProduct,
+  Store as ApiStore,
+  UserPermissions as ApiUserPermissions,
+} from "../api/types";
 import logoIstranhu from "../assets-base64/logo-istranhu";
 import logoUniao from "../assets-base64/logo-uniao";
-import { STAGES, type AppSettings, type Stage } from "../components/shared";
+import { STAGES, type Stage } from "../components/shared";
 
 setFailureNoticeText(() => "Algo deu errado ao salvar. Tente de novo.");
 
-export const FIELDS = actionFields<typeof Actions>();
+export const FIELDS = actionFields();
 
-export type Banner = ApiResponse<typeof api, "getBanner">["banner"];
+export type Banner = ApiBanner;
 export type BannerTheme = Banner["theme"];
 export type BannerLogo = Banner["logo"];
-export type StartField = AppSettings["cadastro_start_field"];
-export type Appearance = AppSettings["appearance"];
-export type AdTemplate = AppSettings["ad_template"];
-export type UserPermissions =
-  ApiResponse<typeof api, "getUserPermissions">["users"][number];
+export type StartField = ApiAppSettings["cadastro_start_field"];
+export type Appearance = ApiAppSettings["appearance"];
+export type AdTemplate = ApiAppSettings["ad_template"];
+export type UserPermissions = ApiUserPermissions;
+export type AppSettings = ApiAppSettings;
+export type Store = ApiStore;
+export type LookupProduct = ApiLookupProduct;
 
 // One permission release/revoke call: the updateUserPermissions
 // request minus the store (each call site adds its own storeId). Only
@@ -31,10 +39,7 @@ export type PermissionPatch = Omit<
   ApiRequest<typeof api, "updateUserPermissions">,
   "storeId"
 >;
-export type Store = ApiResponse<typeof api, "getStores">["stores"][number];
-export type LookupProduct = NonNullable<
-  ApiResponse<typeof api, "lookupByCode">["product"]
->;
+
 export type Page = "inicio" | "login" | "painel" | "cadastro" | "configuracoes" | "precos" | "relatorios" | "republicar";
 
 // MVP admin access — hardcoded on purpose for now, per the user's request
@@ -52,47 +57,36 @@ export type SessionUser = {
   username: string;
   role: UserRole;
   storeId: string | null;
-  // The session token the server issued at login (api.login). No
-  // password ever lives on the client — credentials are verified by
-  // the server, against hashes kept server-side only.
+  // O access token do Keycloak, guardado no login. Nenhuma senha vive
+  // no cliente: o login é a página do Keycloak.
   token: string | null;
+  refreshToken?: string | null;
+  expiresAt?: number | null;
 };
 
 // No user list lives in the client anymore: who exists, their roles
-// and their password hashes are DATA on the server (the mock JSON's
-// usuarios/credenciais sections), and the login is checked by the
-// server in api.login. The session below only restores what the
-// server answered at login — username, role and token.
+// and their lojas são DADOS do servidor (tabelas do Postgres), e o login
+// é a página do Keycloak. A sessão abaixo só restaura o que o login
+// respondeu — username, role, loja e os tokens do Keycloak.
 // Reexportada: a definição vive no cliente (lib/space-sdk/client.ts),
 // que é quem lê o token da sessão para montar o Authorization: Bearer.
 export { SESSION_KEY };
 
 export function readSession(): SessionUser | null {
-  try {
-    const raw = window.localStorage.getItem(SESSION_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<SessionUser>;
-    if (typeof parsed.username !== "string" || !parsed.username) return null;
-    const storeId =
-      typeof parsed.storeId === "string" && parsed.storeId
-        ? parsed.storeId
-        : null;
-    const token =
-      typeof parsed.token === "string" && parsed.token ? parsed.token : null;
-    // The role comes from the login response stored in the session:
-    // "admin" only for the platform admin's own username, "comum" for
-    // every store user. What each one may DO still comes from the
-    // server's permissions query, never from this restore.
-    if (parsed.role === "admin" && parsed.username === "admin") {
-      return { username: "admin", role: "admin", storeId, token };
-    }
-    if (parsed.role === "comum") {
-      return { username: parsed.username, role: "comum", storeId, token };
-    }
-    return null;
-  } catch {
-    return null;
-  }
+  const stored = readStoredSession();
+  if (!stored || !stored.username) return null;
+  // O papel vem de GET /api/auth/me, guardado no login: "admin" só para
+  // o admin da plataforma, "comum" para todo usuário de loja. O que cada
+  // um PODE FAZER continua vindo da consulta de permissões do servidor,
+  // nunca desta restauração.
+  return {
+    username: stored.username,
+    role: stored.role,
+    storeId: stored.storeId,
+    token: stored.token,
+    refreshToken: stored.refreshToken ?? null,
+    expiresAt: stored.expiresAt ?? null,
+  };
 }
 
 // Before the permissions query lands (or for a user with no entry in
@@ -217,10 +211,10 @@ export function buildAdHtml(template: AdTemplate, descriptionText: string): stri
   return template.html.split("{{descricao}}").join(inner);
 }
 
-// Mock of the backend text generation: builds a sensible sales text for the
-// middle of the HTML from the ad's own data. Demonstration only — in the
-// real system the backend generates this (with or without IA).
-export function mockAdText(f: {
+// Sugestão de texto de venda para o meio do HTML, a partir dos dados do
+// próprio anúncio. Demonstração local — no sistema real o backend gera
+// esta descrição (com ou sem IA).
+export function suggestedAdText(f: {
   title: string;
   veiculo: string;
   anos: string;

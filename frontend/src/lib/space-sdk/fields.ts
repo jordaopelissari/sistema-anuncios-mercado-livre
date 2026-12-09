@@ -1,13 +1,10 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// Substituto local do `@hatch/space-sdk/fields`.
+// Props de formulário dos campos (FIELDS).
 //
-// No ambiente original, `actionFields` é uma macro que gera, para cada
-// campo de cada action, as props de formulário daquele campo (nome e
-// metadados de validação). Fora da plataforma esses metadados não têm
-// para onde ir — os inputs do app são controlados pelo React e a
-// validação de verdade acontece no servidor (schemas Zod das actions).
-// Este substituto devolve objetos vazios e espalháveis (`{...FIELDS.x.y}`),
-// mantendo as chamadas idênticas às do código original.
+// Os inputs do app são controlados pelo React e a validação de verdade
+// acontece no servidor (a API valida cada DTO). Este módulo só devolve
+// objetos vazios e espalháveis (`{...FIELDS.login.username}`), mantendo
+// as chamadas idênticas às do código original.
 // ─────────────────────────────────────────────────────────────────────────────
 
 type FieldProps = Record<string, never>;
@@ -26,9 +23,10 @@ function fieldTree(): unknown {
   });
 }
 
-/** Uso: `const FIELDS = actionFields<typeof Actions>();` */
-export function actionFields<TActions>(): {
-  [Action in keyof TActions]: Record<string, FieldProps>;
-} {
-  return fieldTree() as never;
+// Sem o tipo das actions (que morreu com o mock), não há como tipar os
+// campos: o retorno é `any` — um saco de props vazias, espalháveis.
+// Uso: `const FIELDS = actionFields();` — depois `{...FIELDS.x.y}`.
+/* eslint-disable @typescript-eslint/no-explicit-any */
+export function actionFields(): any {
+  return fieldTree();
 }

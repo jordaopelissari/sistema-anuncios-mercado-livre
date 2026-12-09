@@ -1,65 +1,183 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// Substituto local do `@hatch/space-sdk/client` (o cliente RPC tipado).
+// Cliente REST do front (etapa 32 — sem mock, sem POST /actions).
 //
-// Como funciona a conversa com o backend, nos dois modos:
+// Como funciona a conversa com o backend:
 //
-//   • A base URL vem de `VITE_API_BASE_URL` (ver .env.example). Com o mock
-//     ligado (isMockEnabled), ela aponta para o endpoint fictício do mock
-//     — http://localhost:5057, o servidor em server/ deste pacote. Com o
-//     mock desligado, aponta para o backend real. Trocar de modo é só
-//     trocar a base URL: o protocolo é o mesmo.
-//   • Toda chamada é um POST {base}/actions com { action, args }.
-//   • Toda chamada leva `Authorization: Bearer <token da sessão>` — o
-//     token que o login devolveu, lido da sessão salva no navegador.
+//   • A base URL da API é resolvida em tempo de execução (sem rebuild):
+//       1. a substituição salva na tela Integração (localStorage
+//          "mpia-api-base-url") — é o "mudar a base URL nas configurações";
+//       2. o arquivo public/config.json (servido junto com o front);
+//       3. a variável de build VITE_API_BASE_URL (padrão inicial);
+//       4. http://localhost:5080.
+//   • Toda chamada é REST (GET/POST/PUT/PATCH/DELETE) para a rota do
+//     recurso (/api/anuncios, /api/lojas, …). Os corpos JSON vão em
+//     snake_case (a API serializa tudo assim); os argumentos das
+//     chamadas continuam em camelCase no código e são convertidos aqui.
+//   • Toda chamada leva `Authorization: Bearer <token do Keycloak>` —
+//     o token que o login (página do Keycloak) devolveu, lido da sessão
+//     salva no navegador. Em 401 o cliente tenta renovar o token com o
+//     refresh_token (uma vez) e repete a chamada.
 //   • O token antiforgery é pedido em GET {base}/antiforgery/token na
-//     primeira chamada, guardado SÓ em memória (nunca em disco/localStorage
-//     — um XSS não acha token salvo para roubar) e enviado no header
-//     X-XSRF-TOKEN. Se o backend tiver o antiforgery desabilitado (404),
-//     a conversa segue só com o Bearer. Token fixo também é aceito.
+//     primeira escrita, guardado SÓ em memória (nunca em disco/
+//     localStorage — um XSS não acha token salvo para roubar) e enviado
+//     no header X-XSRF-TOKEN, com credentials:include para o cookie
+//     revalidador viajar junto. É um token REAL do ASP.NET Core — nada
+//     de token fixo ou desligado.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { MutationCache, QueryClient } from "@tanstack/react-query";
-import type { input as ZodInput, ZodType } from "zod";
 
-// ── Tipos (os mesmos que o cliente original expõe) ───────────────────────────
+// ── Configuração em tempo de execução ────────────────────────────────────────
 
-export type ApiRequest<
-  C extends Record<string, (args: never) => Promise<unknown>>,
-  K extends keyof C,
-> = Parameters<C[K]>[0];
+export interface RuntimeConfig {
+  apiBaseUrl: string;
+  keycloakUrl: string;
+  keycloakRealm: string;
+  keycloakClientId: string;
+}
 
-export type ApiResponse<
-  C extends Record<string, (args: never) => Promise<unknown>>,
-  K extends keyof C,
-> = Awaited<ReturnType<C[K]>>;
+const DEFAULT_API_BASE_URL = "http://localhost:5080";
+const DEFAULT_KEYCLOAK_URL = "http://localhost:8080";
 
-type ClientActionShape = { request: ZodType; response: ZodType };
+/** Chave da substituição da base URL (tela Integração). */
+export const API_BASE_URL_OVERRIDE_KEY = "mpia-api-base-url";
 
-export type ActionClient<A extends Record<string, ClientActionShape>> = {
-  [K in keyof A]: (
-    args: ZodInput<A[K]["request"]>,
-  ) => Promise<import("zod").output<A[K]["response"]>>;
-};
+let runtimeConfigPromise: Promise<RuntimeConfig> | null = null;
 
-// ── Configuração ─────────────────────────────────────────────────────────────
+export function getRuntimeConfig(): Promise<RuntimeConfig> {
+  if (!runtimeConfigPromise) {
+    runtimeConfigPromise = (async () => {
+      const envApi = import.meta.env["VITE_API_BASE_URL"] as string | undefined;
+      const envKc = import.meta.env["VITE_KEYCLOAK_URL"] as string | undefined;
+      let file: Partial<RuntimeConfig> = {};
+      try {
+        const res = await fetch("/config.json", { cache: "no-store" });
+        if (res.ok) file = (await res.json()) as Partial<RuntimeConfig>;
+      } catch {
+        // sem config.json: valem as variáveis de build / padrões
+      }
+      return {
+        apiBaseUrl: (file.apiBaseUrl ?? envApi ?? DEFAULT_API_BASE_URL).replace(
+          /\/+$/,
+          "",
+        ),
+        keycloakUrl: (file.keycloakUrl ?? envKc ?? DEFAULT_KEYCLOAK_URL).replace(
+          /\/+$/,
+          "",
+        ),
+        keycloakRealm: file.keycloakRealm ?? "MP-IA",
+        keycloakClientId: file.keycloakClientId ?? "mpia-front",
+      };
+    })();
+  }
+  return runtimeConfigPromise;
+}
 
-const API_BASE_URL = (
-  import.meta.env["VITE_API_BASE_URL"] ?? "http://localhost:5057"
-).replace(/\/+$/, "");
+/** A base URL efetiva da API (com a substituição da tela Integração). */
+export async function getApiBaseUrl(): Promise<string> {
+  try {
+    const override = window.localStorage.getItem(API_BASE_URL_OVERRIDE_KEY);
+    if (override && override.trim()) return override.trim().replace(/\/+$/, "");
+  } catch {
+    // storage indisponível: segue para o config.json
+  }
+  return (await getRuntimeConfig()).apiBaseUrl;
+}
+
+/** Salva (ou limpa, com null) a substituição da base URL. Quem chama
+ *  recarrega a página para as chamadas passarem a usar a nova base. */
+export function setApiBaseUrlOverride(url: string | null): void {
+  try {
+    if (url && url.trim()) {
+      window.localStorage.setItem(API_BASE_URL_OVERRIDE_KEY, url.trim());
+    } else {
+      window.localStorage.removeItem(API_BASE_URL_OVERRIDE_KEY);
+    }
+  } catch {
+    // storage indisponível — a substituição não persiste
+  }
+}
+
+// ── Sessão ───────────────────────────────────────────────────────────────────
 
 // A chave da sessão no navegador — a fonte única dela é aqui, porque é
 // o cliente quem lê o token para montar o Bearer. O App a importa daqui
 // (via lib/app-helpers.ts) para salvar/ler a mesma sessão.
 export const SESSION_KEY = "uniao-app-session-v2";
 
-function sessionToken(): string | null {
+export interface StoredSession {
+  username: string;
+  role: "admin" | "comum";
+  storeId: string | null;
+  token: string | null;
+  refreshToken?: string | null;
+  expiresAt?: number | null;
+}
+
+export function readStoredSession(): StoredSession | null {
   try {
     const raw = window.localStorage.getItem(SESSION_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as { token?: unknown };
-    return typeof parsed.token === "string" && parsed.token ? parsed.token : null;
+    const parsed = JSON.parse(raw) as Partial<StoredSession>;
+    if (typeof parsed.username !== "string" || !parsed.username) return null;
+    return {
+      username: parsed.username,
+      role: parsed.role === "admin" ? "admin" : "comum",
+      storeId: typeof parsed.storeId === "string" ? parsed.storeId : null,
+      token: typeof parsed.token === "string" ? parsed.token : null,
+      refreshToken:
+        typeof parsed.refreshToken === "string" ? parsed.refreshToken : null,
+      expiresAt: typeof parsed.expiresAt === "number" ? parsed.expiresAt : null,
+    };
   } catch {
     return null;
+  }
+}
+
+function sessionToken(): string | null {
+  return readStoredSession()?.token ?? null;
+}
+
+/** Renova o access token com o refresh_token do Keycloak (uma vez). */
+export async function refreshSessionToken(): Promise<boolean> {
+  const session = readStoredSession();
+  if (!session?.refreshToken) return false;
+  try {
+    const cfg = await getRuntimeConfig();
+    const body = new URLSearchParams({
+      grant_type: "refresh_token",
+      client_id: cfg.keycloakClientId,
+      refresh_token: session.refreshToken,
+    });
+    const res = await fetch(
+      `${cfg.keycloakUrl}/realms/${cfg.keycloakRealm}/protocol/openid-connect/token`,
+      {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body,
+      },
+    );
+    if (!res.ok) return false;
+    const data = (await res.json()) as {
+      access_token?: string;
+      refresh_token?: string;
+      expires_in?: number;
+    };
+    if (!data.access_token) return false;
+    window.localStorage.setItem(
+      SESSION_KEY,
+      JSON.stringify({
+        ...session,
+        token: data.access_token,
+        refreshToken: data.refresh_token ?? session.refreshToken,
+        expiresAt: data.expires_in
+          ? Date.now() + data.expires_in * 1000
+          : session.expiresAt ?? null,
+      }),
+    );
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -67,12 +185,15 @@ function sessionToken(): string | null {
 
 let antiforgeryToken: Promise<string | null> | null = null;
 
-function fetchAntiforgeryToken(): Promise<string | null> {
+export function fetchAntiforgeryToken(): Promise<string | null> {
   if (!antiforgeryToken) {
     antiforgeryToken = (async () => {
       try {
-        const res = await fetch(`${API_BASE_URL}/antiforgery/token`);
-        if (!res.ok) return null; // desabilitado no backend: segue sem
+        const base = await getApiBaseUrl();
+        const res = await fetch(`${base}/antiforgery/token`, {
+          credentials: "include",
+        });
+        if (!res.ok) return null;
         const body = (await res.json()) as { token?: unknown };
         return typeof body.token === "string" ? body.token : null;
       } catch {
@@ -83,7 +204,7 @@ function fetchAntiforgeryToken(): Promise<string | null> {
   return antiforgeryToken;
 }
 
-// ── O cliente de actions ─────────────────────────────────────────────────────
+// ── O cliente REST ───────────────────────────────────────────────────────────
 
 export class ActionCallError extends Error {
   readonly status: number;
@@ -93,43 +214,69 @@ export class ActionCallError extends Error {
   }
 }
 
-export function createActionClient<
-  A extends Record<string, ClientActionShape>,
->(): ActionClient<A> {
-  const call = async (action: string, args: unknown): Promise<unknown> => {
-    const headers: Record<string, string> = {
-      "content-type": "application/json",
-    };
-    const bearer = sessionToken();
-    if (bearer) headers["authorization"] = `Bearer ${bearer}`;
+/** camelCase → snake_case, recursivo (só para os corpos JSON enviados). */
+export function toSnakeCaseKeys(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(toSnakeCaseKeys);
+  if (value !== null && typeof value === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      const snake = k.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
+      out[snake] = toSnakeCaseKeys(v);
+    }
+    return out;
+  }
+  return value;
+}
+
+export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+
+export async function rest<T>(
+  method: HttpMethod,
+  path: string,
+  opts: { query?: Record<string, string | number | boolean | undefined | null>; body?: unknown } = {},
+): Promise<T> {
+  const base = await getApiBaseUrl();
+  const query = new URLSearchParams();
+  for (const [k, v] of Object.entries(opts.query ?? {})) {
+    if (v !== undefined && v !== null && v !== "") query.set(k, String(v));
+  }
+  const url = `${base}${path}${query.size ? `?${query.toString()}` : ""}`;
+  const headers: Record<string, string> = {};
+  const bearer = sessionToken();
+  if (bearer) headers["authorization"] = `Bearer ${bearer}`;
+  const isWrite = method !== "GET";
+  if (isWrite) {
+    headers["content-type"] = "application/json";
     const xsrf = await fetchAntiforgeryToken();
     if (xsrf) headers["x-xsrf-token"] = xsrf;
+  }
 
-    const res = await fetch(`${API_BASE_URL}/actions`, {
-      method: "POST",
+  const doFetch = () =>
+    fetch(url, {
+      method,
       headers,
-      body: JSON.stringify({ action, args: args ?? {} }),
+      credentials: "include",
+      body: isWrite
+        ? JSON.stringify(toSnakeCaseKeys(opts.body ?? {}))
+        : undefined,
     });
-    const body: unknown = await res.json().catch(() => null);
-    if (!res.ok) {
-      const message =
-        body && typeof body === "object" && "error" in body
-          ? String((body as { error: unknown }).error)
-          : `A chamada ${action} falhou (HTTP ${res.status}).`;
-      throw new ActionCallError(message, res.status);
-    }
-    return body;
-  };
 
-  return new Proxy(
-    {},
-    {
-      get: (_target, prop) => {
-        if (typeof prop !== "string") return undefined;
-        return (args: unknown) => call(prop, args);
-      },
-    },
-  ) as ActionClient<A>;
+  let res = await doFetch();
+  // 401: o access token expirou — renova uma vez e repete a chamada.
+  if (res.status === 401 && bearer && (await refreshSessionToken())) {
+    const fresh = sessionToken();
+    if (fresh) headers["authorization"] = `Bearer ${fresh}`;
+    res = await doFetch();
+  }
+  const body: unknown = await res.json().catch(() => null);
+  if (!res.ok) {
+    const message =
+      body && typeof body === "object" && "error" in body
+        ? String((body as { error: unknown }).error)
+        : `A chamada ${method} ${path} falhou (HTTP ${res.status}).`;
+    throw new ActionCallError(message, res.status);
+  }
+  return body as T;
 }
 
 // ── Aviso de falha (mutations sem tratamento próprio nunca são silenciosas) ─
@@ -162,7 +309,7 @@ function showFailureNotice(): void {
   }, 4000);
 }
 
-// ── QueryClient compartilhado (o mesmo papel do spaceQueryClient) ──────────
+// ── QueryClient compartilhado ────────────────────────────────────────────────
 
 export const spaceQueryClient = new QueryClient({
   mutationCache: new MutationCache({
@@ -178,7 +325,7 @@ export const spaceQueryClient = new QueryClient({
 
 // ── Arquivos → base64 (o logo do banner sobe assim para o backend validar) ──
 
-/** Lê um File/Blob para o formato que as actions esperam: base64 + mime. */
+/** Lê um File/Blob para o formato que a API espera: base64 + mime. */
 export async function fileToBase64(
   file: Blob,
 ): Promise<{ dataBase64: string; mimeType: string }> {

@@ -7,9 +7,9 @@ import { LOGO_CLASS, LOGO_SIZE_PX, storeLogoSrc, type Store } from "../../lib/ap
 // The platform admin's home: the accounts of the publishing tool. He
 // administers each account's people and releases — registering users,
 // caring for the super user — WITHOUT seeing inside the account: no
-// publications, no panel from the inside. In the real system, identity
-// (login, registration, disabling) is Keycloak's job, with redirect;
-// this screen is the MVP mock of that administration.
+// publications, no panel from the inside. Identity (login, registration,
+// disabling) é trabalho do Keycloak, com redirecionamento; o admin só
+// dispara a criação e recebe a senha gerada.
 export function AdminStoresPage(props: { stores: Store[]; onLogout: () => void }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showIntegration, setShowIntegration] = useState(false);
@@ -18,7 +18,10 @@ export function AdminStoresPage(props: { stores: Store[]; onLogout: () => void }
 
   if (showIntegration) {
     return (
-      <AdminIntegrationPage onBack={() => setShowIntegration(false)} />
+      <AdminIntegrationPage
+        onBack={() => setShowIntegration(false)}
+        onLogout={props.onLogout}
+      />
     );
   }
 

@@ -3,13 +3,10 @@
 // src/assets-base64/<key>.ts que exporta a data URI
 // "data:<mime>;base64,..."; este arquivo so monta o mapa.
 //
-// O MESMO base64 vive no banco: na API C# ele fica na tabela
-// `arquivos` (chaves fotos/<key>, semeadas pelo database/seed.sql e
-// pelo data/mock.json -> imagens.fotos_exemplo) e e servido em
-// GET /arquivos/fotos/<key>; no mock TypeScript ele viaja dentro do
-// proprio mock.json (imagens.fotos_exemplo) e e decodificado para os
-// blobs em /blobs/fotos/<key>. O bundle guarda a copia embutida para
-// o painel funcionar igual nos dois modos, sem chamada extra.
+// O MESMO base64 vive no banco: na API ele fica na tabela `arquivos`
+// (chaves fotos/<key>, semeadas pelo database/seed.sql) e e servido em
+// GET /api/arquivos/fotos/<key>. O bundle guarda a copia embutida para
+// o painel funcionar sem chamada extra.
 import alternador from "../assets-base64/alternador";
 import amortecedor from "../assets-base64/amortecedor";
 import amortecedorDiant from "../assets-base64/amortecedor-diant";

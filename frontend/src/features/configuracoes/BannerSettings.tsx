@@ -1,12 +1,12 @@
 import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ImagePlus, RotateCcw, Upload } from "lucide-react";
-import { fileToBase64 } from "@hatch/space-sdk/client";
+import { fileToBase64 } from "../../lib/space-sdk/client";
 import { api } from "../../api/client";
 import logoUniao from "../../assets-base64/logo-uniao";
 import { BANNER_THEMES, DEFAULT_BANNER, FIELDS, LOGO_CLASS, LOGO_SIZE_PX, bannerLogoSrc, bannerThemeMeta, type Banner, type BannerLogo, type BannerTheme } from "../../lib/app-helpers";
 
-export function BannerSettings(props: { banner: Banner; realMode: boolean }) {
+export function BannerSettings(props: { banner: Banner }) {
   const queryClient = useQueryClient();
   const [storeName, setStoreName] = useState(props.banner.store_name);
   const [tagline, setTagline] = useState(props.banner.tagline);
@@ -265,16 +265,9 @@ export function BannerSettings(props: { banner: Banner; realMode: boolean }) {
                       : `Envie o logo da sua loja (JPG, PNG ou WebP, até 3 MB). Ele entra no mesmo tamanho padrão fixo de ${LOGO_SIZE_PX} × ${LOGO_SIZE_PX} px do logo padrão.`}
                   </p>
                 </div>
-                {props.realMode ? (
-                  <p className="mt-2.5 text-xs leading-relaxed text-[var(--dim)]">
-                    No modo real (mock desligado), o front não envia
-                    arquivos: quem manda o logo é o backend, e ele fica em
-                    cache na sessão do navegador — a troca do logo, nesse
-                    modo, é feita no backend. No mock, o envio abaixo
-                    continua como está hoje.
-                  </p>
-                ) : (
-                  <>
+                {/* O logo sobe para o backend validar (POST
+                    /api/lojas/{id}/logo) e fica em cache na sessão do
+                    navegador — o front nunca guarda o arquivo. */}
                     <input
                       ref={fileRef}
                       type="file"
@@ -299,8 +292,6 @@ export function BannerSettings(props: { banner: Banner; realMode: boolean }) {
                     {uploadError ? (
                       <p className="mt-2 text-sm text-red-600">{uploadError}</p>
                     ) : null}
-                  </>
-                )}
               </div>
             ) : null}
           </div>

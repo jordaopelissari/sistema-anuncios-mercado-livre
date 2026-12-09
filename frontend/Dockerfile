@@ -1,7 +1,7 @@
 # Front React + Vite — imagem do serviço "front" do docker-compose.
 #
-# COMO RODA (mudou na etapa 23): build de produção servido pelo
-# `vite preview`, NÃO mais o servidor de desenvolvimento do Vite.
+# COMO RODA: build de produção servido pelo `vite preview`, NÃO mais o
+# servidor de desenvolvimento do Vite.
 #
 # Por quê: no `vite dev` o esbuild roda como um serviço em segundo plano
 # dentro do container e, no Docker, ele morria ("[plugin:vite:esbuild]
@@ -12,15 +12,14 @@
 # esbuild em execução, não há watcher de arquivos e o consumo de memória
 # é mínimo. O endereço continua o mesmo: http://localhost:5173.
 #
-# A base da API é embutida NO BUILD (o Vite congela as variáveis
-# VITE_* no `vite build`): por isso ela chega aqui como ARG de build,
-# vinda do compose (docker-compose.app.yml passa
-# VITE_API_BASE_URL, padrão http://localhost:5080). Para apontar para o
-# IP da máquina em vez de localhost, exporte antes do up:
-#   $env:VITE_API_BASE_URL="http://192.168.0.15:5080"   # PowerShell
-#   docker compose -f docker-compose.app.yml up -d --build
-# Trocar só a variável de ambiente em tempo de execução NÃO funciona
-# num build de produção — é preciso rebuildar o front.
+# BASE URL EM TEMPO DE EXECUÇÃO (etapa 32): a base URL da API NÃO é mais
+# congelada no build. O `public/config.json` vai para o `dist/` no build
+# (padrão: http://localhost:5080 / Keycloak http://localhost:8080) e o
+# compose monta um config.json por cima dele (volume em
+# docker-compose.app.yml) — trocar a base URL é trocar o arquivo, sem
+# rebuild. O ARG abaixo só define o padrão INICIAL embutido no build;
+# a tela Integração do admin pode trocar a base URL no navegador, por
+# cima de tudo isso.
 #
 # Imagem base `node:22-slim` (glibc) em vez de `node:22-alpine` (musl):
 # o binário do esbuild é nativo e o Alpine já deu problema com ele;
@@ -33,7 +32,9 @@ COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY . ./
 ARG VITE_API_BASE_URL=http://localhost:5080
+ARG VITE_KEYCLOAK_URL=http://localhost:8080
 ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
+ENV VITE_KEYCLOAK_URL=${VITE_KEYCLOAK_URL}
 RUN npm run build
 
 FROM node:22-slim

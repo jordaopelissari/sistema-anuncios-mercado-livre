@@ -1,62 +1,38 @@
-import { useState, type FormEvent } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useState } from "react";
 import { ArrowLeft, Lock } from "lucide-react";
-import { api } from "../../api/client";
-import { FIELDS, type UserRole } from "../../lib/app-helpers";
+import { forgotPasswordUrl, startKeycloakLogin } from "../../lib/keycloak";
 
-export function LoginPage(props: {
-  onBack: () => void;
-  onLoginSuccess: (user: {
-    username: string;
-    role: UserRole;
-    token: string | null;
-  }) => void;
-}) {
-  const [loginName, setLoginName] = useState("");
-  const [password, setPassword] = useState("");
+// Login via Keycloak (etapa 32).
+//
+// Não há mais formulário de usuário/senha neste front: o botão abaixo
+// leva para a página de login do Keycloak (realm MP-IA), que autentica
+// e devolve o navegador para o front com um código — o App troca o
+// código pelo token e abre a sessão. "Esqueci minha senha" abre a
+// página de redefinição do Keycloak, que envia o e-mail de recuperação
+// (SMTP do Keycloak; em dev, o MailHog em http://localhost:8025).
+
+export function LoginPage(props: { onBack: () => void }) {
   const [error, setError] = useState<string | null>(null);
+  const [redirecting, setRedirecting] = useState(false);
 
-  // The credentials are verified by the SERVER (api.login): no password
-  // is kept or compared in the client — the server answers with the
-  // role and a session token, or denies the login.
-  const loginMutation = useMutation({
-    mutationFn: async (vars: { username: string; password: string }) =>
-      await api.login(vars),
-    onSuccess: (data) => {
-      if (data.ok && data.username && data.role) {
-        setError(null);
-        props.onLoginSuccess({
-          username: data.username,
-          role: data.role,
-          token: data.token,
-        });
-        return;
-      }
-      setError("Usuário ou senha incorretos. Confira e tente de novo.");
-    },
-    onError: () =>
-      setError("Não foi possível entrar agora. Tente de novo."),
-  });
-
-  function handleSubmit(event: FormEvent) {
-    event.preventDefault();
-    const name = loginName.trim().toLowerCase();
-    if (!name) {
-      setError("Digite o usuário para entrar.");
-      return;
-    }
-    if (!password) {
-      setError("Digite a senha para entrar.");
-      return;
-    }
+  async function handleEnter() {
     setError(null);
-    loginMutation.mutate({ username: name, password });
+    setRedirecting(true);
+    try {
+      await startKeycloakLogin();
+    } catch {
+      setRedirecting(false);
+      setError("Não foi possível abrir a página de login. Tente de novo.");
+    }
   }
 
-  const inputClass =
-    "w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 text-sm";
-  const labelClass =
-    "block text-xs font-bold tracking-wide uppercase text-[var(--dim)]";
+  async function handleForgotPassword() {
+    try {
+      window.location.assign(await forgotPasswordUrl());
+    } catch {
+      setError("Não foi possível abrir a recuperação de senha. Tente de novo.");
+    }
+  }
 
   return (
     <>
@@ -86,8 +62,7 @@ export function LoginPage(props: {
       </div>
 
       <main className="mx-auto w-full max-w-5xl px-4 pt-8 pb-10">
-        <form
-          onSubmit={handleSubmit}
+        <div
           className="mx-auto w-full max-w-md rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-5"
           aria-label="Entrar na área logada"
         >
@@ -98,44 +73,13 @@ export function LoginPage(props: {
             <div>
               <h2 className="text-base font-extrabold">Entrar na ferramenta</h2>
               <p className="text-xs text-[var(--dim)]">
-                Cada conta da ferramenta tem as suas publicações, os seus
-                usuários e o seu super usuário de controle.
+                O login é feito na página do Keycloak — usuário e senha não
+                passam por este aplicativo.
               </p>
             </div>
           </div>
 
           <div className="mt-5 flex flex-col gap-3.5">
-            <div>
-              <label htmlFor="admin-user" className={labelClass}>
-                Usuário
-              </label>
-              <input
-                id="admin-user"
-                {...FIELDS.login.username}
-                value={loginName}
-                onChange={(e) => setLoginName(e.target.value)}
-                autoComplete="username"
-                autoCapitalize="none"
-                placeholder="admin"
-                className={`${inputClass} mt-1`}
-              />
-            </div>
-            <div>
-              <label htmlFor="admin-password" className={labelClass}>
-                Senha
-              </label>
-              <input
-                id="admin-password"
-                {...FIELDS.login.password}
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                autoComplete="current-password"
-                placeholder="••••••••"
-                className={`${inputClass} mt-1`}
-              />
-            </div>
-
             {error ? (
               <p className="text-sm text-red-600" role="alert">
                 {error}
@@ -143,11 +87,20 @@ export function LoginPage(props: {
             ) : null}
 
             <button
-              type="submit"
-              disabled={loginMutation.isPending}
+              type="button"
+              onClick={handleEnter}
+              disabled={redirecting}
               className="rounded-[var(--radius)] bg-[var(--accent)] px-4 py-3 text-base font-bold text-[var(--accent-ink)] disabled:opacity-60"
             >
-              {loginMutation.isPending ? "Entrando…" : "Entrar"}
+              {redirecting ? "Abrindo o login…" : "Entrar com Keycloak"}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleForgotPassword}
+              className="text-center text-sm font-semibold text-[var(--accent)] underline"
+            >
+              Esqueci minha senha
             </button>
 
             <p className="text-center text-xs leading-relaxed text-[var(--dim)]">
@@ -159,13 +112,12 @@ export function LoginPage(props: {
               produtos), <strong>douglas</strong> (Istranhu Auto Peças: é o
               super usuário de controle — faz as liberações; vê os
               produtos e mexe no banner) e <strong>joao</strong>{" "}
-              (Istranhu: sem liberações). As senhas são conferidas no
-              servidor e não ficam guardadas no aplicativo. No sistema
-              real, login, cadastro e desativação de usuários ficam no
-              Keycloak, com redirecionamento — aqui é o mock do MVP.
+              (Istranhu: sem liberações). As senhas ficam no Keycloak e
+              não ficam guardadas no aplicativo. Quem esqueceu a senha
+              recebe o e-mail de recuperação do Keycloak.
             </p>
           </div>
-        </form>
+        </div>
       </main>
     </>
   );

@@ -15,9 +15,6 @@ import { permissionsFor, type AdTemplate, type Appearance, type Banner, type Pag
 
 export function SettingsPage(props: {
   banner: Banner;
-  // Real mode (mock off): the front pushes no files — the backend
-  // serves the assets and the front caches them for the session.
-  realMode: boolean;
   storeId: string;
   startField: StartField;
   appearance: Appearance;
@@ -141,7 +138,6 @@ export function SettingsPage(props: {
               <BannerSettings
                 key={`${props.banner.store_name}|${props.banner.theme}|${props.banner.logo}|${props.banner.custom_logo_url ?? ""}`}
                 banner={props.banner}
-                realMode={props.realMode}
               />
             ) : (
               <LockedSettingsCard

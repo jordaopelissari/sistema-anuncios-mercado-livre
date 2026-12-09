@@ -1,15 +1,26 @@
 # ─────────────────────────────────────────────────────────────────────────────
-# INFRA — banco + Keycloak (parte 1 de 2)
+# INFRA — banco + Keycloak + MailHog (parte 1 de 2)
 #
 #   docker compose -f docker-compose.infra.yml up -d
 #
-#   postgres   → banco (porta 5432) — na primeira subida roda
-#                database/schema.sql + database/seed.sql sozinho
-#                (o seed inclui as fotos de exemplo em base64, na
-#                tabela arquivos)
+#   postgres   → banco (porta 5432) — na primeira subida roda sozinho,
+#                em ordem: database/schema.sql, procedures.sql e seed.sql
+#                (o seed inclui as fotos de exemplo em base64, na tabela
+#                arquivos). O seed é inserido APÓS rodar o compose.
 #   keycloak   → http://localhost:8080 (admin/admin do CONSOLE do
 #                Keycloak), já com o realm MP-IA importado de
 #                keycloak/realm-export/
+#   mailhog    → SMTP de desenvolvimento (porta 1025) + caixa de entrada
+#                em http://localhost:8025 — é para cá que vai o e-mail de
+#                redefinição de senha do Keycloak ("Esqueci minha senha").
+#                Para e-mail de verdade, troque o SMTP no realm
+#                (keycloak/realm-export/MP-IA-realm.json, smtpServer) ou
+#                as variáveis KC_SMTP_* do keycloak abaixo.
+#   keycloak-realm-update → aplica as atualizações do realm (SMTP +
+#                mapper `loja`) num Keycloak que JÁ tinha o realm criado
+#                — o import do Keycloak só vale na primeira subida.
+#                Serviço único (restart: "no"); pode rodar de novo sem
+#                medo: é idempotente.
 #
 # A API e o front ficam no docker-compose.app.yml (parte 2). Os dois
 # arquivos se falam pela rede externa "mpia-net", criada AQUI: suba a
@@ -32,14 +43,15 @@ services:
     environment:
       POSTGRES_DB: mpia
       POSTGRES_USER: mpia
-      POSTGRES_PASSWORD: mpia-dev
+POSTGRES_PASSWORD: <redacted>
     ports:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
-      # Scripts de inicialização: rodam UMA vez, no volume vazio.
+      # Scripts de inicialização: rodam UMA vez, no volume vazio, em ordem.
       - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
-      - ./database/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+      - ./database/procedures.sql:/docker-entrypoint-initdb.d/02-procedures.sql:ro
+      - ./database/seed.sql:/docker-entrypoint-initdb.d/03-seed.sql:ro
     networks:
       - mpia-net
     healthcheck:
@@ -53,11 +65,18 @@ services:
     command: start-dev --import-realm
     environment:
       KEYCLOAK_ADMIN: admin
-      KEYCLOAK_ADMIN_PASSWORD: admin
+KEYCLOAK_ADMIN_PASSWORD: <redacted>
       KC_DB: postgres
       KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
       KC_DB_USERNAME: mpia
-      KC_DB_PASSWORD: mpia-dev
+KC_DB_PASSWORD: <redacted>
+      # SMTP do realm (o e-mail de "Esqueci minha senha"): em dev, o
+      # MailHog abaixo. Para e-mail de verdade, troque host/porta/from
+      # (e KC_SMTP_USER/KC_SMTP_PASSWORD se o SMTP exigir login).
+      KC_SMTP_HOST: mailhog
+      KC_SMTP_PORT: 1025
+      KC_SMTP_FROM: noreply@mpia.local
+      KC_SMTP_FROM_DISPLAY_NAME: Sistema de Anúncios — Mercado Livre
     ports:
       - "8080:8080"
     volumes:
@@ -69,12 +88,17 @@ services:
         condition: service_healthy
       init-keycloak-db:
         condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8080/health/ready || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
     # O banco "keycloak" é criado pelo serviço init-keycloak-db abaixo.
 
   init-keycloak-db:
     image: postgres:16-alpine
     environment:
-      PGPASSWORD: mpia-dev
+PGPASSWORD: <redacted>
     entrypoint: ["sh", "-c", "psql -h postgres -U mpia -d postgres -tc \"SELECT 1 FROM pg_database WHERE datname='keycloak'\" | grep -q 1 || psql -h postgres -U mpia -d postgres -c 'CREATE DATABASE keycloak'"]
     networks:
       - mpia-net
@@ -82,6 +106,34 @@ services:
       postgres:
         condition: service_healthy
     restart: "no"
+
+  # Atualiza o realm MP-IA num Keycloak que já o tinha (SMTP + mapper
+  # `loja`): o import só vale na primeira subida. Idempotente.
+  keycloak-realm-update:
+    image: python:3.13-alpine
+    environment:
+      KEYCLOAK_URL: http://keycloak:8080
+      KEYCLOAK_ADMIN: admin
+KEYCLOAK_ADMIN_PASSWORD: <redacted>
+    volumes:
+      - ./keycloak/apply-realm-updates.py:/apply-realm-updates.py:ro
+    command: ["python", "/apply-realm-updates.py"]
+    networks:
+      - mpia-net
+    depends_on:
+      keycloak:
+        condition: service_healthy
+    restart: "no"
+
+  # SMTP de desenvolvimento: recebe os e-mails do Keycloak e mostra em
+  # http://localhost:8025 (nada sai para a internet).
+  mailhog:
+    image: mailhog/mailhog:v1.0.1
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+    networks:
+      - mpia-net
 
 volumes:
   pgdata:

@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    MpIa.Service — a camada de aplicação/serviços (DDD).
+    Regras de negócio, DTOs (tudo o que trafega na API é DTO — nenhuma
+    entidade sai daqui) e o AutoMapper separando entidade do objeto
+    transacional. Os serviços falam com os repositórios (interfaces) e
+    com os serviços externos (Mercado Livre e IA de catalogação, hoje
+    simulados atrás de interfaces; o cache Redis via IDistributedCache).
+  -->
+  <PropertyGroup>
+    <RootNamespace>MpIa.Service</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="AutoMapper" Version="17.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Caching.Abstractions" Version="10.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MpIa.Domain\MpIa.Domain.csproj" />
+    <ProjectReference Include="..\MpIa.Repository\MpIa.Repository.csproj" />
+  </ItemGroup>
+
+</Project>

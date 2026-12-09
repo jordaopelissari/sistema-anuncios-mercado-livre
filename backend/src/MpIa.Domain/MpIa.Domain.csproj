@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    MpIa.Domain — o domínio do painel de anúncios (DDD).
+    Só entidades e regras que não dependem de banco, HTTP ou framework:
+    o que existe (Loja, Anuncio, LiberacaoUsuario, Credencial,
+    SolicitacaoCredencial, Configuracao, CatalogoConsulta, Arquivo) e
+    as regras que valem em qualquer lugar (ex.: quando um anúncio
+    publicado está com a identidade visual desatualizada).
+    Nenhuma referência a Dapper, EF ou ASP.NET aqui.
+  -->
+  <PropertyGroup>
+    <RootNamespace>MpIa.Domain</RootNamespace>
+  </PropertyGroup>
+
+</Project>
