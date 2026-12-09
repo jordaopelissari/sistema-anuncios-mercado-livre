@@ -1172,6 +1172,20 @@ como o sistema é montado por dentro.
   `http://localhost:8080/realms/MP-IA`. O healthcheck (porta 9000)
   não é afetado. Para valer, o Keycloak precisa reiniciar com as
   novas variáveis (`down` + `up -d` na infra).
+- **Hotfix 401 no `/api/auth/me` — audiência/emissor (09/12/2026):** mesmo
+  com o `KC_HOSTNAME=localhost`, o 401 persistiu em TODAS as chamadas à
+  API. Causa: o client público `mpia-front` emite o token sem o mapper
+  de audience — o `aud` do token vem como `mpia-front`/`account`, não
+  `mpia-api` (que o `Auth:Keycloak:Audience` da API exige), e o `iss`
+  pode vir como `localhost:8080` ou `keycloak:8080` conforme quem pede
+  o discovery. Corrigido em `Program.cs` (esquema JwtBearer "Kc"):
+  `TokenValidationParameters` com `ValidIssuers` nas duas formas
+  (localhost e keycloak, derivadas da authority configurada) e
+  `ValidAudiences = ["mpia-api", "mpia-front", "account",
+  "master-realm"]`. Isso resolve sem depender de reimportar o realm no
+  banco do Jordao (o `MP-IA-realm.json` já tem o mapper
+  `audience-mpia-api`, mas o realm importado pode não tê-lo). Para
+  valer, a API precisa ser rebuildada (`up -d --build` no app).
 
 ## Decisões que valem para o futuro
 
