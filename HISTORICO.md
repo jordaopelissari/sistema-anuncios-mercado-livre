@@ -977,6 +977,9 @@ como o sistema é montado por dentro.
   mesma checagem de YAML que o job `validate` roda passou nos 4 arquivos
   do repo. Não há como rodar o Actions daqui — a primeira execução real
   é a deste próprio push, na aba Actions do GitHub.
+- **Teste de disparo (09/12/2026):** commit mínimo só para disparar o CI
+  e conferir job por job (validate, frontend, backend, database,
+  infra-smoke) na aba Actions.
 
 ## Decisões que valem para o futuro
 
