@@ -55,7 +55,7 @@ services:
       # Keycloak; em produção, use um service account dedicado.
       Keycloak__Provisioning__Enabled: "true"
       Keycloak__Provisioning__AdminUsername: admin
-Keycloak__Provisioning__AdminPassword: <redacted>
+      Keycloak__Provisioning__AdminPassword: <redacted>
       Cache__Provider: Redis
       Cache__Redis: redis:6379
       Cors__AllowedOrigins__0: http://localhost:5173
