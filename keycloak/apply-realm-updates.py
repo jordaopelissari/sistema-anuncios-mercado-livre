@@ -22,6 +22,9 @@ import urllib.parse
 import urllib.request
 
 BASE = os.environ.get("KEYCLOAK_URL", "http://keycloak:8080").rstrip("/")
+# No Keycloak 26 o health fica na porta de management (9000), não na 8080
+# (o mesmo motivo do healthcheck do compose). A Admin API continua na 8080.
+HEALTH_BASE = BASE.replace(":8080", ":9000")
 ADMIN = os.environ.get("KEYCLOAK_ADMIN", "admin")
 PASSWORD = os.environ.get("KEYCLOAK_ADMIN_PASSWORD", "admin")
 REALM = "MP-IA"
@@ -41,7 +44,8 @@ def req(method, path, token=None, body=None):
 def esperar_keycloak():
     for _ in range(60):
         try:
-            req("GET", "/health/ready")
+            with urllib.request.urlopen(HEALTH_BASE + "/health/ready", timeout=10) as resp:
+                resp.read()
             return True
         except Exception:
             time.sleep(2)

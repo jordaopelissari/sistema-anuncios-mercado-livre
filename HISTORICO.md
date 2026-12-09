@@ -1147,6 +1147,17 @@ como o sistema é montado por dentro.
   `set -eu` vira `set -eu\r`. Adicionado `.gitattributes` com
   `*.sh text eol=lf`, forçando LF nos scripts shell em qualquer
   checkout. No CI (Linux) o problema não reproduz.
+- **Hotfix `keycloak-realm-update` (09/12/2026):** na máquina do Jordao
+  o `keycloak-realm-update` saiu duas vezes com "Keycloak não respondeu
+  a tempo", mesmo com o Keycloak healthy. Causa: `esperar_keycloak()` em
+  `keycloak/apply-realm-updates.py` fazia `GET /health/ready` contra
+  `http://keycloak:8080`, mas no Keycloak 26 o health fica na porta de
+  management **9000** (o mesmo motivo do healthcheck do compose) — o
+  script esperava 60×2s, nunca recebia 200 e saía com erro, e o realm
+  nunca recebia as atualizações (SMTP MailHog + mapper `loja`).
+  Corrigido: o health agora é consultado em
+  `http://keycloak:9000/health/ready` (base separada `HEALTH_BASE`),
+  mantendo `http://keycloak:8080` para a Admin API e o token.
 
 ## Decisões que valem para o futuro
 
