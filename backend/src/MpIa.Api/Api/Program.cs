@@ -24,8 +24,13 @@ using MpIa.Service;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// ── JSON snake_case em toda a API (o front fala photo_key, não PhotoKey) ────
-builder.Services.AddControllers(o =>
+// O AutoValidateAntiforgeryTokenAttribute precisa do filtro
+// AutoValidateAntiforgeryTokenAuthorizationFilter, que o AddControllers()
+// (API pura, sem Views) NÃO registra — toda chamada a um controller
+// explodia com InvalidOperationException antes mesmo de executar o
+// endpoint (visto em 2026-12-09 no GET /api/auth/me, que ia para 500).
+// AddControllersWithViews registra o filtro e mantém o resto igual.
+builder.Services.AddControllersWithViews(o =>
     {
         // Antiforgery em toda escrita (POST/PUT/PATCH/DELETE); GETs livres.
         // O login legado é a exceção ([IgnoreAntiforgeryToken] no controller).

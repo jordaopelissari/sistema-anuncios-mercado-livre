@@ -1250,6 +1250,23 @@ como o sistema é montado por dentro.
   rebuild do front (`docker compose -f docker-compose.app.yml up -d
   --build`).
 
+- **500 no `/api/auth/me` — `AutoValidateAntiforgeryTokenAuthorizationFilter`
+  não registrado (2026-12-09):** com o Bearer chegando, o `/me` saiu
+  do 401 e foi para 500. O log da API mostrava `Falha não tratada em
+  /api/auth/me` com `System.InvalidOperationException: No service for
+  type 'Microsoft.AspNetCore.Mvc.ViewFeatures.Filters.AutoValidateAntiforgeryTokenAuthorizationFilter'
+  has been registered`. Causa: o `Program.cs` usava
+  `builder.Services.AddControllers(o => o.Filters.Add(new
+  AutoValidateAntiforgeryTokenAttribute()))` + `AddAntiforgery(...)`.
+  O `AddControllers()` (API pura, sem Views) NÃO registra o serviço do
+  filtro — ele só é registrado com as ViewFeatures. Então TODA chamada
+  a um controller explodia com esse InvalidOperationException antes
+  mesmo de executar o endpoint. Corrigido trocando `AddControllers`
+  por `AddControllersWithViews`, mantendo exatamente as mesmas opções
+  (filtro global + `AddJsonOptions` com snake_case). Para valer,
+  rebuild da API (`docker compose -f docker-compose.app.yml up -d
+  --build`).
+
 ## Decisões que valem para o futuro
 
 - **Mock × real:** `isMockEnabled` é variável de ambiente/servidor.
