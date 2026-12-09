@@ -79,6 +79,9 @@ services:
       KC_SMTP_FROM_DISPLAY_NAME: Sistema de Anúncios — Mercado Livre
     ports:
       - "8080:8080"
+      # Interface de management do Keycloak (health): sem ela o
+      # /health/ready só existe dentro do container (porta 9000).
+      - "9000:9000"
     volumes:
       - ./keycloak/realm-export:/opt/keycloak/data/import:ro
     networks:
@@ -89,7 +92,7 @@ services:
       init-keycloak-db:
         condition: service_completed_successfully
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8080/health/ready || exit 1"]
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:9000/health/ready || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 12
@@ -98,8 +101,12 @@ services:
   init-keycloak-db:
     image: postgres:16-alpine
     environment:
+      PGHOST: postgres
+      PGUSER: mpia
       PGPASSWORD: <redacted>
-    entrypoint: ["sh", "-c", "psql -h postgres -U mpia -d postgres -tc \"SELECT 1 FROM pg_database WHERE datname='keycloak'\" | grep -q 1 || psql -h postgres -U mpia -d postgres -c 'CREATE DATABASE keycloak'"]
+    entrypoint: ["sh", "/init-keycloak-db.sh"]
+    volumes:
+      - ./keycloak/init-keycloak-db.sh:/init-keycloak-db.sh:ro
     networks:
       - mpia-net
     depends_on:

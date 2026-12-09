@@ -1,6 +1,7 @@
 using AutoMapper;
 using MpIa.Domain;
 using MpIa.Repository;
+using Microsoft.Extensions.Configuration;
 
 namespace MpIa.Service;
 

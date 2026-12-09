@@ -981,6 +981,46 @@ como o sistema é montado por dentro.
   e conferir job por job (validate, frontend, backend, database,
   infra-smoke) na aba Actions.
 
+- **Hotfix do CI (09/12/2026):** a run #3 falhou em 2 jobs e o CI expôs
+  2 bugs reais — nenhum deles no workflow:
+  - `backend` — `IDbConnectionFactory.cs` usava `IConfiguration` sem o
+    `using Microsoft.Extensions.Configuration;` e sem a referência ao
+    pacote: o `MpIa.Repository` não referenciava
+    `Microsoft.Extensions.Configuration.Abstractions` (o build parava
+    no Repository e escondia os mesmos erros no `MpIa.Service`).
+    Corrigido: using em 7 arquivos (Repository + Service) e referências
+    `Configuration.Abstractions` 10.0.0 nos dois projetos; o Service
+    ganhou ainda `Microsoft.Extensions.Http` 10.0.0 (`IHttpClientFactory`)
+    e `Microsoft.Extensions.Logging.Abstractions` 10.0.0 (`ILogger<T>`).
+    Ou seja: o backend nunca tinha compilado — o CI achou o bug.
+  - `infra-smoke` — diagnóstico corrigido com o log da run #3: o
+    `init-keycloak-db` NÃO era o culpado (o log mostra o `CREATE
+    DATABASE` e o container saiu com sucesso, e o Keycloak subiu:
+    "Keycloak 26.0.8 started ... Listening on http://0.0.0.0:8080" e
+    `smallrye-health` nos features). A causa real: o healthcheck
+    chamava `http://localhost:8080/health/ready`, mas no Keycloak 26 o
+    endpoint de health fica na interface de management, **porta 9000**,
+    não na 8080. Por isso o container ficava unhealthy por 2 min (12
+    retries × 10 s) e o compose abortava com "dependency failed to
+    start: container keycloak-1 is unhealthy", com o Keycloak rodando.
+    Corrigido: healthcheck para `http://localhost:9000/health/ready` e
+    a porta 9000 exposta no compose (sem ela, só o healthcheck interno
+    alcança o endpoint; o CI e o `curl` de fora precisam dela). O
+    `init-keycloak-db` foi trocado mesmo assim por um script
+    (`keycloak/init-keycloak-db.sh`, montado no serviço) — só robustez:
+    espera o Postgres com `pg_isready` (até 60 s) e cria o banco
+    `keycloak` numa só chamada idempotente (`SELECT ... \gexec`,
+    `ON_ERROR_STOP=1`); se o banco já existe, nada é executado e sai
+    com 0. Comportamento igual ao de antes.
+  - O passo do workflow que espera o Keycloak (`curl
+    http://localhost:8080/health/ready`) tinha o mesmo erro de porta e
+    foi corrigido para a 9000 na cópia local do `ci.yml` — mas o
+    workflow NÃO sobe pela API (403, app Muse sem permissão
+    "Workflows"): essa linha precisa ser aplicada à mão pelo Jordao no
+    site, junto com o arquivo `ci-checkout-v6.yml` já entregue.
+  - A cópia local do `ci.yml` foi sincronizada com o remoto
+    (`actions/checkout@v6` nos 5 jobs).
+
 ## Decisões que valem para o futuro
 
 - **Mock × real:** `isMockEnabled` é variável de ambiente/servidor.
