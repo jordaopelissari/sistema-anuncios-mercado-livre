@@ -1065,6 +1065,25 @@ como o sistema é montado por dentro.
   thread-safe e pode ser singleton; os serviços continuam recebendo
   `IMapper` por DI).
 
+- **Hotfix do CI 5 (09/12/2026):** a run #8 falhou no `backend` com
+  CS1729 em `ServiceExtensions.cs(18)`: "'MapperConfiguration' does
+  not contain a constructor that takes 1 arguments". Causa: no
+  AutoMapper 15+ (incluindo o 17) o construtor de 1 argumento foi
+  removido — agora ele exige `(Action<IMapperConfigurationExpression>,
+  ILoggerFactory)` (o logging da licença precisa de um sink explícito).
+  Corrigido: o registro manual passou a resolver o `ILoggerFactory`
+  do próprio container —
+  `new MapperConfiguration(cfg => cfg.AddProfile<MappingProfile>(),
+  sp.GetRequiredService<ILoggerFactory>())` — sem pacote novo
+  (`Microsoft.Extensions.Logging.Abstractions` já estava referenciado).
+  Na mesma run #8, o `infra-smoke` falhou em 23 s com exit code 1 e
+  sem detalhe nas anotações: o `docker compose up -d` abortou antes
+  do Keycloak subir, então não foi timeout do health. As senhas dos
+  composes foram conferidas (todas idênticas, inclusive o PGPASSWORD
+  do `init-keycloak-db`), então a causa não é senha divergente — o log
+  completo do job é necessário para fechar o diagnóstico (o passo
+  "Logs da infra" do workflow existe para isso).
+
 ## Decisões que valem para o futuro
 
 - **Mock × real:** `isMockEnabled` é variável de ambiente/servidor.

@@ -1,5 +1,6 @@
 using AutoMapper;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using MpIa.Repository;
 
 namespace MpIa.Service;
@@ -14,8 +15,14 @@ public static class ServiceExtensions
         // AddAutoMapper por Type vive lá, não no core 17): o mapper é
         // registrado à mão com o core — Mapper é thread-safe, pode ser
         // singleton, e os serviços continuam recebendo IMapper por DI.
-        services.AddSingleton<IMapper>(_ =>
-            new MapperConfiguration(cfg => cfg.AddProfile<MappingProfile>()).CreateMapper());
+        // No AutoMapper 15+ (incluindo o 17) o construtor de
+        // MapperConfiguration exige um ILoggerFactory como 2º argumento
+        // (o de 1 argumento foi removido) — resolve-se do próprio
+        // container, sem pacote novo.
+        services.AddSingleton<IMapper>(sp =>
+            new MapperConfiguration(
+                cfg => cfg.AddProfile<MappingProfile>(),
+                sp.GetRequiredService<ILoggerFactory>()).CreateMapper());
         services.AddScoped<CacheService>();
         services.AddScoped<TokenService>();
         services.AddScoped<IMercadoLivreService, MercadoLivreService>();
