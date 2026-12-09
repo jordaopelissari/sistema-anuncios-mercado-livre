@@ -1158,6 +1158,20 @@ como o sistema é montado por dentro.
   Corrigido: o health agora é consultado em
   `http://keycloak:9000/health/ready` (base separada `HEALTH_BASE`),
   mantendo `http://keycloak:8080` para a Admin API e o token.
+- **Hotfix 401 no `/api/auth/me` (09/12/2026):** login no Keycloak
+  funcionava e a troca do code pelo token dava 200, mas TODAS as
+  chamadas à API davam 401 (`lojas`, `configuracoes`, `me`) e o front,
+  ao ver o `/me` falhar, apagava a sessão e voltava para a tela de
+  login. Causa: divergência de emissor do token — o navegador acessa
+  o Keycloak por `http://localhost:8080`, então o token vem com
+  `iss = http://localhost:8080/realms/MP-IA`, mas a API valida contra
+  `http://keycloak:8080/realms/MP-IA` e o JwtBearer rejeita o `iss`.
+  Corrigido fixando o hostname do Keycloak no compose da infra
+  (`KC_HOSTNAME: localhost` e `KC_HOSTNAME_PORT: "8080"` no serviço
+  `keycloak`), para o emissor ser sempre
+  `http://localhost:8080/realms/MP-IA`. O healthcheck (porta 9000)
+  não é afetado. Para valer, o Keycloak precisa reiniciar com as
+  novas variáveis (`down` + `up -d` na infra).
 
 ## Decisões que valem para o futuro
 

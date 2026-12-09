@@ -66,6 +66,13 @@ services:
     environment:
       KEYCLOAK_ADMIN: admin
       KEYCLOAK_ADMIN_PASSWORD: <redacted>
+      # Hostname fixo: o emissor (iss) do token passa a ser sempre
+      # http://localhost:8080/realms/MP-IA — o mesmo que o navegador usa.
+      # Sem isso, o Keycloak emitia o token com o host da requisição e a
+      # API (que valida contra http://keycloak:8080/realms/MP-IA) rejeitava
+      # tudo com 401 em /api/auth/me, /api/lojas, /api/configuracoes, …
+      KC_HOSTNAME: localhost
+      KC_HOSTNAME_PORT: "8080"
       KC_DB: postgres
       KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
       KC_DB_USERNAME: mpia
