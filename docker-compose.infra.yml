@@ -66,13 +66,14 @@ services:
     environment:
       KEYCLOAK_ADMIN: admin
       KEYCLOAK_ADMIN_PASSWORD: <redacted>
-      # Hostname fixo: o emissor (iss) do token passa a ser sempre
-      # http://localhost:8080/realms/MP-IA — o mesmo que o navegador usa.
-      # Sem isso, o Keycloak emitia o token com o host da requisição e a
-      # API (que valida contra http://keycloak:8080/realms/MP-IA) rejeitava
-      # tudo com 401 em /api/auth/me, /api/lojas, /api/configuracoes, …
-      KC_HOSTNAME: localhost
-      KC_HOSTNAME_PORT: "8080"
+      # NÃO colocar KC_HOSTNAME aqui: com KC_HOSTNAME=localhost o
+      # discovery passa a anunciar jwks_uri em http://localhost:8080/…,
+      # e dentro do container da API localhost:8080 é a PRÓPRIA API —
+      # o JwtBearer não busca as chaves de assinatura e tudo dá 401.
+      # Sem ele, o discovery buscado pela API via http://keycloak:8080
+      # anuncia jwks_uri com host keycloak:8080 (alcançável na rede
+      # mpia-net) e o token, emitido com iss localhost:8080, é aceito
+      # pelos ValidIssuers duplos do Program.cs (etapa 33).
       KC_DB: postgres
       KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
       KC_DB_USERNAME: mpia

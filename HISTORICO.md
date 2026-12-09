@@ -1198,6 +1198,22 @@ como o sistema é montado por dentro.
   keycloak). A segurança continua pela assinatura, pelo emissor e pelos
   papéis (`realm_access.roles`) do token. Para valer, a API precisa ser
   rebuildada (`up -d --build` no app).
+- **Hotfix 401 no `/api/auth/me` — KC_HOSTNAME removido (09/12/2026):**
+  mesmo com emissor e audiência cobertos no `Program.cs`, o 401
+  persistiu. Causa: o `KC_HOSTNAME: localhost` (hotfix anterior) fez o
+  discovery do Keycloak anunciar
+  `jwks_uri = http://localhost:8080/realms/MP-IA/protocol/openid-connect/certs`
+  — e dentro do container da API, `localhost:8080` é a PRÓPRIA API, não
+  o Keycloak. O JwtBearer não conseguia buscar as chaves de assinatura
+  e toda validação falhava. Corrigido REMOVENDO `KC_HOSTNAME` e
+  `KC_HOSTNAME_PORT` do serviço `keycloak` no compose da infra: sem
+  eles, o discovery buscado pela API via `http://keycloak:8080`
+  anuncia `jwks_uri` com host `keycloak:8080` (alcançável na rede
+  mpia-net) e o token, emitido com `iss = localhost:8080` (o navegador
+  acessa por localhost), é aceito pelos `ValidIssuers` duplos. A
+  combinação que fecha é: sem `KC_HOSTNAME` + `ValidIssuers` duplos +
+  `ValidateAudience = false`. Para valer, o Keycloak precisa reiniciar
+  sem as variáveis (`down` + `up -d` na infra, sem `-v`).
 
 ## Decisões que valem para o futuro
 
