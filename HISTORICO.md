@@ -1037,6 +1037,19 @@ como o sistema é montado por dentro.
   Jordao no site (commit `74e861aa`), então a run desta correção é a
   primeira com chance de ficar toda verde.
 
+- **Hotfix do CI 3 (09/12/2026):** o fix do `DynamicParameters`
+  funcionou (o `MpIa.Repository` compilou) e a run #6 parou no
+  `MpIa.Service` com CS0234 em `TokenService.cs(1,14)`: "The type or
+  namespace name 'IdentityModel' does not exist in the namespace
+  'System'". Causa: o `TokenService` usa
+  `System.IdentityModel.Tokens.Jwt` (`JwtSecurityToken`,
+  `JwtSecurityTokenHandler`) e `Microsoft.IdentityModel.Tokens`, mas o
+  `MpIa.Service.csproj` não referenciava o pacote — só AutoMapper e as
+  Abstractions de Caching/Configuration/Http/Logging. O
+  `MpIa.Api.csproj` tem `Microsoft.AspNetCore.Authentication.JwtBearer`
+  10.0.16, mas isso não vaza para o Service. Corrigido: referência
+  `System.IdentityModel.Tokens.Jwt` 8.14.0 no `MpIa.Service.csproj`.
+
 ## Decisões que valem para o futuro
 
 - **Mock × real:** `isMockEnabled` é variável de ambiente/servidor.
