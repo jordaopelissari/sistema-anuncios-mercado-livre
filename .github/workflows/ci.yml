@@ -176,7 +176,7 @@ jobs:
 
       - name: Esperar o Keycloak ficar healthy (/health/ready)
         run: |
-          timeout 300 bash -c 'until curl -fsS http://localhost:8080/health/ready; do sleep 10; done'
+          timeout 300 bash -c 'until curl -fsS http://localhost:9000/health/ready; do sleep 10; done'
           echo "Keycloak healthy"
 
       - name: Conferir o realm MP-IA e o MailHog
