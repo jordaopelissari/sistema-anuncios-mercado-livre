@@ -119,9 +119,13 @@ export function readStoredSession(): StoredSession | null {
     const raw = window.localStorage.getItem(SESSION_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<StoredSession>;
-    if (typeof parsed.username !== "string" || !parsed.username) return null;
+    // A sessão provisória do callback do Keycloak tem username: "" e um
+    // token válido — o /me é justamente a chamada que descobre o
+    // username. Rejeitar a sessão por username vazio fazia o Bearer
+    // nunca ser enviado (e a API caía no esquema Dev, 401 em tudo).
+    // Só é sessão inválida se não houver nada salvo / JSON inválido.
     return {
-      username: parsed.username,
+      username: typeof parsed.username === "string" ? parsed.username : "",
       role: parsed.role === "admin" ? "admin" : "comum",
       storeId: typeof parsed.storeId === "string" ? parsed.storeId : null,
       token: typeof parsed.token === "string" ? parsed.token : null,

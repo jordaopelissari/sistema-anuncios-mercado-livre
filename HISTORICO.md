@@ -1228,6 +1228,28 @@ como o sistema é montado por dentro.
   assinatura/chaves). Para valer, basta recriar o app (`up -d`, sem
   rebuild — só mudou variável de ambiente).
 
+- **Causa raiz do 401 no `/api/auth/me` — no front, não no token
+  (2026-12-09):** com o log Debug ligado, o `docker logs` da API
+  mostrava SEMPRE `AuthenticationScheme: BearerDev was challenged /
+  was not authenticated` — nunca `BearerKc`. O seletor do PolicyScheme
+  só cai no esquema Dev quando o token chega vazio (`ReadJwtToken("")`
+  lança e o `catch` devolve Dev). O token nunca chegava porque o front
+  não enviava o header `Authorization`: o callback do Keycloak
+  (`App.tsx`) salva uma sessão provisória com `username: ""` + o access
+  token e chama `api.getMe()`, mas `readStoredSession()` (em
+  `frontend/src/lib/space-sdk/client.ts`) tinha `if (typeof
+  parsed.username !== "string" || !parsed.username) return null;` —
+  descartava a sessão provisória, `sessionToken()` devolvia null e o
+  `rest()` não montava o Bearer. E o retry de 401 também não ajudava,
+  porque só roda `if (res.status === 401 && bearer && ...)` — com
+  `bearer` null, nem tenta renovar. Ou seja: o `/me` é justamente a
+  chamada que descobriria o username, mas exigia um username já
+  preenchido para enviar o token. Corrigido aceitando `username` vazio
+  na sessão salva (só é inválida quando não há nada salvo / JSON
+  inválido). Nada no backend nem no compose foi mudado. Para valer,
+  rebuild do front (`docker compose -f docker-compose.app.yml up -d
+  --build`).
+
 ## Decisões que valem para o futuro
 
 - **Mock × real:** `isMockEnabled` é variável de ambiente/servidor.
