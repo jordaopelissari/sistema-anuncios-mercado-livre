@@ -52,15 +52,17 @@ public abstract class RepositoryBase(IDbConnectionFactory factory)
         string sql, object? param = null, CancellationToken ct = default)
     {
         using var conn = Factory.Create();
-        return await conn.ExecuteScalarAsync<T>(
+        return (await conn.ExecuteScalarAsync<T>(
             new CommandDefinition(sql, param, commandType: CommandType.Text,
-                cancellationToken: ct));
+                cancellationToken: ct)))!;
     }
 
     /// <summary>Executa uma PROCEDURE (CALL). Parâmetros INOUT voltam
-    /// preenchidos no próprio <paramref name="parameters"/>.</summary>
+    /// preenchidos no próprio <paramref name="parameters"/> quando ele é
+    /// um <see cref="DynamicParameters"/>; objetos anônimos também são
+    /// aceitos (o Dapper os lê como parâmetros de entrada).</summary>
     protected async Task ExecuteProcedureAsync(
-        string sql, DynamicParameters? parameters = null,
+        string sql, object? parameters = null,
         CancellationToken ct = default)
     {
         using var conn = Factory.Create();

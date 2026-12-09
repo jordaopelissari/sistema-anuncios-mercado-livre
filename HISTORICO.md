@@ -1021,6 +1021,22 @@ como o sistema é montado por dentro.
   - A cópia local do `ci.yml` foi sincronizada com o remoto
     (`actions/checkout@v6` nos 5 jobs).
 
+- **Hotfix do CI 2 (09/12/2026):** a run #5 falhou só no `backend` com
+  CS1503 em 13 lugares (`OutrosRepositories.cs`, `LojaRepository.cs`,
+  `UsuarioRepository.cs`, `AnuncioRepository.cs`): "cannot convert from
+  '<anonymous type: ...>' to 'Dapper.DynamicParameters?'". Causa:
+  `RepositoryBase.ExecuteProcedureAsync` recebia `DynamicParameters?`,
+  mas os repositórios passam objetos anônimos (`new { p_id = ... }`),
+  que o Dapper aceita como `object?`, não como `DynamicParameters?`.
+  Corrigido: a assinatura passou a `object? parameters = null` — os
+  `DynamicParameters` com INOUT continuam funcionando (são `object` e a
+  mesma instância é lida depois do CALL, ex.: `p.Get<int>("p_id")`).
+  De quebra, o warning CS8603 em `QueryFunctionScalarAsync`
+  (`RepositoryBase.cs:55`, possível null no return) foi corrigido com
+  `!`. O workflow com o curl na 9000 já tinha sido aplicado à mão pelo
+  Jordao no site (commit `74e861aa`), então a run desta correção é a
+  primeira com chance de ficar toda verde.
+
 ## Decisões que valem para o futuro
 
 - **Mock × real:** `isMockEnabled` é variável de ambiente/servidor.
