@@ -1,0 +1,6 @@
+# Força LF nos scripts shell em qualquer checkout (Windows incluso).
+# Sem isso, o CRLF do Windows transforma `set -eu` em `set -eu\r` e o
+# init-keycloak-db.sh morre com "illegal option -" (exit 2), travando o
+# Keycloak — que depende de service_completed_successfully dele.
+# Visto em 2026-12-09 na máquina do Jordao; no CI (Linux) não reproduz.
+*.sh text eol=lf

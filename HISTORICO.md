@@ -1140,6 +1140,13 @@ como o sistema é montado por dentro.
   Microsoft.OpenApi 2.x é `List<string>`, não `string[]`, e o hotfix 8
   tinha passado `Array.Empty<string>()`. Corrigido para
   `new List<string>()`, sem mexer em mais nada.
+- **`.gitattributes` (09/12/2026):** a run #13 ficou toda verde, mas na
+  máquina do Jordao o `init-keycloak-db` saiu com exit 2:
+  `/init-keycloak-db.sh: set: line 10: illegal option -`. Causa: o
+  checkout do git no Windows converte o script para CRLF e o
+  `set -eu` vira `set -eu\r`. Adicionado `.gitattributes` com
+  `*.sh text eol=lf`, forçando LF nos scripts shell em qualquer
+  checkout. No CI (Linux) o problema não reproduz.
 
 ## Decisões que valem para o futuro
 
