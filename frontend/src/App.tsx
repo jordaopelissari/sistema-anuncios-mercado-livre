@@ -13,10 +13,15 @@ import { CadastroPage } from "./features/cadastro/CadastroPage";
 import { CadastroRapidoPage } from "./features/cadastro/CadastroRapidoPage";
 import { SettingsPage } from "./features/configuracoes/SettingsPage";
 import { LandingPage } from "./features/inicio/LandingPage";
-import { IntegrationBadge, RealModeNotice, preloadSessionImage } from "./features/integracao/IntegrationPage";
+import { IntegrationBadge, preloadSessionImage } from "./features/integracao/IntegrationPage";
 import { PriceAnalysisPage } from "./features/precos/PriceAnalysisPage";
 import { RepublishPage } from "./features/republicar/RepublishPage";
 import { ReportsPage } from "./features/relatorios/ReportsPage";
+import {
+  handleKeycloakCallback,
+  hasKeycloakCallback,
+  logout as keycloakLogout,
+} from "./lib/keycloak";
 import { DEFAULT_AD_TEMPLATE, DEFAULT_BANNER, LOGO_CLASS, LOGO_SIZE_PX, SESSION_KEY, bannerLogoSrc, bannerThemeMeta, buildAdHtml, permissionsFor, readSession, type AdTemplate, type Appearance, type Banner, type Page, type SessionUser, type StartField, type Store, type UserPermissions, type UserRole } from "./lib/app-helpers";
 
 export function App() {
@@ -40,7 +45,7 @@ export function App() {
 
   const storesQuery = useQuery({
     queryKey: ["stores"],
-    queryFn: () => api.getStores({}),
+    queryFn: () => api.getStores(),
   });
   const stores: Store[] = storesQuery.data?.stores ?? [];
   const currentStore: Store | null =
@@ -60,15 +65,13 @@ export function App() {
     !currentStore.manager_disabled;
 
 
-  // The ENVIRONMENT config (isMockEnabled / apiEndpoint), held on the
-  // server: the front only reads it to label the mode and to gate the
-  // mock data screens when the mock is off.
+  // A config do ambiente (base URL da API, Keycloak, Redis), vinda do
+  // servidor: o front só a lê para mostrar a base URL em uso.
   const integrationQuery = useQuery({
     queryKey: ["integration"],
-    queryFn: () => api.getIntegration({}),
+    queryFn: () => api.getIntegration(),
     enabled: !!session,
   });
-  const mockEnabled = integrationQuery.data?.mock_enabled ?? true;
 
   const bannerQuery = useQuery({
     queryKey: ["banner", storeId],
@@ -88,13 +91,81 @@ export function App() {
         }
       : DEFAULT_BANNER);
 
-  // Real mode only (mock off): the backend sends the assets and the
-  // front caches them for the session — preload the banner's custom
-  // logo once, so the screens render it from cache instead of fetching
-  // it again on every screen. Mock mode keeps the flow it has today.
+  // O backend envia os assets e o front os guarda em cache na sessão
+  // — pré-carrega o logo personalizado do banner uma vez, para as telas
+  // renderizarem a partir do cache em vez de buscar de novo a cada tela.
   useEffect(() => {
-    if (!mockEnabled) preloadSessionImage(banner.custom_logo_url);
-  }, [mockEnabled, banner.custom_logo_url]);
+    preloadSessionImage(banner.custom_logo_url);
+  }, [banner.custom_logo_url]);
+
+  // Callback do Keycloak: o Keycloak devolve ?code=…&state=… para a raiz
+  // do front — troca o código pelo token e abre a sessão com
+  // GET /api/auth/me. Sessões antigas (token do login por hash, que não
+  // é um JWT do Keycloak) são descartadas na abertura.
+  useEffect(() => {
+    const saved = readSession();
+    if (saved?.token && saved.token.split(".").length !== 3) {
+      try {
+        window.localStorage.removeItem(SESSION_KEY);
+      } catch {
+        // ignore
+      }
+      setSession(null);
+      setPage("inicio");
+      return;
+    }
+    if (!hasKeycloakCallback()) return;
+    let cancelled = false;
+    (async () => {
+      const tokens = await handleKeycloakCallback();
+      if (!tokens) {
+        setPage("login");
+        return;
+      }
+      // Guarda os tokens provisoriamente para o Bearer do /me funcionar.
+      const provisional: SessionUser = {
+        username: "",
+        role: "comum",
+        storeId: null,
+        token: tokens.accessToken,
+        refreshToken: tokens.refreshToken,
+        expiresAt: tokens.expiresIn
+          ? Date.now() + tokens.expiresIn * 1000
+          : null,
+      };
+      try {
+        window.localStorage.setItem(SESSION_KEY, JSON.stringify(provisional));
+      } catch {
+        // ignore
+      }
+      try {
+        const me = await api.getMe();
+        if (cancelled) return;
+        handleLoginSuccess({
+          username: me.username,
+          role: me.role,
+          token: tokens.accessToken,
+          refreshToken: tokens.refreshToken,
+          expiresAt: provisional.expiresAt,
+          storeId: me.store_id,
+        });
+      } catch {
+        if (!cancelled) {
+          try {
+            window.localStorage.removeItem(SESSION_KEY);
+          } catch {
+            // ignore
+          }
+          setSession(null);
+          setPage("login");
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const settingsQuery = useQuery({
     // The function limits inside the settings are per store, so the
@@ -348,15 +419,18 @@ export function App() {
     username: string;
     role: UserRole;
     token: string | null;
+    refreshToken?: string | null;
+    expiresAt?: number | null;
+    storeId?: string | null;
   }) {
     // The platform admin has no store. A common user belongs to exactly
     // ONE store — usernames are unique across the whole tool, like an
     // e-mail — so he enters his store directly and never picks between
-    // stores. If the store list has not loaded yet, the store stays
-    // unset for a moment and the auto-entry effect below lands him in
-    // his only store as soon as it arrives.
-    let sid: string | null = null;
-    if (user.role === "comum") {
+    // stores. A loja vem do /me (atributo `loja` do Keycloak); se ainda
+    // não chegou, a lista de lojas resolve e o auto-entry abaixo o leva
+    // para a loja dele assim que ela chega.
+    let sid: string | null = user.storeId ?? null;
+    if (!sid && user.role === "comum") {
       const mine = stores.filter((s) => s.members.includes(user.username));
       if (mine.length === 1) sid = mine[0]?.id ?? null;
     }
@@ -365,6 +439,8 @@ export function App() {
       role: user.role,
       storeId: sid,
       token: user.token,
+      refreshToken: user.refreshToken ?? null,
+      expiresAt: user.expiresAt ?? null,
     });
     setPage("painel");
   }
@@ -419,6 +495,8 @@ export function App() {
     setConfirmDelete(null);
     setDescriptionAd(null);
     setPage("inicio");
+    // Encerra também a sessão SSO no Keycloak (redireciona para lá).
+    void keycloakLogout();
   }
 
   function openCadastro(ad: Ad | null) {
@@ -590,10 +668,7 @@ export function App() {
         key={pageAnim.key}
         className={`min-h-screen bg-[var(--bg)] text-[var(--text)] ${pageAnimClass}`}
       >
-        <LoginPage
-          onBack={() => setPage("inicio")}
-          onLoginSuccess={handleLoginSuccess}
-        />
+        <LoginPage onBack={() => setPage("inicio")} />
       </div>
     );
   }
@@ -727,32 +802,6 @@ export function App() {
     );
   }
 
-  // REAL MODE gate: with isMockEnabled OFF on the server, the mock data
-  // screens stop — the store workspace shows the real-mode notice
-  // instead of simulated data. Configurações stays reachable (local
-  // preferences and permissions live there); the platform admin flips
-  // the mode back on his Integração screen.
-  if (
-    session &&
-    storeId &&
-    page !== "configuracoes" &&
-    integrationQuery.data &&
-    !mockEnabled
-  ) {
-    return (
-      <div
-        key={pageAnim.key}
-        className={`min-h-screen bg-[var(--bg)] text-[var(--text)] ${pageAnimClass}`}
-      >
-        <RealModeNotice
-          apiEndpoint={integrationQuery.data.api_endpoint}
-          onOpenSettings={() => setPage("configuracoes")}
-          onLogout={handleLogout}
-        />
-      </div>
-    );
-  }
-
   // Admin area — only reachable with an active session (guard above).
   // Painel, Cadastro and Configurações all live behind the login, and every
   // admin top bar carries the Sair (logoff) button.
@@ -811,7 +860,6 @@ export function App() {
       >
         <SettingsPage
           banner={banner}
-          realMode={!mockEnabled}
           storeId={storeId ?? "uniao"}
           startField={startField}
           appearance={appearance}
@@ -1053,8 +1101,7 @@ export function App() {
           {integrationQuery.data ? (
             <p className="mt-2">
               <IntegrationBadge
-                mockEnabled={mockEnabled}
-                apiEndpoint={integrationQuery.data.api_endpoint}
+                apiBaseUrl={integrationQuery.data.api_base_url}
               />
             </p>
           ) : null}

@@ -5,7 +5,7 @@ import { api } from "../../api/client";
 import { brl, type Ad, type Stage } from "../../components/shared";
 import { AdHtmlPreview } from "../anuncios/AdHtmlPreview";
 import { parsePriceInput } from "../anuncios/ad-helpers";
-import { FIELDS, buildAdHtml, mockAdText, type AdTemplate, type Page, type StartField } from "../../lib/app-helpers";
+import { FIELDS, buildAdHtml, suggestedAdText, type AdTemplate, type Page, type StartField } from "../../lib/app-helpers";
 import { PHOTOS } from "../../lib/photos";
 
 export function CadastroPage(props: {
@@ -162,7 +162,7 @@ export function CadastroPage(props: {
     window.setTimeout(() => {
       setGeneratingText(false);
       setAdText(
-        mockAdText({
+        suggestedAdText({
           title,
           veiculo,
           anos,

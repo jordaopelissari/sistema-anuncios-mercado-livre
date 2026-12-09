@@ -5,7 +5,7 @@ import { api } from "../../api/client";
 import { brl, type Ad, type Stage } from "../../components/shared";
 import { AdHtmlPreview } from "../anuncios/AdHtmlPreview";
 import { parsePriceInput } from "../anuncios/ad-helpers";
-import { FIELDS, buildAdHtml, mockAdText, type AdTemplate, type LookupProduct } from "../../lib/app-helpers";
+import { FIELDS, buildAdHtml, suggestedAdText, type AdTemplate, type LookupProduct } from "../../lib/app-helpers";
 import { PHOTOS } from "../../lib/photos";
 
 // Short cadastro flow used when the settings say the cadastro receives the
@@ -190,7 +190,7 @@ export function CadastroRapidoPage(props: {
     window.setTimeout(() => {
       setGeneratingText(false);
       setAdText(
-        mockAdText({
+        suggestedAdText({
           title,
           veiculo,
           anos,

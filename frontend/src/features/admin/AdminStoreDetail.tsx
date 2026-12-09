@@ -28,7 +28,7 @@ export function AdminStoreDetail(props: { store: Store; onBack: () => void }) {
   });
   const requestsQuery = useQuery({
     queryKey: ["credential-requests"],
-    queryFn: () => api.listCredentialRequests({}),
+    queryFn: () => api.listCredentialRequests(),
   });
   // The function limits the admin releases to this account's super user:
   // how many photos an ad may carry and the vision-AI minimum score.

@@ -9,9 +9,9 @@ commit — este arquivo é o índice legível desse histórico.
 
 Painel de anúncios para o Mercado Livre, nascido como cópia
 modificável de um app existente, para a União Auto Peças. Front
-React + TypeScript, backend C# (.NET 8), PostgreSQL e Keycloak, com
-um mock TypeScript que fala o mesmo protocolo (`POST /actions`) da
-API real — trocar mock ↔ real é só trocar a base URL no front.
+React + TypeScript (projeto apartado), backend C# (.NET 10, DDD +
+Dapper, sem Entity Framework), PostgreSQL, Keycloak e Redis
+opcional — sem mock: tudo vem do banco, semeado pelo seed.
 
 ## Etapas
 
@@ -863,6 +863,85 @@ contra o `mock.json` estão intactos. **Não há Docker nem `dotnet`
 neste ambiente** — o `docker compose up` e o `dotnet build` não
 foram executados aqui; a confirmação final é do Jordao após o
 `git pull`.
+
+## 32. Refatoração completa: front separado, .NET 10, DDD + Dapper + procedures, sem mock, login Keycloak (2026-12-09)
+
+A maior mudança estrutural desde o MVP — pedida pelo Jordao numa tacada
+só. Tudo que existia continua funcionando igual por fora; o que mudou é
+como o sistema é montado por dentro.
+
+- **Front e backend separados.** A solução C# virou `.slnx`
+  (`backend/SistemaAnuncios.slnx`, formato novo do Visual Studio 2022
+  17.13+, sem GUIDs) e contém **só o backend**; o front é um projeto
+  apartado (Vite/React, com README e `.env` próprios) no mesmo repo.
+  A solução antiga (`SistemaAnuncios.sln`) e os `.esproj` foram
+  apagados.
+- **.NET 8 → .NET 10, Entity Framework removido.** Backend novo em DDD,
+  4 projetos: `MpIa.Domain` (entidades + regras), `MpIa.Repository`
+  (Dapper + `RepositoryBase` reutilizável), `MpIa.Service` (serviços +
+  DTOs + AutoMapper) e `MpIa.Api` (controllers REST). Dapper 2.1.100,
+  Npgsql 10.0.4, AutoMapper 17.0.0.
+- **Tudo via stored procedures.** Todo SQL de negócio vive em
+  `database/procedures.sql`: FUNCTION para o que devolve linhas
+  (`sp_anuncios_listar`, `sp_precos_analise`, `sp_lojas_listar`, …) e
+  PROCEDURE para comandos, com INOUT quando devolvem valor
+  (`sp_anuncio_criar`, `sp_liberacao_salvar`, …). O C# só chama por
+  nome (`SELECT * FROM sp_*` / `CALL sp_*`), nunca monta SQL.
+  Ordenação e paginação acontecem no SQL, antes do corte da página.
+- **Sem mock.** Apagados o servidor mock TypeScript (`frontend/server/`),
+  `frontend/data/`, `data/mock.json`, `isMockEnabled` e o `POST /actions`.
+  O front fala só com a API real.
+- **Seed no banco.** `database/seed.sql` (idempotente, `ON CONFLICT DO
+  NOTHING`) preserva todos os dados existentes: 340 anúncios (300 União
+  + 40 Istranhu), 3 lojas, usuários com os mesmos hashes, liberações,
+  configurações, catálogos e as 18 fotos em base64 (tabela `arquivos`).
+  O seed entra pelo `/docker-entrypoint-initdb.d/` (01-schema,
+  02-procedures, 03-seed) **e** pelo bootstrap da API quando o banco
+  está vazio. O `schema.sql` faz upgrade de volumes antigos (remove as
+  colunas do mock).
+- **Login pela página do Keycloak.** Não há mais formulário de
+  usuário/senha no front: o botão "Entrar com Keycloak" redireciona
+  para o realm MP-IA (client público `mpia-front`, Authorization Code +
+  PKCE S256); o front troca o código pelo token e a API valida o JWT.
+  "Esqueci minha senha" abre a redefinição do Keycloak, que envia o
+  e-mail pelo SMTP do realm — em dev, MailHog (http://localhost:8025).
+  O realm ganhou `smtpServer` (MailHog) e o mapper `loja` no token
+  (`keycloak/apply-realm-updates.py` aplica os dois num Keycloak que já
+  tinha o realm). O login legado por hash existe só como fallback dev,
+  **desligado por padrão** (`Auth:LegacyLogin:Enabled=false`, 410).
+  Quando o admin cadastra um usuário, a API tenta criar o usuário no
+  Keycloak (Admin API) com a senha gerada.
+- **Endpoints REST independentes.** Cada recurso com a sua rota
+  (`/api/anuncios`, `/api/lojas`, `/api/usuarios`, `/api/configuracoes`,
+  `/api/precos`, `/api/relatorios`, `/api/republicar`, `/api/sistema`,
+  `/api/catalogo`, `/api/arquivos`, …) em vez de um único `POST /actions`.
+  Tudo trafega como DTO (AutoMapper), corpos JSON em snake_case.
+- **Antiforgery funcionando de verdade.** `GET /antiforgery/token`
+  (cookie + token guardado só em memória no front) e `X-XSRF-TOKEN` em
+  cada escrita, com validação global na API. Nada de token fixo ou
+  desligado.
+- **Base URL configurável sem rebuild.** O front resolve a base URL em
+  tempo de execução: substituição da tela Integração (localStorage) >
+  `public/config.json` > `VITE_API_BASE_URL` > `http://localhost:5080`.
+  O mesmo vale para o Keycloak. Para apontar para outra API, basta
+  trocar a base URL.
+- **Redis (opcional).** `Cache:Provider` Memory (padrão) ou Redis
+  (serviço `redis` no compose do app): configurações, lojas, banner e
+  contagem de republicação (TTL 60 s), invalidados na escrita. Listas
+  de anúncios não são cacheadas. O Redis deixa a API stateless, pronta
+  para réplicas — e há manifests básicos em `k8s/` (namespace,
+  ConfigMap, Deployments/Services da API, do front e do Redis,
+  StatefulSet do Postgres, Deployment do Keycloak, Ingress) como ponto
+  de partida para Kubernetes.
+- **Compose reescrito.** `docker-compose.infra.yml` (Postgres com
+  01/02/03 + Keycloak + MailHog + `keycloak-realm-update`) e
+  `docker-compose.app.yml` (API + front + Redis; o front monta o
+  `config.json` por volume). Tudo continua em localhost: front 5173,
+  API 5080, Keycloak 8080, Postgres 5432.
+- **Validação feita aqui:** `npm run typecheck` e `npm run build` do
+  front passam. **Não há dotnet nem Docker neste ambiente** — o
+  `dotnet build` (em `backend/`) e o `docker compose up` são
+  confirmação do Jordao após o `git pull`.
 
 ## Decisões que valem para o futuro
 
