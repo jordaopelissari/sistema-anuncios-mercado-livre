@@ -92,10 +92,15 @@ services:
       init-keycloak-db:
         condition: service_completed_successfully
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:9000/health/ready || exit 1"]
+      # A imagem do Keycloak NÃO traz curl nem wget — o healthcheck fala
+      # HTTP com o bash (/dev/tcp), como sugere a documentação do Keycloak.
+      # O wget de antes sempre falhava (127) e o container nunca ficava
+      # healthy, derrubando o `docker compose up -d` depois dos retries.
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/9000 && printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && grep -q 'HTTP/1.1 200' <&3"]
       interval: 10s
       timeout: 5s
       retries: 12
+      start_period: 30s
     # O banco "keycloak" é criado pelo serviço init-keycloak-db abaixo.
 
   init-keycloak-db:
