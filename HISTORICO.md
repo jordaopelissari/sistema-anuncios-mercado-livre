@@ -1050,6 +1050,21 @@ como o sistema é montado por dentro.
   10.0.16, mas isso não vaza para o Service. Corrigido: referência
   `System.IdentityModel.Tokens.Jwt` 8.14.0 no `MpIa.Service.csproj`.
 
+- **Hotfix do CI 4 (09/12/2026):** o Jwt foi resolvido (Repository e
+  Domain compilaram) e a run #7 parou no Service com CS1503 em
+  `ServiceExtensions.cs(12,32)`: "cannot convert from 'System.Type'
+  to 'System.Action<AutoMapper.IMapperConfigurationExpression>'".
+  Causa: `services.AddAutoMapper(typeof(MappingProfile))` — essa
+  sobrecarga vive no pacote separado
+  `AutoMapper.Extensions.Microsoft.DependencyInjection`, que não está
+  referenciado (só o `AutoMapper` 17.0.0 core, que não traz o
+  AddAutoMapper por Type). Correção preferida, sem pacote legado: o
+  mapper passou a ser registrado à mão com o core —
+  `services.AddSingleton<IMapper>(_ => new MapperConfiguration(cfg =>
+  cfg.AddProfile<MappingProfile>()).CreateMapper())` (o Mapper é
+  thread-safe e pode ser singleton; os serviços continuam recebendo
+  `IMapper` por DI).
+
 ## Decisões que valem para o futuro
 
 - **Mock × real:** `isMockEnabled` é variável de ambiente/servidor.
