@@ -943,6 +943,41 @@ como o sistema é montado por dentro.
   `dotnet build` (em `backend/`) e o `docker compose up` são
   confirmação do Jordao após o `git pull`.
 
+## 33. CI com GitHub Actions: a versão no GitHub sempre saudável (2026-12-09)
+
+- **Workflow novo `.github/workflows/ci.yml`** — dispara em push e em pull
+  request na `main`, com 5 jobs (todos têm que passar):
+  - `validate` — YAML de todos os `.yml`/`.yaml` do repo (composes, k8s,
+    workflows) + `docker compose -f docker-compose.infra.yml -f
+    docker-compose.app.yml config -q` (validação de sintaxe sem subir
+    nada). Teria pegado o primeiro hotfix da etapa 32: as linhas de senha
+    sem indentação que quebravam o `docker compose up` com "mapping
+    values are not allowed in this context".
+  - `frontend` — `npm ci` + `npm run typecheck` + `npm run build` em
+    `frontend/` (Node 22, com cache de npm, igual ao Dockerfile do front).
+  - `backend` — `setup-dotnet` 10 + `dotnet build
+    backend/SistemaAnuncios.slnx -c Release`. Não há projeto de testes
+    no repo — quando houver, este job ganha um `dotnet test`.
+  - `database` — sobe um Postgres 16 de verdade (service do Actions) e
+    roda `database/schema.sql`, `procedures.sql` e `seed.sql` em ordem
+    (com `ON_ERROR_STOP=1`), conferindo as contagens do seed: 340
+    anúncios, 3 lojas, 18 arquivos.
+  - `infra-smoke` — sobe o `docker-compose.infra.yml` de verdade
+    (Postgres + Keycloak + MailHog) e espera o Keycloak ficar healthy
+    em `/health/ready` (até 5 min), conferindo o realm MP-IA e o
+    MailHog; derruba tudo no fim (`down -v`). Teria pegado o segundo
+    hotfix da etapa 32: o Keycloak subia, mas ficava unhealthy porque
+    faltava `--health-enabled=true`.
+- **README com selo de status** do CI no topo + seção "Integração
+  contínua (GitHub Actions)" explicando cada job e como ver uma falha
+  (aba Actions → execução vermelha → log do job que falhou).
+- **Só CI + docs nesta etapa:** nenhum código de front/backend, compose
+  ou seed foi tocado. O CI só valida — nada publica nem toca em produção.
+- **Validação feita aqui:** YAML do workflow validado com Python, e a
+  mesma checagem de YAML que o job `validate` roda passou nos 4 arquivos
+  do repo. Não há como rodar o Actions daqui — a primeira execução real
+  é a deste próprio push, na aba Actions do GitHub.
+
 ## Decisões que valem para o futuro
 
 - **Mock × real:** `isMockEnabled` é variável de ambiente/servidor.

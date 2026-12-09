@@ -1,5 +1,7 @@
 # Sistema de Anúncios Mercado Livre
 
+[![CI](https://github.com/jordaopelissari/sistema-anuncios-mercado-livre/actions/workflows/ci.yml/badge.svg)](https://github.com/jordaopelissari/sistema-anuncios-mercado-livre/actions/workflows/ci.yml)
+
 Front React, backend C# (.NET 10), banco PostgreSQL, Keycloak e Redis —
 **no mesmo repositório, mas em projetos separados**: a solução C#
 (`backend/SistemaAnuncios.slnx`) contém só o backend; o front é um
@@ -50,6 +52,24 @@ docker compose -f docker-compose.infra.yml down
 > **Sem Docker nem `dotnet` neste ambiente de desenvolvimento do agente** —
 > o `docker compose up` e o `dotnet build` são confirmação do Jordao
 > após o `git pull`.
+
+## Integração contínua (GitHub Actions)
+
+A cada push e a cada pull request na `main`, o workflow `.github/workflows/ci.yml`
+roda 5 jobs — todos têm que passar para a versão estar saudável:
+
+| Job | O que verifica |
+| --- | --- |
+| `validate` | YAML de todos os `.yml`/`.yaml` do repo + `docker compose config -q` dos dois composes (sem subir nada) |
+| `frontend` | `npm ci` + `npm run typecheck` + `npm run build` em `frontend/` (Node 22) |
+| `backend` | `dotnet build backend/SistemaAnuncios.slnx -c Release` (.NET 10) |
+| `database` | Sobe um Postgres 16 e roda `database/schema.sql`, `procedures.sql` e `seed.sql` em ordem, conferindo o seed: 340 anúncios, 3 lojas, 18 arquivos |
+| `infra-smoke` | Sobe o `docker-compose.infra.yml` de verdade e espera o Keycloak ficar healthy em `/health/ready`, conferindo o realm MP-IA e o MailHog |
+
+O selo no topo deste README mostra o estado da `main` (verde = saudável).
+Para ver uma falha: no GitHub, aba **Actions** → clique na execução vermelha →
+o job que falhou mostra o log com o erro. O CI só valida — nada aqui publica
+ou toca em produção.
 
 ## Como rodar (desenvolvimento local)
 
