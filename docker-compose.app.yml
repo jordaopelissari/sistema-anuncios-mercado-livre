@@ -58,6 +58,14 @@ services:
       Keycloak__Provisioning__AdminPassword: <redacted>
       Cache__Provider: Redis
       Cache__Redis: redis:6379
+      # Log detalhado de autenticação (etapa 33): o /api/auth/me dá 401 e
+      # o motivo exato da rejeição do token (IDX10205 emissor, IDX10214
+      # audiência, IDX10501 assinatura/chaves) só aparece no log com o
+      # nível Debug dos namespaces de autenticação. Sem isso o log da
+      # API só mostra a subida.
+      Logging__LogLevel__Microsoft.AspNetCore.Authentication: Debug
+      Logging__LogLevel__Microsoft.AspNetCore.Authorization: Debug
+      Logging__LogLevel__Microsoft.IdentityModel: Debug
       Cors__AllowedOrigins__0: http://localhost:5173
       Cors__AllowedOrigins__1: http://localhost:4173
     restart: unless-stopped

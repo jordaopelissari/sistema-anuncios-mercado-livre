@@ -1215,6 +1215,19 @@ como o sistema é montado por dentro.
   `ValidateAudience = false`. Para valer, o Keycloak precisa reiniciar
   sem as variáveis (`down` + `up -d` na infra, sem `-v`).
 
+- **Log detalhado de autenticação na API (2026-12-09):** mesmo com a
+  combinação acima, o `/api/auth/me` continuava 401 e o log da API só
+  mostrava a subida — o motivo da rejeição do token é registrado em
+  nível Debug dos namespaces de autenticação. Adicionadas no serviço
+  `api` do `docker-compose.app.yml` as variáveis
+  `Logging__LogLevel__Microsoft.AspNetCore.Authentication: Debug`,
+  `Logging__LogLevel__Microsoft.AspNetCore.Authorization: Debug` e
+  `Logging__LogLevel__Microsoft.IdentityModel: Debug`: com elas, o
+  `docker logs` da API mostra o código exato da rejeição (ex.:
+  IDX10205 emissor, IDX10214 audiência, IDX10501
+  assinatura/chaves). Para valer, basta recriar o app (`up -d`, sem
+  rebuild — só mudou variável de ambiente).
+
 ## Decisões que valem para o futuro
 
 - **Mock × real:** `isMockEnabled` é variável de ambiente/servidor.
