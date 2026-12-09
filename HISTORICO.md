@@ -1267,6 +1267,30 @@ como o sistema é montado por dentro.
   rebuild da API (`docker compose -f docker-compose.app.yml up -d
   --build`).
 
+- **500 nas listas (`/api/anuncios`, `/api/lojas`,
+  `/api/lojas/{id}/usuarios`) — AutoMapper não constrói os DTOs
+  (2026-12-09):** com o login funcionando (`/api/auth/me` 200, Painel
+  abre), as listas davam 500. O log da API mostrava `Falha não
+  tratada em /api/anuncios` com
+  `AutoMapper.AutoMapperMappingException: Error mapping types.
+  List`1 -> IReadOnlyList`1` e, dentro,
+  `System.ArgumentException: MpIa.Service.AnuncioDto needs to have a
+  constructor with 0 args or only optional args`. Causa: os DTOs são
+  records posicionais (só construtor primário, sem construtor sem
+  argumentos) e o AutoMapper 17 não consegue casar os parâmetros do
+  construtor (nomes em inglês, ex.: `Title`) com as propriedades da
+  entidade (nomes em português, ex.: `Titulo`) — sem um construtor
+  explícito ele exige um construtor sem argumentos, que o record não
+  tem. O mesmo problema afetava TODOS os maps entidade→record do
+  `MappingProfile.cs` (Anuncio, LiberacaoUsuario, SolicitacaoCredencial,
+  CatalogoConsulta, ContagensSistema, RepublicacaoItem, Loja) — por
+  isso anuncios, lojas e usuarios davam 500 juntos. Corrigido com
+  `.ConstructUsing(...)` em cada `CreateMap`, construindo o DTO
+  explicitamente a partir da entidade (mantendo os `ForMember`
+  existentes, inclusive os calculados, como o `CustomLogoUrl` com
+  `/api/arquivos/` e o `UserLimit` fixo em 10). Para valer, rebuild da
+  API (`docker compose -f docker-compose.app.yml up -d --build`).
+
 ## Decisões que valem para o futuro
 
 - **Mock × real:** `isMockEnabled` é variável de ambiente/servidor.
