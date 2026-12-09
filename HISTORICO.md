@@ -1323,6 +1323,17 @@ como o sistema é montado por dentro.
   SÓ do front (`docker compose -f docker-compose.app.yml up -d
   --build`) + Ctrl+Shift+R no Painel.
 
+- **400 nas escritas PERSISTE após o fix do Bearer no token
+  (2026-12-09):** o toggle de liberação continua dando 400 mesmo com
+  o front mandando o Bearer ao buscar o token (head `800a974d`) —
+  em vez de outro palpite, foi ligado o log Debug do antiforgery na
+  API (`Logging__LogLevel__Microsoft.AspNetCore.Antiforgery: Debug`
+  no serviço `api` do `docker-compose.app.yml`, junto das variáveis
+  Debug de autenticação já existentes), para o log trazer o motivo
+  exato da recusa. Diagnóstico:
+  `docker logs sistema-anuncios-mercado-livre-api-1 --tail 60 |
+  grep -i antiforgery -A 3 -B 2` logo após clicar no toggle.
+
 ## Decisões que valem para o futuro
 
 - **Mock × real:** `isMockEnabled` é variável de ambiente/servidor.
