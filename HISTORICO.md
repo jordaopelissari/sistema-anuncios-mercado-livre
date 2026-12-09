@@ -1186,6 +1186,18 @@ como o sistema é montado por dentro.
   banco do Jordao (o `MP-IA-realm.json` já tem o mapper
   `audience-mpia-api`, mas o realm importado pode não tê-lo). Para
   valer, a API precisa ser rebuildada (`up -d --build` no app).
+- **Hotfix 401 no `/api/auth/me` — validação de audiência desligada
+  (09/12/2026):** mesmo com emissor e audiências liberados, o 401
+  persistiu em TODAS as chamadas à API. Causa, confirmada decodificando
+  o token do `otavio` no jwt.io: o access token do client público
+  `mpia-front` vem **sem nenhum claim `aud`** — o mapper de audience
+  do realm não garante o claim. Com `aud` ausente, qualquer lista de
+  `ValidAudiences` falha (IDX10214). Corrigido em `Program.cs`
+  (esquema JwtBearer "Kc"): `ValidateAudience = false`, mantendo
+  `ValidateIssuer` com `ValidIssuers` nas duas formas (localhost e
+  keycloak). A segurança continua pela assinatura, pelo emissor e pelos
+  papéis (`realm_access.roles`) do token. Para valer, a API precisa ser
+  rebuildada (`up -d --build` no app).
 
 ## Decisões que valem para o futuro
 

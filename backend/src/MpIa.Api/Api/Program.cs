@@ -141,12 +141,16 @@ builder.Services.AddAuthentication("Bearer")
         o.Audience = builder.Configuration["Auth:Keycloak:Audience"];
         o.RequireHttpsMetadata = false; // Keycloak local (http) em dev
         // O token vem do navegador (localhost:8080), mas a API descobre
-        // o Keycloak como keycloak:8080 — o `iss` do token e o `aud`
-        // (o client público mpia-front, sem mapper de audience, emite
-        // aud "mpia-front"/"account", não "mpia-api") não batem com o
+        // o Keycloak como keycloak:8080 — o `iss` do token não bate com o
         // padrão do JwtBearer, e TODO /api/* dá 401 — o front limpa a
         // sessão e volta para o login, mesmo com o Keycloak autenticando.
-        // Por isso o issuer e a audience são aceitos nas duas formas.
+        // Por isso o issuer é aceito nas duas formas.
+        // A audiência NÃO é validada: o client público mpia-front emite
+        // o access token SEM nenhum claim `aud` (confirmado decodificando
+        // o token no jwt.io) — nem o mapper de audience do realm garante
+        // o claim — então qualquer lista de ValidAudiences falha com
+        // IDX10214. A segurança continua pela assinatura, pelo emissor
+        // e pelos papéis (realm_access.roles) do token.
         var authority = builder.Configuration["Auth:Keycloak:Authority"]
             ?? "http://localhost:8080/realms/MP-IA";
         o.TokenValidationParameters = new TokenValidationParameters
@@ -158,8 +162,7 @@ builder.Services.AddAuthentication("Bearer")
                 authority.Replace("keycloak:8080", "localhost:8080"),
                 authority.Replace("localhost:8080", "keycloak:8080"),
             ],
-            ValidateAudience = true,
-            ValidAudiences = ["mpia-api", "mpia-front", "account", "master-realm"],
+            ValidateAudience = false,
         };
     });
 builder.Services.AddScoped<IClaimsTransformation, KeycloakClaimsTransformation>();
