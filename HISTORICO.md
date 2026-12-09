@@ -1291,6 +1291,38 @@ como o sistema é montado por dentro.
   `/api/arquivos/` e o `UserLimit` fixo em 10). Para valer, rebuild da
   API (`docker compose -f docker-compose.app.yml up -d --build`).
 
+- **400 em TODA escrita (`PATCH /api/lojas/uniao/usuarios/otavio/permissoes`,
+  e qualquer POST/PUT/PATCH/DELETE) — token antiforgery amarrado ao
+  usuário errado (2026-12-09):** com o login funcionando e as listas
+  carregando, qualquer escrita dava 400 com um problem+json genérico
+  (`type: https://tools.ietf.org/html/rfc9110#section-15.5.1`, `title:
+  "Bad Request"`, sem campo de erro) e NADA no log da API — nem `Falha
+  não tratada`, nem regra de negócio. O 400 vinha do middleware
+  `app.UseAntiforgery()` (depois do `UseAuthorization` no `Program.cs`),
+  que no .NET 10 devolve 400 ProblemDetails quando a validação falha.
+  Causa: o ASP.NET Core amarra o request token antiforgery ao usuário
+  que o gerou (o claim de nome no momento do `GetAndStoreTokens`) e, na
+  validação, compara com o usuário atual — token gerado anônimo e usado
+  com Bearer de outro usuário falha ("meant for a different
+  claims-based user"). E o front buscava o token SEM autenticação:
+  `fetchAntiforgeryToken()` em `frontend/src/lib/space-sdk/client.ts`
+  fazia `fetch(`${base}/antiforgery/token`, { credentials: "include" })`
+  sem header `Authorization` — então o token nascia amarrado ao usuário
+  anônimo ("") e o PATCH, enviado com o Bearer do otavio, falhava
+  sempre. O header `X-XSRF-TOKEN` e o cookie `mpia-xsrf` estavam
+  presentes e o par parecia válido, e o 400 persistia após hard reload
+  — por isso nenhuma escrita contra a API real tinha funcionado até
+  aqui (no mock as escritas eram simuladas). Corrigido só no front:
+  `fetchAntiforgeryToken()` agora manda o Bearer da sessão ao buscar o
+  token (sem sessão, mantém o comportamento atual), e o cache em módulo
+  do token é zerado sempre que a sessão muda — novo
+  `resetAntiforgeryToken()` chamado ao salvar a sessão provisória do
+  callback do Keycloak, no `persistSession`, ao limpar a sessão (login
+  inválido, logout no `App.tsx` e em `lib/keycloak.ts`) e após o
+  `refreshSessionToken()` renovar o access token. Para valer, rebuild
+  SÓ do front (`docker compose -f docker-compose.app.yml up -d
+  --build`) + Ctrl+Shift+R no Painel.
+
 ## Decisões que valem para o futuro
 
 - **Mock × real:** `isMockEnabled` é variável de ambiente/servidor.

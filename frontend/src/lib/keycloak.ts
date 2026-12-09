@@ -24,6 +24,7 @@
 import {
   SESSION_KEY,
   getRuntimeConfig,
+  resetAntiforgeryToken,
 } from "./space-sdk/client";
 
 const STATE_KEY = "mpia-kc-state";
@@ -160,6 +161,7 @@ export async function logout(): Promise<void> {
   } catch {
     // ignore
   }
+  resetAntiforgeryToken();
   const cfg = await getRuntimeConfig();
   const params = new URLSearchParams({
     client_id: cfg.keycloakClientId,

@@ -179,6 +179,9 @@ export async function refreshSessionToken(): Promise<boolean> {
           : session.expiresAt ?? null,
       }),
     );
+    // Access token novo: o antiforgery em cache pode ter nascido com o
+    // Bearer antigo — a próxima escrita busca um token novo.
+    resetAntiforgeryToken();
     return true;
   } catch {
     return false;
@@ -189,13 +192,34 @@ export async function refreshSessionToken(): Promise<boolean> {
 
 let antiforgeryToken: Promise<string | null> | null = null;
 
+/**
+ * Descarta o token antiforgery em cache. O ASP.NET Core amarra o request
+ * token ao usuário que o gerou (o claim de nome no momento do
+ * GetAndStoreTokens): um token gerado anônimo e usado com Bearer de outro
+ * usuário falha na validação ("meant for a different claims-based user")
+ * e o middleware UseAntiforgery devolve 400 ProblemDetails em TODA
+ * escrita. Por isso o cache é zerado sempre que a sessão muda (login,
+ * logout, refresh) — a próxima escrita busca um token novo, já com o
+ * Bearer do usuário atual.
+ */
+export function resetAntiforgeryToken(): void {
+  antiforgeryToken = null;
+}
+
 export function fetchAntiforgeryToken(): Promise<string | null> {
   if (!antiforgeryToken) {
     antiforgeryToken = (async () => {
       try {
         const base = await getApiBaseUrl();
+        const headers: Record<string, string> = {};
+        // O token antiforgery é amarrado ao usuário autenticado que o
+        // gerou — sem o Bearer aqui ele nasce anônimo e o PATCH/POST
+        // seguinte, enviado com o Bearer do usuário, dá 400 sempre.
+        const bearer = sessionToken();
+        if (bearer) headers["authorization"] = `Bearer ${bearer}`;
         const res = await fetch(`${base}/antiforgery/token`, {
           credentials: "include",
+          headers,
         });
         if (!res.ok) return null;
         const body = (await res.json()) as { token?: unknown };

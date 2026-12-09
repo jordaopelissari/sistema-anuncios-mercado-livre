@@ -22,6 +22,7 @@ import {
   hasKeycloakCallback,
   logout as keycloakLogout,
 } from "./lib/keycloak";
+import { resetAntiforgeryToken } from "./lib/space-sdk/client";
 import { DEFAULT_AD_TEMPLATE, DEFAULT_BANNER, LOGO_CLASS, LOGO_SIZE_PX, SESSION_KEY, bannerLogoSrc, bannerThemeMeta, buildAdHtml, permissionsFor, readSession, type AdTemplate, type Appearance, type Banner, type Page, type SessionUser, type StartField, type Store, type UserPermissions, type UserRole } from "./lib/app-helpers";
 
 export function App() {
@@ -110,6 +111,7 @@ export function App() {
       } catch {
         // ignore
       }
+      resetAntiforgeryToken();
       setSession(null);
       setPage("inicio");
       return;
@@ -138,6 +140,9 @@ export function App() {
       } catch {
         // ignore
       }
+      // Sessão (e Bearer) mudou: o antiforgery em cache, se houver, é de
+      // outro usuário (ou anônimo) e daria 400 em toda escrita.
+      resetAntiforgeryToken();
       try {
         const me = await api.getMe();
         if (cancelled) return;
@@ -156,6 +161,7 @@ export function App() {
           } catch {
             // ignore
           }
+          resetAntiforgeryToken();
           setSession(null);
           setPage("login");
         }
@@ -412,6 +418,9 @@ export function App() {
     } catch {
       // storage unavailable — session lasts for this mount only
     }
+    // Sessão (e Bearer) mudou: descarta o antiforgery em cache, que é
+    // amarrado ao usuário que o gerou — senão a próxima escrita dá 400.
+    resetAntiforgeryToken();
     setSession(user);
   }
 
@@ -490,6 +499,7 @@ export function App() {
     } catch {
       // ignore
     }
+    resetAntiforgeryToken();
     setSession(null);
     setCadastroAd(null);
     setConfirmDelete(null);
