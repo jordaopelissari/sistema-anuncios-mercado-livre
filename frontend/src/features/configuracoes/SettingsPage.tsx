@@ -228,6 +228,7 @@ export function SettingsPage(props: {
                 photoLimitMax={props.photoLimitMax}
                 aiThreshold={props.aiThreshold}
                 mode="conta"
+                intro=""
                 canEditPhotos={myPerms?.edit_photo_limit ?? false}
                 canEditAi={myPerms?.edit_ai_threshold ?? false}
               />
@@ -279,6 +280,8 @@ export function SettingsPage(props: {
                 totalUsers={props.totalUsers}
                 canManage
                 canRegister
+                editableUsername=""
+                lockedNote=""
                 managerUsername={props.managerUsername}
                 currentUsername={props.session?.username ?? ""}
               />

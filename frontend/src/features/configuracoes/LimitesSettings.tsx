@@ -24,8 +24,8 @@ export function LimitesSettings(props: {
   // Conta mode only: the super user's releases for each field.
   canEditPhotos?: boolean;
   canEditAi?: boolean;
-  // Overrides the opening explanation.
-  intro?: string;
+  // Overrides the opening explanation. "" keeps the default text.
+  intro: string;
 }) {
   const queryClient = useQueryClient();
   const [photoLimit, setPhotoLimit] = useState(String(props.photoLimit));
@@ -115,7 +115,7 @@ export function LimitesSettings(props: {
   return (
     <form onSubmit={handleSave} aria-label="Limites das funções">
       <p className="text-sm leading-relaxed text-[var(--dim)]">
-        {props.intro ??
+        {props.intro ||
           (isAdminMode
             ? "Limites desta conta que você, admin da ferramenta, define: o teto de fotos por anúncio (de 2 a 50) e o acerto mínimo da IA. O super usuário da conta só mexe nesses valores se tiver a liberação de cada um — e nas fotos ele só pode baixar do teto, nunca passar dele."
             : "Limites que valem para as funções do cadastro nesta conta. Nas fotos, o admin da ferramenta define o teto e você pode configurar para menos; no índice da IA, você mexe se tiver a liberação. Liberar uma função para alguém só vale enquanto você também tiver essa função: se você perder uma função, as liberações que você fez dela caem junto.")}

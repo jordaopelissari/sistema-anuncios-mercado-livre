@@ -15,8 +15,9 @@ export function UserPermissionsOverlay(props: {
   canManage: boolean;
   // Why the switches are read-only for this viewer, when canManage is
   // false — e.g. the platform admin looking at a common user: he only
-  // releases functions to the store's super user.
-  readOnlyNote?: string;
+  // releases functions to the store's super user. "" falls back to the
+  // default explanation below.
+  readOnlyNote: string;
   pending: boolean;
   hasError: boolean;
   onToggle: (
@@ -77,7 +78,7 @@ export function UserPermissionsOverlay(props: {
         <p className="mt-3 text-sm leading-relaxed text-[var(--dim)]">
           {props.canManage
             ? "Toque em qualquer ponto de uma função — no nome dela ou no interruptor — para ligar ou desligar o que este usuário pode ver e fazer nesta conta. Cada mudança salva na hora e vale só para ele — os outros usuários não mudam."
-            : (props.readOnlyNote ??
+            : (props.readOnlyNote ||
               "Somente o super usuário de controle desta conta faz as liberações — aqui você só acompanha o que está liberado para este usuário.")}
         </p>
         <div className="mt-2 overflow-y-auto">

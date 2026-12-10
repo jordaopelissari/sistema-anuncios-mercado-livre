@@ -31,11 +31,11 @@ export function UsersSettings(props: {
   // When set, ONLY this user's releases can be changed by the viewer —
   // the platform admin's case: he releases functions only to the store's
   // super user of control, never to the common users (their releases are
-  // the super user's job, inside the account).
-  editableUsername?: string;
+  // the super user's job, inside the account). "" means no restriction.
+  editableUsername: string;
   // Explanation shown in the overlay when the user on screen is not the
   // editable one (see editableUsername).
-  lockedNote?: string;
+  lockedNote: string;
   managerUsername: string;
   currentUsername: string;
 }) {
@@ -117,7 +117,7 @@ export function UsersSettings(props: {
   const selectedEditable =
     selectedUser != null &&
     props.canManage &&
-    (props.editableUsername === undefined ||
+    (props.editableUsername === "" ||
       selectedUser.username === props.editableUsername);
 
   function openUser(username: string) {
@@ -379,7 +379,7 @@ export function UsersSettings(props: {
         <UserPermissionsOverlay
           user={selectedUser}
           canManage={selectedEditable}
-          readOnlyNote={selectedEditable ? undefined : props.lockedNote}
+          readOnlyNote={selectedEditable ? "" : props.lockedNote}
           pending={mutation.isPending}
           hasError={mutation.error != null}
           onToggle={toggle}

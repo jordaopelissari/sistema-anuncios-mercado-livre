@@ -40,7 +40,7 @@ export type PermissionPatch = Omit<
   "storeId"
 >;
 
-export type Page = "inicio" | "login" | "painel" | "cadastro" | "configuracoes" | "precos" | "relatorios" | "republicar";
+export type Page = "inicio" | "painel" | "cadastro" | "configuracoes" | "precos" | "relatorios" | "republicar";
 
 // MVP admin access — hardcoded on purpose for now, per the user's request
 // ("pode ser até chapada no código que posteriormente isso será uma
@@ -62,6 +62,9 @@ export type SessionUser = {
   token: string | null;
   refreshToken?: string | null;
   expiresAt?: number | null;
+  // O id_token do Keycloak, guardado no login: o logout o devolve como
+  // id_token_hint para encerrar o SSO sem a confirmação do Keycloak.
+  idToken: string | null;
 };
 
 // No user list lives in the client anymore: who exists, their roles
@@ -86,6 +89,7 @@ export function readSession(): SessionUser | null {
     token: stored.token,
     refreshToken: stored.refreshToken ?? null,
     expiresAt: stored.expiresAt ?? null,
+    idToken: stored.idToken ?? null,
   };
 }
 

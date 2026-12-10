@@ -31,7 +31,10 @@ export function AdminStoresPage(props: { stores: Store[]; onLogout: () => void }
         <div className="mx-auto w-full max-w-5xl px-4 pt-safe pb-5">
           <div className="mt-4 flex items-center gap-3">
             <div className="min-w-0 flex-1">
-              <h1 className="truncate text-lg leading-tight font-extrabold">
+              <p className="text-[11px] font-extrabold tracking-[0.18em] text-[var(--accent)] uppercase">
+                Painel de Anúncios
+              </p>
+              <h1 className="mt-0.5 truncate text-lg leading-tight font-extrabold">
                 Ferramenta de publicações
               </h1>
               <p className="truncate text-xs opacity-70">

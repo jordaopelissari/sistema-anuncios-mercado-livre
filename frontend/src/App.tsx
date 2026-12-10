@@ -8,7 +8,6 @@ import { CredentialApprovalCard } from "./features/admin/CredentialApprovalCard"
 import { AdCard } from "./features/anuncios/AdCard";
 import { AdHtmlPreview } from "./features/anuncios/AdHtmlPreview";
 import { adStoredDescription } from "./features/anuncios/ad-helpers";
-import { LoginPage } from "./features/auth/LoginPage";
 import { CadastroPage } from "./features/cadastro/CadastroPage";
 import { CadastroRapidoPage } from "./features/cadastro/CadastroRapidoPage";
 import { SettingsPage } from "./features/configuracoes/SettingsPage";
@@ -21,6 +20,7 @@ import {
   handleKeycloakCallback,
   hasKeycloakCallback,
   logout as keycloakLogout,
+  startKeycloakLogin,
 } from "./lib/keycloak";
 import { resetAntiforgeryToken } from "./lib/space-sdk/client";
 import { DEFAULT_AD_TEMPLATE, DEFAULT_BANNER, LOGO_CLASS, LOGO_SIZE_PX, SESSION_KEY, bannerLogoSrc, bannerThemeMeta, buildAdHtml, permissionsFor, readSession, type AdTemplate, type Appearance, type Banner, type Page, type SessionUser, type StartField, type Store, type UserPermissions, type UserRole } from "./lib/app-helpers";
@@ -43,6 +43,9 @@ export function App() {
   const [descriptionAd, setDescriptionAd] = useState<Ad | null>(null);
 
   const storeId = session?.storeId ?? null;
+  // The store every store-scoped call defaults to (the user's own
+  // store, or "uniao" while it is still resolving).
+  const effectiveStoreId = storeId ?? "uniao";
 
   const storesQuery = useQuery({
     queryKey: ["stores"],
@@ -76,7 +79,7 @@ export function App() {
 
   const bannerQuery = useQuery({
     queryKey: ["banner", storeId],
-    queryFn: () => api.getBanner({ storeId: storeId ?? "uniao" }),
+    queryFn: () => api.getBanner({ storeId: effectiveStoreId }),
     enabled: !!storeId,
   });
   const banner: Banner =
@@ -91,6 +94,7 @@ export function App() {
           custom_logo_url: currentStore.custom_logo_url,
         }
       : DEFAULT_BANNER);
+  const bannerLogo = bannerLogoSrc(banner);
 
   // O backend envia os assets e o front os guarda em cache na sessão
   // — pré-carrega o logo personalizado do banner uma vez, para as telas
@@ -121,7 +125,7 @@ export function App() {
     (async () => {
       const tokens = await handleKeycloakCallback();
       if (!tokens) {
-        setPage("login");
+        setPage("inicio");
         return;
       }
       // Guarda os tokens provisoriamente para o Bearer do /me funcionar.
@@ -134,6 +138,7 @@ export function App() {
         expiresAt: tokens.expiresIn
           ? Date.now() + tokens.expiresIn * 1000
           : null,
+        idToken: tokens.idToken,
       };
       try {
         window.localStorage.setItem(SESSION_KEY, JSON.stringify(provisional));
@@ -152,6 +157,7 @@ export function App() {
           token: tokens.accessToken,
           refreshToken: tokens.refreshToken,
           expiresAt: provisional.expiresAt,
+          idToken: tokens.idToken,
           storeId: me.store_id,
         });
       } catch {
@@ -163,7 +169,7 @@ export function App() {
           }
           resetAntiforgeryToken();
           setSession(null);
-          setPage("login");
+          setPage("inicio");
         }
       }
     })();
@@ -176,8 +182,11 @@ export function App() {
   const settingsQuery = useQuery({
     // The function limits inside the settings are per store, so the
     // query is keyed by the current store and asks for its limits.
+    // Logged-out it never runs: the settings (including the appearance)
+    // belong to the logged-in system only, never to the public home.
     queryKey: ["settings", storeId],
     queryFn: () => api.getSettings({ storeId: storeId ?? undefined }),
+    enabled: !!session,
   });
   const startField: StartField =
     settingsQuery.data?.settings.cadastro_start_field ?? "fotos";
@@ -279,7 +288,7 @@ export function App() {
     queryKey: ["ads", storeId, adsPage, pageSize, filter, search, cardsSort],
     queryFn: () =>
       api.listAds({
-        storeId: storeId ?? "uniao",
+        storeId: effectiveStoreId,
         offset: adsPage * pageSize,
         limit: pageSize,
         ...(filter !== "todos" ? { stage: filter } : {}),
@@ -318,7 +327,7 @@ export function App() {
   // uma consulta separada, sem offset/limit, só quando a tela abre.
   const reportsAdsQuery = useQuery({
     queryKey: ["ads-all", storeId],
-    queryFn: () => api.listAds({ storeId: storeId ?? "uniao" }),
+    queryFn: () => api.listAds({ storeId: effectiveStoreId }),
     enabled: !!storeId && page === "relatorios",
   });
 
@@ -330,7 +339,7 @@ export function App() {
 
   const permissionsQuery = useQuery({
     queryKey: ["user-permissions", storeId],
-    queryFn: () => api.getUserPermissions({ storeId: storeId ?? "uniao" }),
+    queryFn: () => api.getUserPermissions({ storeId: effectiveStoreId }),
     enabled: !!storeId,
   });
   const userPermissions: UserPermissions[] =
@@ -383,7 +392,7 @@ export function App() {
   const outdatedCountQuery = useQuery({
     queryKey: ["republish-count", storeId],
     queryFn: () =>
-      api.getRepublishCount({ storeId: storeId ?? "uniao" }),
+      api.getRepublishCount({ storeId: effectiveStoreId }),
     enabled: !!storeId && canRepublish,
   });
   useEffect(() => {
@@ -394,20 +403,27 @@ export function App() {
   }, [page, storeId]);
 
 
-  // Applies the appearance picked in Configurações to the whole admin:
-  // theme.css keys every color token (and the `dark:` variant) off this
-  // attribute, so the choice wins over the system preference.
+  // Applies the appearance picked in Configurações to the logged-in
+  // system only: theme.css keys every color token (and the `dark:`
+  // variant) off this attribute. Logged-out the attribute is removed,
+  // so the public home keeps its own fixed light-gray palette
+  // (.public-theme) whatever the system setting says.
   useEffect(() => {
+    if (!session) {
+      delete document.documentElement.dataset.appearance;
+      return;
+    }
     document.documentElement.dataset.appearance = appearance;
-  }, [appearance]);
+  }, [appearance, session]);
 
-  // Route guard: public pages (inicio/login) only when logged out, the
-  // logged-in area only with an active session (any registered user).
+  // Route guard: the public home only when logged out, the logged-in
+  // area only with an active session (any registered user). There is
+  // no login page anymore — entering goes straight to Keycloak SSO.
   useEffect(() => {
-    if (!session && page !== "inicio" && page !== "login") {
+    if (!session && page !== "inicio") {
       setPage("inicio");
     }
-    if (session && (page === "inicio" || page === "login")) {
+    if (session && page === "inicio") {
       setPage("painel");
     }
   }, [session, page]);
@@ -430,6 +446,7 @@ export function App() {
     token: string | null;
     refreshToken?: string | null;
     expiresAt?: number | null;
+    idToken?: string | null;
     storeId?: string | null;
   }) {
     // The platform admin has no store. A common user belongs to exactly
@@ -450,8 +467,18 @@ export function App() {
       token: user.token,
       refreshToken: user.refreshToken ?? null,
       expiresAt: user.expiresAt ?? null,
+      idToken: user.idToken ?? null,
     });
     setPage("painel");
+  }
+
+  // Entering the system goes straight to Keycloak SSO — no
+  // intermediate page. A failed redirect leaves the user on the
+  // public home.
+  function handleEnterSystem() {
+    startKeycloakLogin().catch((error: unknown) => {
+      console.error("Could not open the Keycloak login page.", error);
+    });
   }
 
   // Auto-entry: a common user enters his ONE store directly once the
@@ -540,7 +567,7 @@ export function App() {
 
   const seedMutation = useMutation({
     mutationFn: async () =>
-      await api.seedExampleAds({ storeId: storeId ?? "uniao" }),
+      await api.seedExampleAds({ storeId: effectiveStoreId }),
     onSuccess: invalidate,
     onError: () => {},
   });
@@ -602,6 +629,10 @@ export function App() {
   // minimum showing time keeps the spinner from flashing, and a
   // failsafe caps the wait so a slow answer never traps the user
   // on the loading screen.
+  // Logged-out there is no boot screen at all: without a session (and
+  // no Keycloak callback in flight) the public home renders at once,
+  // with no "Aguarde..." — the skeleton only ever appears when there
+  // IS a session and the logged-in panel is loading.
   const bootPending =
     storesQuery.isPending ||
     settingsQuery.isPending ||
@@ -615,7 +646,9 @@ export function App() {
       (adsQuery.isPending ||
         bannerQuery.isPending ||
         permissionsQuery.isPending));
-  const [booted, setBooted] = useState(false);
+  const [booted, setBooted] = useState(
+    () => !readSession() && !hasKeycloakCallback(),
+  );
   const bootStartRef = useRef(Date.now());
   useEffect(() => {
     if (booted || bootPending) return;
@@ -634,7 +667,9 @@ export function App() {
   // and card boxes at their real sizes, so nothing collapses or
   // jumps when the data lands) with the "Aguarde" popup in front —
   // and reveals the real screen, with its enter transition, once
-  // everything has loaded.
+  // everything has loaded. This branch only ever runs with a session
+  // (or a Keycloak callback in flight): logged-out, booted starts
+  // true and the public home renders at once.
   if (!booted) {
     return (
       <div className="boot-screen min-h-screen bg-[var(--bg)] text-[var(--text)]">
@@ -656,29 +691,20 @@ export function App() {
     );
   }
 
-  // Public initial page — presents the MVP, no admin data. The admin entry
-  // lives in a discreet menu on this page.
+  // Public initial page — presents the MVP, no admin data. The system
+  // entry lives in a discreet menu on this page and goes straight to
+  // Keycloak SSO. The public-theme wrapper fixes the public light-gray
+  // palette: the admin appearance setting never reaches this screen.
   if (page === "inicio") {
     return (
       <div
         key={pageAnim.key}
-        className={`min-h-screen bg-[var(--bg)] text-[var(--text)] ${pageAnimClass}`}
+        className={`public-theme min-h-screen bg-[var(--bg)] text-[var(--text)] ${pageAnimClass}`}
       >
         <LandingPage
           banner={banner}
-          onAdminClick={() => setPage("login")}
+          onAdminClick={handleEnterSystem}
         />
-      </div>
-    );
-  }
-
-  if (page === "login") {
-    return (
-      <div
-        key={pageAnim.key}
-        className={`min-h-screen bg-[var(--bg)] text-[var(--text)] ${pageAnimClass}`}
-      >
-        <LoginPage onBack={() => setPage("inicio")} />
       </div>
     );
   }
@@ -829,7 +855,7 @@ export function App() {
           <CadastroPage
             key={cadastroAd?.id ?? "novo"}
             ad={cadastroAd}
-            storeId={storeId ?? "uniao"}
+            storeId={effectiveStoreId}
             photoLimit={photoLimit}
             aiThreshold={aiThreshold}
             startField={startField}
@@ -846,7 +872,7 @@ export function App() {
           <CadastroRapidoPage
             key={`${startField}-${cadastroAd?.id ?? "novo"}`}
             ad={cadastroAd}
-            storeId={storeId ?? "uniao"}
+            storeId={effectiveStoreId}
             mode={startField}
             adTemplate={adTemplate}
             canPublish={canPublish}
@@ -870,7 +896,7 @@ export function App() {
       >
         <SettingsPage
           banner={banner}
-          storeId={storeId ?? "uniao"}
+          storeId={effectiveStoreId}
           startField={startField}
           appearance={appearance}
           adTemplate={adTemplate}
@@ -900,7 +926,7 @@ export function App() {
         className={`min-h-screen bg-[var(--bg)] text-[var(--text)] ${pageAnimClass}`}
       >
         <PriceAnalysisPage
-          storeId={storeId ?? "uniao"}
+          storeId={effectiveStoreId}
           canChangePrice={canChangePrice}
           pageSize={pricePageSize}
           onBack={() => setPage("painel")}
@@ -917,7 +943,7 @@ export function App() {
         className={`min-h-screen bg-[var(--bg)] text-[var(--text)] ${pageAnimClass}`}
       >
         <RepublishPage
-          storeId={storeId ?? "uniao"}
+          storeId={effectiveStoreId}
           pageSize={republishPageSize}
           adTemplate={adTemplate}
           onBack={() => setPage("painel")}
@@ -935,7 +961,7 @@ export function App() {
       >
         <ReportsPage
           key={salesFeePercent}
-          storeId={storeId ?? "uniao"}
+          storeId={effectiveStoreId}
           ads={reportsAdsQuery.data?.ads ?? []}
           salesFeePercent={salesFeePercent}
           canEditMargin={canEditMargin}
@@ -956,6 +982,16 @@ export function App() {
           away with the content instead of staying fixed over the list. */}
       <header className="bg-[var(--header-bg)] text-[var(--header-text)]">
         <div className="mx-auto w-full max-w-5xl px-4 pt-safe pb-5">
+          {/* Product brand, same as the public home's header: the logged-in
+              panel is the same product, not a different skin. */}
+          <div className="mt-4">
+            <p className="text-base leading-tight font-extrabold tracking-tight uppercase">
+              Painel de Anúncios
+            </p>
+            <p className="text-xs opacity-70">
+              Gestão de anúncios · Mercado Livre
+            </p>
+          </div>
           {/* Store banner — small on purpose so it never covers the list.
               The default logo is the app's own emblem (black shield, white
               car, red gear), always rendered in the fixed 48 × 48 px slot
@@ -964,11 +1000,11 @@ export function App() {
               uploading your own logo). It scrolls away with the page like
               everything else. */}
           <div
-            className={`mt-4 flex items-center gap-3 rounded-xl border px-3 py-2.5 ${bannerThemeMeta(banner.theme).barClass}`}
+            className={`mt-3 flex items-center gap-3 rounded-xl border px-3 py-2.5 ${bannerThemeMeta(banner.theme).barClass}`}
           >
-            {bannerLogoSrc(banner) ? (
+            {bannerLogo ? (
               <img
-                src={bannerLogoSrc(banner)!}
+                src={bannerLogo}
                 alt={`Logo de ${banner.store_name}`}
                 width={LOGO_SIZE_PX}
                 height={LOGO_SIZE_PX}

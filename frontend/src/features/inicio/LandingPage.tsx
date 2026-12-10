@@ -17,6 +17,8 @@ export function LandingPage(props: { banner: Banner; onAdminClick: () => void })
   // The landing is the product's public face, not any one seller's: the
   // store that uses the panel (União Auto Peças) is just one user of the
   // system, so its name and logo stay inside the admin area only.
+  // Public palette: the landing always renders inside .public-theme
+  // (fixed light gray), never under the admin appearance setting.
   void props.banner;
 
   return (
@@ -59,7 +61,7 @@ export function LandingPage(props: { banner: Banner; onAdminClick: () => void })
                   >
                     <Lock size={16} aria-hidden />
                     <span>
-                      Área do admin
+                      Acessar o sistema
                       <span className="block text-xs font-medium text-[var(--dim)]">
                         Painel, cadastro e configurações — precisa entrar.
                       </span>
@@ -97,7 +99,7 @@ export function LandingPage(props: { banner: Banner; onAdminClick: () => void })
                 className="flex items-center gap-2 rounded-[var(--radius)] border border-white/25 px-4 py-3 text-base font-bold"
               >
                 <Lock size={18} aria-hidden />
-                Entrar no admin
+                Acessar o sistema
               </button>
             </div>
           </div>
@@ -367,11 +369,11 @@ export function LandingPage(props: { banner: Banner; onAdminClick: () => void })
           <button
             type="button"
             onClick={props.onAdminClick}
-            aria-label="Acesso admin"
+            aria-label="Acessar o sistema"
             className="flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm font-bold"
           >
             <Lock size={14} aria-hidden />
-            Acesso admin
+            Acessar o sistema
           </button>
         </div>
       </footer>

@@ -1,29 +1,31 @@
 // Login via Keycloak (etapa 32).
 //
-// Não há mais formulário de usuário/senha neste front: a página de login
-// É a do Keycloak (realm MP-IA, client público `mpia-front`, Authorization
-// Code + PKCE S256). O fluxo:
+// There is no username/password form in this front: entering goes
+// straight to Keycloak's login page (realm MP-IA, public client
+// `mpia-front`, Authorization Code + PKCE S256). The flow:
 //
-//   1. Entrar → startKeycloakLogin(): gera state + code_verifier (só em
-//      sessionStorage), redireciona para
+//   1. "Acessar o sistema" → startKeycloakLogin(): generates state +
+//      code_verifier (sessionStorage only) and redirects to
 //      {keycloak}/realms/MP-IA/protocol/openid-connect/auth.
-//   2. O Keycloak autentica e devolve ?code=…&state=… para a raiz do front.
-//   3. O App (na abertura) chama handleKeycloakCallback(): confere o
-//      state, troca o code pelo access_token (+ refresh_token) no token
-//      endpoint e guarda a sessão; depois chama GET /api/auth/me para
-//      saber username, papel e loja.
-//   4. "Esqueci minha senha" abre a página de redefinição do Keycloak
-//      (login-actions/reset-credentials) — o e-mail sai pelo SMTP do
-//      Keycloak (em dev, MailHog em http://localhost:8025).
-//   5. Sair limpa a sessão local e encerra a sessão SSO no Keycloak
-//      (post_logout_redirect_uri de volta para o front).
+//   2. Keycloak authenticates and returns ?code=…&state=… to the front root.
+//   3. The App (on open) calls handleKeycloakCallback(): checks the
+//      state, exchanges the code for access_token (+ refresh_token and
+//      id_token) at the token endpoint and stores the session; then it
+//      calls GET /api/auth/me for username, role and store.
+//   4. "Esqueci minha senha" lives on Keycloak's own login page
+//      (doForgotPassword link): the reset e-mail comes from Keycloak's
+//      SMTP (in dev, MailHog at http://localhost:8025).
+//   5. Logout clears the local session and ends the SSO session at
+//      Keycloak directly — end_session_endpoint with id_token_hint,
+//      no Keycloak confirmation page — back to the public home.
 //
-// As URLs do Keycloak vêm do config.json em tempo de execução (ver
-// lib/space-sdk/client.ts) — nada de URL chapada no código.
+// Keycloak URLs come from config.json at runtime (see
+// lib/space-sdk/client.ts) — no hardcoded URL here.
 
 import {
   SESSION_KEY,
   getRuntimeConfig,
+  readStoredSession,
   resetAntiforgeryToken,
 } from "./space-sdk/client";
 
@@ -88,6 +90,7 @@ export async function handleKeycloakCallback(): Promise<{
   accessToken: string;
   refreshToken: string | null;
   expiresIn: number | null;
+  idToken: string | null;
 } | null> {
   const params = new URLSearchParams(window.location.search);
   const code = params.get("code");
@@ -127,12 +130,14 @@ export async function handleKeycloakCallback(): Promise<{
     access_token?: string;
     refresh_token?: string;
     expires_in?: number;
+    id_token?: string;
   };
   if (!data.access_token) return null;
   return {
     accessToken: data.access_token,
     refreshToken: data.refresh_token ?? null,
     expiresIn: data.expires_in ?? null,
+    idToken: data.id_token ?? null,
   };
 }
 
@@ -154,8 +159,13 @@ export async function keycloakAccountUrl(): Promise<string> {
   return `${cfg.keycloakUrl}/realms/${cfg.keycloakRealm}/account/`;
 }
 
-/** Encerra a sessão local e a sessão SSO no Keycloak. */
+/** Ends the local session and the SSO session at Keycloak, directly:
+ *  end_session_endpoint with id_token_hint logs out without Keycloak's
+ *  confirmation page, then returns to the public home. Without a saved
+ *  id_token (e.g. a session from before it was stored) the call falls
+ *  back to client_id only, which may show the confirmation page. */
 export async function logout(): Promise<void> {
+  const session = readStoredSession();
   try {
     window.localStorage.removeItem(SESSION_KEY);
   } catch {
@@ -167,6 +177,7 @@ export async function logout(): Promise<void> {
     client_id: cfg.keycloakClientId,
     post_logout_redirect_uri: window.location.origin + "/",
   });
+  if (session?.idToken) params.set("id_token_hint", session.idToken);
   window.location.assign(
     `${cfg.keycloakUrl}/realms/${cfg.keycloakRealm}/protocol/openid-connect/logout?${params}`,
   );

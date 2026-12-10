@@ -63,6 +63,30 @@
   --header-text: #f5f4f0;
 }
 
+/* Two palettes, kept apart on purpose:
+   - PUBLIC (home + Keycloak SSO): fixed light gray, no black anywhere.
+     The public pages are not part of the logged-in system, so the admin
+     appearance setting never reaches them — App only applies
+     data-appearance while a session exists, and the public screens
+     render inside .public-theme, whose tokens win over anything
+     inherited from <html>.
+   - SYSTEM (logged-in panel/admin): the identity's black, white and
+     yellow above (light "branco" default, dark "preto" option).
+   The public gray and the system black/white/yellow stay close to each
+   other on purpose: same yellow accent, same radius, same type. */
+.public-theme {
+  color-scheme: light;
+  --bg: #e9e9e7;
+  --surface: #fbfbfa;
+  --text: #4a4a50;
+  --dim: #8b877e;
+  --border: #d9d7d0;
+  --accent: #ffe600;
+  --accent-ink: #4a4a50;
+  --header-bg: #7c7c83;
+  --header-text: #f5f4f0;
+}
+
 body {
   font-family: var(--font-sans);
   transition: background-color 0.25s ease, color 0.25s ease;

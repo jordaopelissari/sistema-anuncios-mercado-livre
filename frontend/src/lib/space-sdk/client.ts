@@ -112,6 +112,9 @@ export interface StoredSession {
   token: string | null;
   refreshToken?: string | null;
   expiresAt?: number | null;
+  // The Keycloak id_token, kept so logout can end the SSO session
+  // directly (id_token_hint) instead of showing Keycloak's confirm page.
+  idToken?: string | null;
 }
 
 export function readStoredSession(): StoredSession | null {
@@ -132,6 +135,7 @@ export function readStoredSession(): StoredSession | null {
       refreshToken:
         typeof parsed.refreshToken === "string" ? parsed.refreshToken : null,
       expiresAt: typeof parsed.expiresAt === "number" ? parsed.expiresAt : null,
+      idToken: typeof parsed.idToken === "string" ? parsed.idToken : null,
     };
   } catch {
     return null;
@@ -166,6 +170,7 @@ export async function refreshSessionToken(): Promise<boolean> {
       access_token?: string;
       refresh_token?: string;
       expires_in?: number;
+      id_token?: string;
     };
     if (!data.access_token) return false;
     window.localStorage.setItem(
@@ -177,6 +182,7 @@ export async function refreshSessionToken(): Promise<boolean> {
         expiresAt: data.expires_in
           ? Date.now() + data.expires_in * 1000
           : session.expiresAt ?? null,
+        idToken: data.id_token ?? session.idToken ?? null,
       }),
     );
     // Access token novo: o antiforgery em cache pode ter nascido com o

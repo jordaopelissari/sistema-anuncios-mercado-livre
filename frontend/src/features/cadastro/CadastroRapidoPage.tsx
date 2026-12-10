@@ -149,10 +149,10 @@ export function CadastroRapidoPage(props: {
     onError: () => setLookupState("notfound"),
   });
 
-  function handleLookup(value?: string) {
-    const target = (value ?? code).trim();
+  function handleLookup(value: string = "") {
+    const target = (value || code).trim();
     if (!target) return;
-    if (value !== undefined) setCode(value);
+    if (value) setCode(value);
     setLookupState("searching");
     lookupMutation.mutate(target);
   }

@@ -1,0 +1,159 @@
+/* MPIA login theme (Keycloak 26, parent "keycloak").
+   Fixed public palette — the same light gray as the public home
+   (.public-theme in frontend/src/theme.css). No black anywhere:
+   the darkest tone is a soft charcoal gray (#4a4a50). Same yellow
+   accent (#ffe600), same 12px radius, same Archivo type as the app.
+   The admin appearance setting (dark/clean) never reaches this theme. */
+
+@import url('https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&display=swap');
+
+:root {
+  --mpia-bg: #e9e9e7;
+  --mpia-surface: #fbfbfa;
+  --mpia-text: #4a4a50;
+  --mpia-dim: #8b877e;
+  --mpia-border: #d9d7d0;
+  --mpia-accent: #ffe600;
+  --mpia-accent-ink: #4a4a50;
+  --mpia-header-bg: #7c7c83;
+  --mpia-header-text: #f5f4f0;
+  --mpia-radius: 12px;
+}
+
+/* Page background: flat light gray, no image, no black. */
+body.login-pf,
+body {
+  background: var(--mpia-bg);
+  font-family: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--mpia-text);
+}
+
+/* Header bar: medium gray (not black) with the brand block. */
+#kc-header,
+.login-pf #kc-header {
+  background: var(--mpia-header-bg);
+  color: var(--mpia-header-text);
+}
+
+#kc-header-wrapper {
+  color: var(--mpia-header-text);
+  padding: 20px 16px 24px;
+}
+
+.mpia-brand {
+  text-align: center;
+}
+
+.mpia-brand-logo {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--mpia-radius);
+}
+
+.mpia-brand-title {
+  margin: 10px 0 0;
+  font-size: 18px;
+  line-height: 1.2;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+  color: var(--mpia-header-text);
+}
+
+.mpia-brand-subtitle {
+  margin: 2px 0 0;
+  font-size: 12px;
+  opacity: 0.75;
+  color: var(--mpia-header-text);
+}
+
+/* Card: near-white surface, soft gray border, app radius. */
+.card-pf,
+#kc-content,
+#kc-content-wrapper {
+  background: var(--mpia-surface);
+  border: 1px solid var(--mpia-border);
+  border-radius: var(--mpia-radius);
+  color: var(--mpia-text);
+}
+
+.login-pf .card-pf {
+  box-shadow: 0 8px 24px rgb(74 74 80 / 0.12);
+}
+
+/* Form labels, inputs and errors. */
+.control-label,
+label {
+  color: var(--mpia-text);
+  font-weight: 700;
+}
+
+.form-control,
+input[type="text"],
+input[type="password"] {
+  background: #ffffff;
+  border: 1px solid var(--mpia-border);
+  border-radius: 8px;
+  color: var(--mpia-text);
+}
+
+.form-control:focus,
+input[type="text"]:focus,
+input[type="password"]:focus {
+  border-color: var(--mpia-dim);
+  box-shadow: 0 0 0 2px rgb(139 135 126 / 0.25);
+  outline: none;
+}
+
+.help-block,
+.kc-input-error-message {
+  color: #b3261e;
+}
+
+/* Primary button: the app's yellow with soft-gray text. */
+.btn-primary,
+#kc-login,
+input[type="submit"].btn-primary {
+  background: var(--mpia-accent);
+  background-image: none;
+  border: 1px solid transparent;
+  border-radius: var(--mpia-radius);
+  color: var(--mpia-accent-ink);
+  font-weight: 800;
+}
+
+.btn-primary:hover,
+.btn-primary:focus,
+#kc-login:hover,
+#kc-login:focus {
+  background: var(--mpia-accent);
+  filter: brightness(0.97);
+  color: var(--mpia-accent-ink);
+  border-color: transparent;
+}
+
+/* Links: soft gray, underlined — no new color introduced. */
+a,
+a:hover,
+a:focus {
+  color: #55555c;
+}
+
+#kc-form-options,
+#kc-registration,
+#kc-info-message {
+  color: var(--mpia-dim);
+}
+
+/* Error / info alerts stay readable on the light card. */
+.alert-error {
+  background: #fdf0ef;
+  border-color: #e8b4b0;
+  color: #7a1f1a;
+}
+
+.alert-info {
+  background: #f4f4f2;
+  border-color: var(--mpia-border);
+  color: var(--mpia-text);
+}
