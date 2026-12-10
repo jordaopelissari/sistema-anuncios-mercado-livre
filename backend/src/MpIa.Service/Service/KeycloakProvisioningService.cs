@@ -7,33 +7,34 @@ using Microsoft.Extensions.Logging;
 namespace MpIa.Service;
 
 /// <summary>
-/// Provisionamento de usuários no Keycloak (realm MP-IA).
+/// User provisioning in Keycloak (realm MP-IA).
 ///
-/// Quando o admin cadastra um super usuário ou um usuário comum no
-/// painel, a conta precisa existir TAMBÉM no Keycloak — é ele quem faz o
-/// login. Este serviço cria o usuário lá (com a senha gerada, o papel do
-/// realm e o atributo `loja`), e atualiza a senha quando o admin aprova
-/// uma troca.
+/// When the admin registers a super user or a common user in the panel,
+/// the account also needs to exist in Keycloak — it is what logs in.
+/// This service creates the user there (with the generated password, the
+/// realm role and the `loja` attribute), and updates the password when
+/// the admin approves a change.
 ///
-/// Autenticação: usa o usuário admin do Keycloak (master) via client
-/// `admin-cli` com grant de senha (Keycloak:Provisioning:AdminUsername /
-/// AdminPassword — no compose, admin/admin de desenvolvimento). Em
-/// produção, troque por um service account dedicado (client
-/// confidential + client credentials) — a interface é a mesma, só muda
-/// a obtenção do token.
+/// Authentication: uses the Keycloak admin user (master) via the
+/// `admin-cli` client with the password grant
+/// (Keycloak:Provisioning:AdminUsername / AdminPassword — in compose,
+/// dev admin/admin). In production, swap it for a dedicated service
+/// account (confidential client + client credentials) — the interface is
+/// the same, only the token acquisition changes.
 ///
-/// Desligado por padrão fora do Docker (Keycloak:Provisioning:Enabled).
-/// Quando desligado — ou se o Keycloak não responder — a criação no
-/// painel continua (liberação + credencial) e a resposta avisa
-/// <c>keycloak_provisioned: false</c>: aí o admin cria o usuário no
-/// console do Keycloak com o mesmo username/e-mail e a senha gerada.
-/// Nada é perdido: a senha gerada continua valendo como senha inicial.
+/// Off by default outside Docker (Keycloak:Provisioning:Enabled). When
+/// off — or when Keycloak does not answer — creating in the panel goes
+/// on (permission + credential) and the response warns
+/// <c>keycloak_provisioned: false</c>: the admin then creates the user
+/// in the Keycloak console with the same username/e-mail and the
+/// generated password. Nothing is lost: the generated password keeps
+/// working as the initial password.
 /// </summary>
 public sealed class KeycloakProvisioningService(
     IHttpClientFactory httpFactory, IConfiguration config,
     ILogger<KeycloakProvisioningService> log)
 {
-    private bool Habilitado =>
+    private bool Enabled =>
         config.GetValue("Keycloak:Provisioning:Enabled", false);
 
     private string BaseUrl =>
@@ -41,57 +42,57 @@ public sealed class KeycloakProvisioningService(
 
     private string Realm => config["Keycloak:Realm"] ?? "MP-IA";
 
-    public async Task<bool> CriarUsuarioAsync(
-        string username, string email, string senha, string papel,
-        string? lojaId, CancellationToken ct = default)
+    public async Task<bool> CreateUserAsync(
+        string username, string email, string password, string role,
+        string companyId, CancellationToken ct = default)
     {
-        if (!Habilitado) return false;
+        if (!Enabled) return false;
         try
         {
-            var admin = await TokenAdminAsync(ct);
-            if (admin is null) return false;
+            var admin = await GetAdminTokenAsync(ct);
+            if (admin.Length == 0) return false;
             var http = httpFactory.CreateClient("keycloak-admin");
             http.DefaultRequestHeaders.Authorization =
                 new AuthenticationHeaderValue("Bearer", admin);
 
-            var corpo = new
+            var body = new
             {
                 username,
                 email,
                 enabled = true,
                 emailVerified = true,
-                attributes = lojaId is null
+                attributes = companyId.Length == 0
                     ? new Dictionary<string, string[]>()
-                    : new Dictionary<string, string[]> { ["loja"] = [lojaId] },
+                    : new Dictionary<string, string[]> { ["loja"] = [companyId] },
                 credentials = new[]
                 {
-                    new { type = "password", value = senha, temporary = false },
+                    new { type = "password", value = password, temporary = false },
                 },
             };
             var resp = await http.PostAsJsonAsync(
-                $"{BaseUrl}/admin/realms/{Realm}/users", corpo, ct);
+                $"{BaseUrl}/admin/realms/{Realm}/users", body, ct);
             if (!resp.IsSuccessStatusCode)
             {
                 log.LogWarning("Keycloak: criar usuário {Username} falhou ({Status}).",
                     username, resp.StatusCode);
                 return false;
             }
-            var id = await ObterIdUsuarioAsync(http, username, ct);
-            if (id is null) return false;
-            // Papel do realm: admin → "admin", demais → "comum". O papel
-            // "super_usuario" é ajustado no console do Keycloak quando for
-            // o caso — dentro da ferramenta, o que vale são as liberações.
-            var papelRealm = papel == "admin" ? "admin" : "comum";
-            var papelResp = await http.GetAsync(
-                $"{BaseUrl}/admin/realms/{Realm}/roles/{papelRealm}", ct);
-            if (!papelResp.IsSuccessStatusCode) return true; // usuário criado; papel fica para o admin
-            var papelJson = await papelResp.Content.ReadFromJsonAsync<JsonElement>(ct);
-            var atribuir = await http.PostAsJsonAsync(
+            var id = await GetUserIdAsync(http, username, ct);
+            if (id.Length == 0) return false;
+            // Realm role: admin → "admin", everyone else → "comum". The
+            // "super_usuario" role is adjusted in the Keycloak console when
+            // needed — inside the tool, what counts are the permissions.
+            var realmRole = role == "admin" ? "admin" : "comum";
+            var roleResp = await http.GetAsync(
+                $"{BaseUrl}/admin/realms/{Realm}/roles/{realmRole}", ct);
+            if (!roleResp.IsSuccessStatusCode) return true; // user created; the role is left for the admin
+            var roleJson = await roleResp.Content.ReadFromJsonAsync<JsonElement>(ct);
+            var assign = await http.PostAsJsonAsync(
                 $"{BaseUrl}/admin/realms/{Realm}/users/{id}/role-mappings/realm",
-                new[] { papelJson }, ct);
-            if (!atribuir.IsSuccessStatusCode)
-                log.LogWarning("Keycloak: atribuir papel {Papel} a {Username} falhou.",
-                    papelRealm, username);
+                new[] { roleJson }, ct);
+            if (!assign.IsSuccessStatusCode)
+                log.LogWarning("Keycloak: atribuir papel {Role} a {Username} falhou.",
+                    realmRole, username);
             return true;
         }
         catch (Exception ex)
@@ -101,22 +102,22 @@ public sealed class KeycloakProvisioningService(
         }
     }
 
-    public async Task<bool> AtualizarSenhaAsync(
-        string username, string novaSenha, CancellationToken ct = default)
+    public async Task<bool> UpdatePasswordAsync(
+        string username, string newPassword, CancellationToken ct = default)
     {
-        if (!Habilitado) return false;
+        if (!Enabled) return false;
         try
         {
-            var admin = await TokenAdminAsync(ct);
-            if (admin is null) return false;
+            var admin = await GetAdminTokenAsync(ct);
+            if (admin.Length == 0) return false;
             var http = httpFactory.CreateClient("keycloak-admin");
             http.DefaultRequestHeaders.Authorization =
                 new AuthenticationHeaderValue("Bearer", admin);
-            var id = await ObterIdUsuarioAsync(http, username, ct);
-            if (id is null) return false;
+            var id = await GetUserIdAsync(http, username, ct);
+            if (id.Length == 0) return false;
             var resp = await http.PutAsJsonAsync(
                 $"{BaseUrl}/admin/realms/{Realm}/users/{id}/reset-password",
-                new { type = "password", value = novaSenha, temporary = false }, ct);
+                new { type = "password", value = newPassword, temporary = false }, ct);
             return resp.IsSuccessStatusCode;
         }
         catch (Exception ex)
@@ -126,34 +127,34 @@ public sealed class KeycloakProvisioningService(
         }
     }
 
-    private async Task<string?> ObterIdUsuarioAsync(HttpClient http, string username, CancellationToken ct)
+    private async Task<string> GetUserIdAsync(HttpClient http, string username, CancellationToken ct)
     {
         var resp = await http.GetAsync(
             $"{BaseUrl}/admin/realms/{Realm}/users?username={Uri.EscapeDataString(username)}&exact=true", ct);
-        if (!resp.IsSuccessStatusCode) return null;
-        var lista = await resp.Content.ReadFromJsonAsync<JsonElement>(ct);
-        return lista.ValueKind == JsonValueKind.Array && lista.GetArrayLength() > 0
-            ? lista[0].GetProperty("id").GetString()
-            : null;
+        if (!resp.IsSuccessStatusCode) return "";
+        var list = await resp.Content.ReadFromJsonAsync<JsonElement>(ct);
+        return list.ValueKind == JsonValueKind.Array && list.GetArrayLength() > 0
+            ? list[0].GetProperty("id").GetString() ?? ""
+            : "";
     }
 
-    private async Task<string?> TokenAdminAsync(CancellationToken ct)
+    private async Task<string> GetAdminTokenAsync(CancellationToken ct)
     {
-        var usuario = config["Keycloak:Provisioning:AdminUsername"];
-        var senha = config["Keycloak:Provisioning:AdminPassword"];
-        if (string.IsNullOrEmpty(usuario) || string.IsNullOrEmpty(senha)) return null;
+        var username = config["Keycloak:Provisioning:AdminUsername"];
+        var password = config["Keycloak:Provisioning:AdminPassword"];
+        if (string.IsNullOrEmpty(username) || string.IsNullOrEmpty(password)) return "";
         var http = httpFactory.CreateClient("keycloak-admin");
         var form = new FormUrlEncodedContent(new Dictionary<string, string>
         {
             ["grant_type"] = "password",
             ["client_id"] = "admin-cli",
-            ["username"] = usuario,
-            ["password"] = senha,
+            ["username"] = username,
+            ["password"] = password,
         });
         var resp = await http.PostAsync(
             $"{BaseUrl}/realms/master/protocol/openid-connect/token", form, ct);
-        if (!resp.IsSuccessStatusCode) return null;
+        if (!resp.IsSuccessStatusCode) return "";
         var json = await resp.Content.ReadFromJsonAsync<JsonElement>(ct);
-        return json.TryGetProperty("access_token", out var t) ? t.GetString() : null;
+        return json.TryGetProperty("access_token", out var token) ? token.GetString() ?? "" : "";
     }
 }

@@ -1,17 +1,18 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
   <!--
-    MpIa.Api — a API HTTP (ASP.NET Core 10): controllers REST, autenticação
-    Keycloak (JWT do realm MP-IA), antiforgery de verdade, Swagger e o
-    bootstrap do banco (schema + procedures + seed na subida).
-    Não há SQL nem regra de negócio aqui: os controllers só recebem o DTO,
-    chamam o serviço e devolvem o DTO.
+    MpIa.Api — the HTTP API (ASP.NET Core 10): REST controllers, Keycloak
+    authentication (JWT from the MP-IA realm), real antiforgery, Swagger
+    and the database bootstrap (schema + procedures + seed on startup).
+    There is no SQL or business rule here: controllers only take the DTO,
+    call the service and return the DTO.
   -->
   <PropertyGroup>
     <RootNamespace>MpIa.Api</RootNamespace>
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Dapper" Version="2.1.100" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16" />
     <PackageReference Include="Microsoft.Extensions.Caching.StackExchangeRedis" Version="10.0.15" />
     <PackageReference Include="Swashbuckle.AspNetCore" Version="10.3.1" />
@@ -20,14 +21,13 @@
 
   <ItemGroup>
     <ProjectReference Include="..\MpIa.Domain\MpIa.Domain.csproj" />
-    <ProjectReference Include="..\MpIa.Repository\MpIa.Repository.csproj" />
     <ProjectReference Include="..\MpIa.Service\MpIa.Service.csproj" />
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Os SQL do banco viajam junto na saída: o bootstrap da subida os
-         executa (schema + procedures sempre; seed quando o banco está
-         vazio). O .dockerignore já exclui bin/obj do contexto de build. -->
+    <!-- The database SQL travels with the output: the startup bootstrap
+         runs it (schema + procedures always; seed when the database is
+         empty). The .dockerignore already excludes bin/obj from the build context. -->
     <Content Include="..\..\..\database\schema.sql" Link="database\schema.sql">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>

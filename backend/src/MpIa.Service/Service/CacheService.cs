@@ -5,21 +5,22 @@ using Microsoft.Extensions.Configuration;
 namespace MpIa.Service;
 
 /// <summary>
-/// Cache da aplicação sobre <see cref="IDistributedCache"/>.
+/// Application cache over <see cref="IDistributedCache"/>.
 ///
-/// Provedor (Cache:Provider): "Redis" usa o StackExchange.Redis
-/// (serviço `redis` no compose; ver README) e "Memory" usa o cache em
-/// memória do processo. O Redis é o que permite rodar a API em várias
-/// réplicas (Kubernetes futuro): o cache deixa de ser local e passa a
-/// ser compartilhado. Sem Redis configurado, cai para memória com aviso
-/// no log — nada quebra, só não há compartilhamento entre réplicas.
+/// Provider (Cache:Provider): "Redis" uses StackExchange.Redis (the
+/// `redis` service in the compose files; see README) and "Memory" uses
+/// the process's in-memory cache. Redis is what allows running the API
+/// on several replicas (future Kubernetes): the cache stops being local
+/// and becomes shared. Without Redis configured, it falls back to memory
+/// with a warning in the log — nothing breaks, there is just no sharing
+/// between replicas.
 ///
-/// O que é cacheado (com invalidação na escrita):
-/// - configurações globais ("configuracoes:global")
-/// - lista de lojas ("lojas:todas") e banner por loja ("banner:{loja}")
-/// - contagem da fila de republicação ("republicacao:contagem:{loja}", TTL curto)
-/// Listas de anúncios NÃO são cacheadas: mudam a cada escrita e a
-/// paginação já é no servidor.
+/// What is cached (with invalidation on write):
+/// - global settings ("settings:global")
+/// - company list ("companies:all") and banner per company ("banner:{company}")
+/// - republish-queue count ("republish:count:{company}", short TTL)
+/// Ad lists are NOT cached: they change on every write and pagination is
+/// already server-side.
 /// </summary>
 public sealed class CacheService(IDistributedCache cache, IConfiguration config)
 {
@@ -28,43 +29,43 @@ public sealed class CacheService(IDistributedCache cache, IConfiguration config)
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
     };
 
-    public bool RedisAtivo =>
+    public bool IsRedisActive =>
         string.Equals(config["Cache:Provider"], "Redis", StringComparison.OrdinalIgnoreCase);
 
-    public async Task<T?> ObterAsync<T>(string chave, CancellationToken ct = default)
+    public async Task<T?> GetAsync<T>(string key, CancellationToken ct = default)
     {
-        var bytes = await cache.GetAsync(chave, ct);
+        var bytes = await cache.GetAsync(key, ct);
         if (bytes is null) return default;
         return JsonSerializer.Deserialize<T>(bytes, Json);
     }
 
-    public async Task GravarAsync<T>(string chave, T valor,
-        TimeSpan? expiracaoAbsoluta = null, CancellationToken ct = default)
+    public async Task SetAsync<T>(string key, T value,
+        TimeSpan? absoluteExpiration = null, CancellationToken ct = default)
     {
-        var bytes = JsonSerializer.SerializeToUtf8Bytes(valor, Json);
-        await cache.SetAsync(chave, bytes, new DistributedCacheEntryOptions
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(value, Json);
+        await cache.SetAsync(key, bytes, new DistributedCacheEntryOptions
         {
-            AbsoluteExpirationRelativeToNow = expiracaoAbsoluta ?? TimeSpan.FromMinutes(10),
+            AbsoluteExpirationRelativeToNow = absoluteExpiration ?? TimeSpan.FromMinutes(10),
         }, ct);
     }
 
-    public async Task<T> ObterOuCriarAsync<T>(string chave,
-        Func<Task<T>> fabrica, TimeSpan? expiracaoAbsoluta = null,
+    public async Task<T> GetOrCreateAsync<T>(string key,
+        Func<Task<T>> factory, TimeSpan? absoluteExpiration = null,
         CancellationToken ct = default)
     {
-        var atual = await ObterAsync<T>(chave, ct);
-        if (atual is not null) return atual;
-        var novo = await fabrica();
-        await GravarAsync(chave, novo, expiracaoAbsoluta, ct);
-        return novo;
+        var current = await GetAsync<T>(key, ct);
+        if (current is not null) return current;
+        var created = await factory();
+        await SetAsync(key, created, absoluteExpiration, ct);
+        return created;
     }
 
-    public Task InvalidarAsync(string chave, CancellationToken ct = default) =>
-        cache.RemoveAsync(chave, ct);
+    public Task InvalidateAsync(string key, CancellationToken ct = default) =>
+        cache.RemoveAsync(key, ct);
 
-    public static string ChaveConfiguracoes => "configuracoes:global";
-    public static string ChaveLojas => "lojas:todas";
-    public static string ChaveBanner(string lojaId) => $"banner:{lojaId}";
-    public static string ChaveContagemRepublicacao(string lojaId) =>
-        $"republicacao:contagem:{lojaId}";
+    public static string SettingsKey => "settings:global";
+    public static string CompaniesKey => "companies:all";
+    public static string BannerKey(string companyId) => $"banner:{companyId}";
+    public static string RepublishCountKey(string companyId) =>
+        $"republish:count:{companyId}";
 }

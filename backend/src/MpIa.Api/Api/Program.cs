@@ -7,33 +7,34 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using MpIa.Api;
+using MpIa.Domain;
 using MpIa.Service;
 
 // ─────────────────────────────────────────────────────────────────────────────
-// MpIa.Api — o backend do painel de anúncios do Mercado Livre (.NET 10, DDD).
+// MpIa.Api — the Mercado Livre ads panel backend (.NET 10, DDD).
 //
-//   Front → controllers REST (/api/...) → serviços (MpIa.Service) →
-//   repositórios Dapper (MpIa.Repository) → stored procedures (Postgres).
-//   Nenhuma entidade trafega na API: tudo é DTO, via AutoMapper.
-//   Login: Keycloak (realm MP-IA) — o front redireciona para a página do
-//   Keycloak; aqui só validamos o JWT. O login próprio por hash existe
-//   apenas como fallback dev DESLIGADO por padrão (Auth:LegacyLogin).
-//   Antiforgery de verdade: GET /antiforgery/token + cookie, validado
-//   em toda escrita (AutoValidateAntiforgeryToken).
+//   Front → REST controllers (/api/...) → services (MpIa.Service) →
+//   Dapper repositories (MpIa.Repository) → stored procedures (Postgres).
+//   No entity crosses the API: everything is a DTO, via AutoMapper.
+//   Login: Keycloak (realm MP-IA) — the front redirects to the Keycloak
+//   page; here we only validate the JWT. The hash-based login exists
+//   only as a dev fallback, OFF by default (Auth:LegacyLogin).
+//   Real antiforgery: GET /antiforgery/token + cookie, validated on
+//   every write (AutoValidateAntiforgeryToken).
 // ─────────────────────────────────────────────────────────────────────────────
 
 var builder = WebApplication.CreateBuilder(args);
 
-// O AutoValidateAntiforgeryTokenAttribute precisa do filtro
-// AutoValidateAntiforgeryTokenAuthorizationFilter, que o AddControllers()
-// (API pura, sem Views) NÃO registra — toda chamada a um controller
-// explodia com InvalidOperationException antes mesmo de executar o
-// endpoint (visto em 2026-12-09 no GET /api/auth/me, que ia para 500).
-// AddControllersWithViews registra o filtro e mantém o resto igual.
+// The AutoValidateAntiforgeryTokenAttribute needs the
+// AutoValidateAntiforgeryTokenAuthorizationFilter, which AddControllers()
+// (pure API, no Views) does NOT register — every controller call blew up
+// with InvalidOperationException before even running the endpoint (seen
+// on 2026-12-09 in GET /api/auth/me, which went 500).
+// AddControllersWithViews registers the filter and keeps the rest equal.
 builder.Services.AddControllersWithViews(o =>
     {
-        // Antiforgery em toda escrita (POST/PUT/PATCH/DELETE); GETs livres.
-        // O login legado é a exceção ([IgnoreAntiforgeryToken] no controller).
+        // Antiforgery on every write (POST/PUT/PATCH/DELETE); GETs are free.
+        // The legacy login is the exception ([IgnoreAntiforgeryToken] on the controller).
         o.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
     })
     .AddJsonOptions(o =>
@@ -42,10 +43,10 @@ builder.Services.AddControllersWithViews(o =>
         o.JsonSerializerOptions.DictionaryKeyPolicy = JsonNamingPolicy.SnakeCaseLower;
     });
 
-// ── Antiforgery de verdade (nada de token fixo) ─────────────────────────────
-// O front pede GET /antiforgery/token (o cookie revalidador vem junto),
-// guarda o token SÓ em memória e manda no header X-XSRF-TOKEN em toda
-// escrita, com credentials:include (o cookie precisa viajar junto).
+// ── Real antiforgery (no fixed token) ───────────────────────────────────────
+// The front asks GET /antiforgery/token (the revalidator cookie comes
+// along), keeps the token ONLY in memory and sends it in the X-XSRF-TOKEN
+// header on every write, with credentials:include (the cookie must travel).
 builder.Services.AddAntiforgery(o =>
 {
     o.HeaderName = "X-XSRF-TOKEN";
@@ -55,16 +56,16 @@ builder.Services.AddAntiforgery(o =>
     o.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
 });
 
-// ── CORS: o front (localhost:5173) precisa mandar o cookie antiforgery ─────
-var origens = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
+// ── CORS: the front (localhost:5173) must send the antiforgery cookie ──────
+var origins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
     ?? ["http://localhost:5173", "http://localhost:4173"];
 builder.Services.AddCors(o => o.AddPolicy("Front", p => p
-    .WithOrigins(origens)
+    .WithOrigins(origins)
     .AllowAnyHeader()
     .AllowAnyMethod()
     .AllowCredentials()));
 
-// ── Cache: Redis (Cache:Provider = "Redis") ou memória ──────────────────────
+// ── Cache: Redis (Cache:Provider = "Redis") or memory ───────────────────────
 if (string.Equals(builder.Configuration["Cache:Provider"], "Redis",
         StringComparison.OrdinalIgnoreCase))
 {
@@ -79,7 +80,7 @@ else
     builder.Services.AddDistributedMemoryCache();
 }
 
-// ── Serviços da aplicação ────────────────────────────────────────────────────
+// ── Application services ────────────────────────────────────────────────────
 builder.Services.AddServices();
 builder.Services.AddHttpClient("keycloak-admin");
 
@@ -104,8 +105,8 @@ builder.Services.AddSwaggerGen(o =>
         In = ParameterLocation.Header,
         Description = "Token de acesso do Keycloak (mpia-front). Cole só o token.",
     });
-    // Microsoft.OpenApi 2.x (Swashbuckle 10): OpenApiReference saiu — a
-    // referência ao esquema é OpenApiSecuritySchemeReference(document).
+    // Microsoft.OpenApi 2.x (Swashbuckle 10): OpenApiReference is gone — the
+    // reference to the scheme is OpenApiSecuritySchemeReference(document).
     o.AddSecurityRequirement(document =>
         new OpenApiSecurityRequirement
         {
@@ -114,9 +115,9 @@ builder.Services.AddSwaggerGen(o =>
         });
 });
 
-// ── Autenticação: UM esquema ("Bearer"), dois emissores ─────────────────────
-// O esquema decide pelo `iss` do token: "mpia-dev" → chave local (login
-// legado, desligado por padrão); qualquer outro → Keycloak (realm MP-IA).
+// ── Authentication: ONE scheme ("Bearer"), two issuers ──────────────────────
+// The scheme decides by the token's `iss`: "mpia-dev" → local key (legacy
+// login, off by default); anything else → Keycloak (realm MP-IA).
 builder.Services.AddAuthentication("Bearer")
     .AddPolicyScheme("Bearer", "Bearer (Keycloak ou legado dev)", o =>
     {
@@ -138,24 +139,25 @@ builder.Services.AddAuthentication("Bearer")
     .AddJwtBearer(JwtBearerDefaults.AuthenticationScheme + "Dev", o =>
     {
         o.TokenValidationParameters = new TokenService(builder.Configuration)
-            .ParametrosValidacaoDev();
+            .DevValidationParameters();
     })
     .AddJwtBearer(JwtBearerDefaults.AuthenticationScheme + "Kc", o =>
     {
         o.Authority = builder.Configuration["Auth:Keycloak:Authority"];
         o.Audience = builder.Configuration["Auth:Keycloak:Audience"];
-        o.RequireHttpsMetadata = false; // Keycloak local (http) em dev
-        // O token vem do navegador (localhost:8080), mas a API descobre
-        // o Keycloak como keycloak:8080 — o `iss` do token não bate com o
-        // padrão do JwtBearer, e TODO /api/* dá 401 — o front limpa a
-        // sessão e volta para o login, mesmo com o Keycloak autenticando.
-        // Por isso o issuer é aceito nas duas formas.
-        // A audiência NÃO é validada: o client público mpia-front emite
-        // o access token SEM nenhum claim `aud` (confirmado decodificando
-        // o token no jwt.io) — nem o mapper de audience do realm garante
-        // o claim — então qualquer lista de ValidAudiences falha com
-        // IDX10214. A segurança continua pela assinatura, pelo emissor
-        // e pelos papéis (realm_access.roles) do token.
+        o.RequireHttpsMetadata = false; // local Keycloak (http) in dev
+        // The token comes from the browser (localhost:8080), but the API
+        // discovers Keycloak as keycloak:8080 — the token's `iss` does not
+        // match JwtBearer's default, and every /api/* returns 401 — the
+        // front clears the session and goes back to login, even with
+        // Keycloak authenticating. That is why the issuer is accepted in
+        // both forms.
+        // The audience is NOT validated: the public client mpia-front
+        // issues the access token with NO `aud` claim at all (confirmed by
+        // decoding the token on jwt.io) — not even the realm's audience
+        // mapper guarantees the claim — so any ValidAudiences list fails
+        // with IDX10214. Security still rests on the signature, the issuer
+        // and the token's roles (realm_access.roles).
         var authority = builder.Configuration["Auth:Keycloak:Authority"]
             ?? "http://localhost:8080/realms/MP-IA";
         o.TokenValidationParameters = new TokenValidationParameters
@@ -173,8 +175,9 @@ builder.Services.AddAuthentication("Bearer")
 builder.Services.AddScoped<IClaimsTransformation, KeycloakClaimsTransformation>();
 builder.Services.AddAuthorization(o =>
 {
-    // Por padrão, toda rota /api/* exige autenticação (ver o filtro
-    // abaixo). Auth:ExigirAutenticacao = false só para dev sem Keycloak.
+    // By default, every /api/* route requires authentication (see the
+    // filter below). Auth:ExigirAutenticacao = false is only for dev
+    // without Keycloak.
     o.FallbackPolicy = builder.Configuration.GetValue("Auth:ExigirAutenticacao", true)
         ? new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder()
             .RequireAuthenticatedUser().Build()
@@ -183,7 +186,7 @@ builder.Services.AddAuthorization(o =>
 
 var app = builder.Build();
 
-// ── Erros de regra (AppException) viram 400 com a mensagem ──────────────────
+// ── Rule errors (AppException) become 400 with the message ──────────────────
 app.Use(async (ctx, next) =>
 {
     try
@@ -218,13 +221,13 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseAntiforgery();
 
-// ── Subida: schema + procedures + seed (idempotente) ────────────────────────
-// Roda antes de qualquer endpoint: cria/atualiza as tabelas e rotinas e,
-// se o banco estiver vazio (sem lojas), executa o seed com todos os dados
-// de exemplo (340 anúncios, 3 lojas, usuários, fotos base64).
-await MpIa.Api.DatabaseBootstrap.ExecutarAsync(app.Services, app.Logger);
+// ── Startup: schema + procedures + seed (idempotent) ────────────────────────
+// Runs before any endpoint: creates/updates the tables and routines and,
+// if the database is empty (no companies), runs the seed with all the
+// example data (340 ads, 3 companies, users, base64 photos).
+await MpIa.Api.DatabaseBootstrap.ExecuteAsync(app.Services, app.Logger);
 
-// ── Antiforgery: token real + validação ─────────────────────────────────────
+// ── Antiforgery: real token + validation ────────────────────────────────────
 app.MapGet("/antiforgery/token", (IAntiforgery antiforgery, HttpContext http) =>
 {
     var tokens = antiforgery.GetAndStoreTokens(http);
@@ -234,9 +237,10 @@ app.MapGet("/antiforgery/token", (IAntiforgery antiforgery, HttpContext http) =>
 
 app.MapPost("/antiforgery/validate", () => Results.Ok(new { ok = true }))
     .RequireAuthorization()
-    // Não existe .ValidateAntiforgery() no ASP.NET Core — a forma de exigir
-    // a validação num endpoint minimal é o metadado RequireAntiforgeryToken;
-    // o app.UseAntiforgery() do pipeline faz a validação (400 sem token).
+    // There is no .ValidateAntiforgery() in ASP.NET Core — the way to
+    // demand validation on a minimal endpoint is the RequireAntiforgeryToken
+    // metadata; the app.UseAntiforgery() in the pipeline does the
+    // validation (400 without a token).
     .WithMetadata(new RequireAntiforgeryTokenAttribute())
     .WithTags("Sistema").WithSummary("Revalida o token antiforgery");
 
@@ -245,7 +249,7 @@ app.MapGet("/health", (CacheService cache) => Results.Ok(new
     ok = true,
     modo = "real",
     auth = "keycloak",
-    cache = cache.RedisAtivo ? "redis" : "memory",
+    cache = cache.IsRedisActive ? "redis" : "memory",
 })).AllowAnonymous()
   .WithTags("Sistema").WithSummary("A API está no ar?");
 
