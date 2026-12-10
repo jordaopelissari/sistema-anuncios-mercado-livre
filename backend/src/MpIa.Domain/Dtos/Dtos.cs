@@ -1,0 +1,294 @@
+using System.Text.Json.Serialization;
+
+namespace MpIa.Domain;
+
+// ─────────────────────────────────────────────────────────────────────────────
+// DTOs — everything that crosses the API. NO entity leaves the service
+// layer: AutoMapper (MpIa.Service/Mapping/MappingProfile.cs) converts
+// entity → DTO and the controller only receives/returns DTOs.
+// Global snake_case serialization (e.g.: photo_key, template_outdated)
+// is configured in the Api's Program.cs — property names here follow C#
+// (PascalCase). Where the JSON contract with the front still uses an old
+// (Portuguese) field name, JsonPropertyName pins it: the rename is
+// internal, the JSON the front sees does not change.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// <summary>An ad in the shape the front expects (the old `adShape`).</summary>
+public record AdDto(
+    int Id,
+    string Title,
+    string PhotoKey,
+    decimal? Price,
+    int? Stock,
+    string Sku,
+    string Barcode,
+    string PartNumber,
+    string OemCode,
+    string MlId,
+    string Stage,
+    string Notes,
+    int? TemplateVersion,
+    bool? TemplateEnabled,
+    bool TemplateOutdated,
+    DateTime? TemplateRepublishedAt,
+    decimal? MarketPrice,
+    string MlSyncStatus,
+    string MlSyncMessage,
+    DateTime CreatedAt,
+    DateTime UpdatedAt);
+
+/// <summary>Editable fields of an ad (create/update). Only the fields
+/// actually sent are applied — the rest keep their current value.</summary>
+public class AdUpsertDto
+{
+    public string CompanyId { get; set; } = "";
+    public string Title { get; set; } = "";
+    public string PhotoKey { get; set; } = "";
+    public decimal? Price { get; set; }
+    public int? Stock { get; set; }
+    public string Sku { get; set; } = "";
+    public string Barcode { get; set; } = "";
+    public string PartNumber { get; set; } = "";
+    public string OemCode { get; set; } = "";
+    public string MlId { get; set; } = "";
+    public string Stage { get; set; } = "";
+    public string Notes { get; set; } = "";
+    // Present in the JSON when the field was sent (even as null):
+    // distinguishes "not sent" from "clear the field".
+    public HashSet<string> SentFields { get; set; } = [];
+}
+
+public record ListAdsResponseDto(
+    IReadOnlyList<AdDto> Ads,
+    Dictionary<string, long> Counts,
+    long Total,
+    long FilteredTotal,
+    int Offset,
+    long Limit);
+
+public record ReportResponseDto(IReadOnlyList<AdDto> Ads, long Total);
+
+public record RepublishItemDto(int Id, bool Republished, string Message);
+
+public record RepublishResponseDto(
+    IReadOnlyList<RepublishItemDto> Results,
+    int RepublishedCount,
+    int TemplateVersion);
+
+public record CompanyDto(
+    string Id,
+    string Name,
+    string Tagline,
+    string Theme,
+    string Logo,
+    string CustomLogoUrl,
+    string ManagerUsername,
+    string ManagerEmail,
+    bool ManagerDisabled,
+    bool Active,
+    string InactiveReason,
+    IReadOnlyList<string> Members,
+    int UserCount,
+    int UserLimit);
+
+public record BannerDto(
+    [property: JsonPropertyName("store_id")] string CompanyId,
+    [property: JsonPropertyName("store_name")] string CompanyName,
+    string Tagline,
+    string Theme,
+    string Logo,
+    string CustomLogoUrl);
+
+public class UpdateBannerDto
+{
+    [JsonPropertyName("store_name")]
+    public string CompanyName { get; set; } = "";
+    public string Tagline { get; set; } = "";
+    public string Theme { get; set; } = "";
+    public string Logo { get; set; } = "";
+}
+
+public class UploadLogoDto
+{
+    public string DataBase64 { get; set; } = "";
+    public string MimeType { get; set; } = "";
+}
+
+public record SaveManagerResponseDto(
+    bool Ok,
+    string Username,
+    string Email,
+    bool Registered,
+    [property: JsonPropertyName("senha_gerada")] string GeneratedPassword,
+    bool KeycloakProvisioned);
+
+public record UserPermissionsDto(
+    string Username,
+    string Email,
+    bool CreateAds,
+    bool PublishAds,
+    bool ChangePrice,
+    bool EditIdentity,
+    bool EditBanner,
+    bool EditMargin,
+    bool EditPhotoLimit,
+    bool EditAiThreshold,
+    bool ValidatePrice,
+    bool ViewReports);
+
+public record UserPermissionsResponseDto(
+    IReadOnlyList<UserPermissionsDto> Users,
+    int UserLimit,
+    int TotalUsers);
+
+public class UpdatePermissionsDto
+{
+    public bool? CreateAds { get; set; }
+    public bool? PublishAds { get; set; }
+    public bool? ChangePrice { get; set; }
+    public bool? EditIdentity { get; set; }
+    public bool? EditBanner { get; set; }
+    public bool? EditMargin { get; set; }
+    public bool? EditPhotoLimit { get; set; }
+    public bool? EditAiThreshold { get; set; }
+    public bool? ValidatePrice { get; set; }
+    public bool? ViewReports { get; set; }
+}
+
+public record CredentialRequestDto(
+    int Id,
+    [property: JsonPropertyName("store_id")] string CompanyId,
+    string Username,
+    string Kind,
+    string NewUsername,
+    string Status,
+    DateTime CreatedAt);
+
+public record AdTemplateDto(bool Enabled, string Html, int Version);
+
+public record PaginationDto(
+    int PageSize,
+    int PricePageSize,
+    int ReportPageSize,
+    int RepublishPageSize);
+
+public record SettingsDto(
+    [property: JsonPropertyName("cadastro_start_field")] string RegistrationStartField,
+    string Appearance,
+    AdTemplateDto AdTemplate,
+    decimal SalesFeePercent,
+    int PhotoLimitPerAd,
+    int PhotoLimitMax,
+    double AiConfidenceThreshold,
+    PaginationDto Pagination);
+
+public class UpdateSettingsDto
+{
+    [JsonPropertyName("cadastro_start_field")]
+    public string RegistrationStartField { get; set; } = "";
+    public string Appearance { get; set; } = "";
+    public int? PageSize { get; set; }
+    public int? PricePageSize { get; set; }
+    public int? ReportPageSize { get; set; }
+    public int? RepublishPageSize { get; set; }
+    public decimal? SalesFeePercent { get; set; }
+    public bool? AdTemplateEnabled { get; set; }
+    public string AdTemplateHtml { get; set; } = "";
+    [JsonPropertyName("store_id")]
+    public string CompanyId { get; set; } = "";
+    public int? PhotoLimitPerAd { get; set; }
+    public int? PhotoLimitMax { get; set; }
+    public double? AiConfidenceThreshold { get; set; }
+    public HashSet<string> SentFields { get; set; } = [];
+}
+
+public record UpdateSettingsResponseDto(bool Ok, bool TemplateChanged, int TemplateVersion);
+
+public record IntegrationDto(
+    string ApiBaseUrl,
+    string KeycloakUrl,
+    bool RedisEnabled,
+    string Mode);
+
+public record StatusStepDto(string Key, string Label, string Status, string Detail);
+
+public record StatusResponseDto(string Mode, IReadOnlyList<StatusStepDto> Steps);
+
+public record CountsDto(
+    [property: JsonPropertyName("lojas")] long Companies,
+    [property: JsonPropertyName("usuarios")] long Users,
+    [property: JsonPropertyName("credenciais")] long Credentials,
+    [property: JsonPropertyName("anuncios")] long Ads,
+    [property: JsonPropertyName("solicitacoes")] long Requests,
+    [property: JsonPropertyName("catalogos")] long CatalogItems,
+    [property: JsonPropertyName("arquivos")] long Files);
+
+public record PriceAnalysisItemDto(
+    int Id,
+    string Title,
+    string PhotoKey,
+    string MlId,
+    bool Active,
+    decimal Price,
+    decimal MarketPrice,
+    decimal BandMin,
+    decimal BandMax,
+    int Comparables,
+    decimal DeviationPct,
+    string Status,
+    string MlSyncStatus,
+    string MlSyncMessage);
+
+public record PriceAnalysisSummaryDto(
+    int Total,
+    int Wrong,
+    int Above,
+    int Below,
+    int Ok,
+    int CatalogTotal);
+
+public record PriceAnalysisResponseDto(
+    IReadOnlyList<PriceAnalysisItemDto> Items,
+    PriceAnalysisSummaryDto Summary);
+
+public record PriceCorrectionDto(int Id, decimal Price);
+
+public record PriceCorrectionResultDto(int Id, bool MlUpdated, string Message);
+
+public record CatalogProductDto(
+    string Title,
+    string Vehicle,
+    string Years,
+    string Side,
+    string Condition,
+    string PartNumber,
+    string Oem,
+    decimal Price,
+    int Stock,
+    string Sku,
+    string Barcode,
+    string PhotoKey);
+
+public record LookupResponseDto(bool Found, CatalogProductDto? Product);
+
+public record IdentifyResponseDto(
+    [property: JsonPropertyName("titulo")] string Title,
+    [property: JsonPropertyName("confianca")] double Confidence,
+    [property: JsonPropertyName("precisa_segunda_opiniao")] bool NeedsSecondOpinion,
+    string PartNumber,
+    string Oem,
+    [property: JsonPropertyName("observacao")] string Note);
+
+public record MeDto(
+    string Username,
+    string Role,
+    [property: JsonPropertyName("store_id")] string CompanyId,
+    string Email);
+
+public class LegacyLoginDto
+{
+    public string Username { get; set; } = "";
+    public string Password { get; set; } = "";
+}
+
+public record LegacyLoginResponseDto(bool Ok, string Username, string Role, string Token);

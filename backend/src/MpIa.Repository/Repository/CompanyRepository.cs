@@ -1,0 +1,39 @@
+using MpIa.Domain;
+
+namespace MpIa.Repository;
+
+public sealed class CompanyRepository(IDbConnectionFactory factory)
+    : RepositoryBase(factory), ICompanyRepository
+{
+    public async Task<IReadOnlyList<Company>> ListAsync(CancellationToken ct = default)
+    {
+        var rows = await QueryFunctionAsync<Company>("SELECT * FROM sp_companies_list()", null, ct);
+        return rows.ToList();
+    }
+
+    public Task<Company?> GetAsync(string id, CancellationToken ct = default) =>
+        QueryFunctionSingleOrDefaultAsync<Company>(
+            "SELECT * FROM sp_company_get(@p_id)", new { p_id = id }, ct);
+
+    public Task UpdateAsync(Company company, CancellationToken ct = default) =>
+        ExecuteProcedureAsync(
+            "CALL sp_company_update(@p_id, @p_name, @p_tagline, @p_theme, @p_logo, @p_custom_logo_key, @p_super_user_username, @p_super_user_email, @p_super_user_disabled, @p_active, @p_inactive_reason, @p_photos_per_ad_limit, @p_max_photos_limit, @p_ai_confidence_index, @p_updated_at)",
+            new
+            {
+                p_id = company.Id, p_name = company.Name, p_tagline = company.Tagline,
+                p_theme = company.Theme, p_logo = company.Logo,
+                p_custom_logo_key = company.CustomLogoKey,
+                p_super_user_username = company.SuperUserUsername,
+                p_super_user_email = company.SuperUserEmail,
+                p_super_user_disabled = company.SuperUserDisabled,
+                p_active = company.Active, p_inactive_reason = company.InactiveReason,
+                p_photos_per_ad_limit = company.PhotosPerAdLimit,
+                p_max_photos_limit = company.MaxPhotosLimit,
+                p_ai_confidence_index = company.AiConfidenceIndex,
+                p_updated_at = company.UpdatedAt,
+            }, ct);
+
+    public Task DeletePermissionsAsync(string companyId, CancellationToken ct = default) =>
+        ExecuteProcedureAsync(
+            "CALL sp_company_delete_permissions(@p_company)", new { p_company = companyId }, ct);
+}

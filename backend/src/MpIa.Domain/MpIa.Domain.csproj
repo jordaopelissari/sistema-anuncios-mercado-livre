@@ -1,13 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    MpIa.Domain — o domínio do painel de anúncios (DDD).
-    Só entidades e regras que não dependem de banco, HTTP ou framework:
-    o que existe (Loja, Anuncio, LiberacaoUsuario, Credencial,
-    SolicitacaoCredencial, Configuracao, CatalogoConsulta, Arquivo) e
-    as regras que valem em qualquer lugar (ex.: quando um anúncio
-    publicado está com a identidade visual desatualizada).
-    Nenhuma referência a Dapper, EF ou ASP.NET aqui.
+    MpIa.Domain — the panel's domain (DDD).
+    Entities and rules that depend on neither the database, HTTP nor any
+    framework: what exists (Company, Ad, UserPermission, Credential,
+    CredentialRequest, Settings, CatalogItem, StoredFile) and the rules
+    that hold anywhere (e.g.: when a published ad has a stale visual
+    identity). Also the DTOs (everything that crosses the API), the
+    service and repository interfaces, and the stored-routine result
+    shapes. No Dapper, EF or ASP.NET here, and no project references.
   -->
   <PropertyGroup>
     <RootNamespace>MpIa.Domain</RootNamespace>

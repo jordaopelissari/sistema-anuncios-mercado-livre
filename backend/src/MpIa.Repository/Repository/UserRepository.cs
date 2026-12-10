@@ -1,0 +1,86 @@
+using Dapper;
+using MpIa.Domain;
+
+namespace MpIa.Repository;
+
+public sealed class UserRepository(IDbConnectionFactory factory)
+    : RepositoryBase(factory), IUserRepository
+{
+    public async Task<IReadOnlyList<UserPermission>> ListPermissionsAsync(
+        string companyId, CancellationToken ct = default)
+    {
+        var rows = await QueryFunctionAsync<UserPermission>(
+            "SELECT * FROM sp_users_list(@p_company)", new { p_company = companyId }, ct);
+        return rows.ToList();
+    }
+
+    public Task SavePermissionAsync(UserPermission permission, CancellationToken ct = default) =>
+        ExecuteProcedureAsync(
+            "CALL sp_permission_save(@p_company, @p_username, @p_email, @p_create_ads, @p_publish_ads, @p_change_price, @p_edit_identity, @p_edit_banner, @p_edit_margin, @p_edit_photo_limit, @p_edit_ai_index, @p_validate_price, @p_view_reports, @p_updated_at)",
+            new
+            {
+                p_company = permission.CompanyId, p_username = permission.Username, p_email = permission.Email,
+                p_create_ads = permission.CanCreateAds, p_publish_ads = permission.CanPublishAds,
+                p_change_price = permission.CanChangePrice,
+                p_edit_identity = permission.CanEditIdentity,
+                p_edit_banner = permission.CanEditBanner,
+                p_edit_margin = permission.CanEditMargin,
+                p_edit_photo_limit = permission.CanEditPhotoLimit,
+                p_edit_ai_index = permission.CanEditAiIndex,
+                p_validate_price = permission.CanValidatePrice,
+                p_view_reports = permission.CanViewReports,
+                p_updated_at = permission.UpdatedAt ?? DateTime.UtcNow,
+            }, ct);
+
+    public Task CascadeSuperUserAsync(string companyId, string username, CancellationToken ct = default) =>
+        ExecuteProcedureAsync(
+            "CALL sp_permission_cascade_super_user(@p_company, @p_username)",
+            new { p_company = companyId, p_username = username }, ct);
+
+    public Task<Credential?> GetCredentialAsync(string username, CancellationToken ct = default) =>
+        QueryFunctionSingleOrDefaultAsync<Credential>(
+            "SELECT * FROM sp_credential_get(@p_username)", new { p_username = username }, ct);
+
+    public Task SaveCredentialAsync(Credential credential, CancellationToken ct = default) =>
+        ExecuteProcedureAsync(
+            "CALL sp_credential_save(@p_username, @p_company_id, @p_role, @p_password_hash, @p_updated_at)",
+            new
+            {
+                p_username = credential.Username, p_company_id = credential.CompanyId, p_role = credential.Role,
+                p_password_hash = credential.PasswordHash, p_updated_at = credential.UpdatedAt,
+            }, ct);
+
+    public Task RenameCredentialAsync(string oldUsername, string newUsername, CancellationToken ct = default) =>
+        ExecuteProcedureAsync(
+            "CALL sp_credential_rename(@p_old_username, @p_new_username)",
+            new { p_old_username = oldUsername, p_new_username = newUsername }, ct);
+
+    public async Task<IReadOnlyList<CredentialRequest>> ListRequestsAsync(CancellationToken ct = default)
+    {
+        var rows = await QueryFunctionAsync<CredentialRequest>(
+            "SELECT * FROM sp_credential_requests_list()", null, ct);
+        return rows.ToList();
+    }
+
+    public async Task<int> CreateRequestAsync(CredentialRequest request, CancellationToken ct = default)
+    {
+        var p = new DynamicParameters();
+        p.Add("p_id", 0, System.Data.DbType.Int32,
+            System.Data.ParameterDirection.InputOutput);
+        p.Add("p_company", request.CompanyId);
+        p.Add("p_username", request.Username);
+        p.Add("p_type", request.Type);
+        p.Add("p_new_username", request.NewUsername);
+        p.Add("p_status", request.Status);
+        p.Add("p_created_at", request.CreatedAt);
+        await ExecuteProcedureAsync(
+            "CALL sp_credential_request_create(@p_id, @p_company, @p_username, @p_type, @p_new_username, @p_status, @p_created_at)",
+            p, ct);
+        return p.Get<int>("p_id");
+    }
+
+    public Task ResolveRequestAsync(int id, string status, string username, CancellationToken ct = default) =>
+        ExecuteProcedureAsync(
+            "CALL sp_credential_request_resolve(@p_id, @p_status, @p_username)",
+            new { p_id = id, p_status = status, p_username = username }, ct);
+}

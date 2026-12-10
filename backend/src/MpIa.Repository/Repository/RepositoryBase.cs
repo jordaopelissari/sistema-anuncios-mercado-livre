@@ -1,30 +1,31 @@
 using System.Data;
 using Dapper;
+using MpIa.Domain;
 
 namespace MpIa.Repository;
 
 /// <summary>
-/// A base reutilizável de todos os repositórios: a mecânica de chamar
-/// rotina armazenada via Dapper vive SÓ aqui.
+/// The reusable base of all repositories: the mechanics of calling a
+/// stored routine via Dapper live ONLY here.
 ///
-/// Convenções:
-/// - Consultas: <c>SELECT * FROM sp_nome(@param, ...)</c> — as rotinas de
-///   leitura são FUNCTIONs (o Postgres não devolve result set de
-///   PROCEDURE sem refcursor).
-/// - Comandos: <c>CALL sp_nome(@param, ...)</c> — as rotinas de escrita
-///   são PROCEDUREs; valores de volta (ex.: o id criado) usam parâmetro
-///   INOUT e são lidos do <see cref="DynamicParameters"/> depois.
-/// - Nomes snake_case do banco (loja_id, template_versao) casam com as
-///   propriedades PascalCase das entidades (LojaId, TemplateVersao):
+/// Conventions:
+/// - Queries: <c>SELECT * FROM sp_name(@param, ...)</c> — the read
+///   routines are FUNCTIONs (Postgres does not return a result set from
+///   a PROCEDURE without a refcursor).
+/// - Commands: <c>CALL sp_name(@param, ...)</c> — the write routines
+///   are PROCEDUREs; return values (e.g.: the created id) use an INOUT
+///   parameter, read back from the <see cref="DynamicParameters"/> after.
+/// - Database snake_case names (company_id, template_version) match the
+///   entities' PascalCase properties (CompanyId, TemplateVersion):
 ///   <see cref="Dapper.DefaultTypeMap.MatchNamesWithUnderscores"/>.
-/// - Nenhum SQL de negócio aqui: só o nome da rotina e os parâmetros.
-///   O SQL mora em database/procedures.sql.
+/// - No business SQL here: only the routine name and the parameters.
+///   The SQL lives in database/procedures.sql.
 /// </summary>
 public abstract class RepositoryBase(IDbConnectionFactory factory)
 {
     static RepositoryBase()
     {
-        // loja_id -> LojaId, template_versao -> TemplateVersao, ...
+        // company_id -> CompanyId, template_version -> TemplateVersion, ...
         DefaultTypeMap.MatchNamesWithUnderscores = true;
     }
 
@@ -57,10 +58,10 @@ public abstract class RepositoryBase(IDbConnectionFactory factory)
                 cancellationToken: ct)))!;
     }
 
-    /// <summary>Executa uma PROCEDURE (CALL). Parâmetros INOUT voltam
-    /// preenchidos no próprio <paramref name="parameters"/> quando ele é
-    /// um <see cref="DynamicParameters"/>; objetos anônimos também são
-    /// aceitos (o Dapper os lê como parâmetros de entrada).</summary>
+    /// <summary>Executes a PROCEDURE (CALL). INOUT parameters come back
+    /// filled in <paramref name="parameters"/> itself when it is a
+    /// <see cref="DynamicParameters"/>; anonymous objects are also
+    /// accepted (Dapper reads them as input parameters).</summary>
     protected async Task ExecuteProcedureAsync(
         string sql, object? parameters = null,
         CancellationToken ct = default)

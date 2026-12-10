@@ -1,12 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    MpIa.Repository — acesso ao banco via Dapper + stored procedures.
-    Todo SQL de negócio vive em database/procedures.sql; aqui só há a
-    chamada da rotina por nome (SELECT * FROM sp_* / CALL sp_*).
-    O RepositoryBase concentra a mecânica reutilizável (abrir conexão,
-    chamar function/procedure, parâmetros INOUT); cada repositório
-    concreto só declara QUAL rotina chamar e com quais parâmetros.
+    MpIa.Repository — database access via Dapper + stored procedures.
+    All business SQL lives in database/procedures.sql; here there is only
+    the call of the routine by name (SELECT * FROM sp_* / CALL sp_*).
+    RepositoryBase holds the reusable mechanics (open a connection,
+    call a function/procedure, INOUT parameters); each concrete
+    repository only states WHICH routine to call and with which
+    parameters. Sees only the Domain (entities, DTOs and interfaces).
   -->
   <PropertyGroup>
     <RootNamespace>MpIa.Repository</RootNamespace>

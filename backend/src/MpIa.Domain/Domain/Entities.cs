@@ -1,252 +1,254 @@
 namespace MpIa.Domain;
 
 // ─────────────────────────────────────────────────────────────────────────────
-// As entidades do sistema. Multi-empresa: quase tudo pertence a uma Loja
-// (Empresa) — anúncios, usuários, liberações e credenciais são POR LOJA.
-// Uma loja nunca enxerga os dados de outra: toda consulta filtra por LojaId.
+// Entities. Multi-company: almost everything belongs to a Company — ads,
+// users, permissions and credentials are PER COMPANY. One company never
+// sees another's data: every query filters by CompanyId.
 //
-// Estas classes são o DOMÍNIO: não sabem nada de banco (nada de Dapper/EF),
-// de HTTP ou de JSON. O que trafega na API são DTOs (MpIa.Service/Dtos),
-// convertidos pelo AutoMapper — nenhuma entidade sai da camada de serviço.
+// These classes are the DOMAIN: they know nothing about the database
+// (no Dapper/EF), HTTP or JSON. What crosses the API are DTOs
+// (MpIa.Domain/Dtos), converted by AutoMapper — no entity leaves the
+// service layer.
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// <summary>Uma empresa/loja da plataforma (ex.: União, Istranhu, Veste Bem).</summary>
-public class Loja
+/// <summary>A company on the platform (e.g.: União, Istranhu, Veste Bem).</summary>
+public class Company
 {
     public string Id { get; set; } = "";                 // "uniao", "istranhu"...
-    public string Nome { get; set; } = "";
+    public string Name { get; set; } = "";
     public string Tagline { get; set; } = "";
-    public string Tema { get; set; } = "preto";          // preto | amarelo | branco
+    public string Theme { get; set; } = "preto";          // preto | amarelo | branco
     public string Logo { get; set; } = "exemplo";        // exemplo | personalizado | sem-logo
-    public string? LogoPersonalizadoKey { get; set; }    // chave do arquivo no ArquivoService
+    public string CustomLogoKey { get; set; } = "";      // file key in the file store
 
-    // O super usuário DE CONTROLE da loja (quem libera as funções dentro dela).
-    public string SuperUsuarioUsername { get; set; } = "";
-    public string? SuperUsuarioEmail { get; set; }
-    public bool SuperUsuarioDesativado { get; set; }
+    // The company's CONTROL super user (who grants functions inside it).
+    public string SuperUserUsername { get; set; } = "";
+    public string SuperUserEmail { get; set; } = "";
+    public bool SuperUserDisabled { get; set; }
 
-    public bool Ativa { get; set; } = true;
-    public string? MotivoInativa { get; set; }
+    public bool Active { get; set; } = true;
+    public string InactiveReason { get; set; } = "";
 
-    // Limites da loja (liberados pelo admin da plataforma ao super usuário).
-    public int LimiteFotosPorAnuncio { get; set; } = 50;
-    public int LimiteMaximoFotos { get; set; } = 50;     // teto dado pelo admin
-    public double IndiceConfiancaIa { get; set; } = 0.65;
+    // Company limits (granted by the platform admin to the super user).
+    public int PhotosPerAdLimit { get; set; } = 50;
+    public int MaxPhotosLimit { get; set; } = 50;     // ceiling given by the admin
+    public double AiConfidenceIndex { get; set; } = 0.65;
 
-    public DateTime AtualizadoEm { get; set; } = DateTime.UtcNow;
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 
     /// <summary>
-    /// Usernames registrados na loja. Não é coluna da tabela: vem da
-    /// função sp_lojas_listar (array_agg de liberacoes_usuario).
+    /// Usernames registered in the company. Not a table column: comes from
+    /// the sp_companies_list function (array_agg over user_permissions).
+    /// sp_company_get does not return it, so it stays empty there.
     /// </summary>
-    public string[] Membros { get; set; } = [];
+    public string[] Members { get; set; } = [];
 }
 
-/// <summary>Um anúncio/produto de uma loja, em algum estágio do funil.</summary>
-public class Anuncio
+/// <summary>An ad/product of a company, at some stage of the funnel.</summary>
+public class Ad
 {
     public int Id { get; set; }
-    public string LojaId { get; set; } = "";
-    public string Titulo { get; set; } = "";
-    public string? FotoKey { get; set; }
-    public decimal? Preco { get; set; }
-    public int? Estoque { get; set; }
-    public string? Sku { get; set; }
-    public string? CodigoBarras { get; set; }
-    public string? PartNumber { get; set; }
-    public string? CodigoOem { get; set; }
+    public string CompanyId { get; set; } = "";
+    public string Title { get; set; } = "";
+    public string PhotoKey { get; set; } = "";
+    public decimal? Price { get; set; }
+    public int? Stock { get; set; }
+    public string Sku { get; set; } = "";
+    public string Barcode { get; set; } = "";
+    public string PartNumber { get; set; } = "";
+    public string OemCode { get; set; } = "";
 
-    /// <summary>Número MLB quando publicado (a publicação em si é simulada no MVP).</summary>
-    public string? MlId { get; set; }
+    /// <summary>MLB number once published (publishing itself is simulated in the MVP).</summary>
+    public string MlId { get; set; } = "";
     /// <summary>fotos | cadastro | revisao | publicado | pausado | finalizado</summary>
-    public string Estagio { get; set; } = "fotos";
-    public string? Observacoes { get; set; }
+    public string Stage { get; set; } = "fotos";
+    public string Notes { get; set; } = "";
 
-    // Estado da identidade visual NO MOMENTO da publicação — comparado com o
-    // estado atual para o backend dizer se o anúncio ficou desatualizado.
-    public int? TemplateVersao { get; set; }
-    public bool? TemplateAtivo { get; set; }
+    // Visual-identity state AT publish time — compared with the current
+    // state so the backend can say whether the ad went stale.
+    public int? TemplateVersion { get; set; }
+    public bool? TemplateActive { get; set; }
 
-    /// <summary>Quando o anúncio foi republicado com a identidade então
-    /// atual, pela republicação em massa: o registro de que a republicação
-    /// aconteceu — os carimbos passam para a versão/estado atuais e este
-    /// instante fica como prova, mostrada no cartão. Nulo em anúncios
-    /// nunca republicados assim.</summary>
-    public DateTime? TemplateRepublicadoEm { get; set; }
+    /// <summary>When the ad was republished with the then-current identity,
+    /// via bulk republish: the record that the republish happened — the
+    /// stamps move to the current version/state and this instant stays as
+    /// proof, shown on the card. Null on ads never republished that way.</summary>
+    public DateTime? TemplateRepublishedAt { get; set; }
 
-    /// <summary>Preço de mercado (comparáveis do ML) p/ análise de preço.</summary>
-    public decimal? PrecoMercado { get; set; }
-    /// <summary>sincronizado | falhou | null (retorno simulado da publicação).</summary>
-    public string? MlSyncStatus { get; set; }
-    public string? MlSyncMensagem { get; set; }
+    /// <summary>Market price (ML comparables) for price analysis.</summary>
+    public decimal? MarketPrice { get; set; }
+    /// <summary>sincronizado | falhou | empty (simulated publish return).</summary>
+    public string MlSyncStatus { get; set; } = "";
+    public string MlSyncMessage { get; set; } = "";
 
-    public DateTime CriadoEm { get; set; } = DateTime.UtcNow;
-    public DateTime AtualizadoEm { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 
     /// <summary>
-    /// Validado pelo BANCO (coluna template_outdated das funções
-    /// sp_anuncios_*): não é coluna da tabela. Verdadeiro quando uma
-    /// publicação viva (publicado/pausado) saiu com uma identidade
-    /// (versão ou interruptor) diferente da atual.
+    /// Validated by the DATABASE (template_outdated column of the
+    /// sp_ads_* functions): not a table column. True when a live
+    /// publication (publicado/pausado) went out with an identity
+    /// (version or toggle) different from the current one.
     /// </summary>
     public bool TemplateOutdated { get; set; }
 }
 
 /// <summary>
-/// As liberações (flags) de UM usuário dentro de UMA loja.
-/// O admin da plataforma tem tudo; o super usuário da loja só libera
-/// para os outros aquilo que ele mesmo tem.
+/// The permission flags of ONE user inside ONE company.
+/// The platform admin has everything; the company's super user only grants
+/// to others what they have themselves.
 /// </summary>
-public class LiberacaoUsuario
+public class UserPermission
 {
     public int Id { get; set; }
-    public string LojaId { get; set; } = "";
+    public string CompanyId { get; set; } = "";
     public string Username { get; set; } = "";
-    public string? Email { get; set; }
+    public string Email { get; set; } = "";
 
-    public bool CriarAnuncios { get; set; }
-    public bool PublicarAnuncios { get; set; }
-    public bool AlterarPreco { get; set; }
-    public bool EditarIdentidade { get; set; }
-    public bool EditarBanner { get; set; }
-    public bool EditarMargem { get; set; }
-    public bool EditarLimiteFotos { get; set; }
-    public bool EditarIndiceIa { get; set; }
-    public bool ValidarPreco { get; set; }
-    public bool VerRelatorios { get; set; }
+    public bool CanCreateAds { get; set; }
+    public bool CanPublishAds { get; set; }
+    public bool CanChangePrice { get; set; }
+    public bool CanEditIdentity { get; set; }
+    public bool CanEditBanner { get; set; }
+    public bool CanEditMargin { get; set; }
+    public bool CanEditPhotoLimit { get; set; }
+    public bool CanEditAiIndex { get; set; }
+    public bool CanValidatePrice { get; set; }
+    public bool CanViewReports { get; set; }
 
-    public DateTime? AtualizadoEm { get; set; }
+    public DateTime? UpdatedAt { get; set; }
 }
 
 /// <summary>
-/// A credencial de login de uma pessoa: guarda SÓ o hash da senha.
-/// O admin da plataforma tem LojaId = null. Gerar uma senha nova troca o
-/// hash na hora (a senha antiga morre) — a senha em texto só aparece UMA
-/// vez, na resposta da operação que a gerou.
-/// O login PRINCIPAL é o Keycloak (realm MP-IA); esta tabela é a base de
-/// usuários do painel e o fallback dev desligado por padrão.
+/// A person's login credential: stores ONLY the password hash.
+/// The platform admin has CompanyId = "" (the database NULL becomes ''
+/// via COALESCE in sp_credential_get). Generating a new password swaps
+/// the hash on the spot (the old password dies) — the plain-text password
+/// shows up only ONCE, in the response of the operation that generated it.
+/// The MAIN login is Keycloak (realm MP-IA); this table is the panel's
+/// user base and the legacy fallback, switched off by default.
 /// </summary>
-public class Credencial
+public class Credential
 {
     public int Id { get; set; }
     public string Username { get; set; } = "";
-    public string? LojaId { get; set; }
-    public string Papel { get; set; } = "comum";         // admin | comum
-    public string SenhaHash { get; set; } = "";
-    public DateTime AtualizadoEm { get; set; } = DateTime.UtcNow;
+    public string CompanyId { get; set; } = "";
+    public string Role { get; set; } = "comum";         // admin | comum
+    public string PasswordHash { get; set; } = "";
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 }
 
-/// <summary>Pedido de troca de senha/login que o admin aprova ou recusa.</summary>
-public class SolicitacaoCredencial
+/// <summary>Password/login change request that the admin approves or rejects.</summary>
+public class CredentialRequest
 {
     public int Id { get; set; }
-    public string LojaId { get; set; } = "";
+    public string CompanyId { get; set; } = "";
     public string Username { get; set; } = "";
-    public string Tipo { get; set; } = "senha";          // senha | login
-    public string? NovoUsername { get; set; }
+    public string Type { get; set; } = "senha";          // senha | login
+    public string NewUsername { get; set; } = "";
     public string Status { get; set; } = "aguardando_aprovacao"; // aguardando_aprovacao | concluida | recusada
-    public DateTime CriadoEm { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
 
-/// <summary>Configuração global da plataforma (linha única, Id = 1).</summary>
-public class Configuracao
+/// <summary>Platform-wide settings (single row, Id = 1).</summary>
+public class Settings
 {
     public int Id { get; set; } = 1;
-    public string CampoInicialCadastro { get; set; } = "fotos"; // fotos | codigo_barras | sku
-    public string Aparencia { get; set; } = "branco";           // branco | preto
+    public string InitialRegistrationField { get; set; } = "fotos"; // fotos | codigo_barras | sku
+    public string Appearance { get; set; } = "branco";           // branco | preto
 
-    // Identidade visual: UM modelo HTML com {{descricao}} no meio.
-    public bool TemplateAtivo { get; set; } = true;
-    public string? TemplateHtml { get; set; }
-    public int TemplateVersao { get; set; } = 1;
+    // Visual identity: ONE HTML template with {{descricao}} in the middle.
+    public bool TemplateActive { get; set; } = true;
+    public string TemplateHtml { get; set; } = "";
+    public int TemplateVersion { get; set; } = 1;
 
-    /// <summary>Taxa % do relatório de vendas (Mercado Pago/margem).</summary>
-    public decimal TaxaVendaPercent { get; set; } = 17m;
+    /// <summary>Sale fee % for the sales report (Mercado Pago/margin).</summary>
+    public decimal SaleFeePercent { get; set; } = 17m;
 
-    /// <summary>Itens por página da lista de cards do painel: 10, 20 ou 50.</summary>
-    public int ItensPorPagina { get; set; } = 10;
+    /// <summary>Items per page of the panel card list: 10, 20 or 50.</summary>
+    public int ItemsPerPage { get; set; } = 10;
 
-    /// <summary>Itens por página da lista da Análise de preços: 5, 10 ou 15.</summary>
-    public int ItensPorPaginaPrecos { get; set; } = 10;
+    /// <summary>Items per page of the Price analysis list: 5, 10 or 15.</summary>
+    public int ItemsPerPagePrices { get; set; } = 10;
 
-    /// <summary>Itens por página da lista de Relatórios: 10, 20 ou 50.</summary>
-    public int ItensPorPaginaRelatorios { get; set; } = 10;
+    /// <summary>Items per page of the Reports list: 10, 20 or 50.</summary>
+    public int ItemsPerPageReports { get; set; } = 10;
 
-    /// <summary>Itens por página da fila de republicação: 10, 20 ou 50.</summary>
-    public int ItensPorPaginaRepublicacao { get; set; } = 10;
+    /// <summary>Items per page of the republish queue: 10, 20 or 50.</summary>
+    public int ItemsPerPageRepublish { get; set; } = 10;
 
-    public DateTime AtualizadoEm { get; set; } = DateTime.UtcNow;
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 }
 
-/// <summary>Item da base de consulta por SKU/código de barras (lookup simples).</summary>
-public class CatalogoConsulta
+/// <summary>Item of the lookup base by SKU/barcode (simple lookup).</summary>
+public class CatalogItem
 {
     public int Id { get; set; }
     public string Sku { get; set; } = "";
-    public string CodigoBarras { get; set; } = "";
-    public string Titulo { get; set; } = "";
-    public string Veiculo { get; set; } = "";
-    public string Anos { get; set; } = "";
-    public string Lado { get; set; } = "";
-    public string Condicao { get; set; } = "";
+    public string Barcode { get; set; } = "";
+    public string Title { get; set; } = "";
+    public string Vehicle { get; set; } = "";
+    public string Years { get; set; } = "";
+    public string Side { get; set; } = "";
+    public string Condition { get; set; } = "";
     public string PartNumber { get; set; } = "";
     public string Oem { get; set; } = "";
-    public decimal Preco { get; set; }
-    public int Estoque { get; set; }
-    public string? FotoKey { get; set; }
+    public decimal Price { get; set; }
+    public int Stock { get; set; }
+    public string PhotoKey { get; set; } = "";
 }
 
-/// <summary>Arquivo que o BACKEND envia ao front, em base64 no banco:
-/// o logo personalizado do banner (logos/...), os logos padrao das lojas
-/// (logos-padrao/...) e as FOTOS DE EXEMPLO dos anuncios (fotos/&lt;photo_key&gt;).
-/// Nenhuma foto e arquivo binario no repo: o base64 mora no seed.sql e a API
-/// serve cada arquivo em GET /api/arquivos/{key} com o MimeType da linha.</summary>
-public class Arquivo
+/// <summary>File the BACKEND sends to the front, base64 in the database:
+/// the banner's custom logo (logos/...), the companies' default logos
+/// (logos-padrao/...) and the ads' EXAMPLE PHOTOS (fotos/&lt;photo_key&gt;).
+/// No binary photo or file in the repo: the base64 lives in seed.sql and
+/// the API serves each file at GET /api/files/{key} with the row's MimeType.</summary>
+public class StoredFile
 {
-    public string Key { get; set; } = "";                // ex.: "logos/uniao.png"
+    public string Key { get; set; } = "";                // e.g.: "logos/uniao.png"
     public string MimeType { get; set; } = "application/octet-stream";
-    public string ConteudoBase64 { get; set; } = "";
-    public DateTime AtualizadoEm { get; set; } = DateTime.UtcNow;
+    public string ContentBase64 { get; set; } = "";
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 }
 
-/// <summary>Regras de domínio que não dependem de banco nem de HTTP.</summary>
-public static class RegrasDominio
+/// <summary>Domain rules that depend on neither the database nor HTTP.</summary>
+public static class DomainRules
 {
-    public static readonly string[] TodosEstagios =
+    public static readonly string[] AllStages =
         ["fotos", "cadastro", "revisao", "publicado", "pausado", "finalizado"];
 
     /// <summary>
-    /// Uma publicação viva (publicado/pausado) está com a identidade
-    /// desatualizada quando a identidade com que saiu — versão ou
-    /// interruptor — difere da atual. Carimbos antigos nulos valem como
-    /// versão 1 com o HTML ligado (o estado padrão da identidade quando
-    /// aqueles anúncios foram publicados). A mesma regra vive no SQL
-    /// (procedures.sql) — o banco é a autoridade; isto aqui é o espelho
-    /// em C# para uso em memória/testes.
+    /// A live publication (publicado/pausado) has a stale identity when
+    /// the identity it went out with — version or toggle — differs from
+    /// the current one. Old null stamps count as version 1 with the HTML
+    /// on (the identity's default state when those ads were published).
+    /// The same rule lives in SQL (procedures.sql) — the database is the
+    /// authority; this is the C# mirror for in-memory/test use.
     /// </summary>
-    public static bool IdentidadeDesatualizada(Anuncio a, Configuracao cfgAtual)
+    public static bool IsIdentityOutdated(Ad ad, Settings currentSettings)
     {
-        if (a.Estagio is not ("publicado" or "pausado")) return false;
-        return (a.TemplateVersao ?? 1) != cfgAtual.TemplateVersao
-            || (a.TemplateAtivo ?? true) != cfgAtual.TemplateAtivo;
+        if (ad.Stage is not ("publicado" or "pausado")) return false;
+        return (ad.TemplateVersion ?? 1) != currentSettings.TemplateVersion
+            || (ad.TemplateActive ?? true) != currentSettings.TemplateActive;
     }
 
-    /// <summary>Conjuntos prontos de liberações (fonte única — sem flag solta no código).</summary>
-    public static void DarTodasLiberacoes(LiberacaoUsuario u)
+    /// <summary>Ready-made permission sets (single source — no loose flag in code).</summary>
+    public static void GrantAllPermissions(UserPermission user)
     {
-        u.CriarAnuncios = u.PublicarAnuncios = u.AlterarPreco =
-        u.EditarIdentidade = u.EditarBanner = u.EditarMargem = u.EditarLimiteFotos =
-        u.EditarIndiceIa = u.ValidarPreco = u.VerRelatorios = true;
-        u.AtualizadoEm = DateTime.UtcNow;
+        user.CanCreateAds = user.CanPublishAds = user.CanChangePrice =
+        user.CanEditIdentity = user.CanEditBanner = user.CanEditMargin = user.CanEditPhotoLimit =
+        user.CanEditAiIndex = user.CanValidatePrice = user.CanViewReports = true;
+        user.UpdatedAt = DateTime.UtcNow;
     }
 
-    /// <summary>Usuário novo começa sem liberação de EDIÇÃO — ver os
-    /// anúncios é de todos, não é liberação; o super usuário libera o resto.</summary>
-    public static void DarLiberacoesPadraoNovo(LiberacaoUsuario u)
+    /// <summary>New users start with no EDIT permission — seeing the
+    /// ads belongs to everyone, it is not a permission; the super user
+    /// grants the rest.</summary>
+    public static void GrantDefaultPermissionsForNewUser(UserPermission user)
     {
-        u.CriarAnuncios = u.PublicarAnuncios = u.AlterarPreco = u.EditarIdentidade =
-        u.EditarBanner = u.EditarMargem = u.EditarLimiteFotos = u.EditarIndiceIa =
-        u.ValidarPreco = u.VerRelatorios = false;
-        u.AtualizadoEm = DateTime.UtcNow;
+        user.CanCreateAds = user.CanPublishAds = user.CanChangePrice = user.CanEditIdentity =
+        user.CanEditBanner = user.CanEditMargin = user.CanEditPhotoLimit = user.CanEditAiIndex =
+        user.CanValidatePrice = user.CanViewReports = false;
+        user.UpdatedAt = DateTime.UtcNow;
     }
 }
