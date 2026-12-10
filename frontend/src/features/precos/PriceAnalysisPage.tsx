@@ -5,7 +5,7 @@ import { api } from "../../api/client";
 import { AguardePopup, BodyPortal, ListPager, SkeletonBlock, SkeletonRows, SortSelect, formatPrice, holdPagerInPlace, openPopupAtTop, pagerGoesUp, scrollBoxToTop, scrollToListTop, sortByListSort, type ListSort, type PagerVia } from "../../components/shared";
 import { parsePriceInput } from "../anuncios/ad-helpers";
 import { PriceFixCard } from "./PriceFixCard";
-import { FIX_PAGE_SIZE, deviationLabel, priceStatusMeta, type PriceItem } from "./price-helpers";
+import { deviationLabel, priceStatusMeta, type PriceItem } from "./price-helpers";
 import { photoSrc } from "../../lib/photos";
 
 export function PriceAnalysisPage(props: {
@@ -109,12 +109,15 @@ export function PriceAnalysisPage(props: {
     });
   }, [wrongItems]);
 
-  const fixPages = Math.max(1, Math.ceil(wrongItems.length / FIX_PAGE_SIZE));
-  const safeFixPage = Math.min(fixPage, fixPages - 1);
-  const fixItems = wrongItems.slice(
-    safeFixPage * FIX_PAGE_SIZE,
-    safeFixPage * FIX_PAGE_SIZE + FIX_PAGE_SIZE,
-  );
+// The correction queue shares the analysis list's own page size
+// (5, 10 or 15, set in Configurações → Paginações): both lists page
+// the same way, with the same number of items per page.
+const fixPages = Math.max(1, Math.ceil(wrongItems.length / pageSize));
+const safeFixPage = Math.min(fixPage, fixPages - 1);
+const fixItems = wrongItems.slice(
+  safeFixPage * pageSize,
+  safeFixPage * pageSize + pageSize,
+);
 
   const listPages = Math.max(1, Math.ceil(sortedItems.length / pageSize));
   const safeListPage = Math.min(listPage, listPages - 1);
@@ -401,7 +404,8 @@ export function PriceAnalysisPage(props: {
                 </p>
               )}
 
-              {/* Correction queue — at most 5 editable at a time — as
+              {/* Correction queue — paginated with the same price
+                  page size (5, 10 or 15) as the analysis table — as
                   an overlay screen over the analysis, anchored at the
                   TOP of the site (opening it also glides the page up
                   to the top — see openFixQueue). */}
@@ -534,11 +538,11 @@ export function PriceAnalysisPage(props: {
                           page={safeFixPage}
                           pages={fixPages}
                           total={wrongItems.length}
-                          perPage={FIX_PAGE_SIZE}
+                          perPage={pageSize}
                           itemLabel="para corrigir"
                           ariaLabel="Paginação da fila de correção"
                           prevLabel="Anteriores"
-                          nextLabel="Próximos 5"
+                          nextLabel={`Próximos ${pageSize}`}
                           onGoTo={(p, via, el) => goToFixPage(p, via, "bottom", el)}
                         />
                       </div>

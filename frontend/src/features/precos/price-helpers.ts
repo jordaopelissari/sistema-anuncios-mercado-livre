@@ -5,8 +5,6 @@ import { api, type ApiResponse } from "../../api/client";
 export type PriceItem = ApiResponse<typeof api, "getPriceAnalysis">["items"][number];
 export type PriceStatus = PriceItem["status"];
 
-// The correction queue is edited in batches of at most 5 ads at a time.
-export const FIX_PAGE_SIZE = 5;
 // The full analyzed list is paginated with a configurable page size.
 export const LIST_PAGE_SIZES = [10, 20, 50] as const;
 
