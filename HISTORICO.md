@@ -1350,3 +1350,14 @@ como o sistema é montado por dentro.
   view/procedimento devolvendo só o dia ou os últimos 5 dias) e
   gatilhos por push/webhook em vez de polling, com hospedagem de
   baixo custo. Aguardando a análise dele para prosseguir.
+
+## Pendências pós-upgrade (não implementar agora)
+
+- **Visibilidade de permissões (registrado 2026-12-09, para olhar
+  depois do upgrade):** o super usuário deve VER somente as
+  permissões liberadas para ele — ex.: se ele tem 3 funções, só pode
+  liberar essas 3, e os usuários abaixo dele só veem que essas funções
+  existem. A regra de cascata (o liberador só libera o que tem; perder
+  uma função derruba as liberações que ele fez) já existe como intenção
+  do produto e já há cascata no código; o que falta é essa visibilidade
+  restrita na lista/tela.
