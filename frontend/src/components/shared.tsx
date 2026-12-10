@@ -498,11 +498,16 @@ export function openPopupAtTop(open: () => void) {
 // underneath (the ad-description overlay was the reported case).
 // The lock lands on the page's REAL scroller (see pageScroller
 // above) plus body/html for good measure: each gets
-// `overflow: hidden` for as long as at least one overlay is open,
-// and its previous inline overflow comes back when the LAST one
-// closes (a counter, so stacked overlays never unlock early).
-// Scrolling INSIDE the overlay is untouched — the panels carry
-// their own overflow-y-auto areas, which keep working.
+// `overflow: hidden` for as long as at least one overlay is open —
+// that also hides the background's scrollbar while the popup lives,
+// so it can neither be seen nor used — and its previous inline
+// overflow comes back when the LAST one closes (a counter, so
+// stacked overlays never unlock early). Scrolling INSIDE the
+// overlay is untouched — the panels carry their own overflow-y-auto
+// areas, which keep working.
+// This is the ONE lock every overlay in the app goes through:
+// BodyPortal below, or this hook directly for a popup that does not
+// render through the portal.
 let pageScrollLockCount = 0;
 let pageScrollLockSaved: Array<{ el: HTMLElement; overflow: string }> = [];
 
@@ -532,7 +537,7 @@ function unlockPageScroll() {
   }
 }
 
-function useLockPageScroll() {
+export function useLockPageScroll() {
   useEffect(() => {
     lockPageScroll();
     return unlockPageScroll;
@@ -693,6 +698,11 @@ export function ListPager(props: {
 // skeleton boxes (empty shapes with a soft pulse, no data), and
 // an "Aguarde" popup floats in front, in black, while it loads.
 export function AguardePopup() {
+  // A loading popup too: while it floats in front, the page behind
+  // it cannot scroll and its scrollbar is hidden. It is transient,
+  // not dismissible — it goes away when the load ends — so there is
+  // no backdrop tap to close it, unlike the dialogs.
+  useLockPageScroll();
   return (
     <div
       className="pointer-events-none fixed inset-0 z-[90] flex items-center justify-center p-4"

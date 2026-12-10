@@ -1383,6 +1383,10 @@ export function App() {
           role="dialog"
           aria-modal="true"
           aria-label="Excluir anúncio"
+          onClick={(event) => {
+            // A tap/click on the dimmed backdrop (outside the panel) closes.
+            if (event.target === event.currentTarget) setConfirmDelete(null);
+          }}
         >
           <div className="w-full max-w-sm rounded-[var(--radius)] bg-[var(--surface)] p-5">
             <p className="font-bold">Excluir este anúncio?</p>
@@ -1423,6 +1427,10 @@ export function App() {
           role="dialog"
           aria-modal="true"
           aria-label={`Descrição do anúncio ${descriptionAd.title}`}
+          onClick={(event) => {
+            // A tap/click on the dimmed backdrop (outside the panel) closes.
+            if (event.target === event.currentTarget) setDescriptionAd(null);
+          }}
         >
           {/* Same place as the price-correction overlay: on the phone
               the panel sits at the TOP of the overlay and takes almost
