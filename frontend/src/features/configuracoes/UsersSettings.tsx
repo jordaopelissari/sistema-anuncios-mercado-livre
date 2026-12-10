@@ -275,7 +275,7 @@ export function UsersSettings(props: {
                   role="option"
                   aria-selected={selected === user.username}
                   onClick={() => openUser(user.username)}
-                  className="flex w-full touch-manipulation items-center justify-between gap-3 px-3 py-2.5 text-left hover:bg-[var(--bg)]"
+                  className="menu-item flex w-full touch-manipulation items-center justify-between gap-3 px-3 py-2.5 text-left"
                 >
                   <span className="min-w-0">
                     <span className="block truncate text-sm font-bold">

@@ -57,7 +57,7 @@ export function LandingPage(props: { banner: Banner; onAdminClick: () => void })
                   <button
                     type="button"
                     onClick={props.onAdminClick}
-                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-bold hover:bg-[var(--bg)]"
+                    className="menu-item flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-bold"
                   >
                     <Lock size={16} aria-hidden />
                     <span>

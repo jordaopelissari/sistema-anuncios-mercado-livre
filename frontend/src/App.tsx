@@ -1453,7 +1453,8 @@ export function App() {
                 type="button"
                 onClick={() => setDescriptionAd(null)}
                 aria-label="Fechar descrição"
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--border)]"
+                data-tooltip="Fechar descrição"
+                className="btn-icon flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--border)]"
               >
                 <X size={16} aria-hidden />
               </button>

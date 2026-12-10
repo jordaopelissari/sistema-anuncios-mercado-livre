@@ -465,6 +465,7 @@ export function CadastroPage(props: {
                         type="button"
                         onClick={() => removeStaged(photo.id)}
                         aria-label={`Tirar a foto ${i + 1} da seleção`}
+                        data-tooltip={`Tirar a foto ${i + 1} da seleção`}
                         className="absolute top-1.5 right-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-black/70 text-white"
                       >
                         <X size={15} aria-hidden />

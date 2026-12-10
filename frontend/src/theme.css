@@ -359,3 +359,168 @@ a:active {
     transition: none;
   }
 }
+
+/* ── Standardized interaction effects (hover) ───────────────────
+   ONE set of hover rules for the whole system: every button, text
+   link, clickable card and menu item reads the same way, in both
+   appearances and on the public home (whose fixed light-gray
+   palette shares the same tokens). These rules ride on the global
+   button hover above — darken/lighten overlay + shadow lift — and
+   only add what makes each KIND distinct. Touch screens have no
+   hover, so everything here is mouse-only (hover: hover); the
+   transforms are killed under reduced motion. No blinking: only
+   smooth 0.15–0.25s transitions, never a pulse or flash. */
+@media (hover: hover) {
+  /* PRIMARY button — the accent-yellow CTA (and the amber republish
+     CTA on ad cards): the darken comes from the global rule above;
+     the slight scale-up is what marks a primary action. */
+  button[class*="bg-[var(--accent)]"]:not(:disabled):hover,
+  a[class*="bg-[var(--accent)]"]:hover,
+  button[class*="bg-amber-400"]:not(:disabled):hover {
+    transform: scale(1.02);
+  }
+
+  /* SECONDARY button — bordered, on the dark header: lighten the
+     fill and brighten the border. */
+  button[class*="border-white/25"]:not(:disabled):hover {
+    background-color: rgb(255 255 255 / 0.12);
+    border-color: rgb(255 255 255 / 0.55);
+  }
+
+  /* SECONDARY button — bordered, on a surface: fill with the page
+     background and darken the border. */
+  button[class*="border-[var(--border)]"]:not(:disabled):hover {
+    background-color: var(--bg);
+    border-color: var(--dim);
+  }
+}
+
+/* A pressed primary button dips like every other button (the
+   global :active rule), instead of staying scaled up. */
+button[class*="bg-[var(--accent)]"]:not(:disabled):active,
+a[class*="bg-[var(--accent)]"]:active,
+button[class*="bg-amber-400"]:not(:disabled):active {
+  transform: scale(0.98);
+}
+
+/* ICON-ONLY button (.btn-icon): a subtle background on hover — the
+   button is mostly transparent, so the hover is a soft disc, not a
+   color change. The tooltip rides on data-tooltip (see below); the
+   app had no tooltip mechanism, so this CSS-only one is the
+   standard — same look on every icon-only button. */
+.btn-icon {
+  position: relative;
+}
+
+@media (hover: hover) {
+  .btn-icon:not(:disabled):hover {
+    background-color: var(--bg);
+  }
+}
+
+/* Standard tooltip, from data-tooltip: a small dark bubble below
+   the element, shown on hover (mouse only) and on keyboard focus.
+   Below, not above — these buttons sit at the top of their panels,
+   where a bubble above would clip against the viewport. */
+[data-tooltip]::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%) translateY(-4px);
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #1a1a1e;
+  color: #f5f4f0;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease;
+  z-index: 60;
+}
+
+@media (hover: hover) {
+  [data-tooltip]:hover::after {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+}
+
+[data-tooltip]:focus-visible::after {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* TEXT links: dim by default, full text color + underline on
+   hover. Button-styled links (rounded + filled, e.g. the hero
+   "Ver como funciona" CTA) are excluded — they hover as buttons. */
+a[href]:not([class*="rounded"]) {
+  color: var(--dim);
+  text-decoration: none;
+}
+
+@media (hover: hover) {
+  a[href]:not([class*="rounded"]):hover {
+    color: var(--text);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+/* CLICKABLE cards (.card-clickable): lift + shadow on hover, so a
+   card that acts reads as one before the tap. The lift uses the
+   `translate` property, not `transform`: ad cards also carry the
+   .pager-card-enter animation, whose fill keeps a `transform`
+   behind — a hover `transform` would lose to it, while `translate`
+   composes with it. */
+.card-clickable {
+  transition:
+    translate 0.2s ease,
+    box-shadow 0.25s ease,
+    border-color 0.25s ease;
+}
+
+@media (hover: hover) {
+  .card-clickable:hover {
+    translate: 0 -2px;
+    border-color: var(--dim);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.14);
+  }
+
+  :root[data-appearance="preto"] .card-clickable:hover {
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.55);
+  }
+}
+
+/* MENU items (.menu-item): the rows of every menu in the app — the
+   public home's dropdown, the settings sections, the user picker
+   rows and the permission rows. There is NO lateral sidebar in
+   this app (navigation is the header button row, covered by the
+   primary/secondary rules above), so this is the menu treatment:
+   highlighted background + transition, no layout shift. */
+.menu-item {
+  transition: background-color 0.25s ease;
+}
+
+@media (hover: hover) {
+  .menu-item:hover {
+    background-color: var(--bg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-clickable,
+  .menu-item,
+  [data-tooltip]::after {
+    transition: none;
+  }
+
+  .card-clickable:hover {
+    translate: 0;
+  }
+}

@@ -581,7 +581,7 @@ export function AdminStoreDetail(props: { store: Store; onBack: () => void }) {
                 aria-label={`${def.label} para o super usuário ${managerPerms.username}`}
                 disabled={permMutation.isPending}
                 onClick={() => toggleManagerPerm(def)}
-                className="flex w-full touch-manipulation items-center justify-between gap-3 py-3 text-left enabled:cursor-pointer enabled:active:bg-[var(--bg)]"
+                className="menu-item flex w-full touch-manipulation items-center justify-between gap-3 py-3 text-left enabled:cursor-pointer enabled:active:bg-[var(--bg)]"
               >
                 <span className="min-w-0">
                   <span className="block text-sm font-semibold">

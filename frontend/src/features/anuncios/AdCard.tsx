@@ -39,7 +39,7 @@ export function AdCard(props: {
           "--enter-delay": `${props.enterDelayMs ?? 0}ms`,
         } as CSSProperties
       }
-      className={`flex h-full min-w-0 gap-3 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-3 pager-card-enter`}
+      className={`card-clickable flex h-full min-w-0 gap-3 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-3 pager-card-enter`}
     >
       {src ? (
         <img

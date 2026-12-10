@@ -434,7 +434,8 @@ const fixItems = wrongItems.slice(
                         type="button"
                         onClick={() => setFixOpen(false)}
                         aria-label="Fechar a fila de correção"
-                        className="flex shrink-0 items-center justify-center rounded-full border border-[var(--border)] p-2"
+                        data-tooltip="Fechar a fila de correção"
+                        className="btn-icon flex shrink-0 items-center justify-center rounded-full border border-[var(--border)] p-2"
                       >
                         <X size={18} aria-hidden />
                       </button>

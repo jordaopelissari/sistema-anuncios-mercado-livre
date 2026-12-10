@@ -73,7 +73,8 @@ export function UserPermissionsOverlay(props: {
               type="button"
               onClick={props.onClose}
               aria-label={`Fechar liberações de ${user.username}`}
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--border)]"
+              data-tooltip={`Fechar liberações de ${user.username}`}
+              className="btn-icon flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--border)]"
             >
               <X size={16} aria-hidden />
             </button>
@@ -100,7 +101,7 @@ export function UserPermissionsOverlay(props: {
                   aria-label={`${def.label} para o usuário ${user.username}`}
                   disabled={!props.canManage || props.pending}
                   onClick={() => props.onToggle(user, def)}
-                  className="flex w-full touch-manipulation items-center justify-between gap-3 py-3 text-left enabled:cursor-pointer enabled:active:bg-[var(--bg)]"
+                  className="menu-item flex w-full touch-manipulation items-center justify-between gap-3 py-3 text-left enabled:cursor-pointer enabled:active:bg-[var(--bg)]"
                 >
                   <span className="min-w-0">
                     <span className="block text-sm font-semibold">

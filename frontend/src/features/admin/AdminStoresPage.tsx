@@ -99,7 +99,7 @@ export function AdminStoresPage(props: { stores: Store[]; onLogout: () => void }
                     type="button"
                     onClick={() => setSelectedId(store.id)}
                     aria-label={`Administrar a conta ${store.name}`}
-                    className="flex items-center gap-3 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-4 py-3.5 text-left"
+                    className="card-clickable menu-item flex items-center gap-3 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-4 py-3.5 text-left"
                   >
                     {storeLogoSrc(store) ? (
                       <img
