@@ -1,9 +1,9 @@
-# CI — Sistema de Anúncios Mercado Livre (etapa 33)
+# CI — Sistema de Anúncios Mercado Livre (etapa 34)
 #
 # Garante que a versão no GitHub está sempre saudável: a cada push e a cada
-# pull request na main, todos os jobs abaixo têm que passar. Se um deles
-# ficar vermelho, o problema é real — não suba nada por cima sem olhar a
-# aba Actions do repositório.
+# pull request na main e na upgrade, todos os jobs abaixo têm que passar.
+# Se um deles ficar vermelho, o problema é real — não suba nada por cima
+# sem olhar a aba Actions do repositório.
 #
 # O que cada job verifica (e por que ele existe):
 #   validate  — YAML de TODOS os .yml/.yaml do repo + `docker compose
@@ -20,13 +20,17 @@
 #   database  — sobe um Postgres 16 de verdade (service do Actions) e
 #               roda database/schema.sql, procedures.sql e seed.sql em
 #               ordem, com ON_ERROR_STOP=1. Depois confere as contagens
-#               do seed: 340 anúncios, 3 lojas, 18 arquivos.
+#               do seed: 340 ads, 3 companies, 18 files (nomes em inglês
+#               desde a etapa 34 — as tabelas antigas anuncios/lojas/
+#               arquivos não existem mais).
 #   infra-smoke — sobe a infra de verdade com o docker-compose.infra.yml
-#               (Postgres + Keycloak + MailHog) e espera o Keycloak
-#               ficar healthy em /health/ready, conferindo também o
-#               realm MP-IA. É o que teria pegado o segundo hotfix da
-#               etapa 32 (Keycloak subia, mas ficava unhealthy porque
-#               faltava --health-enabled=true).
+#               (Postgres + Keycloak + MailHog, sem containers
+#               auxiliares — o realm é importado nativamente pelo
+#               Keycloak e o banco dele é criado pelo init do Postgres)
+#               e espera o Keycloak ficar healthy em /health/ready,
+#               conferindo também o realm MP-IA. É o que teria pegado o
+#               segundo hotfix da etapa 32 (Keycloak subia, mas ficava
+#               unhealthy porque faltava --health-enabled=true).
 #
 # Nada aqui publica, sobe versão ou toca em produção: só validação.
 # Os segredos dos composes são só de desenvolvimento local.
@@ -158,10 +162,10 @@ jobs:
         env:
           PGPASSWORD: mpia-dev
         run: |
-          test "$(psql -h localhost -U mpia -d mpia -tA -c 'SELECT count(*) FROM anuncios;')" = "340"
-          test "$(psql -h localhost -U mpia -d mpia -tA -c 'SELECT count(*) FROM lojas;')" = "3"
-          test "$(psql -h localhost -U mpia -d mpia -tA -c 'SELECT count(*) FROM arquivos;')" = "18"
-          echo "seed OK: 340 anúncios, 3 lojas, 18 arquivos"
+          test "$(psql -h localhost -U mpia -d mpia -tA -c 'SELECT count(*) FROM ads;')" = "340"
+          test "$(psql -h localhost -U mpia -d mpia -tA -c 'SELECT count(*) FROM companies;')" = "3"
+          test "$(psql -h localhost -U mpia -d mpia -tA -c 'SELECT count(*) FROM files;')" = "18"
+          echo "seed OK: 340 ads, 3 companies, 18 files"
 
   infra-smoke:
     name: Infra sobe (Keycloak healthy)
