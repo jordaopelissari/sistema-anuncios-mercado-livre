@@ -1,626 +1,684 @@
--- procedures.sql — rotinas armazenadas do Sistema de Anúncios (etapa 32).
+-- procedures.sql — stored routines for the Ads System (step 32;
+-- identifiers renamed to English in step 34 / upgrade).
 --
--- REGRA DE OURO: nenhum SQL de negócio vive no C#. O backend só chama
--- estas rotinas por nome, via Dapper. O SQL mora aqui, versionado junto
--- com o schema (database/schema.sql) e o seed (database/seed.sql).
+-- GOLDEN RULE: no business SQL lives in C#. The backend only calls
+-- these routines by name, via Dapper. The SQL lives here, versioned
+-- together with the schema (database/schema.sql) and the seed
+-- (database/seed.sql).
 --
--- Dois tipos de rotina, pelo que o Postgres permite:
---   FUNCTION  → consultas e operações que DEVOLVEM linhas (o Postgres não
---               devolve result set de PROCEDURE sem refcursor, e o Dapper
---               não consome refcursor com naturalidade). Nomeadas sp_*.
---   PROCEDURE → comandos (INSERT/UPDATE/DELETE) que não devolvem linhas.
---               Valores de volta (ex.: o id criado) usam parâmetro INOUT.
--- Chamadas no C#:
---   Dapper: SELECT * FROM sp_anuncios_listar(...)   /   CALL sp_anuncio_criar(...)
+-- Two routine kinds, per what Postgres allows:
+--   FUNCTION  → queries and operations that RETURN rows (Postgres does not
+--               return a result set from a PROCEDURE without a refcursor,
+--               and Dapper does not consume refcursors naturally). Named sp_*.
+--   PROCEDURE → commands (INSERT/UPDATE/DELETE) that return no rows.
+--               Return values (e.g. the created id) use an INOUT parameter.
+-- Calls in C#:
+--   Dapper: SELECT * FROM sp_ads_list(...)   /   CALL sp_ad_create(...)
 --
--- Idempotente: CREATE OR REPLACE em tudo — rodar de novo só atualiza.
--- A API executa este arquivo na subida (bootstrap) e o compose da infra
--- o monta em /docker-entrypoint-initdb.d/02-procedures.sql.
+-- Idempotent: CREATE OR REPLACE everywhere — re-running only updates.
+-- The API runs this file on startup (bootstrap) and the infra compose
+-- mounts it at /docker-entrypoint-initdb.d/02-procedures.sql.
+--
+-- Text columns that can be NULL are returned with COALESCE(..., '')
+-- so the app never receives null (the app has no nullable strings).
 
--- ── Ordenação das listas ("Ordenar por") ────────────────────────────────────
--- recentes (padrão): atualizado_em DESC, id DESC.
--- nome_az / nome_za: por título. preco_crescente / preco_decrescente:
--- por preço, com anúncios sem preço sempre por último, nas duas direções.
--- A ordenação é aplicada ANTES do corte offset/limit, nas funções.
+-- ── List ordering ("Sort by") ───────────────────────────────────────────────
+-- recent (default): updated_at DESC, id DESC.
+-- nome_az / nome_za: by title. preco_crescente / preco_decrescente:
+-- by price, with ads without a price always last, in both directions.
+-- Ordering is applied BEFORE the offset/limit cut, in the functions.
+-- (nome_az, nome_za, preco_crescente, preco_decrescente are sort-key
+-- values sent by the front — the API contract, not identifiers.)
 
--- ── Anúncios: consultas ─────────────────────────────────────────────────────
+-- ── Ads: queries ─────────────────────────────────────────────────────
 
-CREATE OR REPLACE FUNCTION sp_anuncio_obter(p_id integer)
-RETURNS SETOF anuncios
+CREATE OR REPLACE FUNCTION sp_ad_get(p_id integer)
+RETURNS SETOF ads
 LANGUAGE sql STABLE AS $$
-    SELECT * FROM anuncios WHERE id = p_id;
+    SELECT id, company_id, title, COALESCE(photo_key, ''), price, stock,
+           COALESCE(sku, ''), COALESCE(barcode, ''), COALESCE(part_number, ''),
+           COALESCE(oem_code, ''), COALESCE(ml_id, ''), stage, COALESCE(notes, ''),
+           template_version, template_active, template_republished_at,
+           market_price, COALESCE(ml_sync_status, ''), COALESCE(ml_sync_message, ''),
+           created_at, updated_at
+    FROM ads WHERE id = p_id;
 $$;
 
-CREATE OR REPLACE FUNCTION sp_anuncios_listar(
-    p_loja text, p_stage text, p_search text, p_sort text,
+CREATE OR REPLACE FUNCTION sp_ads_list(
+    p_company text, p_stage text, p_search text, p_sort text,
     p_offset integer, p_limit integer)
 RETURNS TABLE (
-    id integer, loja_id text, titulo text, foto_key text,
-    preco numeric, estoque integer, sku text, codigo_barras text,
-    part_number text, codigo_oem text, ml_id text, estagio text,
-    observacoes text, template_versao integer, template_ativo boolean,
-    template_republicado_em timestamptz, preco_mercado numeric,
-    ml_sync_status text, ml_sync_mensagem text,
-    criado_em timestamptz, atualizado_em timestamptz,
+    id integer, company_id text, title text, photo_key text,
+    price numeric, stock integer, sku text, barcode text,
+    part_number text, oem_code text, ml_id text, stage text,
+    notes text, template_version integer, template_active boolean,
+    template_republished_at timestamptz, market_price numeric,
+    ml_sync_status text, ml_sync_message text,
+    created_at timestamptz, updated_at timestamptz,
     template_outdated boolean)
 LANGUAGE sql STABLE AS $$
-    SELECT a.*,
-           (a.estagio IN ('publicado', 'pausado')
-            AND (COALESCE(a.template_versao, 1) <> c.template_versao
-                 OR COALESCE(a.template_ativo, true) <> c.template_ativo))
+    SELECT a.id, a.company_id, a.title, COALESCE(a.photo_key, ''), a.price,
+           a.stock, COALESCE(a.sku, ''), COALESCE(a.barcode, ''),
+           COALESCE(a.part_number, ''), COALESCE(a.oem_code, ''),
+           COALESCE(a.ml_id, ''), a.stage, COALESCE(a.notes, ''),
+           a.template_version, a.template_active, a.template_republished_at,
+           a.market_price, COALESCE(a.ml_sync_status, ''),
+           COALESCE(a.ml_sync_message, ''), a.created_at, a.updated_at,
+           (a.stage IN ('publicado', 'pausado')
+            AND (COALESCE(a.template_version, 1) <> c.template_version
+                 OR COALESCE(a.template_active, true) <> c.template_active))
            AS template_outdated
-    FROM anuncios a
-    CROSS JOIN configuracoes c
+    FROM ads a
+    CROSS JOIN settings c
     WHERE c.id = 1
-      AND a.loja_id = p_loja
-      AND (p_stage IS NULL OR p_stage = '' OR a.estagio = p_stage)
+      AND a.company_id = p_company
+      AND (p_stage IS NULL OR p_stage = '' OR a.stage = p_stage)
       AND (p_search IS NULL OR p_search = '' OR
-           lower(a.titulo) LIKE '%' || lower(p_search) || '%'
+           lower(a.title) LIKE '%' || lower(p_search) || '%'
            OR (a.sku IS NOT NULL AND lower(a.sku) LIKE '%' || lower(p_search) || '%')
-           OR (a.codigo_barras IS NOT NULL AND lower(a.codigo_barras) LIKE '%' || lower(p_search) || '%')
+           OR (a.barcode IS NOT NULL AND lower(a.barcode) LIKE '%' || lower(p_search) || '%')
            OR (a.ml_id IS NOT NULL AND lower(a.ml_id) LIKE '%' || lower(p_search) || '%'))
     ORDER BY
-        CASE WHEN p_sort = 'nome_az' THEN a.titulo END ASC,
-        CASE WHEN p_sort = 'nome_za' THEN a.titulo END DESC,
-        CASE WHEN p_sort = 'preco_crescente' THEN a.preco END ASC NULLS LAST,
-        CASE WHEN p_sort = 'preco_decrescente' THEN a.preco END DESC NULLS LAST,
-        a.atualizado_em DESC, a.id DESC
+        CASE WHEN p_sort = 'nome_az' THEN a.title END ASC,
+        CASE WHEN p_sort = 'nome_za' THEN a.title END DESC,
+        CASE WHEN p_sort = 'preco_crescente' THEN a.price END ASC NULLS LAST,
+        CASE WHEN p_sort = 'preco_decrescente' THEN a.price END DESC NULLS LAST,
+        a.updated_at DESC, a.id DESC
     OFFSET p_offset
     LIMIT p_limit;
 $$;
 
--- Contagens por etapa da loja + total + quantos casam com etapa/busca.
-CREATE OR REPLACE FUNCTION sp_anuncios_contagens(
-    p_loja text, p_stage text, p_search text)
+-- Counts per stage for the company + total + how many match stage/search.
+CREATE OR REPLACE FUNCTION sp_ads_counts(
+    p_company text, p_stage text, p_search text)
 RETURNS TABLE (
-    fotos bigint, cadastro bigint, revisao bigint, publicado bigint,
-    pausado bigint, finalizado bigint, total bigint, filtrado bigint)
+    photos bigint, registration bigint, review bigint, published bigint,
+    paused bigint, finished bigint, total bigint, filtered bigint)
 LANGUAGE sql STABLE AS $$
     SELECT
-        COUNT(*) FILTER (WHERE estagio = 'fotos'),
-        COUNT(*) FILTER (WHERE estagio = 'cadastro'),
-        COUNT(*) FILTER (WHERE estagio = 'revisao'),
-        COUNT(*) FILTER (WHERE estagio = 'publicado'),
-        COUNT(*) FILTER (WHERE estagio = 'pausado'),
-        COUNT(*) FILTER (WHERE estagio = 'finalizado'),
+        COUNT(*) FILTER (WHERE stage = 'fotos'),
+        COUNT(*) FILTER (WHERE stage = 'cadastro'),
+        COUNT(*) FILTER (WHERE stage = 'revisao'),
+        COUNT(*) FILTER (WHERE stage = 'publicado'),
+        COUNT(*) FILTER (WHERE stage = 'pausado'),
+        COUNT(*) FILTER (WHERE stage = 'finalizado'),
         COUNT(*),
         COUNT(*) FILTER (WHERE
-            (p_stage IS NULL OR p_stage = '' OR estagio = p_stage)
+            (p_stage IS NULL OR p_stage = '' OR stage = p_stage)
             AND (p_search IS NULL OR p_search = '' OR
-                 lower(titulo) LIKE '%' || lower(p_search) || '%'
+                 lower(title) LIKE '%' || lower(p_search) || '%'
                  OR (sku IS NOT NULL AND lower(sku) LIKE '%' || lower(p_search) || '%')
-                 OR (codigo_barras IS NOT NULL AND lower(codigo_barras) LIKE '%' || lower(p_search) || '%')
+                 OR (barcode IS NOT NULL AND lower(barcode) LIKE '%' || lower(p_search) || '%')
                  OR (ml_id IS NOT NULL AND lower(ml_id) LIKE '%' || lower(p_search) || '%')))
-    FROM anuncios
-    WHERE loja_id = p_loja;
+    FROM ads
+    WHERE company_id = p_company;
 $$;
 
--- Relatórios: abertos (fotos/cadastro/revisao), publicados, pausados,
--- finalizados e vendas (finalizados — o ganho o front calcula com a taxa).
-CREATE OR REPLACE FUNCTION sp_anuncios_relatorio(
-    p_loja text, p_report text, p_sort text,
+-- Reports: open (fotos/cadastro/revisao), published, paused,
+-- finished, and sales (finished — the front computes the gain with the fee).
+-- (fotos, cadastro, revisao are stage values stored in the data.)
+CREATE OR REPLACE FUNCTION sp_ads_report(
+    p_company text, p_report text, p_sort text,
     p_offset integer, p_limit integer)
 RETURNS TABLE (
-    id integer, loja_id text, titulo text, foto_key text,
-    preco numeric, estoque integer, sku text, codigo_barras text,
-    part_number text, codigo_oem text, ml_id text, estagio text,
-    observacoes text, template_versao integer, template_ativo boolean,
-    template_republicado_em timestamptz, preco_mercado numeric,
-    ml_sync_status text, ml_sync_mensagem text,
-    criado_em timestamptz, atualizado_em timestamptz,
+    id integer, company_id text, title text, photo_key text,
+    price numeric, stock integer, sku text, barcode text,
+    part_number text, oem_code text, ml_id text, stage text,
+    notes text, template_version integer, template_active boolean,
+    template_republished_at timestamptz, market_price numeric,
+    ml_sync_status text, ml_sync_message text,
+    created_at timestamptz, updated_at timestamptz,
     template_outdated boolean)
 LANGUAGE sql STABLE AS $$
-    SELECT a.*,
-           (a.estagio IN ('publicado', 'pausado')
-            AND (COALESCE(a.template_versao, 1) <> c.template_versao
-                 OR COALESCE(a.template_ativo, true) <> c.template_ativo))
+    SELECT a.id, a.company_id, a.title, COALESCE(a.photo_key, ''), a.price,
+           a.stock, COALESCE(a.sku, ''), COALESCE(a.barcode, ''),
+           COALESCE(a.part_number, ''), COALESCE(a.oem_code, ''),
+           COALESCE(a.ml_id, ''), a.stage, COALESCE(a.notes, ''),
+           a.template_version, a.template_active, a.template_republished_at,
+           a.market_price, COALESCE(a.ml_sync_status, ''),
+           COALESCE(a.ml_sync_message, ''), a.created_at, a.updated_at,
+           (a.stage IN ('publicado', 'pausado')
+            AND (COALESCE(a.template_version, 1) <> c.template_version
+                 OR COALESCE(a.template_active, true) <> c.template_active))
            AS template_outdated
-    FROM anuncios a
-    CROSS JOIN configuracoes c
+    FROM ads a
+    CROSS JOIN settings c
     WHERE c.id = 1
-      AND a.loja_id = p_loja
-      AND a.estagio = ANY (CASE p_report
+      AND a.company_id = p_company
+      AND a.stage = ANY (CASE p_report
             WHEN 'abertos' THEN ARRAY['fotos', 'cadastro', 'revisao']
             WHEN 'publicados' THEN ARRAY['publicado']
             WHEN 'pausados' THEN ARRAY['pausado']
             ELSE ARRAY['finalizado'] END)
     ORDER BY
-        CASE WHEN p_sort = 'nome_az' THEN a.titulo END ASC,
-        CASE WHEN p_sort = 'nome_za' THEN a.titulo END DESC,
-        CASE WHEN p_sort = 'preco_crescente' THEN a.preco END ASC NULLS LAST,
-        CASE WHEN p_sort = 'preco_decrescente' THEN a.preco END DESC NULLS LAST,
-        a.atualizado_em DESC, a.id DESC
+        CASE WHEN p_sort = 'nome_az' THEN a.title END ASC,
+        CASE WHEN p_sort = 'nome_za' THEN a.title END DESC,
+        CASE WHEN p_sort = 'preco_crescente' THEN a.price END ASC NULLS LAST,
+        CASE WHEN p_sort = 'preco_decrescente' THEN a.price END DESC NULLS LAST,
+        a.updated_at DESC, a.id DESC
     OFFSET p_offset
     LIMIT p_limit;
 $$;
 
-CREATE OR REPLACE FUNCTION sp_anuncios_relatorio_total(
-    p_loja text, p_report text)
+CREATE OR REPLACE FUNCTION sp_ads_report_total(
+    p_company text, p_report text)
 RETURNS bigint
 LANGUAGE sql STABLE AS $$
-    SELECT COUNT(*) FROM anuncios
-    WHERE loja_id = p_loja
-      AND estagio = ANY (CASE p_report
+    SELECT COUNT(*) FROM ads
+    WHERE company_id = p_company
+      AND stage = ANY (CASE p_report
             WHEN 'abertos' THEN ARRAY['fotos', 'cadastro', 'revisao']
             WHEN 'publicados' THEN ARRAY['publicado']
             WHEN 'pausados' THEN ARRAY['pausado']
             ELSE ARRAY['finalizado'] END);
 $$;
 
--- Fila de republicação em massa: publicações vivas (publicado/pausado)
--- cuja identidade de publicação difere da atual.
-CREATE OR REPLACE FUNCTION sp_anuncios_fila_republicacao(
-    p_loja text, p_sort text, p_offset integer, p_limit integer)
+-- Bulk republish queue: live publications (published/paused)
+-- whose publication identity differs from the current one.
+CREATE OR REPLACE FUNCTION sp_ads_republish_queue(
+    p_company text, p_sort text, p_offset integer, p_limit integer)
 RETURNS TABLE (
-    id integer, loja_id text, titulo text, foto_key text,
-    preco numeric, estoque integer, sku text, codigo_barras text,
-    part_number text, codigo_oem text, ml_id text, estagio text,
-    observacoes text, template_versao integer, template_ativo boolean,
-    template_republicado_em timestamptz, preco_mercado numeric,
-    ml_sync_status text, ml_sync_mensagem text,
-    criado_em timestamptz, atualizado_em timestamptz,
+    id integer, company_id text, title text, photo_key text,
+    price numeric, stock integer, sku text, barcode text,
+    part_number text, oem_code text, ml_id text, stage text,
+    notes text, template_version integer, template_active boolean,
+    template_republished_at timestamptz, market_price numeric,
+    ml_sync_status text, ml_sync_message text,
+    created_at timestamptz, updated_at timestamptz,
     template_outdated boolean)
 LANGUAGE sql STABLE AS $$
-    SELECT a.*, true AS template_outdated
-    FROM anuncios a
-    CROSS JOIN configuracoes c
+    SELECT a.id, a.company_id, a.title, COALESCE(a.photo_key, ''), a.price,
+           a.stock, COALESCE(a.sku, ''), COALESCE(a.barcode, ''),
+           COALESCE(a.part_number, ''), COALESCE(a.oem_code, ''),
+           COALESCE(a.ml_id, ''), a.stage, COALESCE(a.notes, ''),
+           a.template_version, a.template_active, a.template_republished_at,
+           a.market_price, COALESCE(a.ml_sync_status, ''),
+           COALESCE(a.ml_sync_message, ''), a.created_at, a.updated_at,
+           true AS template_outdated
+    FROM ads a
+    CROSS JOIN settings c
     WHERE c.id = 1
-      AND a.loja_id = p_loja
-      AND a.estagio IN ('publicado', 'pausado')
-      AND (COALESCE(a.template_versao, 1) <> c.template_versao
-           OR COALESCE(a.template_ativo, true) <> c.template_ativo)
+      AND a.company_id = p_company
+      AND a.stage IN ('publicado', 'pausado')
+      AND (COALESCE(a.template_version, 1) <> c.template_version
+           OR COALESCE(a.template_active, true) <> c.template_active)
     ORDER BY
-        CASE WHEN p_sort = 'nome_az' THEN a.titulo END ASC,
-        CASE WHEN p_sort = 'nome_za' THEN a.titulo END DESC,
-        CASE WHEN p_sort = 'preco_crescente' THEN a.preco END ASC NULLS LAST,
-        CASE WHEN p_sort = 'preco_decrescente' THEN a.preco END DESC NULLS LAST,
-        a.atualizado_em DESC, a.id DESC
+        CASE WHEN p_sort = 'nome_az' THEN a.title END ASC,
+        CASE WHEN p_sort = 'nome_za' THEN a.title END DESC,
+        CASE WHEN p_sort = 'preco_crescente' THEN a.price END ASC NULLS LAST,
+        CASE WHEN p_sort = 'preco_decrescente' THEN a.price END DESC NULLS LAST,
+        a.updated_at DESC, a.id DESC
     OFFSET p_offset
     LIMIT p_limit;
 $$;
 
-CREATE OR REPLACE FUNCTION sp_anuncios_fila_republicacao_total(p_loja text)
+CREATE OR REPLACE FUNCTION sp_ads_republish_queue_total(p_company text)
 RETURNS bigint
 LANGUAGE sql STABLE AS $$
-    SELECT COUNT(*) FROM anuncios a
-    CROSS JOIN configuracoes c
+    SELECT COUNT(*) FROM ads a
+    CROSS JOIN settings c
     WHERE c.id = 1
-      AND a.loja_id = p_loja
-      AND a.estagio IN ('publicado', 'pausado')
-      AND (COALESCE(a.template_versao, 1) <> c.template_versao
-           OR COALESCE(a.template_ativo, true) <> c.template_ativo);
+      AND a.company_id = p_company
+      AND a.stage IN ('publicado', 'pausado')
+      AND (COALESCE(a.template_version, 1) <> c.template_version
+           OR COALESCE(a.template_active, true) <> c.template_active);
 $$;
 
-CREATE OR REPLACE FUNCTION sp_anuncios_contar_republicacao(p_loja text)
+CREATE OR REPLACE FUNCTION sp_ads_count_republish(p_company text)
 RETURNS bigint
 LANGUAGE sql STABLE AS $$
-    SELECT sp_anuncios_fila_republicacao_total(p_loja);
+    SELECT sp_ads_republish_queue_total(p_company);
 $$;
 
--- Republicação em massa: recarimba os anúncios selecionados com a
--- identidade atual e registra o instante. Anúncio que não está
--- desatualizado — ou não é da loja — é pulado e relatado um a um.
-CREATE OR REPLACE FUNCTION sp_anuncios_republicar_lote(
-    p_loja text, p_ids integer[], p_versao integer, p_ativo boolean,
-    p_agora timestamptz)
-RETURNS TABLE (id integer, republicado boolean, mensagem text)
+-- Bulk republish: re-stamps the selected ads with the current
+-- identity and records the instant. An ad that is not
+-- outdated — or does not belong to the company — is skipped and reported one by one.
+CREATE OR REPLACE FUNCTION sp_ads_republish_batch(
+    p_company text, p_ids integer[], p_version integer, p_active boolean,
+    p_now timestamptz)
+RETURNS TABLE (id integer, republished boolean, message text)
 LANGUAGE plpgsql AS $$
 DECLARE
     v_id integer;
     v_ad record;
 BEGIN
     FOREACH v_id IN ARRAY p_ids LOOP
-        SELECT * INTO v_ad FROM anuncios WHERE anuncios.id = v_id AND loja_id = p_loja;
+        SELECT * INTO v_ad FROM ads WHERE ads.id = v_id AND company_id = p_company;
         IF NOT FOUND THEN
             RETURN QUERY SELECT v_id, false, 'Anúncio não encontrado nesta conta.';
             CONTINUE;
         END IF;
-        IF v_ad.estagio NOT IN ('publicado', 'pausado')
-           OR (COALESCE(v_ad.template_versao, 1) = p_versao
-               AND COALESCE(v_ad.template_ativo, true) = p_ativo) THEN
+        IF v_ad.stage NOT IN ('publicado', 'pausado')
+           OR (COALESCE(v_ad.template_version, 1) = p_version
+               AND COALESCE(v_ad.template_active, true) = p_active) THEN
             RETURN QUERY SELECT v_id, false,
                 'Este anúncio já está com a identidade atual — nada para republicar.';
             CONTINUE;
         END IF;
-        UPDATE anuncios
-        SET template_versao = p_versao,
-            template_ativo = p_ativo,
-            template_republicado_em = p_agora,
-            atualizado_em = p_agora
-        WHERE anuncios.id = v_id;
+        UPDATE ads
+        SET template_version = p_version,
+            template_active = p_active,
+            template_republished_at = p_now,
+            updated_at = p_now
+        WHERE ads.id = v_id;
         RETURN QUERY SELECT v_id, true,
-            'Republicado com a nova identidade (versão ' || p_versao || ') — a descrição foi atualizada na publicação do Mercado Livre (simulação do MVP).';
+            'Republicado com a nova identidade (versão ' || p_version || ') — a descrição foi atualizada na publicação do Mercado Livre (simulação do MVP).';
     END LOOP;
 END;
 $$;
 
--- Análise de preços: todos os anúncios da loja que têm preço.
-CREATE OR REPLACE FUNCTION sp_precos_analise(p_loja text)
+-- Price analysis: all ads of the company that have a price.
+CREATE OR REPLACE FUNCTION sp_prices_analysis(p_company text)
 RETURNS TABLE (
-    id integer, titulo text, foto_key text, ml_id text, estagio text,
-    preco numeric, preco_mercado numeric,
-    ml_sync_status text, ml_sync_mensagem text, atualizado_em timestamptz)
+    id integer, title text, photo_key text, ml_id text, stage text,
+    price numeric, market_price numeric,
+    ml_sync_status text, ml_sync_message text, updated_at timestamptz)
 LANGUAGE sql STABLE AS $$
-    SELECT id, titulo, foto_key, ml_id, estagio, preco, preco_mercado,
-           ml_sync_status, ml_sync_mensagem, atualizado_em
-    FROM anuncios
-    WHERE loja_id = p_loja AND preco IS NOT NULL
-    ORDER BY atualizado_em DESC, id DESC;
+    SELECT id, title, COALESCE(photo_key, ''), COALESCE(ml_id, ''), stage,
+           price, market_price, COALESCE(ml_sync_status, ''),
+           COALESCE(ml_sync_message, ''), updated_at
+    FROM ads
+    WHERE company_id = p_company AND price IS NOT NULL
+    ORDER BY updated_at DESC, id DESC;
 $$;
 
--- ── Lojas / banner ───────────────────────────────────────────────────────────
+-- ── Companies / banner ───────────────────────────────────────────────────────────
 
-CREATE OR REPLACE FUNCTION sp_lojas_listar()
+CREATE OR REPLACE FUNCTION sp_companies_list()
 RETURNS TABLE (
-    id text, nome text, tagline text, tema text, logo text,
-    logo_personalizado_key text, super_usuario_username text,
-    super_usuario_email text, super_usuario_desativado boolean,
-    ativa boolean, motivo_inativa text,
-    limite_fotos_por_anuncio integer, limite_maximo_fotos integer,
-    indice_confianca_ia double precision, atualizado_em timestamptz,
-    membros text[])
+    id text, name text, tagline text, theme text, logo text,
+    custom_logo_key text, super_user_username text,
+    super_user_email text, super_user_disabled boolean,
+    active boolean, inactive_reason text,
+    photos_per_ad_limit integer, max_photos_limit integer,
+    ai_confidence_index double precision, updated_at timestamptz,
+    members text[])
 LANGUAGE sql STABLE AS $$
-    SELECT l.*,
+    SELECT l.id, l.name, l.tagline, l.theme, l.logo,
+           COALESCE(l.custom_logo_key, ''), l.super_user_username,
+           COALESCE(l.super_user_email, ''), l.super_user_disabled, l.active,
+           COALESCE(l.inactive_reason, ''), l.photos_per_ad_limit,
+           l.max_photos_limit, l.ai_confidence_index, l.updated_at,
            COALESCE((SELECT array_agg(u.username ORDER BY u.username)
-                     FROM liberacoes_usuario u WHERE u.loja_id = l.id),
-                    ARRAY[]::text[]) AS membros
-    FROM lojas l
+                     FROM user_permissions u WHERE u.company_id = l.id),
+                    ARRAY[]::text[]) AS members
+    FROM companies l
     ORDER BY l.id;
 $$;
 
-CREATE OR REPLACE FUNCTION sp_loja_obter(p_id text)
-RETURNS SETOF lojas
+CREATE OR REPLACE FUNCTION sp_company_get(p_id text)
+RETURNS SETOF companies
 LANGUAGE sql STABLE AS $$
-    SELECT * FROM lojas WHERE id = p_id;
+    SELECT id, name, tagline, theme, logo, COALESCE(custom_logo_key, ''),
+           super_user_username, COALESCE(super_user_email, ''),
+           super_user_disabled, active, COALESCE(inactive_reason, ''),
+           photos_per_ad_limit, max_photos_limit, ai_confidence_index,
+           updated_at
+    FROM companies WHERE id = p_id;
 $$;
 
--- ── Usuários / liberações / credenciais ─────────────────────────────────────
+-- ── Users / permissions / credentials ─────────────────────────────────────
 
-CREATE OR REPLACE FUNCTION sp_usuarios_listar(p_loja text)
-RETURNS SETOF liberacoes_usuario
+CREATE OR REPLACE FUNCTION sp_users_list(p_company text)
+RETURNS SETOF user_permissions
 LANGUAGE sql STABLE AS $$
-    SELECT * FROM liberacoes_usuario WHERE loja_id = p_loja ORDER BY username;
+    SELECT id, company_id, username, COALESCE(email, ''),
+           can_create_ads, can_publish_ads, can_change_price,
+           can_edit_identity, can_edit_banner, can_edit_margin,
+           can_edit_photo_limit, can_edit_ai_index, can_validate_price,
+           can_view_reports, updated_at
+    FROM user_permissions WHERE company_id = p_company ORDER BY username;
 $$;
 
-CREATE OR REPLACE FUNCTION sp_credencial_obter(p_username text)
-RETURNS SETOF credenciais
+CREATE OR REPLACE FUNCTION sp_credential_get(p_username text)
+RETURNS SETOF credentials
 LANGUAGE sql STABLE AS $$
-    SELECT * FROM credenciais WHERE username = p_username;
+    SELECT id, username, COALESCE(company_id, ''), role, password_hash,
+           updated_at
+    FROM credentials WHERE username = p_username;
 $$;
 
-CREATE OR REPLACE FUNCTION sp_solicitacoes_listar()
-RETURNS SETOF solicitacoes_credencial
+CREATE OR REPLACE FUNCTION sp_credential_requests_list()
+RETURNS SETOF credential_requests
 LANGUAGE sql STABLE AS $$
-    SELECT * FROM solicitacoes_credencial ORDER BY criado_em DESC;
+    SELECT id, company_id, username, type, COALESCE(new_username, ''),
+           status, created_at
+    FROM credential_requests ORDER BY created_at DESC;
 $$;
 
--- ── Configurações ────────────────────────────────────────────────────────────
+-- ── Settings ────────────────────────────────────────────────────────────
 
-CREATE OR REPLACE FUNCTION sp_configuracao_obter()
-RETURNS SETOF configuracoes
+CREATE OR REPLACE FUNCTION sp_settings_get()
+RETURNS SETOF settings
 LANGUAGE sql STABLE AS $$
-    SELECT * FROM configuracoes WHERE id = 1;
+    SELECT id, initial_registration_field, appearance, template_active,
+           COALESCE(template_html, ''), template_version, sale_fee_percent,
+           items_per_page, items_per_page_prices, items_per_page_reports,
+           items_per_page_republish, updated_at
+    FROM settings WHERE id = 1;
 $$;
 
--- ── Catálogo de consulta (lookup por SKU / código de barras) ───────────────
+-- ── Lookup catalog (lookup by SKU / barcode) ───────────────
 
-CREATE OR REPLACE FUNCTION sp_catalogo_buscar(p_modo text, p_codigo text)
-RETURNS SETOF catalogo_consulta
+CREATE OR REPLACE FUNCTION sp_catalog_search(p_mode text, p_code text)
+RETURNS SETOF catalog_lookup
 LANGUAGE sql STABLE AS $$
-    SELECT * FROM catalogo_consulta
-    WHERE (p_modo = 'sku' AND sku = p_codigo)
-       OR (p_modo = 'foto' AND foto_key = p_codigo)
-       OR (p_modo <> 'sku' AND p_modo <> 'foto' AND codigo_barras = p_codigo)
+    SELECT id, sku, barcode, title, vehicle, years, side, condition,
+           part_number, oem, price, stock, COALESCE(photo_key, '')
+    FROM catalog_lookup
+    WHERE (p_mode = 'sku' AND sku = p_code)
+       OR (p_mode = 'foto' AND photo_key = p_code)
+       OR (p_mode <> 'sku' AND p_mode <> 'foto' AND barcode = p_code)
     LIMIT 1;
 $$;
 
--- ── Arquivos (o backend serve; o front nunca grava) ─────────────────────────
+-- ── Files (the backend serves them; the front never writes) ─────────────────────────
 
-CREATE OR REPLACE FUNCTION sp_arquivo_obter(p_key text)
-RETURNS SETOF arquivos
+CREATE OR REPLACE FUNCTION sp_file_get(p_key text)
+RETURNS SETOF files
 LANGUAGE sql STABLE AS $$
-    SELECT * FROM arquivos WHERE key = p_key;
+    SELECT * FROM files WHERE key = p_key;
 $$;
 
--- ── Contagens da plataforma (tela de status / integração) ───────────────────
+-- ── Platform counts (status / integration screen) ───────────────────
 
-CREATE OR REPLACE FUNCTION sp_contagens()
+CREATE OR REPLACE FUNCTION sp_counts()
 RETURNS TABLE (
-    lojas bigint, usuarios bigint, credenciais bigint, anuncios bigint,
-    solicitacoes bigint, catalogos bigint, arquivos bigint)
+    companies bigint, users bigint, credentials bigint, ads bigint,
+    requests bigint, catalog_items bigint, files bigint)
 LANGUAGE sql STABLE AS $$
-    SELECT (SELECT COUNT(*) FROM lojas),
-           (SELECT COUNT(*) FROM liberacoes_usuario),
-           (SELECT COUNT(*) FROM credenciais),
-           (SELECT COUNT(*) FROM anuncios),
-           (SELECT COUNT(*) FROM solicitacoes_credencial),
-           (SELECT COUNT(*) FROM catalogo_consulta),
-           (SELECT COUNT(*) FROM arquivos);
+    SELECT (SELECT COUNT(*) FROM companies),
+           (SELECT COUNT(*) FROM user_permissions),
+           (SELECT COUNT(*) FROM credentials),
+           (SELECT COUNT(*) FROM ads),
+           (SELECT COUNT(*) FROM credential_requests),
+           (SELECT COUNT(*) FROM catalog_lookup),
+           (SELECT COUNT(*) FROM files);
 $$;
 
--- ── Anúncios: comandos ──────────────────────────────────────────────────────
+-- ── Ads: commands ──────────────────────────────────────────────────────
 
-CREATE OR REPLACE PROCEDURE sp_anuncio_criar(
+CREATE OR REPLACE PROCEDURE sp_ad_create(
     INOUT p_id integer,
-    p_loja text, p_titulo text, p_foto_key text, p_preco numeric,
-    p_estoque integer, p_sku text, p_codigo_barras text,
-    p_part_number text, p_codigo_oem text, p_ml_id text,
-    p_estagio text, p_observacoes text,
-    p_criado_em timestamptz, p_atualizado_em timestamptz)
+    p_company text, p_title text, p_photo_key text, p_price numeric,
+    p_stock integer, p_sku text, p_barcode text,
+    p_part_number text, p_oem_code text, p_ml_id text,
+    p_stage text, p_notes text,
+    p_created_at timestamptz, p_updated_at timestamptz)
 LANGUAGE plpgsql AS $$
 BEGIN
-    INSERT INTO anuncios (
-        loja_id, titulo, foto_key, preco, estoque, sku, codigo_barras,
-        part_number, codigo_oem, ml_id, estagio, observacoes,
-        criado_em, atualizado_em)
+    INSERT INTO ads (
+        company_id, title, photo_key, price, stock, sku, barcode,
+        part_number, oem_code, ml_id, stage, notes,
+        created_at, updated_at)
     VALUES (
-        p_loja, p_titulo, p_foto_key, p_preco, p_estoque, p_sku,
-        p_codigo_barras, p_part_number, p_codigo_oem, p_ml_id,
-        p_estagio, p_observacoes, p_criado_em, p_atualizado_em)
+        p_company, p_title, p_photo_key, p_price, p_stock, p_sku,
+        p_barcode, p_part_number, p_oem_code, p_ml_id,
+        p_stage, p_notes, p_created_at, p_updated_at)
     RETURNING id INTO p_id;
 END;
 $$;
 
--- Atualização integral da linha: o repositório lê a entidade, o serviço
--- aplica só os campos enviados e o repositório grava a linha inteira.
-CREATE OR REPLACE PROCEDURE sp_anuncio_atualizar(
+-- Full-row update: the repository reads the entity, the service
+-- applies only the sent fields, and the repository writes the whole row.
+CREATE OR REPLACE PROCEDURE sp_ad_update(
     p_id integer,
-    p_loja text, p_titulo text, p_foto_key text, p_preco numeric,
-    p_estoque integer, p_sku text, p_codigo_barras text,
-    p_part_number text, p_codigo_oem text, p_ml_id text,
-    p_estagio text, p_observacoes text,
-    p_template_versao integer, p_template_ativo boolean,
-    p_template_republicado_em timestamptz, p_preco_mercado numeric,
-    p_ml_sync_status text, p_ml_sync_mensagem text,
-    p_atualizado_em timestamptz)
+    p_company text, p_title text, p_photo_key text, p_price numeric,
+    p_stock integer, p_sku text, p_barcode text,
+    p_part_number text, p_oem_code text, p_ml_id text,
+    p_stage text, p_notes text,
+    p_template_version integer, p_template_active boolean,
+    p_template_republished_at timestamptz, p_market_price numeric,
+    p_ml_sync_status text, p_ml_sync_message text,
+    p_updated_at timestamptz)
 LANGUAGE plpgsql AS $$
 BEGIN
-    UPDATE anuncios SET
-        loja_id = p_loja, titulo = p_titulo, foto_key = p_foto_key,
-        preco = p_preco, estoque = p_estoque, sku = p_sku,
-        codigo_barras = p_codigo_barras, part_number = p_part_number,
-        codigo_oem = p_codigo_oem, ml_id = p_ml_id, estagio = p_estagio,
-        observacoes = p_observacoes,
-        template_versao = p_template_versao,
-        template_ativo = p_template_ativo,
-        template_republicado_em = p_template_republicado_em,
-        preco_mercado = p_preco_mercado,
+    UPDATE ads SET
+        company_id = p_company, title = p_title, photo_key = p_photo_key,
+        price = p_price, stock = p_stock, sku = p_sku,
+        barcode = p_barcode, part_number = p_part_number,
+        oem_code = p_oem_code, ml_id = p_ml_id, stage = p_stage,
+        notes = p_notes,
+        template_version = p_template_version,
+        template_active = p_template_active,
+        template_republished_at = p_template_republished_at,
+        market_price = p_market_price,
         ml_sync_status = p_ml_sync_status,
-        ml_sync_mensagem = p_ml_sync_mensagem,
-        atualizado_em = p_atualizado_em
+        ml_sync_message = p_ml_sync_message,
+        updated_at = p_updated_at
     WHERE id = p_id;
 END;
 $$;
 
-CREATE OR REPLACE PROCEDURE sp_anuncio_excluir(p_id integer)
+CREATE OR REPLACE PROCEDURE sp_ad_delete(p_id integer)
 LANGUAGE sql AS $$
-    DELETE FROM anuncios WHERE id = p_id;
+    DELETE FROM ads WHERE id = p_id;
 $$;
 
--- Preço de mercado atribuído pelo catálogo de preços (análise de preços).
-CREATE OR REPLACE PROCEDURE sp_anuncio_definir_preco_mercado(
-    p_id integer, p_preco_mercado numeric)
+-- Market price assigned by the price catalog (price analysis).
+CREATE OR REPLACE PROCEDURE sp_ad_set_market_price(
+    p_id integer, p_market_price numeric)
 LANGUAGE sql AS $$
-    UPDATE anuncios SET preco_mercado = p_preco_mercado WHERE id = p_id;
+    UPDATE ads SET market_price = p_market_price WHERE id = p_id;
 $$;
 
--- Correção de preço: novo preço + retorno da (re)publicação no ML.
-CREATE OR REPLACE PROCEDURE sp_anuncio_definir_preco(
-    p_id integer, p_preco numeric,
-    p_ml_sync_status text, p_ml_sync_mensagem text,
-    p_atualizado_em timestamptz)
+-- Price correction: new price + the (re)publish result on ML.
+CREATE OR REPLACE PROCEDURE sp_ad_set_price(
+    p_id integer, p_price numeric,
+    p_ml_sync_status text, p_ml_sync_message text,
+    p_updated_at timestamptz)
 LANGUAGE sql AS $$
-    UPDATE anuncios SET
-        preco = p_preco,
+    UPDATE ads SET
+        price = p_price,
         ml_sync_status = p_ml_sync_status,
-        ml_sync_mensagem = p_ml_sync_mensagem,
-        atualizado_em = p_atualizado_em
+        ml_sync_message = p_ml_sync_message,
+        updated_at = p_updated_at
     WHERE id = p_id;
 $$;
 
--- ── Lojas: comandos ─────────────────────────────────────────────────────────
+-- ── Companies: commands ─────────────────────────────────────────────────────────
 
--- Atualização integral da linha da loja (mesmo padrão do anúncio).
-CREATE OR REPLACE PROCEDURE sp_loja_atualizar(
-    p_id text, p_nome text, p_tagline text, p_tema text, p_logo text,
-    p_logo_key text, p_super_username text, p_super_email text,
-    p_super_desativado boolean, p_ativa boolean, p_motivo_inativa text,
-    p_limite_fotos integer, p_limite_max integer, p_indice_ia double precision,
-    p_atualizado_em timestamptz)
+-- Full-row update of the company (same pattern as the ad).
+CREATE OR REPLACE PROCEDURE sp_company_update(
+    p_id text, p_name text, p_tagline text, p_theme text, p_logo text,
+    p_custom_logo_key text, p_super_user_username text, p_super_user_email text,
+    p_super_user_disabled boolean, p_active boolean, p_inactive_reason text,
+    p_photos_per_ad_limit integer, p_max_photos_limit integer, p_ai_confidence_index double precision,
+    p_updated_at timestamptz)
 LANGUAGE plpgsql AS $$
 BEGIN
-    UPDATE lojas SET
-        nome = p_nome, tagline = p_tagline, tema = p_tema, logo = p_logo,
-        logo_personalizado_key = p_logo_key,
-        super_usuario_username = p_super_username,
-        super_usuario_email = p_super_email,
-        super_usuario_desativado = p_super_desativado,
-        ativa = p_ativa, motivo_inativa = p_motivo_inativa,
-        limite_fotos_por_anuncio = p_limite_fotos,
-        limite_maximo_fotos = p_limite_max,
-        indice_confianca_ia = p_indice_ia,
-        atualizado_em = p_atualizado_em
+    UPDATE companies SET
+        name = p_name, tagline = p_tagline, theme = p_theme, logo = p_logo,
+        custom_logo_key = p_custom_logo_key,
+        super_user_username = p_super_user_username,
+        super_user_email = p_super_user_email,
+        super_user_disabled = p_super_user_disabled,
+        active = p_active, inactive_reason = p_inactive_reason,
+        photos_per_ad_limit = p_photos_per_ad_limit,
+        max_photos_limit = p_max_photos_limit,
+        ai_confidence_index = p_ai_confidence_index,
+        updated_at = p_updated_at
     WHERE id = p_id;
 END;
 $$;
 
--- Trocar o super usuário apaga os usuários comuns da loja (regra do MVP).
-CREATE OR REPLACE PROCEDURE sp_loja_apagar_liberacoes(p_loja text)
+-- Changing the super user deletes the company's common users (MVP rule).
+CREATE OR REPLACE PROCEDURE sp_company_delete_permissions(p_company text)
 LANGUAGE sql AS $$
-    DELETE FROM liberacoes_usuario WHERE loja_id = p_loja;
+    DELETE FROM user_permissions WHERE company_id = p_company;
 $$;
 
--- ── Usuários / liberações / credenciais: comandos ───────────────────────────
+-- ── Users / permissions / credentials: commands ───────────────────────────
 
-CREATE OR REPLACE PROCEDURE sp_liberacao_salvar(
-    p_loja text, p_username text, p_email text,
-    p_criar boolean, p_publicar boolean, p_alterar_preco boolean,
-    p_editar_identidade boolean, p_editar_banner boolean,
-    p_editar_margem boolean, p_editar_limite_fotos boolean,
-    p_editar_indice_ia boolean, p_validar_preco boolean,
-    p_ver_relatorios boolean, p_atualizado_em timestamptz)
+CREATE OR REPLACE PROCEDURE sp_permission_save(
+    p_company text, p_username text, p_email text,
+    p_create_ads boolean, p_publish_ads boolean, p_change_price boolean,
+    p_edit_identity boolean, p_edit_banner boolean,
+    p_edit_margin boolean, p_edit_photo_limit boolean,
+    p_edit_ai_index boolean, p_validate_price boolean,
+    p_view_reports boolean, p_updated_at timestamptz)
 LANGUAGE plpgsql AS $$
 BEGIN
-    INSERT INTO liberacoes_usuario (
-        loja_id, username, email, criar_anuncios, publicar_anuncios,
-        alterar_preco, editar_identidade, editar_banner, editar_margem,
-        editar_limite_fotos, editar_indice_ia, validar_preco,
-        ver_relatorios, atualizado_em)
+    INSERT INTO user_permissions (
+        company_id, username, email, can_create_ads, can_publish_ads,
+        can_change_price, can_edit_identity, can_edit_banner, can_edit_margin,
+        can_edit_photo_limit, can_edit_ai_index, can_validate_price,
+        can_view_reports, updated_at)
     VALUES (
-        p_loja, p_username, p_email, p_criar, p_publicar,
-        p_alterar_preco, p_editar_identidade, p_editar_banner,
-        p_editar_margem, p_editar_limite_fotos, p_editar_indice_ia,
-        p_validar_preco, p_ver_relatorios, p_atualizado_em)
-    ON CONFLICT (loja_id, username) DO UPDATE SET
+        p_company, p_username, p_email, p_create_ads, p_publish_ads,
+        p_change_price, p_edit_identity, p_edit_banner,
+        p_edit_margin, p_edit_photo_limit, p_edit_ai_index,
+        p_validate_price, p_view_reports, p_updated_at)
+    ON CONFLICT (company_id, username) DO UPDATE SET
         email = EXCLUDED.email,
-        criar_anuncios = EXCLUDED.criar_anuncios,
-        publicar_anuncios = EXCLUDED.publicar_anuncios,
-        alterar_preco = EXCLUDED.alterar_preco,
-        editar_identidade = EXCLUDED.editar_identidade,
-        editar_banner = EXCLUDED.editar_banner,
-        editar_margem = EXCLUDED.editar_margem,
-        editar_limite_fotos = EXCLUDED.editar_limite_fotos,
-        editar_indice_ia = EXCLUDED.editar_indice_ia,
-        validar_preco = EXCLUDED.validar_preco,
-        ver_relatorios = EXCLUDED.ver_relatorios,
-        atualizado_em = EXCLUDED.atualizado_em;
+        can_create_ads = EXCLUDED.can_create_ads,
+        can_publish_ads = EXCLUDED.can_publish_ads,
+        can_change_price = EXCLUDED.can_change_price,
+        can_edit_identity = EXCLUDED.can_edit_identity,
+        can_edit_banner = EXCLUDED.can_edit_banner,
+        can_edit_margin = EXCLUDED.can_edit_margin,
+        can_edit_photo_limit = EXCLUDED.can_edit_photo_limit,
+        can_edit_ai_index = EXCLUDED.can_edit_ai_index,
+        can_validate_price = EXCLUDED.can_validate_price,
+        can_view_reports = EXCLUDED.can_view_reports,
+        updated_at = EXCLUDED.updated_at;
 END;
 $$;
 
--- Cascata: se o SUPER USUÁRIO perdeu uma função, quem ele liberou
--- perde junto (ninguém segura uma liberação que o liberador não tem).
-CREATE OR REPLACE PROCEDURE sp_liberacao_cascata_super_usuario(
-    p_loja text, p_username text)
+-- Cascade: if the SUPER USER lost a permission, everyone they granted
+-- loses it too (nobody keeps a permission the granter does not have).
+CREATE OR REPLACE PROCEDURE sp_permission_cascade_super_user(
+    p_company text, p_username text)
 LANGUAGE plpgsql AS $$
 DECLARE
     v record;
 BEGIN
-    SELECT * INTO v FROM liberacoes_usuario
-    WHERE loja_id = p_loja AND username = p_username;
+    SELECT * INTO v FROM user_permissions
+    WHERE company_id = p_company AND username = p_username;
     IF NOT FOUND THEN RETURN; END IF;
-    UPDATE liberacoes_usuario SET
-        criar_anuncios = criar_anuncios AND v.criar_anuncios,
-        publicar_anuncios = publicar_anuncios AND v.publicar_anuncios,
-        alterar_preco = alterar_preco AND v.alterar_preco,
-        editar_identidade = editar_identidade AND v.editar_identidade,
-        editar_banner = editar_banner AND v.editar_banner,
-        editar_margem = editar_margem AND v.editar_margem,
-        editar_limite_fotos = editar_limite_fotos AND v.editar_limite_fotos,
-        editar_indice_ia = editar_indice_ia AND v.editar_indice_ia,
-        validar_preco = validar_preco AND v.validar_preco,
-        ver_relatorios = ver_relatorios AND v.ver_relatorios
-    WHERE loja_id = p_loja AND username <> p_username;
+    UPDATE user_permissions SET
+        can_create_ads = can_create_ads AND v.can_create_ads,
+        can_publish_ads = can_publish_ads AND v.can_publish_ads,
+        can_change_price = can_change_price AND v.can_change_price,
+        can_edit_identity = can_edit_identity AND v.can_edit_identity,
+        can_edit_banner = can_edit_banner AND v.can_edit_banner,
+        can_edit_margin = can_edit_margin AND v.can_edit_margin,
+        can_edit_photo_limit = can_edit_photo_limit AND v.can_edit_photo_limit,
+        can_edit_ai_index = can_edit_ai_index AND v.can_edit_ai_index,
+        can_validate_price = can_validate_price AND v.can_validate_price,
+        can_view_reports = can_view_reports AND v.can_view_reports
+    WHERE company_id = p_company AND username <> p_username;
 END;
 $$;
 
--- Cria a credencial ou troca o hash (senha gerada). A senha em texto
--- nunca chega ao banco: só o hash (ver SenhaService no backend).
-CREATE OR REPLACE PROCEDURE sp_credencial_salvar(
-    p_username text, p_loja_id text, p_papel text, p_senha_hash text,
-    p_atualizado_em timestamptz)
+-- Creates the credential or replaces the hash (generated password). The plain-text password
+-- never reaches the database: only the hash (see SenhaService in the backend).
+CREATE OR REPLACE PROCEDURE sp_credential_save(
+    p_username text, p_company_id text, p_role text, p_password_hash text,
+    p_updated_at timestamptz)
 LANGUAGE plpgsql AS $$
 BEGIN
-    INSERT INTO credenciais (username, loja_id, papel, senha_hash, atualizado_em)
-    VALUES (p_username, p_loja_id, p_papel, p_senha_hash, p_atualizado_em)
+    INSERT INTO credentials (username, company_id, role, password_hash, updated_at)
+    VALUES (p_username, p_company_id, p_role, p_password_hash, p_updated_at)
     ON CONFLICT (username) DO UPDATE SET
-        loja_id = EXCLUDED.loja_id,
-        papel = EXCLUDED.papel,
-        senha_hash = EXCLUDED.senha_hash,
-        atualizado_em = EXCLUDED.atualizado_em;
+        company_id = EXCLUDED.company_id,
+        role = EXCLUDED.role,
+        password_hash = EXCLUDED.password_hash,
+        updated_at = EXCLUDED.updated_at;
 END;
 $$;
 
--- Troca de login aprovada: renomeia a credencial e as liberações.
-CREATE OR REPLACE PROCEDURE sp_credencial_renomear(
-    p_username_antigo text, p_username_novo text)
+-- Approved login change: renames the credential and the permissions.
+CREATE OR REPLACE PROCEDURE sp_credential_rename(
+    p_old_username text, p_new_username text)
 LANGUAGE plpgsql AS $$
 BEGIN
-    UPDATE credenciais SET username = p_username_novo
-    WHERE username = p_username_antigo;
-    UPDATE liberacoes_usuario SET username = p_username_novo
-    WHERE username = p_username_antigo;
+    UPDATE credentials SET username = p_new_username
+    WHERE username = p_old_username;
+    UPDATE user_permissions SET username = p_new_username
+    WHERE username = p_old_username;
 END;
 $$;
 
--- ── Configurações: comandos ─────────────────────────────────────────────────
+-- ── Settings: commands ─────────────────────────────────────────────────
 
-CREATE OR REPLACE PROCEDURE sp_configuracao_garantir()
+CREATE OR REPLACE PROCEDURE sp_settings_ensure()
 LANGUAGE sql AS $$
-    INSERT INTO configuracoes (
-        id, campo_inicial_cadastro, aparencia, template_ativo,
-        template_html, template_versao, taxa_venda_percent,
-        itens_por_pagina, itens_por_pagina_precos,
-        itens_por_pagina_relatorios, itens_por_pagina_republicacao,
-        atualizado_em)
+    INSERT INTO settings (
+        id, initial_registration_field, appearance, template_active,
+        template_html, template_version, sale_fee_percent,
+        items_per_page, items_per_page_prices,
+        items_per_page_reports, items_per_page_republish,
+        updated_at)
     VALUES (
         1, 'fotos', 'branco', true, NULL, 1, 17,
         10, 10, 10, 10, now())
     ON CONFLICT (id) DO NOTHING;
 $$;
 
--- Atualização integral da linha única (id = 1). A regra de versão da
--- identidade (subir template_versao quando HTML ou interruptor muda)
--- vive no SERVIÇO — a procedure só grava.
-CREATE OR REPLACE PROCEDURE sp_configuracao_atualizar(
-    p_campo_inicial text, p_aparencia text,
-    p_template_ativo boolean, p_template_html text, p_template_versao integer,
-    p_taxa numeric,
-    p_itens integer, p_itens_precos integer,
-    p_itens_relatorios integer, p_itens_republicacao integer,
-    p_atualizado_em timestamptz)
+-- Full-row update of the single row (id = 1). The identity version rule
+-- (bump template_version when the HTML or the toggle changes)
+-- lives in the SERVICE — the procedure only writes.
+CREATE OR REPLACE PROCEDURE sp_settings_update(
+    p_initial_field text, p_appearance text,
+    p_template_active boolean, p_template_html text, p_template_version integer,
+    p_sale_fee_percent numeric,
+    p_items_per_page integer, p_items_per_page_prices integer,
+    p_items_per_page_reports integer, p_items_per_page_republish integer,
+    p_updated_at timestamptz)
 LANGUAGE plpgsql AS $$
 BEGIN
-    CALL sp_configuracao_garantir();
-    UPDATE configuracoes SET
-        campo_inicial_cadastro = p_campo_inicial,
-        aparencia = p_aparencia,
-        template_ativo = p_template_ativo,
+    CALL sp_settings_ensure();
+    UPDATE settings SET
+        initial_registration_field = p_initial_field,
+        appearance = p_appearance,
+        template_active = p_template_active,
         template_html = p_template_html,
-        template_versao = p_template_versao,
-        taxa_venda_percent = p_taxa,
-        itens_por_pagina = p_itens,
-        itens_por_pagina_precos = p_itens_precos,
-        itens_por_pagina_relatorios = p_itens_relatorios,
-        itens_por_pagina_republicacao = p_itens_republicacao,
-        atualizado_em = p_atualizado_em
+        template_version = p_template_version,
+        sale_fee_percent = p_sale_fee_percent,
+        items_per_page = p_items_per_page,
+        items_per_page_prices = p_items_per_page_prices,
+        items_per_page_reports = p_items_per_page_reports,
+        items_per_page_republish = p_items_per_page_republish,
+        updated_at = p_updated_at
     WHERE id = 1;
 END;
 $$;
 
--- ── Solicitações de credencial: comandos ────────────────────────────────────
+-- ── Credential requests: commands ────────────────────────────────────
 
-CREATE OR REPLACE PROCEDURE sp_solicitacao_criar(
+CREATE OR REPLACE PROCEDURE sp_credential_request_create(
     INOUT p_id integer,
-    p_loja text, p_username text, p_tipo text, p_novo_username text,
-    p_status text, p_criado_em timestamptz)
+    p_company text, p_username text, p_type text, p_new_username text,
+    p_status text, p_created_at timestamptz)
 LANGUAGE plpgsql AS $$
 BEGIN
-    INSERT INTO solicitacoes_credencial (
-        loja_id, username, tipo, novo_username, status, criado_em)
-    VALUES (p_loja, p_username, p_tipo, p_novo_username, p_status, p_criado_em)
+    INSERT INTO credential_requests (
+        company_id, username, type, new_username, status, created_at)
+    VALUES (p_company, p_username, p_type, p_new_username, p_status, p_created_at)
     RETURNING id INTO p_id;
 END;
 $$;
 
-CREATE OR REPLACE PROCEDURE sp_solicitacao_resolver(
+CREATE OR REPLACE PROCEDURE sp_credential_request_resolve(
     p_id integer, p_status text, p_username text)
 LANGUAGE sql AS $$
-    UPDATE solicitacoes_credencial
+    UPDATE credential_requests
     SET status = p_status, username = p_username
     WHERE id = p_id;
 $$;
 
--- ── Arquivos: comando ────────────────────────────────────────────────────────
+-- ── Files: command ────────────────────────────────────────────────────────
 
-CREATE OR REPLACE PROCEDURE sp_arquivo_salvar(
-    p_key text, p_mime text, p_base64 text, p_atualizado_em timestamptz)
+CREATE OR REPLACE PROCEDURE sp_file_save(
+    p_key text, p_mime text, p_base64 text, p_updated_at timestamptz)
 LANGUAGE plpgsql AS $$
 BEGIN
-    INSERT INTO arquivos (key, mime_type, conteudo_base64, atualizado_em)
-    VALUES (p_key, p_mime, p_base64, p_atualizado_em)
+    INSERT INTO files (key, mime_type, content_base64, updated_at)
+    VALUES (p_key, p_mime, p_base64, p_updated_at)
     ON CONFLICT (key) DO UPDATE SET
         mime_type = EXCLUDED.mime_type,
-        conteudo_base64 = EXCLUDED.conteudo_base64,
-        atualizado_em = EXCLUDED.atualizado_em;
+        content_base64 = EXCLUDED.content_base64,
+        updated_at = EXCLUDED.updated_at;
 END;
 $$;

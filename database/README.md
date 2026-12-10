@@ -1,50 +1,64 @@
-# Banco de dados — PostgreSQL (etapa 32: sem mock, só procedures)
+# Database — PostgreSQL (step 32: no mock, only procedures; identifiers renamed to English in step 34 / upgrade)
 
-## Arquivos
+## Files
 
-| Arquivo | O que é |
+| File | What it is |
 |---|---|
-| `schema.sql` | O DDL completo (tabelas, chaves, índices). **Idempotente** (`IF NOT EXISTS`) — pode rodar de novo; também faz o upgrade de volumes antigos e remove as colunas do mock (`configuracoes.mock_ativo`, `api_endpoint`, `mock_endpoint`). |
-| `procedures.sql` | **Todas as rotinas do banco.** Nenhum SQL de negócio vive no C#: o backend só chama estas rotinas por nome, via Dapper. `FUNCTION sp_*` para consultas e operações que devolvem linhas; `PROCEDURE sp_*` para comandos (com `INOUT` quando devolvem um valor, ex.: o id criado). `CREATE OR REPLACE` em tudo — rodar de novo só atualiza. |
-| `seed.sql` | Os dados iniciais — **os mesmos da etapa 31, sem nada do mock**: configurações, 3 lojas, 5 liberações de usuário, 6 credenciais (só hash), **340 anúncios** (300 União + 40 Istranhu), 6 itens de catálogo e 18 arquivos base64 (logos + fotos de exemplo). Idempotente (`ON CONFLICT DO NOTHING`). |
+| `schema.sql` | The full DDL (tables, keys, indexes). **Idempotent** (`IF NOT EXISTS`) — can run again; also upgrades old volumes and removes the mock columns (`settings.mock_active`, `api_endpoint`, `mock_endpoint`). |
+| `procedures.sql` | **All database routines.** No business SQL lives in C#: the backend only calls these routines by name, via Dapper. `FUNCTION sp_*` for queries and operations that return rows; `PROCEDURE sp_*` for commands (with `INOUT` when they return a value, e.g. the created id). `CREATE OR REPLACE` everywhere — re-running only updates. Nullable text columns are returned with `COALESCE(..., '')`, so the app never receives null. |
+| `seed.sql` | The initial data — **the same as step 31, nothing from the mock**: settings, 3 companies, 5 user permission rows, 6 credentials (hash only), **340 ads** (300 União + 40 Istranhu), 6 catalog items and 18 base64 files (logos + sample photos). Idempotent (`ON CONFLICT DO NOTHING`). The data itself (company names, ad titles, SKUs, texts, base64 photos) is unchanged — only identifiers were renamed to English in step 34. |
 
-## Como o banco nasce
+## How the database is born
 
-- **Com Docker:** o `docker-compose.infra.yml` monta os três arquivos em
+- **With Docker:** `docker-compose.infra.yml` mounts the three files at
   `/docker-entrypoint-initdb.d/` (`01-schema.sql`, `02-procedures.sql`,
-  `03-seed.sql`) — rodam sozinhos, em ordem, na primeira subida (volume
-  vazio). O seed é inserido **após rodar o compose**, automaticamente.
-- **Pela API:** na subida, o bootstrap (`MpIa.Api/DatabaseBootstrap.cs`)
-  executa `schema.sql` + `procedures.sql` e, se o banco estiver vazio
-  (sem lojas), executa o `seed.sql` — é o que atualiza volumes criados
-  por versões antigas e o que semeia um banco vazio fora do Docker.
-- **Sem Docker:** `psql -d mpia -f database/schema.sql`,
-  `psql -d mpia -f database/procedures.sql` e
+  `03-seed.sql`) — they run by themselves, in order, on the first boot
+  (empty volume). The seed is inserted **after running compose**, automatically.
+- **Via the API:** on startup, the bootstrap (`MpIa.Api/DatabaseBootstrap.cs`)
+  runs `schema.sql` + `procedures.sql` and, if the database is empty
+  (no companies), runs `seed.sql` — this is what updates volumes created
+  by older versions and what seeds an empty database outside Docker.
+- **Without Docker:** `psql -d mpia -f database/schema.sql`,
+  `psql -d mpia -f database/procedures.sql` and
   `psql -d mpia -f database/seed.sql`.
-- **Recomeçar do zero:** `docker compose -f docker-compose.infra.yml down -v`
-  apaga o volume `pgdata`; no próximo `up` o seed roda de novo.
+- **Start from zero:** `docker compose -f docker-compose.infra.yml down -v`
+  deletes the `pgdata` volume; on the next `up` the seed runs again.
 
-## Tabelas
+## Tables
 
-| Tabela | Conteúdo |
+| Table | Contents |
 |---|---|
-| `lojas` | As empresas (multi-empresa). Banner, super usuário de controle, limites de fotos e índice da IA são POR LOJA. |
-| `anuncios` | Produtos/anúncios de uma loja: funil (`fotos → cadastro → revisao → publicado/pausado/finalizado`), MLB, preço de mercado e retorno da publicação. |
-| `liberacoes_usuario` | As 10 flags de liberação de cada usuário DENTRO de cada loja (único por loja+usuário). |
-| `credenciais` | Base de usuários do painel: username, loja, papel (`admin`/`comum`) e **só o hash da senha** (SHA-256 de `painel-ml-mvp-v1:senha`). O login principal é o Keycloak (ver `docs/ARQUITETURA.md`); esta tabela segue para o cadastro de usuários do painel e para o fallback dev desligado por padrão (`Auth:LegacyLogin`). |
-| `solicitacoes_credencial` | Pedidos de troca de senha/login aguardando aprovação do admin. |
-| `configuracoes` | Linha única: campo inicial do cadastro, aparência, template HTML da identidade (+versão), taxa de vendas e os quatro tamanhos de paginação (cards 10/20/50, preços 5/10/15, relatórios 10/20/50, republicação 10/20/50). |
-| `catalogo_consulta` | Base simples de consulta por SKU/código de barras. |
-| `arquivos` | Arquivos que o backend envia ao front, **em base64**: o logo personalizado do banner (`logos/...`), os logos padrão (`logos-padrao/...`) e as **fotos de exemplo dos anúncios** (`fotos/<photo_key>`, com `mime_type`). O seed já traz as 18 imagens; a API serve cada uma em `GET /api/arquivos/<key>`. O front nunca grava arquivo. |
+| `companies` | The companies (multi-company). Banner, control super user, photo limits and the AI index are PER COMPANY. |
+| `ads` | Products/ads of a company: funnel (`fotos → cadastro → revisao → publicado/pausado/finalizado`), MLB, market price and publish result. Stage values are stored data and stay in Portuguese (`fotos`, `cadastro`, `revisao`, `publicado`, `pausado`, `finalizado`) — the API contract with the front is unchanged. |
+| `user_permissions` | The 10 permission flags of each user INSIDE each company (unique per company+user). |
+| `credentials` | Panel user base: username, company, role (`admin`/`comum`) and **only the password hash** (SHA-256 of `painel-ml-mvp-v1:senha`). The main login is Keycloak (see `docs/ARQUITETURA.md`); this table stays for panel user registration and for the dev fallback switched off by default (`Auth:LegacyLogin`). |
+| `credential_requests` | Password/login change requests waiting for admin approval. |
+| `settings` | Single row: initial registration field, appearance, HTML identity template (+version), sales fee and the four pagination sizes (cards 10/20/50, prices 5/10/15, reports 10/20/50, republish 10/20/50). |
+| `catalog_lookup` | Simple lookup base by SKU/barcode. |
+| `files` | Files the backend sends to the front, **in base64**: the banner's custom logo (`logos/...`), the default logos (`logos-padrao/...`) and the **sample ad photos** (`fotos/<photo_key>`, with `mime_type`). The seed already brings the 18 images; the API serves each one at `GET /api/arquivos/<key>`. The front never writes a file. |
 
-## Acessos semeados (Keycloak, realm MP-IA)
+## Seeded logins (Keycloak, realm MP-IA)
 
-- `admin` / `admin` — admin da plataforma.
-- `otavio`, `jordao`, `jose` (União), `douglas`, `joao` (Istranhu) — senha provisória `user`.
-- O login é pela **página do Keycloak**; "Esqueci minha senha" envia o
-  link de redefinição por e-mail (em dev, o e-mail cai no MailHog em
-  http://localhost:8025 — ver o README principal).
-- Senha nova de usuário do painel continua GERADA pelo backend (troca o
-  hash na hora) e avisada uma única vez na resposta — e o usuário é
-  criado também no Keycloak pelo provisionamento da API (ver
+- `admin` / `admin` — platform admin.
+- `otavio`, `jordao`, `jose` (União), `douglas`, `joao` (Istranhu) — provisional password `user`.
+- Login is on the **Keycloak page**; "Forgot my password" sends the
+  reset link by e-mail (in dev, the e-mail lands in MailHog at
+  http://localhost:8025 — see the main README).
+- A panel user's new password is still GENERATED by the backend (swaps the
+  hash on the spot) and shown only once in the response — and the user is
+  also created in Keycloak by the API provisioning (see
   `docs/ARQUITETURA.md`).
+
+## Rename map (step 34 / upgrade)
+
+The full old → new identifier map lives in `upgrade-sql-mapping.md`
+(next to the build directory, not published to the repo): tables,
+columns per table, procedures/functions, renamed parameters and
+`RETURNS TABLE` output columns. The backend uses it as the source of
+truth. Summary: `anuncios` → `ads`, `lojas` → `companies`,
+`usuarios`/`liberacoes_usuario` → `user_permissions`,
+`credenciais` → `credentials`,
+`solicitacoes_credencial` → `credential_requests`,
+`configuracoes` → `settings`, `catalogo_consulta` → `catalog_lookup`,
+`arquivos` → `files`; routines `sp_anuncios_listar` → `sp_ads_list`,
+`sp_anuncio_criar` → `sp_ad_create`, and so on for all 35 routines.
