@@ -1,40 +1,37 @@
 # ─────────────────────────────────────────────────────────────────────────────
-# INFRA — banco + Keycloak + MailHog (parte 1 de 2)
+# INFRA — database + Keycloak + MailHog (part 1 of 2)
 #
 #   docker compose -f docker-compose.infra.yml up -d
 #
-#   postgres   → banco (porta 5432) — na primeira subida roda sozinho,
-#                em ordem: database/schema.sql, procedures.sql e seed.sql
-#                (o seed inclui as fotos de exemplo em base64, na tabela
-#                arquivos). O seed é inserido APÓS rodar o compose.
-#   keycloak   → http://localhost:8080 (admin/admin do CONSOLE do
-#                Keycloak), já com o realm MP-IA importado de
-#                keycloak/realm-export/
-#   mailhog    → SMTP de desenvolvimento (porta 1025) + caixa de entrada
-#                em http://localhost:8025 — é para cá que vai o e-mail de
-#                redefinição de senha do Keycloak ("Esqueci minha senha").
-#                Para e-mail de verdade, troque o SMTP no realm
-#                (keycloak/realm-export/MP-IA-realm.json, smtpServer) ou
-#                as variáveis KC_SMTP_* do keycloak abaixo.
-#   keycloak-realm-update → aplica as atualizações do realm (SMTP +
-#                mapper `loja`) num Keycloak que JÁ tinha o realm criado
-#                — o import do Keycloak só vale na primeira subida.
-#                Serviço único (restart: "no"); pode rodar de novo sem
-#                medo: é idempotente.
+#   postgres   → database (port 5432). On first boot, with an empty volume,
+#                the init scripts run in order:
+#                00-create-keycloak-db.sql (creates the `keycloak` database),
+#                then database/schema.sql, procedures.sql and seed.sql
+#                (the seed includes the example photos in base64, in the
+#                `arquivos` table). On an existing volume nothing runs
+#                again — the API bootstrap seeds when no store exists.
+#   keycloak   → http://localhost:8080 (admin/admin, Keycloak console),
+#                with the MP-IA realm imported natively on first boot from
+#                keycloak/realm-export/ (see the keycloak service below).
+#   mailhog    → dev SMTP (port 1025) + inbox at http://localhost:8025 —
+#                this is where the Keycloak password-reset email goes
+#                ("Esqueci minha senha"). For real email, change the SMTP
+#                in the realm (keycloak/realm-export/MP-IA-realm.json,
+#                smtpServer) or the KC_SMTP_* variables on keycloak below.
 #
-# A API e o front ficam no docker-compose.app.yml (parte 2). Os dois
-# arquivos se falam pela rede externa "mpia-net", criada AQUI: suba a
-# infra primeiro, depois o app. Para subir tudo de uma vez:
+# The API and front live in docker-compose.app.yml (part 2). Both files
+# talk over the external network "mpia-net", created HERE: bring the
+# infra up first, then the app. To bring everything up at once:
 #   docker compose -f docker-compose.infra.yml -f docker-compose.app.yml up -d --build
 #
-# Parar SEM travar ("recurso em uso" = o app ainda está ligado na
-# rede/volume): pare o app primeiro e depois a infra:
+# Stop WITHOUT locking ("resource in use" = the app is still attached to
+# the network/volume): stop the app first, then the infra:
 #   docker compose -f docker-compose.app.yml down
 #   docker compose -f docker-compose.infra.yml down
-# Forçar um container específico:  docker rm -f <nome-do-container>
-# Apagar também os dados do banco: docker compose -f docker-compose.infra.yml down -v
+# Force a specific container:  docker rm -f <container-name>
+# Also wipe the database data: docker compose -f docker-compose.infra.yml down -v
 #
-# Senhas "admin"/"mpia-dev" aqui são SÓ de desenvolvimento local.
+# Passwords "admin"/"mpia-dev" here are for local development ONLY.
 # ─────────────────────────────────────────────────────────────────────────────
 
 services:
@@ -48,7 +45,8 @@ services:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
-      # Scripts de inicialização: rodam UMA vez, no volume vazio, em ordem.
+      # Init scripts: run ONCE, on an empty volume, in filename order.
+      - ./keycloak/create-keycloak-db.sql:/docker-entrypoint-initdb.d/00-create-keycloak-db.sql:ro
       - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
       - ./database/procedures.sql:/docker-entrypoint-initdb.d/02-procedures.sql:ro
       - ./database/seed.sql:/docker-entrypoint-initdb.d/03-seed.sql:ro
@@ -62,91 +60,66 @@ services:
 
   keycloak:
     image: quay.io/keycloak/keycloak:26.0
+    # --import-realm imports the MP-IA realm from /opt/keycloak/data/import
+    # on first boot (empty Keycloak database). No helper container needed.
+    # TODO: o import nativo só vale na primeira subida (banco do Keycloak
+    # vazio) — quem já tem o realm criado não recebe mudanças do
+    # MP-IA-realm.json; nesse caso recrie o banco do Keycloak (down -v)
+    # ou reimporte o realm pelo console do Keycloak.
     command: start-dev --import-realm --health-enabled=true
     environment:
       KEYCLOAK_ADMIN: admin
       KEYCLOAK_ADMIN_PASSWORD: <redacted>
-      # NÃO colocar KC_HOSTNAME aqui: com KC_HOSTNAME=localhost o
-      # discovery passa a anunciar jwks_uri em http://localhost:8080/…,
-      # e dentro do container da API localhost:8080 é a PRÓPRIA API —
-      # o JwtBearer não busca as chaves de assinatura e tudo dá 401.
-      # Sem ele, o discovery buscado pela API via http://keycloak:8080
-      # anuncia jwks_uri com host keycloak:8080 (alcançável na rede
-      # mpia-net) e o token, emitido com iss localhost:8080, é aceito
-      # pelos ValidIssuers duplos do Program.cs (etapa 33).
+      # Do NOT set KC_HOSTNAME here: with KC_HOSTNAME=localhost the
+      # discovery document starts advertising jwks_uri as
+      # http://localhost:8080/…, and inside the API container
+      # localhost:8080 is the API ITSELF — JwtBearer cannot fetch the
+      # signing keys and everything returns 401. Without it, the
+      # discovery fetched by the API via http://keycloak:8080 advertises
+      # jwks_uri with host keycloak:8080 (reachable on mpia-net) and the
+      # token, issued with iss localhost:8080, is accepted thanks to the
+      # dual ValidIssuers in Program.cs (etapa 33).
       KC_DB: postgres
       KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
       KC_DB_USERNAME: mpia
       KC_DB_PASSWORD: <redacted>
-      # SMTP do realm (o e-mail de "Esqueci minha senha"): em dev, o
-      # MailHog abaixo. Para e-mail de verdade, troque host/porta/from
-      # (e KC_SMTP_USER/KC_SMTP_PASSWORD se o SMTP exigir login).
+      # Realm SMTP (the "Esqueci minha senha" email): in dev, the MailHog
+      # below. For real email, change host/port/from (plus
+      # KC_SMTP_USER/KC_SMTP_PASSWORD if the SMTP server needs login).
       KC_SMTP_HOST: mailhog
       KC_SMTP_PORT: 1025
       KC_SMTP_FROM: noreply@mpia.local
       KC_SMTP_FROM_DISPLAY_NAME: Sistema de Anúncios — Mercado Livre
     ports:
       - "8080:8080"
-      # Interface de management do Keycloak (health): sem ela o
-      # /health/ready só existe dentro do container (porta 9000).
+      # Keycloak management interface (health): without it /health/ready
+      # only exists inside the container (port 9000).
       - "9000:9000"
     volumes:
       - ./keycloak/realm-export:/opt/keycloak/data/import:ro
+      # Custom login theme (keycloak/themes/mpia): mounted read-only; the
+      # theme itself is created by the front work, this only mounts it.
+      - ./keycloak/themes:/opt/keycloak/themes:ro
     networks:
       - mpia-net
     depends_on:
       postgres:
         condition: service_healthy
-      init-keycloak-db:
-        condition: service_completed_successfully
     healthcheck:
-      # A imagem do Keycloak NÃO traz curl nem wget — o healthcheck fala
-      # HTTP com o bash (/dev/tcp), como sugere a documentação do Keycloak.
-      # O wget de antes sempre falhava (127) e o container nunca ficava
-      # healthy, derrubando o `docker compose up -d` depois dos retries.
+      # The Keycloak image ships neither curl nor wget — the healthcheck
+      # speaks HTTP with bash (/dev/tcp), as the Keycloak docs suggest.
+      # The old wget check always failed (127) and the container never
+      # became healthy, failing `docker compose up -d` after the retries.
       test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/9000 && printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && grep -q 'HTTP/1.1 200' <&3"]
       interval: 10s
       timeout: 5s
       retries: 12
       start_period: 30s
-    # O banco "keycloak" é criado pelo serviço init-keycloak-db abaixo.
+    # The `keycloak` database is created by the Postgres init script
+    # 00-create-keycloak-db.sql above — no helper container needed.
 
-  init-keycloak-db:
-    image: postgres:16-alpine
-    environment:
-      PGHOST: postgres
-      PGUSER: mpia
-      PGPASSWORD: <redacted>
-    entrypoint: ["sh", "/init-keycloak-db.sh"]
-    volumes:
-      - ./keycloak/init-keycloak-db.sh:/init-keycloak-db.sh:ro
-    networks:
-      - mpia-net
-    depends_on:
-      postgres:
-        condition: service_healthy
-    restart: "no"
-
-  # Atualiza o realm MP-IA num Keycloak que já o tinha (SMTP + mapper
-  # `loja`): o import só vale na primeira subida. Idempotente.
-  keycloak-realm-update:
-    image: python:3.13-alpine
-    environment:
-      KEYCLOAK_URL: http://keycloak:8080
-      KEYCLOAK_ADMIN: admin
-      KEYCLOAK_ADMIN_PASSWORD: <redacted>
-    volumes:
-      - ./keycloak/apply-realm-updates.py:/apply-realm-updates.py:ro
-    command: ["python", "/apply-realm-updates.py"]
-    networks:
-      - mpia-net
-    depends_on:
-      keycloak:
-        condition: service_healthy
-    restart: "no"
-
-  # SMTP de desenvolvimento: recebe os e-mails do Keycloak e mostra em
-  # http://localhost:8025 (nada sai para a internet).
+  # Dev SMTP: receives Keycloak emails and shows them at
+  # http://localhost:8025 (nothing leaves for the internet).
   mailhog:
     image: mailhog/mailhog:v1.0.1
     ports:
@@ -160,6 +133,6 @@ volumes:
 
 networks:
   mpia-net:
-    # Nome fixo: é a rede que o docker-compose.app.yml usa como externa.
+    # Fixed name: this is the network docker-compose.app.yml uses as external.
     name: mpia-net
     driver: bridge
