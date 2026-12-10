@@ -10,7 +10,7 @@
 //       3. a variável de build VITE_API_BASE_URL (padrão inicial);
 //       4. http://localhost:5080.
 //   • Toda chamada é REST (GET/POST/PUT/PATCH/DELETE) para a rota do
-//     recurso (/api/anuncios, /api/lojas, …). Os corpos JSON vão em
+//     recurso (/api/ads, /api/companies, …). Os corpos JSON vão em
 //     snake_case (a API serializa tudo assim); os argumentos das
 //     chamadas continuam em camelCase no código e são convertidos aqui.
 //   • Toda chamada leva `Authorization: Bearer <token do Keycloak>` —

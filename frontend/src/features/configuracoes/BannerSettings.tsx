@@ -266,7 +266,7 @@ export function BannerSettings(props: { banner: Banner }) {
                   </p>
                 </div>
                 {/* O logo sobe para o backend validar (POST
-                    /api/lojas/{id}/logo) e fica em cache na sessão do
+                    /api/companies/{id}/logo) e fica em cache na sessão do
                     navegador — o front nunca guarda o arquivo. */}
                     <input
                       ref={fileRef}

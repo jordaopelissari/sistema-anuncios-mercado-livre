@@ -5,7 +5,7 @@
 //
 // O MESMO base64 vive no banco: na API ele fica na tabela `arquivos`
 // (chaves fotos/<key>, semeadas pelo database/seed.sql) e e servido em
-// GET /api/arquivos/fotos/<key>. O bundle guarda a copia embutida para
+// GET /api/files/fotos/<key>. O bundle guarda a copia embutida para
 // o painel funcionar sem chamada extra.
 import alternador from "../assets-base64/alternador";
 import amortecedor from "../assets-base64/amortecedor";

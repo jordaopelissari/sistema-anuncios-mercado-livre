@@ -11,7 +11,7 @@
 //     troca é salva no navegador (localStorage "mpia-api-base-url") e
 //     vale na hora — sem rebuild, sem mexer no código. A base padrão
 //     vem de public/config.json (ou de VITE_API_BASE_URL na build).
-//   • Testa a conexão com o backend (GET /api/sistema/status): banco,
+//   • Testa a conexão com o backend (GET /api/system/status): banco,
 //     Keycloak, Redis e seed, passo a passo.
 //   • Explica como o front conversa com o backend: Bearer do Keycloak
 //     + antiforgery real (X-XSRF-TOKEN, pedido na abertura e guardado
@@ -355,13 +355,13 @@ export function AdminIntegrationPage(props: {
               <li>
                 Cada tela chama a sua rota REST (
                 <code className="font-mono text-[var(--text)]">
-                  /api/anuncios
+                  /api/ads
                 </code>
                 ,{" "}
-                <code className="font-mono text-[var(--text)]">/api/lojas</code>
+                <code className="font-mono text-[var(--text)]">/api/companies</code>
                 ,{" "}
                 <code className="font-mono text-[var(--text)]">
-                  /api/configuracoes
+                  /api/settings
                 </code>
                 , …) — não existe mais uma única chamada para tudo.
               </li>
