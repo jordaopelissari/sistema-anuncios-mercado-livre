@@ -107,14 +107,17 @@ quando o banco está vazio. Ver `database/README.md`.
 Realm MP-IA (`keycloak/realm-export/MP-IA-realm.json`): clients
 `mpia-front` (público, PKCE S256) e `mpia-api` (bearer-only), mapper
 `loja` no token, SMTP (MailHog em dev) para o e-mail de recuperação de
-senha, `resetPasswordAllowed: true`. `keycloak/apply-realm-updates.py`
-aplica SMTP + mapper num Keycloak que já tinha o realm (o import só vale
-na primeira subida).
+senha, `resetPasswordAllowed: true`. O realm é importado nativamente
+pelo Keycloak na primeira subida (`--import-realm`, volume
+`keycloak/realm-export`); se o banco do Keycloak já existe, o import
+não reaplica — recrie o volume (`down -v`) ou reimporte pelo console.
+Tema de login próprio `mpia` (`keycloak/themes/mpia`,
+`loginTheme: mpia`).
 
 ## Redis e Kubernetes
 
 `Cache:Provider` = `Memory` (padrão) ou `Redis`. Cacheados: configurações,
-lojas, banner, contagem de republicação (TTL 60 s), invalidados na
+companies, banner, contagem de republicação (TTL 60 s), invalidados na
 escrita. Listas de anúncios não são cacheadas. O Redis deixa a API
 stateless (o token antiforgery usa cookie + token em memória no front,
 sem sessão no servidor), pronta para réplicas — por isso os manifests

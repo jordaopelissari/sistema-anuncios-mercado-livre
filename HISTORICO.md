@@ -1361,3 +1361,156 @@ como o sistema é montado por dentro.
   uma função derruba as liberações que ele fez) já existe como intenção
   do produto e já há cascata no código; o que falta é essa visibilidade
   restrita na lista/tela.
+
+## Etapa 34 — refactor na branch `upgrade` (2026-12-09/10)
+
+Branch `upgrade` criada a partir da main (`cb593b1f`). Tudo abaixo foi
+publicado só nela, em commits por área; nada na main. Head antes desta
+consolidação: `3742173c`.
+
+Regras aplicadas (todas do Jordao): nenhum SQL no código, só
+procedures; métodos, variáveis, colunas e procedures em inglês; sem
+`string?` no app; camadas estritas; comentários não pertinentes
+removidos (TODO em português onde marcavam tarefa; principais e
+sumários em inglês); sem code smell. O contrato JSON com o front NÃO
+mudou (mesmos nomes de campo snake_case).
+
+### SQL — `1146a221`
+- Tabelas: `lojas`→`companies`, `anuncios`→`ads`,
+  `liberacoes_usuario`→`user_permissions`, `credenciais`→`credentials`,
+  `solicitacoes_credencial`→`credential_requests`,
+  `configuracoes`→`settings`, `catalogo_consulta`→`catalog_lookup`,
+  `arquivos`→`files`. **"Lojas" virou `company`/`companies`, não
+  `store`** (decisão do Jordao).
+- 35 procedures renomeadas (ex.: `sp_anuncios_listar`→`sp_ads_list`,
+  `sp_lojas_listar`→`sp_companies_list`). Lógica, ordem e filtros
+  intactos.
+- `companies` é tabela própria com Id próprio (`id text`, PK
+  `pk_companies`; ids semeados `uniao`/`istranhu`/`vestuario` não
+  mudaram — são dados). FKs `ads.company_id` e
+  `user_permissions.company_id` → `companies(id)`.
+- COALESCE nas colunas de texto anuláveis nas rotinas que devolvem
+  linhas, para o app nunca receber null.
+- Seed intacto: 340 anúncios, 3 companies, 18 arquivos (literais do
+  seed verificados 2410/2410, zero diferença). Mapa completo da
+  renomeação em `upgrade-sql-mapping.md` (fora do repo, não publicado).
+
+### Backend — `4e532d98`, `e2ea8652`, `6c1ac860` + 17 deletes
+- Tudo em inglês; procedures-only (só `SELECT * FROM sp_*` /
+  `CALL sp_*` e `sp_counts()` no bootstrap); zero `string?` em
+  `backend/` (grep); zero nomes antigos de procedures/rotas/classes.
+- Camadas: interfaces de serviços E de repositórios em
+  `MpIa.Domain/Interfaces/`; DTOs no Domain (`Dtos/Dtos.cs`);
+  `MappingProfile` — ver desvios abaixo.
+- Rotas em inglês (lista completa no relatório do backend): ex.
+  `/api/anuncios`→`/api/ads`, `/api/lojas`→`/api/companies`,
+  `/api/lojas/{id}/usuarios`→`/api/companies/{companyId}/users`,
+  `/api/configuracoes`→`/api/settings`,
+  `/api/precos/analise`→`/api/prices/analysis`,
+  `/api/arquivos/{key}`→`/api/files/{key}`,
+  `/api/ia/identificar`→`/api/ai/identify`. Sem mudança em
+  `/api/auth/me`, `/api/auth/login`, `/health`, `/antiforgery/*`,
+  `/swagger`. `storeId`/`store_id` e as chaves de resposta não mudaram.
+- Chave de config renomeada: `Senhas:ComprimentoGerada` →
+  `Passwords:GeneratedLength`. `Auth:ExigirAutenticacao` mantida (o
+  compose a define). Chaves de cache em inglês (`companies:all`,
+  `banner:{id}`…).
+- **Desvios das regras pedidas (decisão do agente de backend, com
+  justificativa em `backend/README.md`):** as entidades NÃO foram
+  movidas para o Repository — ficaram no Domain, porque as interfaces
+  do Domain e o mapping precisam dos tipos das entidades e o
+  Repository precisa das interfaces do Domain (mover criaria ciclo e
+  impediria compilar; em DDD o lugar delas é o Domain). O
+  `MappingProfile` NÃO foi para o Domain — ficou em
+  `MpIa.Service/Service/Mapping/`, porque mapear entidade→DTO exige
+  os dois lados e só o Service referencia ambos. O Jordao decide se
+  aceita ou pede outro desenho.
+- Não há dotnet nem Docker neste ambiente — o aceite é o CI + o
+  build local do Jordao.
+
+### Docker — `8d3edf20`, `11932007`, `19a790e0`
+- Só os containers necessários: infra = postgres, keycloak, mailhog;
+  app = api, front, redis. Removidos `init-keycloak-db` e
+  `keycloak-realm-update` (arquivos `keycloak/init-keycloak-db.sh` e
+  `keycloak/apply-realm-updates.py` excluídos).
+- Realm importado nativamente pelo Keycloak na subida
+  (`--import-realm` + volume do export); banco do Keycloak criado
+  pelo init do Postgres (`keycloak/create-keycloak-db.sql`, idempotente).
+- Mount de temas: `./keycloak/themes:/opt/keycloak/themes:ro`.
+  Portas, rede `mpia-net`, healthcheck na 9000 e MailHog mantidos.
+  YAML validado; sem Docker aqui, a confirmação é o `up` local.
+
+### Front — `847d767b`, `7fcbe915`, `266c615b`, `d2abc674`, `cfdece61`, `3742173c`
+- Identidade visual própria igual à da home: painel/admin com a mesma
+  linguagem da home (marca, tipografia Archivo, `max-w-5xl`).
+  Paletas: **fora do login (home pública + SSO) = cinza claro fixo,
+  sem preto**, sem ser afetada pela configuração de aparência do
+  sistema; **dentro do sistema logado = fundos em preto, branco e
+  amarelo** da identidade. O tema dark/clean só vale dentro do sistema.
+- Botão virou **"Acessar o sistema"** e vai direto ao SSO do Keycloak.
+  A página "Entrar com Keycloak" deixou de existir (`LoginPage.tsx`
+  excluída).
+- Logout direto: `id_token` guardado na sessão, `end_session_endpoint`
+  com `id_token_hint` + `post_logout_redirect_uri` para a home, sem a
+  página de confirmação do Keycloak.
+- Deslogado: sem esqueleto — a home pública renderiza direto, sem
+  "Aguarde..."; o esqueleto só aparece com sessão e o painel
+  carregando; após o logout, volta direto para a home.
+- Tema Keycloak próprio `mpia` (`keycloak/themes/mpia/`, login +
+  reset com a paleta cinza clara) e `"loginTheme": "mpia"` no realm.
+- Fila de correção de preços usa a mesma paginação 5/10/15 da tabela
+  de análise (`266c615b`).
+- Todo overlay trava a rolagem do fundo (sem scrollbar
+  visível/utilizável) e fecha ao clicar no backdrop (`d2abc674`,
+  helper único `useLockPageScroll`).
+- Hover padronizado (`cfdece61`): primário escurece + escala leve;
+  secundário muda fundo + borda; ícone-only fundo sutil + tooltip;
+  links cor + underline; cards clicáveis elevam + sombra; menu fundo
+  destacado + transição. Tudo com transições suaves, sem piscar.
+  Não existe menu lateral no app (navegação é a linha de botões do
+  header).
+- Rotas do front atualizadas para as novas rotas em inglês
+  (`3742173c`; grep final: zero rotas antigas em `frontend/src`).
+  `npm run typecheck` passou em cada parte de front.
+- Ressalva: os comentários gerados em
+  `frontend/src/assets-base64/*.ts` ainda dizem
+  `GET /arquivos/fotos/<key>` (sem o prefixo `/api/`); são arquivos
+  gerados e ficaram intactos — não são strings de rota.
+
+### CI da `upgrade` — pendente de colar via web UI
+- O `ci.yml` da `upgrade` ainda é o antigo (só dispara na `main`) —
+  o commit `70e70ff2` ("Add 'upgrade' branch to CI workflow
+  triggers") está só na **main**, não na `upgrade`. Por isso o CI
+  **não rodou** para nenhum push da `upgrade` até aqui.
+- O conteúdo completo do `ci.yml` atualizado (triggers
+  `[main, upgrade]` + job `database` com `ads`/`companies`/`files` +
+  demais jobs coerentes com a nova estrutura) foi entregue no
+  relatório final do refactor, pronto para o Jordao colar via web UI
+  na `upgrade` (o conector não edita workflow — dá 403).
+- Jobs que mudam: `database` (contagens `ads` 340, `companies` 3,
+  `files` 18); os demais continuam iguais (mesmos paths de solução,
+  composes e healthchecks).
+
+### Verificação das publicações
+- `list_commits` respeita o parâmetro de branch (`sha=upgrade` →
+  head da `upgrade`; `sha=main` → head da main). Uma leitura de
+  `70e70ff2` como head da `upgrade` veio de chamada sem o parâmetro
+  (cai na main) — reconciliado: a cadeia da `upgrade` está íntegra,
+  sem buracos, e o sync record foi corrigido (entradas de snapshot de
+  todas as áreas; deletes não entram no registro, por prática
+  anterior).
+
+### O que o Jordao precisa testar localmente
+- `git fetch && git checkout upgrade` (nada de merge na main ainda),
+  `docker compose -f docker-compose.infra.yml up -d` (primeira subida
+  com volume novo — o import do realm só vale com o banco do Keycloak
+  vazio; se o volume já existe, `down -v`) e depois
+  `docker compose -f docker-compose.app.yml up -d --build`.
+- Login (`otavio` / `user`) e logout direto; home sem esqueleto
+  deslogado; tela do Keycloak com o tema `mpia`; listas (340 anúncios);
+  toggle de liberação; paginação da fila de correção; overlays sem
+  rolagem do fundo; hover.
+- Colar o `ci.yml` atualizado via web UI na `upgrade` e acompanhar a
+  run — é o aceite do backend (sem dotnet aqui).
+- O diagnóstico do 400 da main (log Debug do antiforgery, head
+  `cb593b1f`) continua pendente e separado — o refactor não o tocou.

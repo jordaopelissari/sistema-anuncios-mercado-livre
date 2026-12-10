@@ -182,7 +182,7 @@ frontend/                React + Vite — projeto apartado
   src/lib/keycloak.ts    Login PKCE, refresh, logout, "esqueci a senha"
   public/config.json     Base URL da API + Keycloak em tempo de execução
 database/                schema.sql, procedures.sql, seed.sql, README.md
-keycloak/                Realm MP-IA (export + script de atualização)
+keycloak/                Realm MP-IA (export + import nativo, tema mpia)
 k8s/                     Manifests básicos para Kubernetes
 docs/ARQUITETURA.md      O desenho completo (DDD, procedures, Keycloak, Redis, k8s)
 HISTORICO.md             O histórico, etapa por etapa
