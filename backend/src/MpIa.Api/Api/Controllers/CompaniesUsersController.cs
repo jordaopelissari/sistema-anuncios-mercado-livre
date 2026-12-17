@@ -146,6 +146,8 @@ public sealed class UsersController(IUserService service) : ControllerBase
             EditAiThreshold = ControllerUtil.Bool(body, "edit_ai_threshold"),
             ValidatePrice = ControllerUtil.Bool(body, "validate_price"),
             ViewReports = ControllerUtil.Bool(body, "view_reports"),
+            AnswerQuestions = ControllerUtil.Bool(body, "answer_questions"),
+            UseAnswerSuggestion = ControllerUtil.Bool(body, "use_answer_suggestion"),
         };
         await service.UpdatePermissionsAsync(companyId, username, dto, ct);
         return Ok(new { ok = true });

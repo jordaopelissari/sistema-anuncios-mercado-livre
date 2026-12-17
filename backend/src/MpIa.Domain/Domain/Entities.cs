@@ -81,6 +81,17 @@ public class Ad
     public string MlSyncStatus { get; set; } = "";
     public string MlSyncMessage { get; set; } = "";
 
+    /// <summary>novo | usado. Used ads never enter a catalog page, so
+    /// they have no buy-box dispute — only own-ad diagnosis.</summary>
+    public string Condition { get; set; } = "novo";
+    /// <summary>Catalog sheet id when the ad is linked to one ("" = none).</summary>
+    public string CatalogProductId { get; set; } = "";
+    public bool CatalogListing { get; set; }
+    /// <summary>Own-ad metrics collected by the sync job (visits/sales).</summary>
+    public int Visits { get; set; }
+    public int SalesCount { get; set; }
+    public DateTime? PublishedAt { get; set; }
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 
@@ -115,6 +126,8 @@ public class UserPermission
     public bool CanEditAiIndex { get; set; }
     public bool CanValidatePrice { get; set; }
     public bool CanViewReports { get; set; }
+    public bool CanAnswerQuestions { get; set; }
+    public bool CanUseAnswerSuggestion { get; set; }
 
     public DateTime? UpdatedAt { get; set; }
 }
@@ -237,7 +250,8 @@ public static class DomainRules
     {
         user.CanCreateAds = user.CanPublishAds = user.CanChangePrice =
         user.CanEditIdentity = user.CanEditBanner = user.CanEditMargin = user.CanEditPhotoLimit =
-        user.CanEditAiIndex = user.CanValidatePrice = user.CanViewReports = true;
+        user.CanEditAiIndex = user.CanValidatePrice = user.CanViewReports =
+        user.CanAnswerQuestions = user.CanUseAnswerSuggestion = true;
         user.UpdatedAt = DateTime.UtcNow;
     }
 
@@ -248,7 +262,86 @@ public static class DomainRules
     {
         user.CanCreateAds = user.CanPublishAds = user.CanChangePrice = user.CanEditIdentity =
         user.CanEditBanner = user.CanEditMargin = user.CanEditPhotoLimit = user.CanEditAiIndex =
-        user.CanValidatePrice = user.CanViewReports = false;
+        user.CanValidatePrice = user.CanViewReports =
+        user.CanAnswerQuestions = user.CanUseAnswerSuggestion = false;
         user.UpdatedAt = DateTime.UtcNow;
     }
+}
+
+/// <summary>A buyer question on one ad (Mercado Livre Q&amp;A).</summary>
+public class AdQuestion
+{
+    public int Id { get; set; }
+    public string CompanyId { get; set; } = "";
+    public int AdId { get; set; }
+    public string MlQuestionId { get; set; } = "";
+    public string BuyerUsername { get; set; } = "";
+    public string QuestionText { get; set; } = "";
+    /// <summary>pending | answered</summary>
+    public string Status { get; set; } = "pending";
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+}
+
+/// <summary>One answer sent to a buyer question. Answers are public on
+/// Mercado Livre and cannot be edited after sending — the AI only ever
+/// suggests; a human approves and sends.</summary>
+public class AdQuestionAnswer
+{
+    public int Id { get; set; }
+    public int QuestionId { get; set; }
+    public string AnswerText { get; set; } = "";
+    public string AnsweredBy { get; set; } = "";
+    /// <summary>manual | ai_suggestion (suggested, human-approved)</summary>
+    public string Source { get; set; } = "manual";
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
+/// <summary>One price_to_win reading of a catalog ad, taken by the sync
+/// job. The history shows the buy-box dispute moving over time.</summary>
+public class CompetitionReading
+{
+    public int Id { get; set; }
+    public string CompanyId { get; set; } = "";
+    public int AdId { get; set; }
+    public string CatalogProductId { get; set; } = "";
+    /// <summary>winning | competing | sharing_first_place | listed</summary>
+    public string Status { get; set; } = "listed";
+    public decimal? PriceToWin { get; set; }
+    public decimal CurrentPrice { get; set; }
+    public double VisitShare { get; set; }
+    public int CompetitorsSharingFirstPlace { get; set; }
+    /// <summary>Missing boosts, comma-separated (e.g. "frete_gratis,full").</summary>
+    public string Boosts { get; set; } = "";
+    public string WinnerSeller { get; set; } = "";
+    public decimal? WinnerPrice { get; set; }
+    public DateTime ReadAt { get; set; } = DateTime.UtcNow;
+}
+
+/// <summary>Latest price diagnosis of one ad, refreshed by the sync job.
+/// Kind catalog = buy-box dispute; kind review = own-ad diagnosis
+/// (days published, visits, questions, sales) for used/standalone ads.
+/// Reason is written for the user to read, never a bare number.</summary>
+public class PriceDiagnostic
+{
+    public int Id { get; set; }
+    public string CompanyId { get; set; } = "";
+    public int AdId { get; set; }
+    public string Kind { get; set; } = "review";
+    /// <summary>ok | attention | high</summary>
+    public string Severity { get; set; } = "ok";
+    public string Reason { get; set; } = "";
+    public decimal? SuggestedPrice { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
+/// <summary>Per-user UI preference (e.g. catalog-dispute popup dismissed).</summary>
+public class UserPreference
+{
+    public int Id { get; set; }
+    public string CompanyId { get; set; } = "";
+    public string Username { get; set; } = "";
+    public string PreferenceKey { get; set; } = "";
+    public string PreferenceValue { get; set; } = "";
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 }

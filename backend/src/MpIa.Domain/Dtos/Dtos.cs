@@ -35,7 +35,12 @@ public record AdDto(
     string MlSyncStatus,
     string MlSyncMessage,
     DateTime CreatedAt,
-    DateTime UpdatedAt);
+    DateTime UpdatedAt,
+    string Condition,
+    string CatalogProductId,
+    bool CatalogListing,
+    int Visits,
+    int SalesCount);
 
 /// <summary>Editable fields of an ad (create/update). Only the fields
 /// actually sent are applied — the rest keep their current value.</summary>
@@ -53,6 +58,9 @@ public class AdUpsertDto
     public string MlId { get; set; } = "";
     public string Stage { get; set; } = "";
     public string Notes { get; set; } = "";
+    public string Condition { get; set; } = "";
+    public string CatalogProductId { get; set; } = "";
+    public bool? CatalogListing { get; set; }
     // Present in the JSON when the field was sent (even as null):
     // distinguishes "not sent" from "clear the field".
     public HashSet<string> SentFields { get; set; } = [];
@@ -134,7 +142,9 @@ public record UserPermissionsDto(
     bool EditPhotoLimit,
     bool EditAiThreshold,
     bool ValidatePrice,
-    bool ViewReports);
+    bool ViewReports,
+    bool AnswerQuestions,
+    bool UseAnswerSuggestion);
 
 public record UserPermissionsResponseDto(
     IReadOnlyList<UserPermissionsDto> Users,
@@ -153,6 +163,8 @@ public class UpdatePermissionsDto
     public bool? EditAiThreshold { get; set; }
     public bool? ValidatePrice { get; set; }
     public bool? ViewReports { get; set; }
+    public bool? AnswerQuestions { get; set; }
+    public bool? UseAnswerSuggestion { get; set; }
 }
 
 public record CredentialRequestDto(
@@ -292,3 +304,94 @@ public class LegacyLoginDto
 }
 
 public record LegacyLoginResponseDto(bool Ok, string Username, string Role, string Token);
+
+// ── Mercado Livre integration MVP ────────────────────────────────────────────
+
+/// <summary>A catalog sheet found by search: the standard title, photos
+/// and specs every seller of that product shares. Publishing linked to
+/// the sheet means the user only sets price, stock and shipping.</summary>
+public record CatalogSheetDto(
+    string CatalogProductId,
+    string Title,
+    string PhotoKey,
+    string Condition,
+    string PartNumber,
+    string Oem,
+    string Attributes,
+    bool HasPriceDispute);
+
+/// <summary>Buy-box competition state of one catalog ad (price_to_win).</summary>
+public record CompetitionDto(
+    int AdId,
+    string CatalogProductId,
+    string Status,
+    decimal? PriceToWin,
+    decimal CurrentPrice,
+    double VisitShare,
+    int CompetitorsSharingFirstPlace,
+    IReadOnlyList<string> Boosts,
+    string WinnerSeller,
+    decimal? WinnerPrice,
+    DateTime ReadAt);
+
+/// <summary>One item of a price queue, with the diagnosis written out.</summary>
+public record PriceQueueItemDto(
+    int Id,
+    string Title,
+    string PhotoKey,
+    string MlId,
+    string Condition,
+    bool CatalogListing,
+    decimal Price,
+    string Severity,
+    string Reason,
+    decimal? SuggestedPrice,
+    CompetitionDto? Competition,
+    int DaysPublished,
+    int Visits,
+    int Questions,
+    int SalesCount);
+
+public record PriceQueuesResponseDto(
+    IReadOnlyList<PriceQueueItemDto> CatalogQueue,
+    IReadOnlyList<PriceQueueItemDto> ReviewQueue,
+    bool LocalIntegration);
+
+public record QuestionDto(
+    int Id,
+    int AdId,
+    string AdTitle,
+    string PhotoKey,
+    string BuyerUsername,
+    string QuestionText,
+    string Status,
+    DateTime CreatedAt,
+    string AnswerText,
+    string AnsweredBy,
+    string AnswerSource,
+    DateTime? AnsweredAt);
+
+public record QuestionsResponseDto(
+    IReadOnlyList<QuestionDto> Questions,
+    long Total,
+    long PendingTotal);
+
+public class AnswerQuestionDto
+{
+    public string CompanyId { get; set; } = "";
+    public string AnswerText { get; set; } = "";
+    /// <summary>manual | ai_suggestion</summary>
+    public string Source { get; set; } = "manual";
+}
+
+/// <summary>AI answer suggestion. It is NEVER sent automatically: the
+/// user reads, edits and approves. Confidence and kind tell the screen
+/// how much to trust it (negotiation/condition questions are human-only).</summary>
+public record AnswerSuggestionDto(
+    string SuggestedText,
+    double Confidence,
+    string Kind,
+    bool HumanOnly,
+    string Note);
+
+public record UserPreferenceDto(string Key, string Value);

@@ -1,4 +1,5 @@
 using AutoMapper;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using MpIa.Domain;
@@ -9,7 +10,8 @@ namespace MpIa.Service;
 /// <summary>Registers repositories, AutoMapper, cache and all services.</summary>
 public static class ServiceExtensions
 {
-    public static IServiceCollection AddServices(this IServiceCollection services)
+    public static IServiceCollection AddServices(
+        this IServiceCollection services, IConfiguration config)
     {
         services.AddRepositories();
         // Without AutoMapper.Extensions.Microsoft.DependencyInjection (the
@@ -27,6 +29,19 @@ public static class ServiceExtensions
         services.AddScoped<CacheService>();
         services.AddScoped<TokenService>();
         services.AddScoped<IMercadoLibreService, MercadoLibreService>();
+        // Mercado Livre integration switch: UseLocalIntegration=true
+        // (default) runs the local/mock implementation; false runs the
+        // real API client. Same interface either way.
+        services.AddHttpClient("mercadolivre");
+        if (config.GetValue("MercadoLivre:UseLocalIntegration", true))
+            services.AddScoped<IMercadoLivreIntegrationService,
+                LocalMercadoLivreIntegrationService>();
+        else
+            services.AddScoped<IMercadoLivreIntegrationService,
+                MercadoLivreApiIntegrationService>();
+        services.AddScoped<IMercadoLivreSyncService, MercadoLivreSyncService>();
+        services.AddScoped<IQuestionService, QuestionService>();
+        services.AddScoped<IUserPreferenceService, UserPreferenceService>();
         services.AddScoped<ICatalogAiService, CatalogAiService>();
         services.AddScoped<KeycloakProvisioningService>();
         services.AddScoped<IAdService, AdService>();

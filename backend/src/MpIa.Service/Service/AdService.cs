@@ -85,6 +85,11 @@ public sealed class AdService(
         if (sent.Contains("ml_id")) ad.MlId = dto.MlId;
         if (sent.Contains("stage")) ad.Stage = dto.Stage;
         if (sent.Contains("notes")) ad.Notes = dto.Notes;
+        if (sent.Contains("condition")) ad.Condition = dto.Condition;
+        if (sent.Contains("catalog_product_id"))
+            ad.CatalogProductId = dto.CatalogProductId;
+        if (sent.Contains("catalog_listing"))
+            ad.CatalogListing = dto.CatalogListing ?? false;
         ad.UpdatedAt = DateTime.UtcNow;
     }
 
@@ -109,6 +114,7 @@ public sealed class AdService(
             }
             else ad.MlSyncStatus = "falhou";
             ad.MlSyncMessage = pub.Message;
+            ad.PublishedAt ??= DateTime.UtcNow;
         }
         ad.Stage = stage;
         ad.UpdatedAt = DateTime.UtcNow;

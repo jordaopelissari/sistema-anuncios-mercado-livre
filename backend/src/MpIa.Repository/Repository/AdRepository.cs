@@ -92,15 +92,18 @@ public sealed class AdRepository(IDbConnectionFactory factory)
         p.Add("p_notes", ad.Notes);
         p.Add("p_created_at", ad.CreatedAt);
         p.Add("p_updated_at", ad.UpdatedAt);
+        p.Add("p_condition", ad.Condition);
+        p.Add("p_catalog_product_id", ad.CatalogProductId);
+        p.Add("p_catalog_listing", ad.CatalogListing);
         await ExecuteProcedureAsync(
-            "CALL sp_ad_create(@p_id, @p_company, @p_title, @p_photo_key, @p_price, @p_stock, @p_sku, @p_barcode, @p_part_number, @p_oem_code, @p_ml_id, @p_stage, @p_notes, @p_created_at, @p_updated_at)",
+            "CALL sp_ad_create(@p_id, @p_company, @p_title, @p_photo_key, @p_price, @p_stock, @p_sku, @p_barcode, @p_part_number, @p_oem_code, @p_ml_id, @p_stage, @p_notes, @p_created_at, @p_updated_at, @p_condition, @p_catalog_product_id, @p_catalog_listing)",
             p, ct);
         return p.Get<int>("p_id");
     }
 
     public Task UpdateAsync(Ad ad, CancellationToken ct = default) =>
         ExecuteProcedureAsync(
-            "CALL sp_ad_update(@p_id, @p_company, @p_title, @p_photo_key, @p_price, @p_stock, @p_sku, @p_barcode, @p_part_number, @p_oem_code, @p_ml_id, @p_stage, @p_notes, @p_template_version, @p_template_active, @p_template_republished_at, @p_market_price, @p_ml_sync_status, @p_ml_sync_message, @p_updated_at)",
+            "CALL sp_ad_update(@p_id, @p_company, @p_title, @p_photo_key, @p_price, @p_stock, @p_sku, @p_barcode, @p_part_number, @p_oem_code, @p_ml_id, @p_stage, @p_notes, @p_template_version, @p_template_active, @p_template_republished_at, @p_market_price, @p_ml_sync_status, @p_ml_sync_message, @p_updated_at, @p_condition, @p_catalog_product_id, @p_catalog_listing, @p_published_at)",
             new
             {
                 p_id = ad.Id, p_company = ad.CompanyId, p_title = ad.Title,
@@ -116,6 +119,10 @@ public sealed class AdRepository(IDbConnectionFactory factory)
                 p_ml_sync_status = ad.MlSyncStatus,
                 p_ml_sync_message = ad.MlSyncMessage,
                 p_updated_at = ad.UpdatedAt,
+                p_condition = ad.Condition,
+                p_catalog_product_id = ad.CatalogProductId,
+                p_catalog_listing = ad.CatalogListing,
+                p_published_at = ad.PublishedAt,
             }, ct);
 
     public Task DeleteAsync(int id, CancellationToken ct = default) =>
@@ -129,7 +136,7 @@ public sealed class AdRepository(IDbConnectionFactory factory)
     public Task SetPriceAsync(int id, decimal price, string mlSyncStatus,
         string mlSyncMessage, DateTime now, CancellationToken ct = default) =>
         ExecuteProcedureAsync(
-            "CALL sp_ad_set_price(@p_id, @p_price, @p_ml_sync_status, @p_ml_sync_message, @p_updated_at)",
+            "CALL sp_ad_set_price(@p_id, @p_price, @p_ml_sync_status, @p_ml_sync_message, @p_updated_at, @p_condition, @p_catalog_product_id, @p_catalog_listing, @p_published_at)",
             new
             {
                 p_id = id, p_price = price,

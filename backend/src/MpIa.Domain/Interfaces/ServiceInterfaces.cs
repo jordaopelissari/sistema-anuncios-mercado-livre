@@ -22,6 +22,76 @@ public interface IMercadoLibreService
     Task<(decimal Market, int Comparables)> ComparePriceAsync(int adId, decimal currentPrice, decimal? savedMarketPrice);
 }
 
+/// <summary>
+/// The single Mercado Livre integration contract. Two implementations:
+/// local/mock (MercadoLivre:UseLocalIntegration = true, the default —
+/// seed-backed data in the same shapes the real API returns) and the
+/// real API client (false). Services and controllers only see this
+/// interface; switching is configuration, never a rewrite.
+/// Note: the real API does NOT deliver competitor prices or a median —
+/// catalog dispute (price_to_win) and own-ad metrics are the signals.
+/// </summary>
+public interface IMercadoLivreIntegrationService
+{
+    bool IsLocal { get; }
+    /// <summary>Searches catalog sheets by text (new-product registration).</summary>
+    Task<IReadOnlyList<CatalogSheetDto>> SearchCatalogSheetsAsync(
+        string query, CancellationToken ct = default);
+    /// <summary>Buy-box competition state of one catalog ad.</summary>
+    Task<CompetitionDto> GetCompetitionAsync(
+        SyncAdRow ad, CancellationToken ct = default);
+    /// <summary>Own-ad metrics (visits, sales) collected by the sync job.</summary>
+    Task<(int Visits, int SalesCount)> GetAdMetricsAsync(
+        SyncAdRow ad, CancellationToken ct = default);
+    /// <summary>Buyer questions received by the company (sync job).</summary>
+    Task<IReadOnlyList<QuestionRow>> FetchQuestionsAsync(
+        string companyId, IReadOnlyList<SyncAdRow> ads,
+        CancellationToken ct = default);
+    /// <summary>Sends an answer the user approved (never automatic).</summary>
+    Task AnswerQuestionAsync(
+        string mlQuestionId, string answerText, CancellationToken ct = default);
+    /// <summary>ML price suggestion for one ad, when it exists.</summary>
+    Task<decimal?> GetPriceSuggestionAsync(
+        SyncAdRow ad, CancellationToken ct = default);
+}
+
+/// <summary>Buyer questions: inbox, answer with history, AI suggestion
+/// (suggestion only — a human always approves and sends).</summary>
+public interface IQuestionService
+{
+    Task<QuestionsResponseDto> ListAsync(
+        string companyId, string status, int offset, int limit,
+        CancellationToken ct = default);
+    Task<IReadOnlyList<QuestionDto>> HistoryAsync(
+        string companyId, int adId, string buyerUsername,
+        CancellationToken ct = default);
+    Task<QuestionDto> AnswerAsync(
+        int questionId, string username, AnswerQuestionDto dto,
+        CancellationToken ct = default);
+    Task<AnswerSuggestionDto> SuggestAnswerAsync(
+        int questionId, CancellationToken ct = default);
+}
+
+/// <summary>Per-user UI preferences (e.g. catalog popup dismissed).</summary>
+public interface IUserPreferenceService
+{
+    Task<string> GetAsync(
+        string companyId, string username, string key,
+        CancellationToken ct = default);
+    Task SetAsync(
+        string companyId, string username, string key, string value,
+        CancellationToken ct = default);
+}
+
+/// <summary>Collects visits, questions and competition through the
+/// integration and refreshes price diagnostics. Runs on a schedule
+/// (MercadoLivre:SyncIntervalMinutes) against mock or real API alike.</summary>
+public interface IMercadoLivreSyncService
+{
+    Task SyncAllCompaniesAsync(CancellationToken ct = default);
+    Task SyncCompanyAsync(string companyId, CancellationToken ct = default);
+}
+
 public interface ICatalogAiService
 {
     Task<IdentificationResult> IdentifyAsync(string photoKey, string sku);
@@ -87,6 +157,10 @@ public interface IPriceService
         string companyId, CancellationToken ct = default);
     Task<IReadOnlyList<PriceCorrectionResultDto>> ApplyPriceCorrectionsAsync(
         IReadOnlyList<PriceCorrectionDto> corrections, CancellationToken ct = default);
+    /// <summary>The two redesigned queues: catalog dispute and own-ad
+    /// price review, each item with its written diagnosis.</summary>
+    Task<PriceQueuesResponseDto> GetPriceQueuesAsync(
+        string companyId, CancellationToken ct = default);
 }
 
 public interface IReportService

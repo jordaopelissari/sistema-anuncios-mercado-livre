@@ -26,7 +26,9 @@ public class MappingProfile : Profile
                 s.Barcode, s.PartNumber, s.OemCode, s.MlId, s.Stage,
                 s.Notes, s.TemplateVersion, s.TemplateActive,
                 s.TemplateOutdated, s.TemplateRepublishedAt, s.MarketPrice,
-                s.MlSyncStatus, s.MlSyncMessage, s.CreatedAt, s.UpdatedAt))
+                s.MlSyncStatus, s.MlSyncMessage, s.CreatedAt, s.UpdatedAt,
+                s.Condition, s.CatalogProductId, s.CatalogListing,
+                s.Visits, s.SalesCount))
             .ForMember(d => d.TemplateEnabled, o => o.MapFrom(s => s.TemplateActive));
 
         CreateMap<UserPermission, UserPermissionsDto>()
@@ -34,7 +36,8 @@ public class MappingProfile : Profile
                 s.Username, s.Email, s.CanCreateAds, s.CanPublishAds,
                 s.CanChangePrice, s.CanEditIdentity, s.CanEditBanner,
                 s.CanEditMargin, s.CanEditPhotoLimit, s.CanEditAiIndex,
-                s.CanValidatePrice, s.CanViewReports));
+                s.CanValidatePrice, s.CanViewReports,
+                s.CanAnswerQuestions, s.CanUseAnswerSuggestion));
 
         CreateMap<CredentialRequest, CredentialRequestDto>()
             .ConstructUsing(s => new CredentialRequestDto(

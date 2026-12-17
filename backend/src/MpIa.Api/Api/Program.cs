@@ -81,7 +81,8 @@ else
 }
 
 // ── Application services ────────────────────────────────────────────────────
-builder.Services.AddServices();
+builder.Services.AddServices(builder.Configuration);
+builder.Services.AddHostedService<MpIa.Api.MercadoLivreSyncWorker>();
 builder.Services.AddHttpClient("keycloak-admin");
 
 // ── Swagger/OpenAPI ──────────────────────────────────────────────────────────

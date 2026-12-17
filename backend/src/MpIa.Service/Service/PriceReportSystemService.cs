@@ -9,6 +9,9 @@ public sealed class PriceService(
     IAdRepository ads,
     ICatalogRepository catalog,
     IMercadoLibreService ml,
+    IMercadoLivreRepository mlData,
+    IMercadoLivreIntegrationService integration,
+    IMercadoLivreSyncService sync,
     IMapper mapper) : IPriceService
 {
     /// <summary>"In agreement" price band: ±12% of the market price.</summary>
@@ -64,6 +67,68 @@ public sealed class PriceService(
         }
         return new PriceAnalysisResponseDto(items, new PriceAnalysisSummaryDto(
             rows.Count, above + below, above, below, ok, rows.Count));
+    }
+
+    // ── getPriceQueues: catalog dispute + own-ad review ────────────────────
+    // No competitor median exists in the real API: catalog ads are
+    // diagnosed by the buy-box dispute (price_to_win) and used/standalone
+    // ads by their own metrics. Diagnostics come from the sync job; the
+    // first read syncs once so the screen never opens empty.
+    public async Task<PriceQueuesResponseDto> GetPriceQueuesAsync(
+        string companyId, CancellationToken ct = default)
+    {
+        var diagnostics = await mlData.ListPriceDiagnosticsAsync(companyId, ct);
+        if (diagnostics.Count == 0)
+        {
+            await sync.SyncCompanyAsync(companyId, ct);
+            diagnostics = await mlData.ListPriceDiagnosticsAsync(companyId, ct);
+        }
+        var rows = await ads.GetPriceAnalysisAsync(companyId, ct);
+        var readings = await mlData.ListLatestCompetitionAsync(companyId, ct);
+        var readingByAd = readings.ToDictionary(r => r.AdId);
+        var diagnosticByAd = diagnostics.ToDictionary(d => d.AdId);
+        var questionsByAd = await mlData.CountQuestionsByCompanyAsync(companyId, ct);
+
+        var catalogQueue = new List<PriceQueueItemDto>();
+        var reviewQueue = new List<PriceQueueItemDto>();
+        foreach (var row in rows.Where(r => r.Stage is "publicado" or "pausado"))
+        {
+            diagnosticByAd.TryGetValue(row.Id, out var diagnostic);
+            var kind = diagnostic?.Kind
+                ?? (row.CatalogListing ? "catalog" : "review");
+            CompetitionDto? competition = null;
+            if (readingByAd.TryGetValue(row.Id, out var reading))
+                competition = new CompetitionDto(
+                    reading.AdId, reading.CatalogProductId, reading.Status,
+                    reading.PriceToWin, reading.CurrentPrice,
+                    reading.VisitShare,
+                    reading.CompetitorsSharingFirstPlace,
+                    reading.Boosts.Length == 0
+                        ? [] : reading.Boosts.Split(','),
+                    reading.WinnerSeller, reading.WinnerPrice, reading.ReadAt);
+            var days = Math.Max(0,
+                (DateTime.UtcNow - (row.PublishedAt ?? row.CreatedAt)).Days);
+            var questions = questionsByAd.GetValueOrDefault(row.Id);
+            var item = new PriceQueueItemDto(
+                row.Id, row.Title, row.PhotoKey, row.MlId, row.Condition,
+                row.CatalogListing, row.Price,
+                diagnostic?.Severity ?? "ok",
+                diagnostic?.Reason ?? "Aguardando a primeira sincronização.",
+                diagnostic?.SuggestedPrice, competition,
+                days, row.Visits, questions, row.SalesCount);
+            if (kind == "catalog") catalogQueue.Add(item);
+            else reviewQueue.Add(item);
+        }
+        static int SeverityRank(PriceQueueItemDto item) => item.Severity switch
+        {
+            "high" => 0,
+            "attention" => 1,
+            _ => 2,
+        };
+        return new PriceQueuesResponseDto(
+            catalogQueue.OrderBy(SeverityRank).ThenBy(i => i.Title).ToList(),
+            reviewQueue.OrderBy(SeverityRank).ThenBy(i => i.Title).ToList(),
+            integration.IsLocal);
     }
 
     // ── applyPriceCorrections: at most 50 at a time (the screen sends up to 5)
@@ -171,8 +236,11 @@ public sealed class SystemService(
                 cache.IsRedisActive
                     ? "Redis conectado — configurações, lojas e contagens cacheadas (pronto para Kubernetes)."
                     : "Redis não configurado — cache em memória do processo."),
-            step("mercado_livre", "Mercado Livre", "mock",
-                "Publicação e comparáveis simulados no backend (IMercadoLibreService)."),
+            step("mercado_livre", "Mercado Livre",
+                config.GetValue("MercadoLivre:UseLocalIntegration", true) ? "mock" : "ok",
+                config.GetValue("MercadoLivre:UseLocalIntegration", true)
+                    ? "Integração local/mock ativa (MercadoLivre:UseLocalIntegration=true): catálogo, disputa de preço e perguntas vêm do backend, sem chamada ao Mercado Livre."
+                    : "Integração real com a API do Mercado Livre (UseLocalIntegration=false)."),
             step("ia", "IA de catalogação", "mock",
                 "Identificação simulada pela base de consulta (ICatalogAiService)."),
         ]);

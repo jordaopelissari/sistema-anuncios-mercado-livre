@@ -64,6 +64,10 @@ public sealed class UserService(
         if (dto.EditAiThreshold is not null) user.CanEditAiIndex = dto.EditAiThreshold.Value;
         if (dto.ValidatePrice is not null) user.CanValidatePrice = dto.ValidatePrice.Value;
         if (dto.ViewReports is not null) user.CanViewReports = dto.ViewReports.Value;
+        if (dto.AnswerQuestions is not null)
+            user.CanAnswerQuestions = dto.AnswerQuestions.Value;
+        if (dto.UseAnswerSuggestion is not null)
+            user.CanUseAnswerSuggestion = dto.UseAnswerSuggestion.Value;
         user.UpdatedAt = DateTime.UtcNow;
         await users.SavePermissionAsync(user, ct);
 
