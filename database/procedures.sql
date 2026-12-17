@@ -504,11 +504,7 @@ LANGUAGE sql AS $$
         price = p_price,
         ml_sync_status = p_ml_sync_status,
         ml_sync_message = p_ml_sync_message,
-        updated_at = p_updated_at,
-        condition = COALESCE(NULLIF(p_condition, ''), condition),
-        catalog_product_id = NULLIF(p_catalog_product_id, ''),
-        catalog_listing = COALESCE(p_catalog_listing, catalog_listing),
-        published_at = COALESCE(p_published_at, published_at)
+        updated_at = p_updated_at
     WHERE id = p_id;
 $$;
 

@@ -136,7 +136,7 @@ public sealed class AdRepository(IDbConnectionFactory factory)
     public Task SetPriceAsync(int id, decimal price, string mlSyncStatus,
         string mlSyncMessage, DateTime now, CancellationToken ct = default) =>
         ExecuteProcedureAsync(
-            "CALL sp_ad_set_price(@p_id, @p_price, @p_ml_sync_status, @p_ml_sync_message, @p_updated_at, @p_condition, @p_catalog_product_id, @p_catalog_listing, @p_published_at)",
+            "CALL sp_ad_set_price(@p_id, @p_price, @p_ml_sync_status, @p_ml_sync_message, @p_updated_at)",
             new
             {
                 p_id = id, p_price = price,
