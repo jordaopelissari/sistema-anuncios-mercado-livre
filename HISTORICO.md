@@ -1565,3 +1565,17 @@ API real:
   `0dad8bd` (preços), `a446ca1` (perguntas), `b522e90` (cadastro).
   Front com typecheck e build locais verdes; backend sem dotnet no
   ambiente do agente — CI e teste local são a confirmação.
+- **Pacotes atualizados (2026-12-17)**: backend nas últimas versões
+  estáveis compatíveis com .NET 10 — Npgsql 11.0.0, Swashbuckle
+  11.0.1 (Microsoft.OpenApi 3.x), StackExchange.Redis 3.5.15
+  (corrige advisory alta GHSA-xwcw-j975-4rq6 presente na 3.5.0),
+  System.IdentityModel.Tokens.Jwt 8.25.0, pacotes Microsoft.*
+  10.0.16; Dapper 2.1.100, AutoMapper 17.0.0 e JwtBearer 10.0.16 já
+  eram as últimas. Frontend nas últimas estáveis — Vite 8.4.4,
+  @vitejs/plugin-react 6.3.1, TypeScript 7.0.2 (ajuste de tipo
+  `Uint8Array<ArrayBuffer>` no zip do relatório), React 19.3.1,
+  Tailwind 4.3.5, lucide-react 1.94.0, @tanstack/react-query
+  5.108.8, tailwindcss-safe-area 2.0.0; typecheck e build verdes,
+  package-lock e bun.lock atualizados. `.github/dependabot.yml`
+  semanal (NuGet + npm + GitHub Actions, PRs mirando a `upgrade`
+  até o merge na main) mantém tudo atualizado sem versão flutuante.

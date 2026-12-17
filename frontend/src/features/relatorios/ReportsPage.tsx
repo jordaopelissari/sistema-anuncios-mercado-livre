@@ -155,7 +155,7 @@ function crc32(bytes: Uint8Array): number {
 
 function zipStored(
   files: Array<{ name: string; data: Uint8Array }>,
-): Uint8Array {
+): Uint8Array<ArrayBuffer> {
   const encoder = new TextEncoder();
   const u16 = (v: number) =>
     new Uint8Array([v & 0xff, (v >>> 8) & 0xff]);

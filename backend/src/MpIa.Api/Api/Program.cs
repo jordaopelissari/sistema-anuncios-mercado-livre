@@ -106,7 +106,7 @@ builder.Services.AddSwaggerGen(o =>
         In = ParameterLocation.Header,
         Description = "Token de acesso do Keycloak (mpia-front). Cole só o token.",
     });
-    // Microsoft.OpenApi 2.x (Swashbuckle 10): OpenApiReference is gone — the
+    // Microsoft.OpenApi 3.x (Swashbuckle 11): OpenApiReference is gone — the
     // reference to the scheme is OpenApiSecuritySchemeReference(document).
     o.AddSecurityRequirement(document =>
         new OpenApiSecurityRequirement
