@@ -15,7 +15,13 @@
 
   <ItemGroup>
     <PackageReference Include="Dapper" Version="2.1.100" />
-    <PackageReference Include="Npgsql" Version="11.0.0" />
+    <!-- Npgsql stays on the 10.x line while the framework is .NET 10 LTS:
+         Npgsql 11.0.0 (net10.0) requires Microsoft.Extensions.* >= 11.0.0,
+         which conflicts with the Microsoft.Extensions 10.0.16 set (NU1605
+         package downgrade on restore). 10.0.4 is the latest 10.x servicing
+         release and only requires Microsoft.Extensions.Logging.Abstractions
+         >= 10.0.0. Revisit when the framework moves to the next LTS. -->
+    <PackageReference Include="Npgsql" Version="10.0.4" />
     <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" Version="10.0.16" />
   </ItemGroup>
 

@@ -44,6 +44,11 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "Microsoft.Extensions.*"
         update-types: ["version-update:semver-major"]
+      # Npgsql 11 exige Microsoft.Extensions.* >= 11 (conflita com o
+      # conjunto 10.0.16 do .NET 10 LTS e quebra o restore com NU1605).
+      # Major do Npgsql so junto com a troca de framework/LTS.
+      - dependency-name: "Npgsql"
+        update-types: ["version-update:semver-major"]
 
   # Frontend (npm): package.json + package-lock.json em /frontend.
   - package-ecosystem: "npm"

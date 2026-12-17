@@ -1661,3 +1661,16 @@ API real:
   navegador podia servir index/assets antigos. Dockerfile corrigido
   (config copiada + `dist/build-stamp.txt` para conferir a imagem no
   ar em `/build-stamp.txt`).
+
+- Correção de pacotes (2026-12-17): o build da API quebrava no restore
+  (NU1605) porque o Npgsql 11.0.0, mesmo no grupo net10.0, exige
+  Microsoft.Extensions.* >= 11.0.0, conflitante com o conjunto
+  Microsoft.Extensions 10.0.16 do .NET 10 LTS. Npgsql voltou para
+  10.0.4 (última servicing da linha 10; só exige Extensions >= 10.0.0)
+  e o Dependabot passou a ignorar major do Npgsql até a troca de LTS.
+  Swashbuckle 11.0.1 fica: tem grupo net10.0 próprio dependendo só de
+  Microsoft.Extensions.ApiDescription.Server >= 10.0.0. Também entrou
+  referência direta a Microsoft.Bcl.Cryptography 10.0.16 no Service
+  para levantar a transitiva vulnerável (GHSA-jhxf-6qff-p2jg, NU1903;
+  corrigida na 10.0.16) que vinha via IdentityModel. Correção aplicada
+  nas branches upgrade e refazendo-identidade-visual.
