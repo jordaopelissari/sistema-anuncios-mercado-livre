@@ -27,7 +27,7 @@ import {
   startKeycloakLogin,
 } from "./lib/keycloak";
 import { resetAntiforgeryToken } from "./lib/space-sdk/client";
-import { DEFAULT_AD_TEMPLATE, DEFAULT_BANNER, LOGO_CLASS, LOGO_SIZE_PX, SESSION_KEY, bannerLogoSrc, bannerThemeMeta, buildAdHtml, permissionsFor, readSession, type AdTemplate, type Appearance, type Banner, type Page, type SessionUser, type StartField, type Store, type UserPermissions, type UserRole } from "./lib/app-helpers";
+import { DEFAULT_AD_TEMPLATE, DEFAULT_BANNER, LOGO_CLASS, LOGO_SIZE_PX, SESSION_KEY, bannerLogoSrc, BANNER_BAR_CLASS, buildAdHtml, permissionsFor, readSession, type AdTemplate, type Appearance, type Banner, type Page, type SessionUser, type StartField, type Store, type UserPermissions, type UserRole } from "./lib/app-helpers";
 
 export function App() {
   const queryClient = useQueryClient();
@@ -1081,11 +1081,12 @@ export function App() {
               The default logo is the app's own emblem (black shield, white
               car, red gear), always rendered in the fixed 48 × 48 px slot
               beside the store name; the whole banner is swappable from the
-              Configurações page (name, tagline, colors and logo, including
-              uploading your own logo). It scrolls away with the page like
+              Configurações page (name, tagline and logo, including
+              uploading your own logo); its color follows the sun/moon
+              theme, there is no per-store banner color. It scrolls away with the page like
               everything else. */}
           <div
-            className={`mt-3 flex items-center gap-3 rounded-xl border px-3 py-2.5 ${bannerThemeMeta(banner.theme).barClass}`}
+            className={`mt-3 flex items-center gap-3 rounded-xl border px-3 py-2.5 ${BANNER_BAR_CLASS}`}
           >
             {bannerLogo ? (
               <img

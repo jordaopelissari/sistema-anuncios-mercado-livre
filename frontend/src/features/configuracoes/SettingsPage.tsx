@@ -129,7 +129,7 @@ export function SettingsPage(props: {
             title="Loja e banner"
             summary={
               props.canEditBanner
-                ? "Nome, frase, cor e logo do banner da loja."
+                ? "Nome, frase e logo do banner da loja."
                 : "Só com a liberação do banner — quem libera é o super usuário da conta."
             }
             locked={!props.canEditBanner}
@@ -138,13 +138,13 @@ export function SettingsPage(props: {
           >
             {props.canEditBanner ? (
               <BannerSettings
-                key={`${props.banner.store_name}|${props.banner.theme}|${props.banner.logo}|${props.banner.custom_logo_url ?? ""}`}
+                key={`${props.banner.store_name}|${props.banner.logo}|${props.banner.custom_logo_url ?? ""}`}
                 banner={props.banner}
               />
             ) : (
               <LockedSettingsCard
                 title="Loja e banner"
-                text="O nome da loja, o logo e o tema do banner mudam com a liberação “Mudar o banner da loja”. Quem libera é o super usuário de controle desta conta, na função de usuários e liberações."
+                text="O nome da loja, a frase e o logo do banner mudam com a liberação “Mudar o banner da loja”. Quem libera é o super usuário de controle desta conta, na função de usuários e liberações."
               />
             )}
           </SettingsSection>

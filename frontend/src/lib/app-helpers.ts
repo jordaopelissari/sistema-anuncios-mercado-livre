@@ -20,7 +20,6 @@ setFailureNoticeText(() => "Algo deu errado ao salvar. Tente de novo.");
 export const FIELDS = actionFields();
 
 export type Banner = ApiBanner;
-export type BannerTheme = Banner["theme"];
 export type BannerLogo = Banner["logo"];
 export type StartField = ApiAppSettings["cadastro_start_field"];
 export type Appearance = ApiAppSettings["appearance"];
@@ -240,35 +239,13 @@ export function storeDefaultLogo(storeId: string): string {
   return storeId === "istranhu" ? logoIstranhu : logoUniao;
 }
 
-export const BANNER_THEMES: Array<{
-  key: BannerTheme;
-  label: string;
-  barClass: string;
-  swatchClass: string;
-}> = [
-  {
-    key: "preto",
-    label: "Preto",
-    barClass: "bg-[#0c0c0e] text-[#f5f4f0] border-white/15",
-    swatchClass: "bg-[#0c0c0e]",
-  },
-  {
-    key: "amarelo",
-    label: "Amarelo",
-    barClass: "bg-[#ffe600] text-[#1a1a1e] border-black/15",
-    swatchClass: "bg-[#ffe600]",
-  },
-  {
-    key: "branco",
-    label: "Branco",
-    barClass: "bg-white text-[#1a1a1e] border-black/10",
-    swatchClass: "bg-white",
-  },
-];
-
-export function bannerThemeMeta(theme: BannerTheme) {
-  return BANNER_THEMES.find((t) => t.key === theme) ?? BANNER_THEMES[0]!;
-}
+// The store banner wears the identity of the theme picked on the
+// sun/moon toggle (data-appearance on <html>): dark identity in
+// dark mode, light identity in light mode. There is no per-store
+// banner color anymore (Jordao, 2026-12-17) — the stored
+// companies.theme value is dormant and the front ignores it.
+export const BANNER_BAR_CLASS =
+  "bg-[var(--banner-bg)] text-[var(--banner-text)] border-[var(--banner-border)]";
 
 export function bannerLogoSrc(banner: Banner): string | null {
   if (banner.logo === "sem-logo") return null;

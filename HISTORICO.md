@@ -1701,3 +1701,12 @@ API real:
   preenchimento desce de #ffe600 para #eab308 e linhas/texto/bordas
   usam o novo token --accent-strong #a16207 (contraste no branco);
   o escuro mantém o amarelo vivo da marca, com brilho suave na linha.
+- Banner da loja segue o tema (2026-12-17): pedido do Jordao —
+  remover a escolha de cor do banner (Preto/Amarelo/Branco) das
+  configurações da loja, manter nome, frase e logo. A cor do
+  banner agora acompanha o botão sol/lua: tokens --banner-bg/
+  --banner-text/--banner-border nos dois temas (escuro #111a2e
+  sobre o header azul-noite; claro #f8fafc sobre o branco), no
+  painel e na pré-visualização das configurações. O campo
+  companies.theme ficou dormente no backend (front ignora e
+  devolve o valor guardado ao salvar, sem tocar em procedures).

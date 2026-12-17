@@ -60,7 +60,7 @@ export const PERMISSION_DEFS: Array<{
     key: "edit_banner",
     field: "editBanner",
     label: "Mudar o banner da loja",
-    hint: "Pode trocar o nome da loja, a frase, a cor e o logo do banner.",
+    hint: "Pode trocar o nome da loja, a frase e o logo do banner.",
   },
   {
     key: "edit_margin",
