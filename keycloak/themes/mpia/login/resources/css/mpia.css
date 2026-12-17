@@ -49,8 +49,13 @@ body {
   display: none !important;
 }
 
-#kc-social-providers:empty,
-.kc-social-providers:empty,
+/* No social/identity-provider login in the product: the stock
+   block must never render (it left a stray divider + "Ou entre
+   com" heading with an empty provider list). The login template
+   no longer emits the section; this is the belt to that braces,
+   covering parent-theme screens too. */
+#kc-social-providers,
+.kc-social-providers,
 #kc-info:empty {
   display: none !important;
 }
