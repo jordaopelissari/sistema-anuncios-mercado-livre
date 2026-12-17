@@ -1,15 +1,39 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96" role="img" aria-label="FarolML">
+  <!-- FarolML lighthouse, animated beam (Jordao, 2026-12-17): the
+       light sweeps a full turn like a real lighthouse. CSS inside
+       the SVG so it animates as an img in the Keycloak theme;
+       reduced motion stops the sweep. Brand yellow #ffcc00. -->
+  <style>
+    .beams { transform-origin: 48px 30px; animation: sweep 9s linear infinite; }
+    .glow { animation: pulse 3s ease-in-out infinite; }
+    @keyframes sweep { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    @keyframes pulse { 0%,100% { opacity: .45; } 50% { opacity: .85; } }
+    @media (prefers-reduced-motion: reduce) { .beams, .glow { animation: none; } }
+  </style>
+  <defs>
+    <clipPath id="tile"><rect width="96" height="96" rx="20"/></clipPath>
+    <linearGradient id="beam" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.85"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
   <rect width="96" height="96" rx="20" fill="#ffcc00"/>
-  <!-- FarolML lighthouse: original symbol inspired by the classic AltaVista
-       concept (peak + signature yellow), redrawn as a lighthouse with light
-       beams over a mountain ridge. Brand yellow #ffcc00, same in both themes. -->
-  <path d="M48 29 L13 17 L17 41 Z" fill="#1a1a1e" opacity="0.18"/>
-  <path d="M48 29 L83 17 L79 41 Z" fill="#1a1a1e" opacity="0.18"/>
-  <path d="M12 82 L31 67 L41 76 L55 64 L84 82 Z" fill="#1a1a1e"/>
-  <path d="M39 82 L44 36 L52 36 L57 82 Z" fill="#1a1a1e"/>
-  <path d="M42.2 56 L53.8 56 L54.7 63 L41.3 63 Z" fill="#ffcc00"/>
-  <path d="M40.6 70 L55.4 70 L56.2 76 L39.8 76 Z" fill="#ffcc00"/>
-  <rect x="39" y="23" width="18" height="14" rx="3" fill="#1a1a1e"/>
-  <path d="M36 24 L48 12 L60 24 Z" fill="#1a1a1e"/>
-  <circle cx="48" cy="30" r="5" fill="#ffcc00"/>
+  <g clip-path="url(#tile)">
+    <g class="beams">
+      <path d="M48 30 L96 14 L96 46 Z" fill="url(#beam)" opacity="0.55"/>
+      <path d="M48 30 L96 14 L96 46 Z" fill="url(#beam)" opacity="0.55" transform="rotate(180 48 30)"/>
+    </g>
+    <circle class="glow" cx="48" cy="30" r="16" fill="url(#glow)"/>
+    <path d="M12 82 L31 67 L41 76 L55 64 L84 82 Z" fill="#1a1a1e"/>
+    <path d="M39 82 L44 36 L52 36 L57 82 Z" fill="#1a1a1e"/>
+    <path d="M42.2 56 L53.8 56 L54.7 63 L41.3 63 Z" fill="#ffcc00"/>
+    <path d="M40.6 70 L55.4 70 L56.2 76 L39.8 76 Z" fill="#ffcc00"/>
+    <rect x="39" y="23" width="18" height="14" rx="3" fill="#1a1a1e"/>
+    <path d="M36 24 L48 12 L60 24 Z" fill="#1a1a1e"/>
+    <circle cx="48" cy="30" r="5" fill="#ffcc00"/>
+  </g>
 </svg>

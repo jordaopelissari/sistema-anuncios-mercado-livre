@@ -13,6 +13,7 @@ import { Reveal, type Stage } from "../../components/shared";
 import { type Appearance, type Banner } from "../../lib/app-helpers";
 import { ThemeToggle } from "../../components/ThemeToggle";
 import logoFarolml from "../../assets-base64/logo-farolml";
+import { FarolAnimated } from "../../components/FarolAnimated";
 
 export const STAGE_DESCRIPTIONS: Record<Stage, string> = {
   fotos: "A foto do produto é registrada e escolhida para o anúncio.",
@@ -106,6 +107,17 @@ function SalesChart() {
         strokeLinejoin="round"
         strokeLinecap="round"
       />
+      <path
+        className="chart-sweep"
+        d={linePath}
+        pathLength={100}
+        fill="none"
+        stroke="#ffffff"
+        strokeWidth="3.5"
+        strokeLinejoin="round"
+        strokeLinecap="round"
+        opacity="0"
+      />
       {coords.map(([x, y], i) => (
         <circle
           key={i}
@@ -129,6 +141,8 @@ function SalesChart() {
         strokeWidth="2"
       />
       <text
+        className="chart-label"
+        style={{ "--label-delay": "0.5s" } as CSSProperties}
         x={first[0]}
         y={first[1] - 8}
         fontSize="11"
@@ -138,6 +152,8 @@ function SalesChart() {
         18
       </text>
       <text
+        className="chart-label"
+        style={{ "--label-delay": "1.7s" } as CSSProperties}
         x={last[0]}
         y={last[1] - 10}
         textAnchor="end"
@@ -266,6 +282,7 @@ export function LandingPage(props: {
         {/* Hero: pitch on the left, result dashboard on the right. */}
         <section className="grid items-center gap-10 py-12 lg:grid-cols-2 lg:py-16">
           <div>
+            <FarolAnimated size={88} className="mb-6 rounded-[calc(var(--radius)*1.25)] shadow-[0_16px_40px_rgb(255_204_0/0.28)] ring-1 ring-black/10" />
             <p className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-3 py-1 text-xs font-extrabold tracking-wide uppercase">
               <Sparkles size={13} aria-hidden />
               Para vendedores do Mercado Livre
@@ -515,13 +532,7 @@ export function LandingPage(props: {
               className="pointer-events-none absolute inset-x-0 top-0 h-56 bg-[radial-gradient(420px_180px_at_50%_0%,rgb(255_230_0/0.16),transparent_70%)]"
             />
             <div className="relative">
-              <img
-                src={logoFarolml}
-                alt=""
-                width={72}
-                height={72}
-                className="mx-auto h-[72px] w-[72px] rounded-[calc(var(--radius)*1.25)] object-cover shadow-[0_12px_32px_rgb(255_230_0/0.25)] ring-1 ring-white/20"
-              />
+              <FarolAnimated size={84} className="mx-auto rounded-[calc(var(--radius)*1.25)] shadow-[0_12px_32px_rgb(255_204_0/0.35)] ring-1 ring-white/20" />
               <p className="mt-6 text-xs font-extrabold tracking-[0.18em] text-[var(--cta-accent)] uppercase">
                 FarolML
               </p>
