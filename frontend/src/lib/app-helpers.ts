@@ -153,7 +153,7 @@ export const DEFAULT_AD_TEMPLATE: AdTemplate = {
   version: 1,
   html: [
     '<div style="font-family: Arial, Helvetica, sans-serif; color: #1a1a1e; max-width: 760px; margin: 0 auto;">',
-    '  <div style="background: #1a1a1e; color: #ffe600; padding: 14px 18px; border-radius: 8px 8px 0 0;">',
+    '  <div style="background: #1a1a1e; color: #eab308; padding: 14px 18px; border-radius: 8px 8px 0 0;">',
     '    <p style="margin: 0; font-size: 20px; font-weight: bold; letter-spacing: 0.5px;">UNIÃO AUTO PEÇAS</p>',
     '    <p style="margin: 2px 0 0; font-size: 12px; color: #f5f4f0;">Peças com procedência · Vendedor Allef</p>',
     "  </div>",

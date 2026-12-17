@@ -3,7 +3,7 @@
    tokens as the public home and the logged-in panel in
    frontend/src/theme.css (--bg #0b1120, --surface #111a2e,
    --text #f1f5f9, --dim #9fb0c7, --border #22304d,
-   --accent #ffe600, radius 14px, Plus Jakarta Sans), tuned with
+   --accent #eab308, radius 14px, Plus Jakarta Sans), tuned with
    the UI/UX Pro Max skill. Loaded AFTER the parent theme's
    css/login.css (see theme.properties): the parent provides the
    PatternFly layout, this file owns color, spacing and borders —
@@ -18,7 +18,7 @@
   --mpia-text: #f1f5f9;
   --mpia-dim: #9fb0c7;
   --mpia-border: #22304d;
-  --mpia-accent: #ffe600;
+  --mpia-accent: #eab308;
   --mpia-accent-ink: #1a1a1e;
   --mpia-radius: 14px;
   --mpia-focus: #93c5fd;

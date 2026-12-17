@@ -35,7 +35,15 @@
    skill. The public home, the Keycloak login
    (keycloak/themes/mpia, same hex values in mpia.css) and the
    logged-in panel wear EXACTLY these tokens. "Branco" (light) is
-   one tap away on the sun/moon toggle in the top bar. */
+   one tap away on the sun/moon toggle in the top bar.
+   ONE brand yellow (Jordao, 2026-12-17: "deixe o mesmo amarelo
+   da logo ou refaca a logo em outro tom"): #eab308 is the logo
+   tile, every button fill, the chart and the login accent, in
+   BOTH themes. The logo was recolored to this gold — the old
+   neon #ffe600/#fed703 screamed on the light theme. The only
+   other yellow is --accent-strong on light, a darker shade of
+   the same hue reserved for small text/lines, where #eab308
+   cannot reach 4.5:1 on the ice ground. */
 :root,
 :root[data-appearance="preto"] {
   color-scheme: dark;
@@ -44,8 +52,8 @@
   --text: #f1f5f9;
   --dim: #9fb0c7;
   --border: #22304d;
-  --accent: #ffe600;
-  --accent-strong: #ffe600;
+  --accent: #eab308;
+  --accent-strong: #eab308;
   --accent-ink: #1a1a1e;
   --accent-soft: #2e2a08;
   --header-bg: #0b1120;
@@ -63,7 +71,7 @@
   --cta-border: #2a3a5f;
   --cta-text: #f8fafc;
   --cta-dim: #aebdd4;
-  --cta-accent: #ffe600;
+  --cta-accent: #eab308;
   --radius: 14px;
   /* Semantic status tokens: components use these, never raw
      palette classes. Contrast on the dark surfaces >= 4.5:1. */
@@ -102,10 +110,9 @@
   --text: #1e293b;
   --dim: #475569;
   --border: #d3dce6;
-  /* Light theme: the neon brand yellow (#ffe600) screams on white
-     (Jordao, 2026-12-17), so fills step down to a deeper gold and
-     lines/text/borders use --accent-strong, which keeps >= 4.5:1
-     on white. The dark theme keeps the vivid yellow untouched. */
+  /* Same brand gold as the logo and the dark theme (#eab308).
+     Only small text/lines step down to --accent-strong, the
+     darker shade of the same hue that keeps >= 4.5:1 on ice. */
   --accent: #eab308;
   --accent-strong: #a16207;
   --accent-ink: #1a1a1e;
@@ -123,7 +130,7 @@
   --cta-border: #0b1120;
   --cta-text: #f8fafc;
   --cta-dim: #aebdd4;
-  --cta-accent: #ffe600;
+  --cta-accent: #eab308;
   --success: #047857;
   --success-soft: #ecfdf5;
   --success-border: #a7f3d0;
