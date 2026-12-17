@@ -51,6 +51,14 @@
   --header-bg: #0b1120;
   --header-text: #f8fafc;
   --header-border: #22304d;
+  /* Final CTA panel: deep navy in BOTH themes, so the yellow logo
+     tile and the yellow button always sit on a contrasting ground
+     (yellow-on-yellow was unreadable — Jordao, 2026-12-17). */
+  --cta-bg: #0e1730;
+  --cta-border: #2a3a5f;
+  --cta-text: #f8fafc;
+  --cta-dim: #aebdd4;
+  --cta-accent: #ffe600;
   --radius: 14px;
   /* Semantic status tokens: components use these, never raw
      palette classes. Contrast on the dark surfaces >= 4.5:1. */
@@ -96,6 +104,14 @@
   --header-bg: #ffffff;
   --header-text: #1e293b;
   --header-border: #e2e8f0;
+  /* Final CTA panel stays deep navy on the light theme too: a
+     contained dark closing block, yellow reserved for the logo
+     tile and the button, where it has contrast. */
+  --cta-bg: #0b1120;
+  --cta-border: #0b1120;
+  --cta-text: #f8fafc;
+  --cta-dim: #aebdd4;
+  --cta-accent: #ffe600;
   --success: #047857;
   --success-soft: #ecfdf5;
   --success-border: #a7f3d0;

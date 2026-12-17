@@ -499,34 +499,60 @@ export function LandingPage(props: {
           </section>
         </Reveal>
 
-        {/* Subscribe CTA — placeholder link for now (no checkout yet). */}
+        {/* Subscribe CTA — placeholder link for now (no checkout yet).
+            Deep-navy closing panel in both themes: the yellow logo
+            tile and button get contrast, yellow stops being a flat
+            wall (Jordao, 2026-12-17). */}
         <Reveal>
           <section
             id="assinar"
             aria-label="Assinar o FarolML"
-            className="mb-14 rounded-[calc(var(--radius)*1.5)] bg-[var(--accent)] px-6 py-10 text-center text-[var(--accent-ink)]"
+            className="relative mb-14 overflow-hidden rounded-[calc(var(--radius)*1.5)] border border-[var(--cta-border)] bg-[var(--cta-bg)] px-6 py-12 text-center text-[var(--cta-text)] shadow-[0_24px_64px_rgb(0_0_0/0.35)] sm:px-10 sm:py-14"
           >
-            <img
-              src={logoFarolml}
-              alt=""
-              width={64}
-              height={64}
-              className="mx-auto h-16 w-16 rounded-[var(--radius)] object-cover"
+            {/* Contained brand glow behind the logo, not a flat fill. */}
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-x-0 top-0 h-56 bg-[radial-gradient(420px_180px_at_50%_0%,rgb(255_230_0/0.16),transparent_70%)]"
             />
-            <h2 className="mt-4 text-3xl font-extrabold tracking-tight">
-              Pronto para ganhar a buy box?
-            </h2>
-            <p className="mx-auto mt-2 max-w-xl text-base leading-relaxed opacity-80">
-              Assine o FarolML e coloque o preço certo nos seus anúncios —
-              com a buy box sob controle, todos os dias.
-            </p>
-            <a
-              href="#"
-              onClick={(event) => event.preventDefault()}
-              className="mt-6 inline-block rounded-[var(--radius)] bg-[var(--accent-ink)] px-8 py-4 text-base font-extrabold text-[var(--accent)]"
-            >
-              Comprar agora
-            </a>
+            <div className="relative">
+              <img
+                src={logoFarolml}
+                alt=""
+                width={72}
+                height={72}
+                className="mx-auto h-[72px] w-[72px] rounded-[calc(var(--radius)*1.25)] object-cover shadow-[0_12px_32px_rgb(255_230_0/0.25)] ring-1 ring-white/20"
+              />
+              <p className="mt-6 text-xs font-extrabold tracking-[0.18em] text-[var(--cta-accent)] uppercase">
+                FarolML
+              </p>
+              <h2 className="mx-auto mt-2 max-w-2xl text-3xl leading-tight font-extrabold tracking-tight sm:text-4xl">
+                Pronto para ganhar a buy box?
+              </h2>
+              <p className="mx-auto mt-3 max-w-xl text-base leading-relaxed text-[var(--cta-dim)]">
+                Assine o FarolML e coloque o preço certo nos seus anúncios —
+                com a buy box sob controle, todos os dias.
+              </p>
+              <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+                <a
+                  href="#"
+                  onClick={(event) => event.preventDefault()}
+                  className="rounded-[var(--radius)] bg-[var(--cta-accent)] px-8 py-4 text-base font-extrabold text-[var(--accent-ink)] shadow-[0_12px_32px_rgb(255_230_0/0.22)]"
+                >
+                  Comprar agora
+                </a>
+                <button
+                  type="button"
+                  onClick={props.onAdminClick}
+                  className="flex items-center gap-2 rounded-[var(--radius)] border border-white/25 px-6 py-4 text-base font-bold text-[var(--cta-text)]"
+                >
+                  <Lock size={17} aria-hidden />
+                  Acessar o sistema
+                </button>
+              </div>
+              <p className="mt-5 text-sm font-semibold text-[var(--cta-dim)]">
+                Sem fidelidade · cancele quando quiser
+              </p>
+            </div>
           </section>
         </Reveal>
       </main>
