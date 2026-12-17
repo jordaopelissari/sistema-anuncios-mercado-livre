@@ -106,6 +106,9 @@ public sealed class AdsController(IAdService service) : ControllerBase
         MlId = ControllerUtil.Str(body, "ml_id"),
         Stage = ControllerUtil.Str(body, "stage"),
         Notes = ControllerUtil.Str(body, "notes"),
+        Condition = ControllerUtil.Str(body, "condition"),
+        CatalogProductId = ControllerUtil.Str(body, "catalog_product_id"),
+        CatalogListing = ControllerUtil.Bool(body, "catalog_listing"),
         SentFields = ControllerUtil.PresentFields(body),
     };
 }
