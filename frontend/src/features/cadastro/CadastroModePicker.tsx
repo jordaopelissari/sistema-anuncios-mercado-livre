@@ -84,8 +84,8 @@ export function CadastroModePicker(props: {
                   onClick={() => props.onChoose(field.key)}
                   className={`group flex w-full items-start gap-3 rounded-[var(--radius)] border p-4 text-left transition duration-200 hover:-translate-y-0.5 hover:shadow-lg ${
                     isDefault
-                      ? "border-[var(--accent)] bg-[var(--accent)]/10"
-                      : "border-[var(--border)] hover:border-[var(--accent)]"
+                      ? "border-[var(--accent-strong)] bg-[var(--accent)]/10"
+                      : "border-[var(--border)] hover:border-[var(--accent-strong)]"
                   }`}
                 >
                   <span
@@ -121,7 +121,7 @@ export function CadastroModePicker(props: {
             <button
               type="button"
               onClick={() => props.onChoose("catalogo")}
-              className="group flex w-full items-start gap-3 rounded-[var(--radius)] border border-[var(--border)] p-4 text-left transition duration-200 hover:-translate-y-0.5 hover:border-[var(--accent)] hover:shadow-lg"
+              className="group flex w-full items-start gap-3 rounded-[var(--radius)] border border-[var(--border)] p-4 text-left transition duration-200 hover:-translate-y-0.5 hover:border-[var(--accent-strong)] hover:shadow-lg"
             >
               <span className="flex shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] p-2.5 text-[var(--text)]">
                 <Trophy size={22} aria-hidden />

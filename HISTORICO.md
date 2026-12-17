@@ -1688,3 +1688,16 @@ API real:
   painel com os mesmos tokens. Login do Keycloak segue o padrão
   escuro da identidade. O campo `appearance` das settings no
   backend ficou dormente (front não lê mais).
+- Gráfico em movimento e amarelo do tema claro (2026-12-17): pedido
+  do Jordao — melhorar o gráfico da home principalmente no escuro,
+  com movimento, e tirar o amarelo gritante da versão branca. O
+  gráfico de vendas virou curva suave com grade, área em gradiente,
+  linha que se desenha, pontos em sequência e pulso no ponto final
+  (timeline encenada em CSS/SVG, sem dependência; o HyperFrames que
+  ele apontou é framework de vídeo HTML→MP4, então o princípio de
+  timeline determinística foi aplicado à mão, sem instalar o
+  framework); barras antes/depois crescem ao entrar na tela;
+  tudo respeita prefers-reduced-motion. No tema claro o amarelo de
+  preenchimento desce de #ffe600 para #eab308 e linhas/texto/bordas
+  usam o novo token --accent-strong #a16207 (contraste no branco);
+  o escuro mantém o amarelo vivo da marca, com brilho suave na linha.

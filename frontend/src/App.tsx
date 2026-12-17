@@ -1125,7 +1125,7 @@ export function App() {
                 <p className="truncate text-xs tracking-wide uppercase opacity-60">
                   {i + 1}. {stage.label}
                 </p>
-                <p className="mt-0.5 text-2xl leading-none font-extrabold text-[var(--accent)]">
+                <p className="mt-0.5 text-2xl leading-none font-extrabold text-[var(--accent-strong)]">
                   {counts[stage.key] ?? 0}
                 </p>
               </li>
@@ -1252,7 +1252,7 @@ export function App() {
             </p>
           ) : null}
           {session && isStoreManager ? (
-            <p className="mt-2 flex items-start gap-1.5 text-xs font-semibold text-[var(--accent)]">
+            <p className="mt-2 flex items-start gap-1.5 text-xs font-semibold text-[var(--accent-strong)]">
               <ShieldCheck size={14} aria-hidden className="mt-px shrink-0" />
               <span>
                 Você é o administrador desta conta (super usuário de

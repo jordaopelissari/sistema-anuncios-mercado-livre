@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import {
   Barcode,
   CheckCircle2,
@@ -32,40 +33,146 @@ const SALES_POINTS = [18, 22, 21, 27, 31, 30, 38, 44, 43, 52, 58, 67];
 
 function SalesChart() {
   const width = 320;
-  const height = 120;
+  const height = 132;
+  const padX = 8;
+  const padTop = 18;
+  const padBottom = 22;
   const max = Math.max(...SALES_POINTS);
-  const stepX = width / (SALES_POINTS.length - 1);
+  const stepX = (width - padX * 2) / (SALES_POINTS.length - 1);
   const coords = SALES_POINTS.map(
-    (value, i) => [i * stepX, height - (value / max) * (height - 16) - 4] as const,
+    (value, i) =>
+      [
+        padX + i * stepX,
+        padTop + (1 - value / max) * (height - padTop - padBottom),
+      ] as const,
   );
-  const line = coords.map(([x, y]) => `${x},${y}`).join(" ");
-  const area = `0,${height} ${line} ${width},${height}`;
-  const last = coords[coords.length - 1] ?? [width, height];
+  // Smooth curve through the points (Catmull-Rom → cubic Bézier),
+  // so the trend reads as one confident climb, not a zig-zag.
+  const linePath = coords
+    .map(([x, y], i) => {
+      if (i === 0) return `M ${x} ${y}`;
+      const [px, py] = coords[i - 1] ?? [x, y];
+      const [nx, ny] = coords[i + 1] ?? [x, y];
+      const [ppx, ppy] = coords[i - 2] ?? [px, py];
+      const c1x = px + (x - ppx) / 6;
+      const c1y = py + (y - ppy) / 6;
+      const c2x = x - (nx - px) / 6;
+      const c2y = y - (ny - py) / 6;
+      return `C ${c1x} ${c1y}, ${c2x} ${c2y}, ${x} ${y}`;
+    })
+    .join(" ");
+  const baseline = height - padBottom;
+  const areaPath = `${linePath} L ${width - padX} ${baseline} L ${padX} ${baseline} Z`;
+  const last = coords[coords.length - 1] ?? [width - padX, padTop];
+  const first = coords[0] ?? [padX, baseline];
   return (
     <svg
       viewBox={`0 0 ${width} ${height}`}
-      className="h-28 w-full"
+      className="sales-chart h-32 w-full"
       role="img"
-      aria-label="Gráfico ilustrativo: vendas semanais subindo de 18 para 67 em 12 semanas após as correções de preço"
+      aria-label="Gráfico ilustrativo animado: vendas semanais subindo de 18 para 67 em 12 semanas após as correções de preço"
     >
-      <polygon points={area} fill="var(--accent)" opacity="0.35" />
-      <polyline
-        points={line}
+      <defs>
+        <linearGradient id="sales-area" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.45" />
+          <stop offset="100%" stopColor="var(--accent)" stopOpacity="0.02" />
+        </linearGradient>
+      </defs>
+      <g className="chart-grid" stroke="var(--border)" strokeWidth="1">
+        {[0.25, 0.5, 0.75, 1].map((f) => {
+          const y = padTop + (1 - f) * (height - padTop - padBottom);
+          return (
+            <line
+              key={f}
+              x1={padX}
+              x2={width - padX}
+              y1={y}
+              y2={y}
+              strokeDasharray="3 5"
+              opacity="0.7"
+            />
+          );
+        })}
+        <line x1={padX} x2={width - padX} y1={baseline} y2={baseline} />
+      </g>
+      <path className="chart-area" d={areaPath} fill="url(#sales-area)" />
+      <path
+        className="chart-line"
+        d={linePath}
+        pathLength={100}
         fill="none"
-        stroke="var(--accent)"
-        strokeWidth="2.5"
+        stroke="var(--accent-strong)"
+        strokeWidth="3"
         strokeLinejoin="round"
         strokeLinecap="round"
       />
-      <circle cx={last[0]} cy={last[1]} r="4" fill="var(--accent)" />
+      {coords.map(([x, y], i) => (
+        <circle
+          key={i}
+          className="chart-point"
+          style={{ "--point-delay": `${0.25 + i * 0.11}s` } as CSSProperties}
+          cx={x}
+          cy={y}
+          r={i === coords.length - 1 ? 4.5 : 2.6}
+          fill="var(--surface)"
+          stroke="var(--accent-strong)"
+          strokeWidth="2"
+        />
+      ))}
+      <circle
+        className="chart-pulse"
+        cx={last[0]}
+        cy={last[1]}
+        r="5"
+        fill="none"
+        stroke="var(--accent-strong)"
+        strokeWidth="2"
+      />
+      <text
+        x={first[0]}
+        y={first[1] - 8}
+        fontSize="11"
+        fontWeight="700"
+        fill="var(--dim)"
+      >
+        18
+      </text>
+      <text
+        x={last[0]}
+        y={last[1] - 10}
+        textAnchor="end"
+        fontSize="12"
+        fontWeight="800"
+        fill="var(--accent-strong)"
+      >
+        67
+      </text>
+      <text x={padX} y={height - 6} fontSize="10" fill="var(--dim)">
+        Semana 1
+      </text>
+      <text
+        x={width - padX}
+        y={height - 6}
+        textAnchor="end"
+        fontSize="10"
+        fill="var(--dim)"
+      >
+        Semana 12
+      </text>
     </svg>
   );
 }
 
 function BeforeAfterBars() {
   const rows = [
-    { label: "Antes", value: 23, className: "bg-[var(--border)]" },
-    { label: "Com o FarolML", value: 71, className: "bg-[var(--accent)]" },
+    { label: "Antes", value: 23, className: "bg-[var(--border)]", delay: "0.1s" },
+    {
+      label: "Com o FarolML",
+      value: 71,
+      className:
+        "bg-gradient-to-r from-[var(--accent)] to-[var(--accent-strong)]",
+      delay: "0.35s",
+    },
   ];
   return (
     <div
@@ -81,8 +188,13 @@ function BeforeAfterBars() {
           </div>
           <div className="mt-1 h-3 overflow-hidden rounded-full bg-[var(--bg)]">
             <div
-              className={`h-full rounded-full ${row.className}`}
-              style={{ width: `${row.value}%` }}
+              className={`chart-bar-fill h-full rounded-full ${row.className}`}
+              style={
+                {
+                  width: `${row.value}%`,
+                  "--bar-delay": row.delay,
+                } as CSSProperties
+              }
             />
           </div>
         </div>
@@ -348,7 +460,7 @@ export function LandingPage(props: {
                   key={plan.name}
                   className={`flex flex-col rounded-[calc(var(--radius)*1.5)] border bg-[var(--surface)] p-6 ${
                     plan.popular
-                      ? "border-[var(--accent)] shadow-[0_12px_32px_rgb(30_41_59/0.10)]"
+                      ? "border-[var(--accent-strong)] shadow-[0_12px_32px_rgb(30_41_59/0.10)]"
                       : "border-[var(--border)]"
                   }`}
                 >

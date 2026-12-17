@@ -399,7 +399,7 @@ export function CadastroRapidoPage(props: {
                       aria-current={s.n === step ? "step" : undefined}
                       className={`flex items-center gap-1 text-xs font-bold ${
                         state === "atual"
-                          ? "text-[var(--accent)]"
+                          ? "text-[var(--accent-strong)]"
                           : state === "feita"
                             ? "opacity-90"
                             : "opacity-50"

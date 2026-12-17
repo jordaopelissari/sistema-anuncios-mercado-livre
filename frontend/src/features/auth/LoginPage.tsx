@@ -98,7 +98,7 @@ export function LoginPage(props: { onBack: () => void }) {
             <button
               type="button"
               onClick={handleForgotPassword}
-              className="text-center text-sm font-semibold text-[var(--accent)] underline"
+              className="text-center text-sm font-semibold text-[var(--accent-strong)] underline"
             >
               Esqueci minha senha
             </button>
