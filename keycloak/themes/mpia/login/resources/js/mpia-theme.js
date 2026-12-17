@@ -45,4 +45,24 @@
   } catch (e) {
     /* persistence is best-effort; the parameter already applied */
   }
+  /* Favicon = the FarolML logo (Jordao, 2026-12-17): the parent
+   * template points at its own img/favicon.ico; swap the link to
+   * this theme's img/logo.svg, resolved from this script's URL
+   * (.../login/mpia/js/mpia-theme.js -> .../login/mpia/img/). */
+  try {
+    var script = document.currentScript;
+    if (script && script.src) {
+      var logo = script.src.replace(/\/js\/[^/]+$/, "/img/logo.svg");
+      var link = document.querySelector('link[rel~="icon"]');
+      if (!link) {
+        link = document.createElement("link");
+        link.rel = "icon";
+        document.head.appendChild(link);
+      }
+      link.type = "image/svg+xml";
+      link.href = logo;
+    }
+  } catch (e) {
+    /* favicon swap is best-effort */
+  }
 })();
