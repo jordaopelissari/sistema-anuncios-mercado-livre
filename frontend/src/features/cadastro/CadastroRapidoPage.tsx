@@ -4,7 +4,7 @@ import { AlertTriangle, ArrowLeft, ArrowRight, BadgeCheck, Barcode, Camera, Chec
 import { api } from "../../api/client";
 import { brl, type Ad, type Stage } from "../../components/shared";
 import { AdHtmlPreview } from "../anuncios/AdHtmlPreview";
-import { parsePriceInput } from "../anuncios/ad-helpers";
+import { parsePriceInput, priceStockErrors } from "../anuncios/ad-helpers";
 import { FIELDS, buildAdHtml, suggestedAdText, type AdTemplate, type LookupProduct } from "../../lib/app-helpers";
 import { PHOTOS } from "../../lib/photos";
 import { CatalogSheetPicker } from "./CatalogSheetPicker";
@@ -198,6 +198,18 @@ export function CadastroRapidoPage(props: {
   // ----- Revisão -------------------------------------------------------------
   const finalPriceValue = parsePriceInput(finalPrice);
   const premiumFee = finalPriceValue != null ? finalPriceValue * 0.17 : null;
+  // Price and stock are required to publish (Mercado Livre rule): the
+  // errors show next to the fields after the first blocked attempt.
+  const fieldErrors = priceStockErrors(finalPriceValue, stock);
+  const [showFieldErrors, setShowFieldErrors] = useState(false);
+
+  function handleContinue() {
+    if (step === 2 && (fieldErrors.price || fieldErrors.stock)) {
+      setShowFieldErrors(true);
+      return;
+    }
+    setStep(step + 1);
+  }
 
   const baseDescription = useMemo(() => {
     const lines = [
@@ -282,6 +294,14 @@ export function CadastroRapidoPage(props: {
   function handleConfirmPublish() {
     if (!title.trim()) {
       setSaveError("Dê um título ao anúncio antes de publicar (Etapa 2).");
+      return;
+    }
+    if (fieldErrors.price || fieldErrors.stock) {
+      setShowFieldErrors(true);
+      setSaveError(
+        "Preço e estoque são obrigatórios para publicar — confira a Etapa 2.",
+      );
+      setStep(2);
       return;
     }
     setSaveError(null);
@@ -645,10 +665,20 @@ export function CadastroRapidoPage(props: {
                       recebe {brl.format((finalPriceValue ?? 0) - premiumFee)}
                     </p>
                   ) : null}
+                  {showFieldErrors && fieldErrors.price ? (
+                    <p className="mt-1 text-xs font-semibold text-red-600">
+                      {fieldErrors.price}
+                    </p>
+                  ) : null}
                 </div>
                 <div>
                   <label htmlFor="q-stock" className={labelClass}>Estoque</label>
-                  <input id="q-stock" {...FIELDS.createAd.stock} type="number" value={stock} onChange={(e) => setStock(e.target.value)} placeholder="0" className={`${inputClass} mt-1`} />
+                  <input id="q-stock" {...FIELDS.createAd.stock} type="number" min="1" value={stock} onChange={(e) => setStock(e.target.value)} placeholder="0" className={`${inputClass} mt-1`} />
+                  {showFieldErrors && fieldErrors.stock ? (
+                    <p className="mt-1 text-xs font-semibold text-red-600">
+                      {fieldErrors.stock}
+                    </p>
+                  ) : null}
                 </div>
                 <div>
                   <label htmlFor="q-sku" className={labelClass}>SKU / código interno</label>
@@ -1023,7 +1053,7 @@ export function CadastroRapidoPage(props: {
               {step < 4 ? (
                 <button
                   type="button"
-                  onClick={() => setStep(step + 1)}
+                  onClick={handleContinue}
                   className="flex flex-1 items-center justify-center gap-1.5 rounded-[var(--radius)] bg-[var(--accent)] px-4 py-2.5 font-bold text-[var(--accent-ink)]"
                 >
                   Continuar para {FLOW_STEPS[step]?.label ?? "a próxima etapa"}

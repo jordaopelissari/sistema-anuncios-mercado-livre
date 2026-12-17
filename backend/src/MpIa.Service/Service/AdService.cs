@@ -55,6 +55,7 @@ public sealed class AdService(
             UpdatedAt = now,
         };
         ApplyFields(ad, dto);
+        ValidatePriceAndStock(ad);
         var id = await ads.CreateAsync(ad, ct);
         await cache.InvalidateAsync(CacheService.RepublishCountKey(dto.CompanyId), ct);
         return id;
@@ -65,8 +66,33 @@ public sealed class AdService(
         var ad = await ads.GetAsync(id, ct)
             ?? throw new AppException("Anúncio não encontrado.");
         ApplyFields(ad, dto);
+        ValidatePriceAndStock(ad);
         await ads.UpdateAsync(ad, ct);
         await cache.InvalidateAsync(CacheService.RepublishCountKey(ad.CompanyId), ct);
+    }
+
+    /// <summary>Price and stock are required to publish, like Mercado
+    /// Livre itself: a published ad must carry price &gt; 0 and stock
+    /// &gt;= 1. Draft stages may still be incomplete, but an explicitly
+    /// invalid value (price &lt;= 0, negative stock) is always refused.
+    /// Front-end validation alone is not enough.</summary>
+    private static void ValidatePriceAndStock(Ad ad, bool publishing = false)
+    {
+        if (ad.Price is <= 0)
+            throw new AppException(
+                "Informe um preço maior que zero para publicar.");
+        if (ad.Stock is < 0)
+            throw new AppException(
+                "Informe um estoque de pelo menos 1 para publicar.");
+        if (publishing || ad.Stage == "publicado")
+        {
+            if (ad.Price is null)
+                throw new AppException(
+                    "Informe um preço maior que zero para publicar.");
+            if (ad.Stock is null or < 1)
+                throw new AppException(
+                    "Informe um estoque de pelo menos 1 para publicar.");
+        }
     }
 
     /// <summary>Reads the editable fields from the arguments: only the
@@ -103,6 +129,7 @@ public sealed class AdService(
         // "not changed".
         if (stage == "publicado")
         {
+            ValidatePriceAndStock(ad, publishing: true);
             var cfg = await GetSettingsAsync(ct);
             ad.TemplateVersion = cfg.TemplateVersion;
             ad.TemplateActive = cfg.TemplateActive;
