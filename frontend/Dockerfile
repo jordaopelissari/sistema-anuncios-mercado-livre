@@ -36,6 +36,9 @@ ARG VITE_KEYCLOAK_URL=http://localhost:8080
 ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
 ENV VITE_KEYCLOAK_URL=${VITE_KEYCLOAK_URL}
 RUN npm run build
+# Carimbo do build servido: conferir em /build-stamp.txt qual imagem
+# está no ar quando a tela parecer antiga depois de um rebuild.
+RUN date -u +%FT%TZ > dist/build-stamp.txt
 
 FROM node:22-slim
 WORKDIR /app
@@ -44,5 +47,11 @@ WORKDIR /app
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/package.json ./package.json
+# Sem o vite.config.ts na imagem final, o preview roda SEM a nossa
+# configuração — inclusive o Cache-Control: no-store que impede o
+# navegador de servir o index.html antigo (com título e assets da
+# identidade anterior) depois de um rebuild. Era o elo que faltava:
+# o header existia no repo, mas nunca chegava ao container.
+COPY --from=build /app/vite.config.ts ./vite.config.ts
 EXPOSE 5173
 CMD ["npx", "vite", "preview", "--host", "0.0.0.0", "--port", "5173"]

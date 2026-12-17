@@ -1651,3 +1651,13 @@ API real:
   apontava para assets antigos), título da aba FarolML e marcador
   visível "Identidade leve e clean" no rodapé da home para conferir
   o build servido.
+
+- Investigação "home antiga depois do rebuild" (2026-12-17): código da
+  branch conferido (LandingPage nova roteada, título FarolML, sem
+  service worker, .dockerignore sem excluir fontes). Bug real achado:
+  a imagem final do front não copiava o `vite.config.ts`, então o
+  `vite preview` rodava sem o `Cache-Control: no-store` — o header
+  anti-cache existia no repo mas nunca chegava ao container, e o
+  navegador podia servir index/assets antigos. Dockerfile corrigido
+  (config copiada + `dist/build-stamp.txt` para conferir a imagem no
+  ar em `/build-stamp.txt`).
