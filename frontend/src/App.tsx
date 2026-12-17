@@ -8,7 +8,7 @@ import { CredentialApprovalCard } from "./features/admin/CredentialApprovalCard"
 import { AdCard } from "./features/anuncios/AdCard";
 import { AdHtmlPreview } from "./features/anuncios/AdHtmlPreview";
 import { adStoredDescription } from "./features/anuncios/ad-helpers";
-import { CadastroModePicker } from "./features/cadastro/CadastroModePicker";
+import { CadastroModePicker, type CadastroMode } from "./features/cadastro/CadastroModePicker";
 import { CadastroPage } from "./features/cadastro/CadastroPage";
 import { CadastroRapidoPage } from "./features/cadastro/CadastroRapidoPage";
 import { SettingsPage } from "./features/configuracoes/SettingsPage";
@@ -41,9 +41,10 @@ export function App() {
   // brand-new one.
   const [cadastroAd, setCadastroAd] = useState<Ad | null>(null);
   // Mode chosen on the opening step of a NEW ad (fotos / código de
-  // barras / SKU). Null while the choice has not been made yet; the
-  // configured initial field is only the pre-selected default there.
-  const [cadastroMode, setCadastroMode] = useState<StartField | null>(null);
+  // barras / SKU / busca no catálogo). Null while the choice has not
+  // been made yet; the configured initial field is only the
+  // pre-selected default there.
+  const [cadastroMode, setCadastroMode] = useState<CadastroMode | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<Ad | null>(null);
   // The ad whose description is open in the "Ver descrição" modal.
   const [descriptionAd, setDescriptionAd] = useState<Ad | null>(null);
@@ -873,10 +874,13 @@ export function App() {
   // admin top bar carries the Sair (logoff) button.
   if (page === "cadastro") {
     // A new ad first asks how the part enters (fotos / código de
-    // barras / SKU), with the configured initial field pre-selected;
-    // the chosen mode then drives the whole flow: Fotos runs the full
-    // 6-step flow with photo analysis; SKU / código de barras run the
-    // short consultation flow, where the photo only fills the ad.
+    // barras / SKU / busca no catálogo), with the configured initial
+    // field pre-selected; the chosen mode then drives the whole flow:
+    // Fotos runs the full 6-step flow with photo analysis; SKU /
+    // código de barras run the short consultation flow, where the
+    // photo only fills the ad; catálogo runs the same short flow but
+    // opens straight on the Mercado Livre catalog sheet search
+    // (buy box).
     const cadastroFlowMode = cadastroMode ?? startField;
     return (
       <div

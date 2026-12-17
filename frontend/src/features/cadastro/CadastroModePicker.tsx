@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, Barcode, Camera, Hash, LogOut } from "lucide-react";
+import { ArrowLeft, ArrowRight, Barcode, Camera, Hash, LogOut, Trophy } from "lucide-react";
 import { START_FIELDS, type StartField } from "../../lib/app-helpers";
 
 // Opening step of a NEW ad: the user picks how the part enters the
@@ -6,7 +6,11 @@ import { START_FIELDS, type StartField } from "../../lib/app-helpers";
 // initial field. The configuration stays as the pre-selected default
 // (marked on its card); picking another card switches the flow for
 // this ad only, without touching the settings. Editing an existing
-// ad skips this step and keeps the configured mode.
+// ad skips this step and keeps the configured mode. Besides the three
+// configured start fields there is a fourth door that is never the
+// configured default: searching the Mercado Livre catalog sheet
+// (buy box) and publishing linked to it.
+export type CadastroMode = StartField | "catalogo";
 const MODE_ICONS: Record<StartField, typeof Camera> = {
   fotos: Camera,
   codigo_barras: Barcode,
@@ -15,7 +19,7 @@ const MODE_ICONS: Record<StartField, typeof Camera> = {
 
 export function CadastroModePicker(props: {
   defaultMode: StartField;
-  onChoose: (mode: StartField) => void;
+  onChoose: (mode: CadastroMode) => void;
   onBack: () => void;
   onLogout: () => void;
 }) {
@@ -114,6 +118,31 @@ export function CadastroModePicker(props: {
                 </button>
               );
             })}
+            <button
+              type="button"
+              onClick={() => props.onChoose("catalogo")}
+              className="group flex w-full items-start gap-3 rounded-[var(--radius)] border border-[var(--border)] p-4 text-left transition duration-200 hover:-translate-y-0.5 hover:border-[var(--accent)] hover:shadow-lg"
+            >
+              <span className="flex shrink-0 items-center justify-center rounded-full bg-white/10 p-2.5 text-[var(--accent)]">
+                <Trophy size={22} aria-hidden />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="flex flex-wrap items-center gap-2 text-base font-extrabold">
+                  Buscar no catálogo (buy box)
+                </span>
+                <span className="mt-1 block text-sm leading-relaxed text-[var(--dim)]">
+                  Produto novo que já tem página no Mercado Livre: consulte
+                  a ficha pelo nome e publique ligado a ela, disputando o
+                  destaque da página. Título, foto e especificações vêm da
+                  ficha — você só define preço, estoque e frete.
+                </span>
+              </span>
+              <ArrowRight
+                size={19}
+                aria-hidden
+                className="mt-1 shrink-0 opacity-50 transition duration-200 group-hover:translate-x-1 group-hover:opacity-100"
+              />
+            </button>
           </div>
         </div>
       </main>

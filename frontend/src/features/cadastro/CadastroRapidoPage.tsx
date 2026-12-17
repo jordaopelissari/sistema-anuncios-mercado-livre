@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { AlertTriangle, ArrowLeft, ArrowRight, BadgeCheck, Barcode, Camera, Check, ClipboardList, FileCode2, Hash, Images, ListChecks, Loader2, Lock, LogOut, PackageCheck, Search, ShieldCheck, Sparkles, X } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, BadgeCheck, Barcode, Camera, Check, ClipboardList, FileCode2, Hash, Images, ListChecks, Loader2, Lock, LogOut, PackageCheck, Search, ShieldCheck, Sparkles, Trophy, X } from "lucide-react";
 import { api } from "../../api/client";
 import { brl, type Ad, type Stage } from "../../components/shared";
 import { AdHtmlPreview } from "../anuncios/AdHtmlPreview";
@@ -10,15 +10,19 @@ import { PHOTOS } from "../../lib/photos";
 import { CatalogSheetPicker } from "./CatalogSheetPicker";
 import type { CatalogSheet } from "../../api/types";
 
-// Short cadastro flow used when the settings say the cadastro receives the
-// part by SKU or barcode: the product data is simpler there and already
-// known, so a plain code consultation fills everything — NO photo
-// analysis. The photos only fill the ad. Five steps: Código → Dados →
-// Fotos → Revisão → Publicado.
+// Short cadastro flow used when the cadastro receives the part by SKU
+// or barcode, or straight from the Mercado Livre catalog sheet
+// (buy box): the product data is simpler there and already known, so
+// a plain consultation fills everything — NO photo analysis. The
+// photos only fill the ad. Five steps: Código/Catálogo → Dados →
+// Fotos → Revisão → Publicado. In catalog mode step 1 is the sheet
+// search itself: the client arrives with a new part, the sheet is
+// found by name and the ad publishes linked to it, disputing the
+// page highlight; with no sheet it follows as a standalone ad.
 export function CadastroRapidoPage(props: {
   ad: Ad | null;
   storeId: string;
-  mode: "sku" | "codigo_barras";
+  mode: "sku" | "codigo_barras" | "catalogo";
   adTemplate: AdTemplate;
   canPublish: boolean;
   onBack: () => void;
@@ -27,6 +31,7 @@ export function CadastroRapidoPage(props: {
 }) {
   const editing = props.ad;
   const isSku = props.mode === "sku";
+  const isCatalog = props.mode === "catalogo";
   const [step, setStep] = useState(1);
 
   // ----- Etapa 1 — consulta pelo código ------------------------------------
@@ -105,6 +110,34 @@ export function CadastroRapidoPage(props: {
 
   function removeStaged(id: string) {
     setStaged((prev) => prev.filter((p) => p.id !== id));
+  }
+
+  // Choosing a catalog sheet (step 1 in catalog mode, step 2 in the
+  // code modes) clones the standard listing: title, condition, part
+  // number and cover photo come from the sheet; price, stock and
+  // freight stay with the user.
+  function handleSelectSheet(sheet: CatalogSheet | null) {
+    setCatalogSheet(sheet);
+    if (sheet) {
+      setTitle(sheet.title);
+      setCondicao("Novo");
+      if (sheet.part_number) setPartNumber(sheet.part_number);
+      if (sheet.photo_key && PHOTOS[sheet.photo_key]) {
+        const photo = PHOTOS[sheet.photo_key]!;
+        setStaged((prev) =>
+          prev.length > 0
+            ? prev
+            : [
+                {
+                  id: "ficha",
+                  src: photo.src,
+                  label: photo.label,
+                  exampleKey: sheet.photo_key,
+                },
+              ],
+        );
+      }
+    }
   }
 
   // ----- Consulta (mock simples, sem análise de foto) ------------------------
@@ -263,7 +296,11 @@ export function CadastroRapidoPage(props: {
   const labelClass = "block text-xs font-bold tracking-wide uppercase text-[var(--dim)]";
 
   const FLOW_STEPS = [
-    { n: 1, label: isSku ? "SKU" : "Código", icon: isSku ? Hash : Barcode },
+    {
+      n: 1,
+      label: isCatalog ? "Catálogo" : isSku ? "SKU" : "Código",
+      icon: isCatalog ? Trophy : isSku ? Hash : Barcode,
+    },
     { n: 2, label: "Dados", icon: ClipboardList },
     { n: 3, label: "Fotos", icon: Camera },
     { n: 4, label: "Revisão", icon: ListChecks },
@@ -297,8 +334,9 @@ export function CadastroRapidoPage(props: {
                 {editing ? "Editar anúncio" : "Novo anúncio"}
               </h1>
               <p className="truncate text-xs opacity-70">
-                Cadastro por {isSku ? "SKU" : "código de barras"} — consulta
-                direta, sem análise da foto.
+                {isCatalog
+                  ? "Cadastro pelo catálogo do Mercado Livre — publica ligado à ficha e disputa o destaque (buy box)."
+                  : `Cadastro por ${isSku ? "SKU" : "código de barras"} — consulta direta, sem análise da foto.`}
               </p>
             </div>
             <button
@@ -355,8 +393,51 @@ export function CadastroRapidoPage(props: {
 
       <main className="mx-auto w-full max-w-5xl px-4 pt-5 pb-10">
         <div className="mx-auto w-full max-w-2xl rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-5">
+          {/* ================= ETAPA 1 — CATÁLOGO (BUY BOX) ================= */}
+          {step === 1 && isCatalog ? (
+            <section aria-label="Etapa 1: Buscar no catálogo">
+              <h2 className="flex items-center gap-2 text-base font-extrabold">
+                <Trophy size={19} aria-hidden />
+                Etapa 1 — Buscar no catálogo (buy box)
+              </h2>
+              <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
+                O cliente chegou com um produto novo que já tem página no
+                Mercado Livre? Consulte a ficha pelo nome — por exemplo{" "}
+                <strong>amortecedor Monroe</strong> — e publique ligado a
+                ela: título, foto e especificações vêm da ficha, seu
+                anúncio entra na disputa do destaque da página e você só
+                define <strong>preço, estoque e frete</strong> nas próximas
+                etapas.
+              </p>
+
+              <div className="mt-4">
+                <CatalogSheetPicker
+                  storeId={props.storeId}
+                  initialQuery=""
+                  selected={catalogSheet}
+                  onSelect={handleSelectSheet}
+                />
+              </div>
+
+              {catalogSheet ? (
+                <p className="mt-3 text-sm text-[var(--dim)]">
+                  Ficha escolhida — continue para os dados do anúncio e
+                  defina preço, estoque e frete.
+                </p>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setStep(2)}
+                  className="mt-3 w-full rounded-[var(--radius)] border border-[var(--border)] px-4 py-3 text-sm font-bold"
+                >
+                  Não achei a ficha — seguir como anúncio avulso
+                </button>
+              )}
+            </section>
+          ) : null}
+
           {/* ================= ETAPA 1 — CÓDIGO ================= */}
-          {step === 1 ? (
+          {step === 1 && !isCatalog ? (
             <section aria-label={isSku ? "Etapa 1: SKU" : "Etapa 1: Código de barras"}>
               <h2 className="flex items-center gap-2 text-base font-extrabold">
                 {isSku ? (
@@ -490,8 +571,9 @@ export function CadastroRapidoPage(props: {
               </h2>
               <p className="mt-1 flex items-start gap-1.5 text-sm leading-relaxed text-[var(--dim)]">
                 <ShieldCheck size={15} aria-hidden className="mt-0.5 shrink-0" />
-                Dados vindos da consulta pelo código — nenhuma foto foi
-                analisada neste modo. Tudo fica editável.
+                {isCatalog
+                  ? "Dados vindos da ficha do catálogo — defina preço, estoque e frete. Tudo fica editável."
+                  : "Dados vindos da consulta pelo código — nenhuma foto foi analisada neste modo. Tudo fica editável."}
               </p>
 
               <div className="mt-4">
@@ -499,29 +581,7 @@ export function CadastroRapidoPage(props: {
                   storeId={props.storeId}
                   initialQuery={title}
                   selected={catalogSheet}
-                  onSelect={(sheet) => {
-                    setCatalogSheet(sheet);
-                    if (sheet) {
-                      setTitle(sheet.title);
-                      setCondicao("Novo");
-                      if (sheet.part_number) setPartNumber(sheet.part_number);
-                      if (sheet.photo_key && PHOTOS[sheet.photo_key]) {
-                        const photo = PHOTOS[sheet.photo_key]!;
-                        setStaged((prev) =>
-                          prev.length > 0
-                            ? prev
-                            : [
-                                {
-                                  id: "ficha",
-                                  src: photo.src,
-                                  label: photo.label,
-                                  exampleKey: sheet.photo_key,
-                                },
-                              ],
-                        );
-                      }
-                    }
-                  }}
+                  onSelect={handleSelectSheet}
                 />
               </div>
 
@@ -985,9 +1045,9 @@ export function CadastroRapidoPage(props: {
           ) : null}
         </div>
         <p className="mx-auto mt-3 w-full max-w-2xl text-center text-xs text-[var(--dim)]">
-          Demonstração visual do fluxo: a consulta pelo código usa uma base
-          de exemplo para mostrar como o cadastro curto vai funcionar, sem
-          análise da foto.
+          {isCatalog
+            ? "Demonstração visual do fluxo: a busca de ficha usa o mock local da integração, nos mesmos formatos da API do Mercado Livre."
+            : "Demonstração visual do fluxo: a consulta pelo código usa uma base de exemplo para mostrar como o cadastro curto vai funcionar, sem análise da foto."}
         </p>
       </main>
     </>
