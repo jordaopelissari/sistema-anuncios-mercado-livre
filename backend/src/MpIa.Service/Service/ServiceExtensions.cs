@@ -33,12 +33,32 @@ public static class ServiceExtensions
         // (default) runs the local/mock implementation; false runs the
         // real API client. Same interface either way.
         services.AddHttpClient("mercadolivre");
-        if (config.GetValue("MercadoLivre:UseLocalIntegration", true))
-            services.AddScoped<IMercadoLivreIntegrationService,
-                LocalMercadoLivreIntegrationService>();
+        // Every integration call passes the rate limiter (per-company
+        // pacing + per-company and global concurrency ceilings),
+        // local/mock included, so the simulation never floods and
+        // production cannot either. In memory by default; with
+        // Cache:Provider = "Redis" the pacing state is shared through
+        // Redis (several API instances, one limit), falling back to
+        // memory if Redis is unavailable.
+        services.AddSingleton<MercadoLivreRateLimitOptionsProvider>();
+        services.AddSingleton<InMemoryMercadoLivreRateLimiter>();
+        if (string.Equals(config["Cache:Provider"], "Redis",
+                StringComparison.OrdinalIgnoreCase))
+            services.AddSingleton<IMercadoLivreRateLimiter,
+                RedisMercadoLivreRateLimiter>();
         else
-            services.AddScoped<IMercadoLivreIntegrationService,
-                MercadoLivreApiIntegrationService>();
+            services.AddSingleton<IMercadoLivreRateLimiter>(sp =>
+                sp.GetRequiredService<InMemoryMercadoLivreRateLimiter>());
+        if (config.GetValue("MercadoLivre:UseLocalIntegration", true))
+            services.AddScoped<LocalMercadoLivreIntegrationService>();
+        else
+            services.AddScoped<MercadoLivreApiIntegrationService>();
+        services.AddScoped<IMercadoLivreIntegrationService>(sp =>
+            new RateLimitedMercadoLivreIntegrationService(
+                config.GetValue("MercadoLivre:UseLocalIntegration", true)
+                    ? sp.GetRequiredService<LocalMercadoLivreIntegrationService>()
+                    : sp.GetRequiredService<MercadoLivreApiIntegrationService>(),
+                sp.GetRequiredService<IMercadoLivreRateLimiter>()));
         services.AddScoped<IMercadoLivreSyncService, MercadoLivreSyncService>();
         services.AddScoped<IQuestionService, QuestionService>();
         services.AddScoped<IUserPreferenceService, UserPreferenceService>();

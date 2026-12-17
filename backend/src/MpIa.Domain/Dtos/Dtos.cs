@@ -97,7 +97,9 @@ public record CompanyDto(
     string InactiveReason,
     IReadOnlyList<string> Members,
     int UserCount,
-    int UserLimit);
+    int UserLimit,
+    double? MlRequestsPerSecondOverride,
+    int? MlMaxConcurrentOverride);
 
 public record BannerDto(
     [property: JsonPropertyName("store_id")] string CompanyId,
@@ -193,7 +195,19 @@ public record SettingsDto(
     int PhotoLimitPerAd,
     int PhotoLimitMax,
     double AiConfidenceThreshold,
-    PaginationDto Pagination);
+    PaginationDto Pagination,
+    MlRateLimitsDto MlRateLimits);
+
+/// <summary>Mercado Livre API rate limits as saved by the platform
+/// admin; null fields mean the appsettings default is in force. The
+/// effective defaults ride along so the admin screen can show them.</summary>
+public record MlRateLimitsDto(
+    double? RequestsPerSecondPerCompany,
+    int? MaxConcurrentPerCompany,
+    int? MaxConcurrentRequests,
+    double DefaultRequestsPerSecondPerCompany,
+    int DefaultMaxConcurrentPerCompany,
+    int DefaultMaxConcurrentRequests);
 
 public class UpdateSettingsDto
 {
@@ -213,6 +227,13 @@ public class UpdateSettingsDto
     public int? PhotoLimitPerAd { get; set; }
     public int? PhotoLimitMax { get; set; }
     public double? AiConfidenceThreshold { get; set; }
+    // Mercado Livre API rate limits (platform admin only; enforced in
+    // the controller). Null clears back to the default.
+    public double? MlRequestsPerSecondPerCompany { get; set; }
+    public int? MlMaxConcurrentPerCompany { get; set; }
+    public int? MlMaxConcurrentRequests { get; set; }
+    public double? MlRequestsPerSecondOverride { get; set; }
+    public int? MlMaxConcurrentOverride { get; set; }
     public HashSet<string> SentFields { get; set; } = [];
 }
 

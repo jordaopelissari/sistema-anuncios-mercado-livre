@@ -226,7 +226,8 @@ public sealed class QuestionService(
             throw new AppException("Pergunta de outra loja.");
         // The answer is public and cannot be edited after sending: it
         // only leaves because a human read and approved this exact text.
-        await integration.AnswerQuestionAsync(question.MlQuestionId, text, ct);
+        await integration.AnswerQuestionAsync(
+            question.CompanyId, question.MlQuestionId, text, ct);
         await ml.CreateAnswerAsync(new AdQuestionAnswer
         {
             QuestionId = questionId,

@@ -17,7 +17,7 @@ public sealed class CompanyRepository(IDbConnectionFactory factory)
 
     public Task UpdateAsync(Company company, CancellationToken ct = default) =>
         ExecuteProcedureAsync(
-            "CALL sp_company_update(@p_id, @p_name, @p_tagline, @p_theme, @p_logo, @p_custom_logo_key, @p_super_user_username, @p_super_user_email, @p_super_user_disabled, @p_active, @p_inactive_reason, @p_photos_per_ad_limit, @p_max_photos_limit, @p_ai_confidence_index, @p_updated_at)",
+            "CALL sp_company_update(@p_id, @p_name, @p_tagline, @p_theme, @p_logo, @p_custom_logo_key, @p_super_user_username, @p_super_user_email, @p_super_user_disabled, @p_active, @p_inactive_reason, @p_photos_per_ad_limit, @p_max_photos_limit, @p_ai_confidence_index, @p_updated_at, @p_ml_requests_per_second_override, @p_ml_max_concurrent_override)",
             new
             {
                 p_id = company.Id, p_name = company.Name, p_tagline = company.Tagline,
@@ -31,6 +31,10 @@ public sealed class CompanyRepository(IDbConnectionFactory factory)
                 p_max_photos_limit = company.MaxPhotosLimit,
                 p_ai_confidence_index = company.AiConfidenceIndex,
                 p_updated_at = company.UpdatedAt,
+                p_ml_requests_per_second_override =
+                    company.MlRequestsPerSecondOverride,
+                p_ml_max_concurrent_override =
+                    company.MlMaxConcurrentOverride,
             }, ct);
 
     public Task DeletePermissionsAsync(string companyId, CancellationToken ct = default) =>

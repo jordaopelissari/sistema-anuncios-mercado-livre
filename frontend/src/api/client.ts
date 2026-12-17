@@ -303,6 +303,11 @@ export const api = {
     photoLimitPerAd?: number;
     photoLimitMax?: number;
     aiConfidenceThreshold?: number;
+    mlRequestsPerSecondPerCompany?: number | null;
+    mlMaxConcurrentPerCompany?: number | null;
+    mlMaxConcurrentRequests?: number | null;
+    mlRequestsPerSecondOverride?: number | null;
+    mlMaxConcurrentOverride?: number | null;
   }) =>
     rest<{
       ok: boolean;

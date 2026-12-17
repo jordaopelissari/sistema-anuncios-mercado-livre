@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ArrowLeft, ListChecks, Lock, Mail, ShieldCheck, SlidersHorizontal } from "lucide-react";
 import { api } from "../../api/client";
 import { LimitesSettings } from "../configuracoes/LimitesSettings";
+import { RateLimitSettings } from "../integracao/RateLimitSettings";
 import { PERMISSION_DEFS } from "../configuracoes/permission-defs";
 import { FIELDS, LOGO_CLASS, LOGO_SIZE_PX, storeLogoSrc, type PermissionPatch, type Store, type UserPermissions } from "../../lib/app-helpers";
 
@@ -642,6 +643,31 @@ export function AdminStoreDetail(props: { store: Store; onBack: () => void }) {
           </div>
         </section>
       ) : null}
+
+      {/* Per-company Mercado Livre API rate-limit override: this
+          store's own pace, set by the platform admin. Empty fields
+          fall back to the platform default. */}
+      <section
+        aria-label="Limite de consultas ao Mercado Livre desta loja"
+        className="mt-4 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4"
+      >
+        <h3 className="flex items-center gap-2 text-base font-extrabold">
+          <SlidersHorizontal size={17} aria-hidden />
+          Limite de consultas ao Mercado Livre desta loja
+        </h3>
+        <div className="mt-3">
+          <RateLimitSettings
+            key={`${store.ml_requests_per_second_override}|${store.ml_max_concurrent_override}`}
+            mode="loja"
+            storeId={store.id}
+            storeName={store.name}
+            requestsPerSecondOverride={
+              store.ml_requests_per_second_override
+            }
+            maxConcurrentOverride={store.ml_max_concurrent_override}
+          />
+        </div>
+      </section>
     </div>
   );
 }

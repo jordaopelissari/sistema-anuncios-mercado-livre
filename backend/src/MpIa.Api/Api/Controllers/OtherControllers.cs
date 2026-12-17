@@ -38,8 +38,30 @@ public sealed class SettingsController(ISettingsService service) : ControllerBas
             PhotoLimitPerAd = ControllerUtil.Int(body, "photo_limit_per_ad"),
             PhotoLimitMax = ControllerUtil.Int(body, "photo_limit_max"),
             AiConfidenceThreshold = ControllerUtil.Double(body, "ai_confidence_threshold"),
+            MlRequestsPerSecondPerCompany = ControllerUtil.Double(body, "ml_requests_per_second_per_company"),
+            MlMaxConcurrentPerCompany = ControllerUtil.Int(body, "ml_max_concurrent_per_company"),
+            MlMaxConcurrentRequests = ControllerUtil.Int(body, "ml_max_concurrent_requests"),
+            MlRequestsPerSecondOverride = ControllerUtil.Double(body, "ml_requests_per_second_override"),
+            MlMaxConcurrentOverride = ControllerUtil.Int(body, "ml_max_concurrent_override"),
             SentFields = ControllerUtil.PresentFields(body),
         };
+        // API rate limits are the platform admin's call: they protect
+        // the shared Mercado Livre application quota, so no store user
+        // (not even a super user) may raise them.
+        var rateLimitFields = new[]
+        {
+            "ml_requests_per_second_per_company",
+            "ml_max_concurrent_per_company",
+            "ml_max_concurrent_requests",
+            "ml_requests_per_second_override",
+            "ml_max_concurrent_override",
+        };
+        if (dto.SentFields.Overlaps(rateLimitFields)
+            && !User.IsInRole("admin")
+            && User.FindFirst("papel")?.Value != "admin")
+            throw new AppException(
+                "Os limites de consultas ao Mercado Livre só podem ser " +
+                "alterados pelo admin da plataforma.");
         return await service.UpdateAsync(dto, ct);
     }
 }

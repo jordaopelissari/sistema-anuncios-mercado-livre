@@ -35,6 +35,7 @@ import {
   setApiBaseUrlOverride,
 } from "../../lib/space-sdk/client";
 import type { HandshakeStep } from "../../api/types";
+import { RateLimitSettings } from "./RateLimitSettings";
 
 export function endpointHost(endpoint: string | null): string | null {
   if (!endpoint) return null;
@@ -312,6 +313,16 @@ export function AdminIntegrationPage(props: {
                   Voltar ao padrão (localhost)
                 </button>
               </div>
+            </div>
+          </section>
+
+          {/* Limites de consultas ao Mercado Livre (admin) */}
+          <section className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-5">
+            <h2 className="text-base font-extrabold">
+              Limites de consultas ao Mercado Livre
+            </h2>
+            <div className="mt-3">
+              <RateLimitSettings mode="padrao" />
             </div>
           </section>
 

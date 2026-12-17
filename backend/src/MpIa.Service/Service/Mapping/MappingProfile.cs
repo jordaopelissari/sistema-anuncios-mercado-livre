@@ -64,7 +64,9 @@ public class MappingProfile : Profile
                     ? "" : "/api/files/" + s.CustomLogoKey,
                 s.SuperUserUsername, s.SuperUserEmail,
                 s.SuperUserDisabled, s.Active, s.InactiveReason,
-                s.Members, s.Members.Length, 10))
+                s.Members, s.Members.Length, 10,
+                s.MlRequestsPerSecondOverride,
+                s.MlMaxConcurrentOverride))
             .ForMember(d => d.CustomLogoUrl, o => o.MapFrom(s =>
                 s.CustomLogoKey.Length == 0
                     ? "" : "/api/files/" + s.CustomLogoKey))

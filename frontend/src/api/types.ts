@@ -95,6 +95,8 @@ export interface Store {
   members: string[];
   user_count: number;
   user_limit: number;
+  ml_requests_per_second_override: number | null;
+  ml_max_concurrent_override: number | null;
 }
 
 export interface Banner {
@@ -153,6 +155,14 @@ export interface AppSettings {
     report_page_size: number;
     republish_page_size: number;
     catalog_page_size: number;
+  };
+  ml_rate_limits: {
+    requests_per_second_per_company: number | null;
+    max_concurrent_per_company: number | null;
+    max_concurrent_requests: number | null;
+    default_requests_per_second_per_company: number;
+    default_max_concurrent_per_company: number;
+    default_max_concurrent_requests: number;
   };
 }
 

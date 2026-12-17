@@ -302,7 +302,9 @@ RETURNS TABLE (
     active boolean, inactive_reason text,
     photos_per_ad_limit integer, max_photos_limit integer,
     ai_confidence_index double precision, updated_at timestamptz,
-    members text[])
+    members text[],
+    ml_requests_per_second_override double precision,
+    ml_max_concurrent_override integer)
 LANGUAGE sql STABLE AS $$
     SELECT l.id, l.name, l.tagline, l.theme, l.logo,
            COALESCE(l.custom_logo_key, ''), l.super_user_username,
@@ -311,7 +313,9 @@ LANGUAGE sql STABLE AS $$
            l.max_photos_limit, l.ai_confidence_index, l.updated_at,
            COALESCE((SELECT array_agg(u.username ORDER BY u.username)
                      FROM user_permissions u WHERE u.company_id = l.id),
-                    ARRAY[]::text[]) AS members
+                    ARRAY[]::text[]) AS members,
+           l.ml_requests_per_second_override,
+           l.ml_max_concurrent_override
     FROM companies l
     ORDER BY l.id;
 $$;
@@ -323,7 +327,8 @@ LANGUAGE sql STABLE AS $$
            super_user_username, COALESCE(super_user_email, ''),
            super_user_disabled, active, COALESCE(inactive_reason, ''),
            photos_per_ad_limit, max_photos_limit, ai_confidence_index,
-           updated_at
+           updated_at, ml_requests_per_second_override,
+           ml_max_concurrent_override
     FROM companies WHERE id = p_id;
 $$;
 
@@ -366,7 +371,9 @@ LANGUAGE sql STABLE AS $$
     SELECT id, initial_registration_field, appearance, template_active,
            COALESCE(template_html, ''), template_version, sale_fee_percent,
            items_per_page, items_per_page_prices, items_per_page_reports,
-           items_per_page_republish, updated_at, items_per_page_catalog
+           items_per_page_republish, updated_at, items_per_page_catalog,
+           ml_requests_per_second_per_company,
+           ml_max_concurrent_per_company, ml_max_concurrent_requests
     FROM settings WHERE id = 1;
 $$;
 
@@ -516,7 +523,9 @@ CREATE OR REPLACE PROCEDURE sp_company_update(
     p_custom_logo_key text, p_super_user_username text, p_super_user_email text,
     p_super_user_disabled boolean, p_active boolean, p_inactive_reason text,
     p_photos_per_ad_limit integer, p_max_photos_limit integer, p_ai_confidence_index double precision,
-    p_updated_at timestamptz)
+    p_updated_at timestamptz,
+    p_ml_requests_per_second_override double precision,
+    p_ml_max_concurrent_override integer)
 LANGUAGE plpgsql AS $$
 BEGIN
     UPDATE companies SET
@@ -529,6 +538,9 @@ BEGIN
         photos_per_ad_limit = p_photos_per_ad_limit,
         max_photos_limit = p_max_photos_limit,
         ai_confidence_index = p_ai_confidence_index,
+        ml_requests_per_second_override =
+            p_ml_requests_per_second_override,
+        ml_max_concurrent_override = p_ml_max_concurrent_override,
         updated_at = p_updated_at
     WHERE id = p_id;
 END;
@@ -668,7 +680,10 @@ CREATE OR REPLACE PROCEDURE sp_settings_update(
     p_sale_fee_percent numeric,
     p_items_per_page integer, p_items_per_page_prices integer,
     p_items_per_page_reports integer, p_items_per_page_republish integer,
-    p_items_per_page_catalog integer, p_updated_at timestamptz)
+    p_items_per_page_catalog integer, p_updated_at timestamptz,
+    p_ml_requests_per_second_per_company double precision,
+    p_ml_max_concurrent_per_company integer,
+    p_ml_max_concurrent_requests integer)
 LANGUAGE plpgsql AS $$
 BEGIN
     CALL sp_settings_ensure();
@@ -684,6 +699,10 @@ BEGIN
         items_per_page_reports = p_items_per_page_reports,
         items_per_page_republish = p_items_per_page_republish,
         items_per_page_catalog = p_items_per_page_catalog,
+        ml_requests_per_second_per_company =
+            p_ml_requests_per_second_per_company,
+        ml_max_concurrent_per_company = p_ml_max_concurrent_per_company,
+        ml_max_concurrent_requests = p_ml_max_concurrent_requests,
         updated_at = p_updated_at
     WHERE id = 1;
 END;

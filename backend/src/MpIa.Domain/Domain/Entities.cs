@@ -34,6 +34,11 @@ public class Company
     public int MaxPhotosLimit { get; set; } = 50;     // ceiling given by the admin
     public double AiConfidenceIndex { get; set; } = 0.65;
 
+    // Mercado Livre API rate-limit override for this company only,
+    // set by the platform admin. Null = platform default applies.
+    public double? MlRequestsPerSecondOverride { get; set; }
+    public int? MlMaxConcurrentOverride { get; set; }
+
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 
     /// <summary>
@@ -192,6 +197,12 @@ public class Settings
 
     /// <summary>Items per page of the catalog sheet search: 5, 10 or 15.</summary>
     public int ItemsPerPageCatalog { get; set; } = 5;
+
+    /// <summary>Mercado Livre API rate limits set by the platform
+    /// admin. Null = the appsettings default applies.</summary>
+    public double? MlRequestsPerSecondPerCompany { get; set; }
+    public int? MlMaxConcurrentPerCompany { get; set; }
+    public int? MlMaxConcurrentRequests { get; set; }
 
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 }

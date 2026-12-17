@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { BookOpenCheck, Loader2, Search, Trophy, X } from "lucide-react";
+import { AlertTriangle, BookOpenCheck, Loader2, Search, Trophy, X } from "lucide-react";
 import { api } from "../../api/client";
 import type {
   CatalogSheet,
   CatalogSheetSearchResponse,
 } from "../../api/types";
 import {
+  AguardePopup,
   BodyPortal,
   ListPager,
   useLockPageScroll,
@@ -37,6 +38,26 @@ export function CatalogSheetPicker(props: {
   const [searchError, setSearchError] = useState<string | null>(null);
   const [popupOpen, setPopupOpen] = useState(false);
   const [dontShowAgain, setDontShowAgain] = useState(false);
+  const [rateLimitModalOpen, setRateLimitModalOpen] = useState(false);
+
+  // Rate-limit notice: searches queue per store, so a slow answer
+  // usually means the store hit its per-second limit and waited its
+  // turn (the screen just gets slower, with the "Aguarde…" popup —
+  // no error). Only when that repeats in the session (3 slow or
+  // refused searches) do we open the modal suggesting support.
+  function noteSlowSearch() {
+    const key = `ml-rate-limit-hits:${props.storeId}`;
+    try {
+      const hits = Number(sessionStorage.getItem(key) ?? "0") + 1;
+      sessionStorage.setItem(key, String(hits));
+      if (hits >= 3) {
+        sessionStorage.setItem(key, "0");
+        setRateLimitModalOpen(true);
+      }
+    } catch {
+      // Session storage unavailable: the notice just never opens.
+    }
+  }
 
   const preferenceQuery = useQuery({
     queryKey: ["preference", props.storeId, POPUP_KEY],
@@ -44,13 +65,20 @@ export function CatalogSheetPicker(props: {
   });
 
   const searchMutation = useMutation({
-    mutationFn: async (args: { q: string; page: number }) =>
-      await api.searchCatalogSheets({
-        storeId: props.storeId,
-        q: args.q,
-        offset: args.page * props.pageSize,
-        limit: props.pageSize,
-      }),
+    mutationFn: async (args: { q: string; page: number }) => {
+      const startedAt = performance.now();
+      try {
+        return await api.searchCatalogSheets({
+          storeId: props.storeId,
+          q: args.q,
+          offset: args.page * props.pageSize,
+          limit: props.pageSize,
+        });
+      } finally {
+        // Waited in the store's queue: slower, but it answered.
+        if (performance.now() - startedAt > 2500) noteSlowSearch();
+      }
+    },
     onSuccess: (data, args) => {
       setResults(data);
       setSubmittedQuery(args.q);
@@ -59,11 +87,12 @@ export function CatalogSheetPicker(props: {
     },
     onError: (error) => {
       setResults(null);
-      setSearchError(
+      const message =
         error instanceof Error && error.message
           ? error.message
-          : "Não foi possível buscar agora. Tente de novo.",
-      );
+          : "Não foi possível buscar agora. Tente de novo.";
+      setSearchError(message);
+      if (message.includes("consultas simultâneas")) noteSlowSearch();
     },
   });
 
@@ -290,6 +319,14 @@ export function CatalogSheetPicker(props: {
         </>
       )}
 
+      {searchMutation.isPending ? <AguardePopup /> : null}
+
+      {rateLimitModalOpen ? (
+        <RateLimitNoticeModal
+          onClose={() => setRateLimitModalOpen(false)}
+        />
+      ) : null}
+
       {popupOpen ? (
         <DisputeExplainerPopup
           dontShowAgain={dontShowAgain}
@@ -362,6 +399,60 @@ function DisputeExplainerPopup(props: {
             />
             Não mostrar de novo para mim
           </label>
+          <button
+            type="button"
+            onClick={props.onClose}
+            className="mt-4 w-full rounded-[var(--radius)] bg-[var(--accent)] px-4 py-3 font-bold text-[var(--accent-ink)]"
+          >
+            Entendi
+          </button>
+        </div>
+      </div>
+    </BodyPortal>
+  );
+}
+
+function RateLimitNoticeModal(props: { onClose: () => void }) {
+  useLockPageScroll();
+  return (
+    <BodyPortal>
+      <div
+        className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 p-4 pt-[max(1rem,env(safe-area-inset-top))] sm:items-center"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Muitas consultas simultâneas ao Mercado Livre"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) props.onClose();
+        }}
+      >
+        <div className="w-full max-w-md rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-5 text-[var(--text)]">
+          <div className="flex items-start gap-3">
+            <AlertTriangle size={22} aria-hidden className="mt-0.5 shrink-0" />
+            <h2 className="flex-1 text-base font-extrabold">
+              Muitas consultas simultâneas
+            </h2>
+            <button
+              type="button"
+              onClick={props.onClose}
+              aria-label="Fechar aviso"
+              className="shrink-0 rounded-full border border-[var(--border)] p-1.5"
+            >
+              <X size={15} aria-hidden />
+            </button>
+          </div>
+          <div className="mt-3 flex flex-col gap-2 text-sm leading-relaxed text-[var(--dim)]">
+            <p>
+              Sua loja está fazendo muitas consultas ao Mercado Livre ao
+              mesmo tempo e atingiu o limite de consultas por segundo.
+              Por isso algumas telas estão demorando mais para responder
+              — as consultas entram numa fila e são atendidas na ordem.
+            </p>
+            <p>
+              Se isso continuar acontecendo, fale com o{" "}
+              <strong>suporte</strong> para validar se dá para subir o
+              limite da sua loja ou trocar de plano.
+            </p>
+          </div>
           <button
             type="button"
             onClick={props.onClose}

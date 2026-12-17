@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using MpIa.Domain;
 
 namespace MpIa.Service;
@@ -6,7 +7,8 @@ namespace MpIa.Service;
 public sealed class SettingsService(
     ISettingsRepository settings,
     ICompanyRepository companies,
-    CacheService cache) : ISettingsService
+    CacheService cache,
+    IConfiguration config) : ISettingsService
 {
     public async Task<SettingsDto> GetAsync(string companyId, CancellationToken ct = default)
     {
@@ -35,7 +37,17 @@ public sealed class SettingsService(
                 cfg.ItemsPerPagePrices,
                 cfg.ItemsPerPageReports,
                 cfg.ItemsPerPageRepublish,
-                cfg.ItemsPerPageCatalog));
+                cfg.ItemsPerPageCatalog),
+            new MlRateLimitsDto(
+                cfg.MlRequestsPerSecondPerCompany,
+                cfg.MlMaxConcurrentPerCompany,
+                cfg.MlMaxConcurrentRequests,
+                config.GetValue(
+                    "MercadoLivre:MaxRequestsPerSecondPerCompany", 2.0),
+                config.GetValue(
+                    "MercadoLivre:MaxConcurrentRequestsPerCompany", 2),
+                config.GetValue(
+                    "MercadoLivre:MaxConcurrentRequests", 4)));
     }
 
     public async Task<UpdateSettingsResponseDto> UpdateAsync(
@@ -67,6 +79,22 @@ public sealed class SettingsService(
         if (sent.Contains("sales_fee_percent") && dto.SalesFeePercent is not null)
             cfg.SaleFeePercent = dto.SalesFeePercent.Value;
 
+        // Mercado Livre API rate limits (platform admin only — the
+        // controller refuses these fields for anyone else). Null clears
+        // back to the appsettings default.
+        if (sent.Contains("ml_requests_per_second_per_company"))
+            cfg.MlRequestsPerSecondPerCompany =
+                dto.MlRequestsPerSecondPerCompany is { } rps
+                    ? Math.Clamp(rps, 0.1, 20.0) : null;
+        if (sent.Contains("ml_max_concurrent_per_company"))
+            cfg.MlMaxConcurrentPerCompany =
+                dto.MlMaxConcurrentPerCompany is { } perCompany
+                    ? Math.Clamp(perCompany, 1, 16) : null;
+        if (sent.Contains("ml_max_concurrent_requests"))
+            cfg.MlMaxConcurrentRequests =
+                dto.MlMaxConcurrentRequests is { } global
+                    ? Math.Clamp(global, 1, 32) : null;
+
         // Visual identity: the backend validates whether it CHANGED.
         // Changed (HTML or the toggle) → the version goes up and the
         // response warns: already-published ads are marked stale
@@ -94,6 +122,16 @@ public sealed class SettingsService(
                 company.MaxPhotosLimit = dto.PhotoLimitMax.Value;
             if (sent.Contains("ai_confidence_threshold") && dto.AiConfidenceThreshold is not null)
                 company.AiConfidenceIndex = dto.AiConfidenceThreshold.Value;
+            // Per-company rate-limit override (platform admin only).
+            // Null clears back to the platform default for this store.
+            if (sent.Contains("ml_requests_per_second_override"))
+                company.MlRequestsPerSecondOverride =
+                    dto.MlRequestsPerSecondOverride is { } companyRps
+                        ? Math.Clamp(companyRps, 0.1, 20.0) : null;
+            if (sent.Contains("ml_max_concurrent_override"))
+                company.MlMaxConcurrentOverride =
+                    dto.MlMaxConcurrentOverride is { } companyConcurrent
+                        ? Math.Clamp(companyConcurrent, 1, 16) : null;
             company.UpdatedAt = DateTime.UtcNow;
             await companies.UpdateAsync(company, ct);
             await cache.InvalidateAsync(CacheService.CompaniesKey, ct);

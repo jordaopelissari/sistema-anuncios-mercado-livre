@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using MpIa.Domain;
 
 namespace MpIa.Service;
@@ -351,7 +352,9 @@ public sealed class LocalMercadoLivreIntegrationService
 /// </summary>
 public sealed class MercadoLivreApiIntegrationService(
     IHttpClientFactory httpFactory,
-    IConfiguration config) : IMercadoLivreIntegrationService
+    IConfiguration config,
+    ILogger<MercadoLivreApiIntegrationService> log)
+    : IMercadoLivreIntegrationService
 {
     public bool IsLocal => false;
 
@@ -362,6 +365,41 @@ public sealed class MercadoLivreApiIntegrationService(
     private string ClientSecret => config["MercadoLivre:ClientSecret"] ?? "";
     private string RedirectUri =>
         config["MercadoLivre:RedirectUri"] ?? "https://httpbin.org/post";
+
+    private int MaxRetriesOnRateLimit => Math.Clamp(
+        config.GetValue("MercadoLivre:MaxRetriesOnRateLimit", 3), 0, 5);
+
+    /// <summary>Sends one API request; on 429 it waits what the API asks
+    /// (Retry-After) or backs off exponentially with jitter, a bounded
+    /// number of times — never a retry loop hammering a quota that is
+    /// already exhausted. The pacing limiter keeps 429 rare; this is
+    /// the safety net for when the shared quota still answers 429.</summary>
+    private async Task<HttpResponseMessage> SendWithRetryAsync(
+        Func<HttpRequestMessage> buildRequest, CancellationToken ct)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            using var http = httpFactory.CreateClient("mercadolivre");
+            using var request = buildRequest();
+            var response = await http.SendAsync(request, ct);
+            if ((int)response.StatusCode != 429
+                || attempt >= MaxRetriesOnRateLimit)
+                return response;
+            var retryAfter = response.Headers.RetryAfter?.Delta
+                ?? response.Headers.RetryAfter?.Date - DateTimeOffset.UtcNow;
+            var backoff = TimeSpan.FromSeconds(Math.Pow(2, attempt));
+            var wait = retryAfter is { } asked && asked > backoff
+                ? asked
+                : backoff;
+            wait += TimeSpan.FromMilliseconds(Random.Shared.Next(0, 500));
+            log.LogWarning(
+                "Mercado Livre respondeu 429; aguardando {WaitSeconds:0.0}s " +
+                "antes da tentativa {Attempt} de {MaxRetries}.",
+                wait.TotalSeconds, attempt + 2, MaxRetriesOnRateLimit + 1);
+            response.Dispose();
+            await Task.Delay(wait, ct);
+        }
+    }
 
     private void EnsureConfigured()
     {
@@ -378,16 +416,18 @@ public sealed class MercadoLivreApiIntegrationService(
         EnsureConfigured();
         if (_accessToken.Length > 0 && DateTime.UtcNow < _tokenExpiresAt)
             return _accessToken;
-        using var http = httpFactory.CreateClient("mercadolivre");
-        using var content = new FormUrlEncodedContent(
-            new Dictionary<string, string>
+        using var response = await SendWithRetryAsync(
+            () => new HttpRequestMessage(
+                HttpMethod.Post, "https://api.mercadolibre.com/oauth/token")
             {
-                ["grant_type"] = "client_credentials",
-                ["client_id"] = ClientId,
-                ["client_secret"] = ClientSecret,
-            });
-        using var response = await http.PostAsync(
-            "https://api.mercadolibre.com/oauth/token", content, ct);
+                Content = new FormUrlEncodedContent(
+                    new Dictionary<string, string>
+                    {
+                        ["grant_type"] = "client_credentials",
+                        ["client_id"] = ClientId,
+                        ["client_secret"] = ClientSecret,
+                    }),
+            }, ct);
         var body = await response.Content.ReadAsStringAsync(ct);
         if (!response.IsSuccessStatusCode)
             throw new AppException(
@@ -407,18 +447,20 @@ public sealed class MercadoLivreApiIntegrationService(
         ExchangeAuthorizationCodeAsync(string code, CancellationToken ct = default)
     {
         EnsureConfigured();
-        using var http = httpFactory.CreateClient("mercadolivre");
-        using var content = new FormUrlEncodedContent(
-            new Dictionary<string, string>
+        using var response = await SendWithRetryAsync(
+            () => new HttpRequestMessage(
+                HttpMethod.Post, "https://api.mercadolibre.com/oauth/token")
             {
-                ["grant_type"] = "authorization_code",
-                ["client_id"] = ClientId,
-                ["client_secret"] = ClientSecret,
-                ["code"] = code,
-                ["redirect_uri"] = RedirectUri,
-            });
-        using var response = await http.PostAsync(
-            "https://api.mercadolibre.com/oauth/token", content, ct);
+                Content = new FormUrlEncodedContent(
+                    new Dictionary<string, string>
+                    {
+                        ["grant_type"] = "authorization_code",
+                        ["client_id"] = ClientId,
+                        ["client_secret"] = ClientSecret,
+                        ["code"] = code,
+                        ["redirect_uri"] = RedirectUri,
+                    }),
+            }, ct);
         var body = await response.Content.ReadAsStringAsync(ct);
         if (!response.IsSuccessStatusCode)
             throw new AppException(
@@ -435,10 +477,14 @@ public sealed class MercadoLivreApiIntegrationService(
     private async Task<JsonDocument> GetJsonAsync(string url, CancellationToken ct)
     {
         var token = await GetAppTokenAsync(ct);
-        using var http = httpFactory.CreateClient("mercadolivre");
-        using var request = new HttpRequestMessage(HttpMethod.Get, url);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        using var response = await http.SendAsync(request, ct);
+        using var response = await SendWithRetryAsync(
+            () =>
+            {
+                var request = new HttpRequestMessage(HttpMethod.Get, url);
+                request.Headers.Authorization =
+                    new AuthenticationHeaderValue("Bearer", token);
+                return request;
+            }, ct);
         var body = await response.Content.ReadAsStringAsync(ct);
         if (!response.IsSuccessStatusCode)
             throw new AppException(
@@ -525,17 +571,22 @@ public sealed class MercadoLivreApiIntegrationService(
     {
         EnsureConfigured();
         var token = await GetAppTokenAsync(ct);
-        using var http = httpFactory.CreateClient("mercadolivre");
-        using var request = new HttpRequestMessage(
-            HttpMethod.Post, "https://api.mercadolibre.com/answers");
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         var payload = JsonSerializer.Serialize(new
         {
             question_id = mlQuestionId,
             text = answerText,
         });
-        request.Content = new StringContent(payload, Encoding.UTF8, "application/json");
-        using var response = await http.SendAsync(request, ct);
+        using var response = await SendWithRetryAsync(
+            () =>
+            {
+                var request = new HttpRequestMessage(
+                    HttpMethod.Post, "https://api.mercadolibre.com/answers");
+                request.Headers.Authorization =
+                    new AuthenticationHeaderValue("Bearer", token);
+                request.Content = new StringContent(
+                    payload, Encoding.UTF8, "application/json");
+                return request;
+            }, ct);
         if (!response.IsSuccessStatusCode)
             throw new AppException(
                 $"Mercado Livre recusou a resposta ({(int)response.StatusCode}).");
