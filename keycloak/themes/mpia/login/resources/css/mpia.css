@@ -31,7 +31,8 @@
   --mpia-card-shadow: 0 24px 64px rgb(0 0 0 / 0.45);
   --mpia-error-text: #fca5a5;
   --mpia-error-bg: #3f0d0d;
-  --mpia-error-border: #991b1b;
+  --mpia-error-border: #f87171;
+  --mpia-error-ring: rgb(248 113 113 / 0.22);
 }
 
 /* Light: the site's ice-gray "branco" tokens, exact same hex. */
@@ -48,7 +49,8 @@
   --mpia-card-shadow: 0 24px 64px rgb(30 41 59 / 0.14);
   --mpia-error-text: #b91c1c;
   --mpia-error-bg: #fef2f2;
-  --mpia-error-border: #fecaca;
+  --mpia-error-border: #dc2626;
+  --mpia-error-ring: rgb(220 38 38 / 0.16);
 }
 
 *,
@@ -342,4 +344,55 @@ input:focus-visible {
   .login-pf-page .card-pf {
     padding: 32px 22px 26px;
   }
+}
+
+/* Error state, elegant in both themes (Jordao, 2026-12-17): the
+   parent PatternFly paints invalid fields with a solid red fill
+   and a repeating exclamation background image — higher
+   specificity than the base input rule, so it leaked through.
+   Here: same input surface, soft red border + ring, readable
+   message, no icon wallpaper. Covers empty submit, invalid
+   credentials and forgot-password. */
+.form-control[aria-invalid="true"],
+input[aria-invalid="true"],
+.has-error .form-control,
+.has-error input,
+.pf-c-form-control[aria-invalid="true"] {
+  background-color: var(--mpia-input-bg) !important;
+  background-image: none !important;
+  border-color: var(--mpia-error-border);
+  box-shadow: 0 0 0 3px var(--mpia-error-ring);
+  color: var(--mpia-text);
+}
+
+.form-control[aria-invalid="true"]:focus,
+input[aria-invalid="true"]:focus {
+  border-color: var(--mpia-error-border);
+  box-shadow: 0 0 0 3px var(--mpia-error-ring);
+  outline: none;
+}
+
+.has-error .control-label,
+.has-error label {
+  color: var(--mpia-text);
+}
+
+.kc-input-error-message,
+#input-error,
+[id^="input-error"] {
+  background: none !important;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+/* Alert box: soft tint, one calm line, no repeated PF icon. */
+.alert-error .pficon,
+.alert-error .fa,
+.alert .pficon-error-circle-o {
+  display: none !important;
+}
+
+.alert-error {
+  background-image: none !important;
+  font-weight: 600;
 }
