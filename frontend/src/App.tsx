@@ -8,6 +8,7 @@ import { CredentialApprovalCard } from "./features/admin/CredentialApprovalCard"
 import { AdCard } from "./features/anuncios/AdCard";
 import { AdHtmlPreview } from "./features/anuncios/AdHtmlPreview";
 import { adStoredDescription } from "./features/anuncios/ad-helpers";
+import { CadastroModePicker } from "./features/cadastro/CadastroModePicker";
 import { CadastroPage } from "./features/cadastro/CadastroPage";
 import { CadastroRapidoPage } from "./features/cadastro/CadastroRapidoPage";
 import { SettingsPage } from "./features/configuracoes/SettingsPage";
@@ -39,6 +40,10 @@ export function App() {
   // The ad open on the cadastro page: an existing ad to edit, or null for a
   // brand-new one.
   const [cadastroAd, setCadastroAd] = useState<Ad | null>(null);
+  // Mode chosen on the opening step of a NEW ad (fotos / código de
+  // barras / SKU). Null while the choice has not been made yet; the
+  // configured initial field is only the pre-selected default there.
+  const [cadastroMode, setCadastroMode] = useState<StartField | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<Ad | null>(null);
   // The ad whose description is open in the "Ver descrição" modal.
   const [descriptionAd, setDescriptionAd] = useState<Ad | null>(null);
@@ -550,6 +555,7 @@ export function App() {
     resetAntiforgeryToken();
     setSession(null);
     setCadastroAd(null);
+    setCadastroMode(null);
     setConfirmDelete(null);
     setDescriptionAd(null);
     setPage("inicio");
@@ -559,6 +565,9 @@ export function App() {
 
   function openCadastro(ad: Ad | null) {
     setCadastroAd(ad);
+    // A new ad opens on the mode choice (configured field pre-selected
+    // there); editing keeps the configured mode, as before.
+    setCadastroMode(ad ? startField : null);
     setPage("cadastro");
   }
 
@@ -863,23 +872,32 @@ export function App() {
   // Painel, Cadastro and Configurações all live behind the login, and every
   // admin top bar carries the Sair (logoff) button.
   if (page === "cadastro") {
-    // The configured receive mode changes the whole cadastro flow: Fotos
-    // runs the full 6-step flow with photo analysis; SKU / código de
-    // barras run the short consultation flow, where the photo only fills
-    // the ad.
+    // A new ad first asks how the part enters (fotos / código de
+    // barras / SKU), with the configured initial field pre-selected;
+    // the chosen mode then drives the whole flow: Fotos runs the full
+    // 6-step flow with photo analysis; SKU / código de barras run the
+    // short consultation flow, where the photo only fills the ad.
+    const cadastroFlowMode = cadastroMode ?? startField;
     return (
       <div
         key={pageAnim.key}
         className={`min-h-screen bg-[var(--bg)] text-[var(--text)] ${pageAnimClass}`}
       >
-        {startField === "fotos" ? (
+        {!cadastroAd && cadastroMode === null ? (
+          <CadastroModePicker
+            defaultMode={startField}
+            onChoose={setCadastroMode}
+            onBack={() => setPage("painel")}
+            onLogout={handleLogout}
+          />
+        ) : cadastroFlowMode === "fotos" ? (
           <CadastroPage
             key={cadastroAd?.id ?? "novo"}
             ad={cadastroAd}
             storeId={effectiveStoreId}
             photoLimit={photoLimit}
             aiThreshold={aiThreshold}
-            startField={startField}
+            startField={cadastroFlowMode}
             adTemplate={adTemplate}
             canPublish={canPublish}
             onBack={() => setPage("painel")}
@@ -891,10 +909,10 @@ export function App() {
           />
         ) : (
           <CadastroRapidoPage
-            key={`${startField}-${cadastroAd?.id ?? "novo"}`}
+            key={`${cadastroFlowMode}-${cadastroAd?.id ?? "novo"}`}
             ad={cadastroAd}
             storeId={effectiveStoreId}
-            mode={startField}
+            mode={cadastroFlowMode}
             adTemplate={adTemplate}
             canPublish={canPublish}
             onBack={() => setPage("painel")}
