@@ -14,7 +14,7 @@ import { CadastroRapidoPage } from "./features/cadastro/CadastroRapidoPage";
 import { SettingsPage } from "./features/configuracoes/SettingsPage";
 import { LandingPage } from "./features/inicio/LandingPage";
 import { ThemeToggle, useAppearance } from "./components/ThemeToggle";
-import logoFarolml from "./assets-base64/logo-farolml";
+import { FarolAnimated } from "./components/FarolAnimated";
 import { IntegrationBadge, preloadSessionImage } from "./features/integracao/IntegrationPage";
 import { PriceAnalysisPage } from "./features/precos/PriceAnalysisPage";
 import { QuestionsPage } from "./features/perguntas/QuestionsPage";
@@ -1090,12 +1090,10 @@ export function App() {
           {/* Product brand, same as the public home's header: the logged-in
               panel is the same product, not a different skin. */}
           <div className="mt-4 flex items-center gap-3">
-            <img
-              src={logoFarolml}
-              alt=""
-              width={40}
-              height={40}
-              className="h-10 w-10 rounded-[var(--radius)] object-cover"
+            <FarolAnimated
+              size={40}
+              decorative
+              className="h-10 w-10 rounded-[var(--radius)]"
             />
             <div>
               <p className="text-base leading-tight font-extrabold tracking-tight uppercase">

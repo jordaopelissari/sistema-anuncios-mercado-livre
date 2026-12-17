@@ -1739,3 +1739,10 @@ API real:
   Token de autenticacao nunca versionado. Teste manual: backend
   GET /debug-sentry (so Development); front, no console do
   navegador, window.__farolmlSentryTest().
+
+- Toda logo FarolML gira (2026-12-17): pedido do Jordao — header,
+  rodape, painel logado, hero, CTA, login do Keycloak e favicon
+  (site e Keycloak) com o feixe varrendo como farol real (9s por
+  volta). Favicon animado via canvas desenhando o farol e trocando
+  o link do icone a cada 120ms, pausando com a aba oculta; reduced
+  motion mantem a marca estatica. Logo da loja do cliente nao gira.

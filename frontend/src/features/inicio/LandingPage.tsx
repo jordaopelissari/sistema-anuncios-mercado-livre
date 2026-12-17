@@ -12,7 +12,6 @@ import {
 import { Reveal, type Stage } from "../../components/shared";
 import { type Appearance, type Banner } from "../../lib/app-helpers";
 import { ThemeToggle } from "../../components/ThemeToggle";
-import logoFarolml from "../../assets-base64/logo-farolml";
 import { FarolAnimated } from "../../components/FarolAnimated";
 
 export const STAGE_DESCRIPTIONS: Record<Stage, string> = {
@@ -238,12 +237,10 @@ export function LandingPage(props: {
       <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--header-bg)]/95 text-[var(--header-text)] backdrop-blur">
         <div className="mx-auto flex h-[72px] w-full max-w-6xl items-center gap-4 px-4 pt-safe sm:px-6">
           <a href="#" className="flex min-w-0 items-center gap-3" aria-label="FarolML — página inicial">
-            <img
-              src={logoFarolml}
-              alt=""
-              width={44}
-              height={44}
-              className="h-11 w-11 shrink-0 rounded-[var(--radius)] object-cover"
+            <FarolAnimated
+              size={44}
+              decorative
+              className="h-11 w-11 shrink-0 rounded-[var(--radius)]"
             />
             <span className="min-w-0">
               <span className="block truncate text-lg leading-tight font-extrabold tracking-tight">
@@ -570,13 +567,7 @@ export function LandingPage(props: {
 
       <footer className="border-t border-[var(--border)] bg-[var(--surface)]">
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-3 px-4 py-6">
-          <img
-            src={logoFarolml}
-            alt=""
-            width={32}
-            height={32}
-            className="h-8 w-8 rounded-lg object-cover"
-          />
+          <FarolAnimated size={32} decorative className="h-8 w-8 rounded-lg" />
           <p className="min-w-0 flex-1 text-sm text-[var(--dim)]">
             FarolML — inteligência de preço para quem vende no Mercado Livre: disputa de buy box monitorada em tempo real, perguntas respondidas com aprovação humana e cadastro da foto à publicação.
           </p>

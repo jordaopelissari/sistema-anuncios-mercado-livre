@@ -3,6 +3,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import * as Sentry from "@sentry/react";
 import { App } from "./App";
+import { startAnimatedFavicon } from "./lib/animatedFavicon";
 import { initSentry } from "./lib/sentry";
 import { spaceQueryClient } from "./lib/space-sdk/client";
 import "./theme.css";
@@ -13,6 +14,7 @@ if (!rootEl) {
 }
 
 void initSentry();
+startAnimatedFavicon();
 
 createRoot(rootEl).render(
   <StrictMode>
