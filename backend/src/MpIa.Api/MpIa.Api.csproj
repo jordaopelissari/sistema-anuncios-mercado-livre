@@ -1,12 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
-  <!--
-    MpIa.Api — a API HTTP (ASP.NET Core 10): controllers REST, autenticação
-    Keycloak (JWT do realm MP-IA), antiforgery de verdade, Swagger e o
-    bootstrap do banco (schema + procedures + seed na subida).
-    Não há SQL nem regra de negócio aqui: os controllers só recebem o DTO,
-    chamam o serviço e devolvem o DTO.
-  -->
   <PropertyGroup>
     <RootNamespace>MpIa.Api</RootNamespace>
   </PropertyGroup>
