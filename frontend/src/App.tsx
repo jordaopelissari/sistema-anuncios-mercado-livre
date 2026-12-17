@@ -26,7 +26,7 @@ import {
   logout as keycloakLogout,
   startKeycloakLogin,
 } from "./lib/keycloak";
-import { resetAntiforgeryToken } from "./lib/space-sdk/client";
+import { resetAntiforgeryToken, setUnauthorizedHandler } from "./lib/space-sdk/client";
 import { DEFAULT_AD_TEMPLATE, DEFAULT_BANNER, LOGO_CLASS, LOGO_SIZE_PX, SESSION_KEY, bannerLogoSrc, BANNER_BAR_CLASS, buildAdHtml, permissionsFor, readSession, type AdTemplate, type Appearance, type Banner, type Page, type SessionUser, type StartField, type Store, type UserPermissions, type UserRole } from "./lib/app-helpers";
 
 export function App() {
@@ -59,6 +59,10 @@ export function App() {
   const storesQuery = useQuery({
     queryKey: ["stores"],
     queryFn: () => api.getStores(),
+    // Authenticated endpoint: never runs on the public home or after
+    // logout — without a token it only earned repeated 401s in the
+    // console. Every other query here is gated the same way.
+    enabled: !!session?.token,
   });
   const stores: Store[] = storesQuery.data?.stores ?? [];
   const currentStore: Store | null =
@@ -550,6 +554,32 @@ export function App() {
     setPage("painel");
   }
 
+  // Sessão expirada (401 definitivo, refresh falhou): limpa tudo e
+  // volta para a home pública UMA vez. Sem isso, as queries em cache
+  // continuavam chamando a API sem token válido e o console enchia
+  // de 401 repetido na página principal.
+  const unauthorizedHandledRef = useRef(false);
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      if (unauthorizedHandledRef.current) return;
+      unauthorizedHandledRef.current = true;
+      try {
+        window.localStorage.removeItem(SESSION_KEY);
+      } catch {
+        // ignore
+      }
+      resetAntiforgeryToken();
+      void queryClient.cancelQueries();
+      queryClient.clear();
+      setSession(null);
+      setPage("inicio");
+    });
+    return () => setUnauthorizedHandler(null);
+  }, [queryClient]);
+  useEffect(() => {
+    if (session?.token) unauthorizedHandledRef.current = false;
+  }, [session?.token]);
+
   function handleLogout() {
     // Capture the id_token BEFORE clearing the stored session: the
     // Keycloak logout needs it as id_token_hint to end the SSO
@@ -561,6 +591,11 @@ export function App() {
       // ignore
     }
     resetAntiforgeryToken();
+    // Para qualquer query/polling autenticado e descarta o cache da
+    // sessão: nada pode chamar a API depois do logout (era o 401
+    // repetido ao sair / na home pública).
+    void queryClient.cancelQueries();
+    queryClient.clear();
     setSession(null);
     setCadastroAd(null);
     setCadastroMode(null);

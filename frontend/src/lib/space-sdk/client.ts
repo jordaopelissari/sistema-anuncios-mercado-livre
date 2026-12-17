@@ -264,6 +264,20 @@ export function toSnakeCaseKeys(value: unknown): unknown {
 
 export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
+// ── Sessão expirada (401 definitivo) ─────────────────────────────────────────
+// Quando uma chamada autenticada recebe 401 e o refresh também falha, a
+// sessão acabou: o App registra aqui o que fazer (limpar a sessão e
+// voltar para a home pública, uma única vez). Sem isso, cada query em
+// cache tentava de novo e o console enchia de 401 repetido.
+type UnauthorizedHandler = () => void;
+let unauthorizedHandler: UnauthorizedHandler | null = null;
+
+export function setUnauthorizedHandler(
+  handler: UnauthorizedHandler | null,
+): void {
+  unauthorizedHandler = handler;
+}
+
 export async function rest<T>(
   method: HttpMethod,
   path: string,
@@ -277,6 +291,15 @@ export async function rest<T>(
   const url = `${base}${path}${query.size ? `?${query.toString()}` : ""}`;
   const headers: Record<string, string> = {};
   const bearer = sessionToken();
+  // Toda rota /api/* exige Bearer. Sem token (home pública, pós-logout)
+  // a chamada nem sai do navegador: era isso que gerava 401 repetido no
+  // console/network deslogado. Quem chama trata como sessão ausente.
+  if (path.startsWith("/api/") && !bearer) {
+    throw new ActionCallError(
+      "Sessão não iniciada: faça login para continuar.",
+      401,
+    );
+  }
   if (bearer) headers["authorization"] = `Bearer ${bearer}`;
   const isWrite = method !== "GET";
   if (isWrite) {
@@ -303,6 +326,12 @@ export async function rest<T>(
     res = await doFetch();
   }
   const body: unknown = await res.json().catch(() => null);
+  if (res.status === 401 && bearer) {
+    // 401 mesmo após tentar o refresh: sessão expirada de verdade.
+    // Avisa o App uma vez para limpar a sessão e voltar à home —
+    // sem isso as queries em cache ficavam repetindo a chamada.
+    unauthorizedHandler?.();
+  }
   if (!res.ok) {
     const message =
       body && typeof body === "object" && "error" in body
@@ -346,6 +375,25 @@ function showFailureNotice(): void {
 // ── QueryClient compartilhado ────────────────────────────────────────────────
 
 export const spaceQueryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      // 401/403 não se resolve tentando de novo — o retry padrão (3x)
+      // só multiplicava o mesmo erro no console. Falha transitória
+      // (rede, 5xx) mantém as tentativas de sempre.
+      retry: (failureCount, error) => {
+        if (
+          error instanceof ActionCallError &&
+          (error.status === 401 || error.status === 403)
+        ) {
+          return false;
+        }
+        return failureCount < 3;
+      },
+    },
+    mutations: {
+      retry: false,
+    },
+  },
   mutationCache: new MutationCache({
     onError: (error, _vars, _ctx, mutation) => {
       // Só avisa quando a mutation não tratou o erro por conta própria.
