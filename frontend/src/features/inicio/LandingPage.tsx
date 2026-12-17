@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Barcode, FileCode2, ImagePlus, Lock, Menu, Search, ShieldCheck, TrendingUp, X } from "lucide-react";
 import { Reveal, STAGES, type Stage } from "../../components/shared";
 import { LOGO_SIZE_PX, type Banner } from "../../lib/app-helpers";
+import logoFarolml from "../../assets-base64/logo-farolml";
 
 export const STAGE_DESCRIPTIONS: Record<Stage, string> = {
   fotos: "A foto do produto é registrada e escolhida para o anúncio.",
@@ -18,7 +19,8 @@ export function LandingPage(props: { banner: Banner; onAdminClick: () => void })
   // store that uses the panel (União Auto Peças) is just one user of the
   // system, so its name and logo stay inside the admin area only.
   // Public palette: the landing always renders inside .public-theme
-  // (fixed light gray), never under the admin appearance setting.
+  // (the near-black identity shared with the Keycloak login and the
+  // panel), never under the admin appearance setting.
   void props.banner;
 
   return (
@@ -29,12 +31,19 @@ export function LandingPage(props: { banner: Banner; onAdminClick: () => void })
       <header className="bg-[var(--header-bg)] text-[var(--header-text)]">
         <div className="mx-auto w-full max-w-5xl px-4 pt-safe pb-8">
           <div className="relative mt-4 flex items-center gap-3">
+            <img
+              src={logoFarolml}
+              alt="FarolML"
+              width={44}
+              height={44}
+              className="h-11 w-11 shrink-0 rounded-[var(--radius)] object-cover"
+            />
             <div className="min-w-0 flex-1">
               <p className="truncate text-base leading-tight font-extrabold tracking-tight uppercase">
-                Painel de Anúncios
+                FarolML
               </p>
               <p className="truncate text-xs opacity-70">
-                Gestão de anúncios · Mercado Livre
+                Preço certo, buy box sob controle
               </p>
             </div>
             <div className="relative shrink-0">
@@ -72,19 +81,21 @@ export function LandingPage(props: { banner: Banner; onAdminClick: () => void })
             </div>
           </div>
 
-          {/* Hero — what this MVP is, in plain words. */}
-          <div className="mt-8 max-w-2xl">
+          {/* Hero — the FarolML pitch: price and buy box first. */}
+          <div className="mt-8 flex flex-col gap-6 sm:flex-row sm:items-center">
+            <div className="max-w-2xl flex-1">
             <p className="text-xs font-bold tracking-widest text-[var(--accent)] uppercase">
-              MVP · Painel de anúncios
+              FarolML · Mercado Livre
             </p>
             <h1 className="mt-2 text-3xl leading-tight font-extrabold tracking-tight sm:text-4xl">
-              Seus anúncios do Mercado Livre, da foto até a publicação.
+              O farol dos seus preços no Mercado Livre.
             </h1>
             <p className="mt-3 text-base leading-relaxed opacity-80">
-              Um painel para quem vende peças no Mercado Livre acompanhar
-              cada anúncio: você fotografa, o sistema identifica a peça,
-              pesquisa o preço, monta a descrição, você revisa e publica —
-              sem planilha e sem perder anúncio no meio do caminho.
+              O FarolML mostra onde você está perdendo a buy box, quanto
+              falta para ganhar o destaque e quais anúncios parados estão
+              caros — e ainda centraliza as perguntas dos compradores e
+              acelera o cadastro, da foto até a publicação. Preço certo,
+              anúncio sob controle, sem planilha.
             </p>
             <div className="mt-5 flex flex-wrap gap-2">
               <a
@@ -102,6 +113,14 @@ export function LandingPage(props: { banner: Banner; onAdminClick: () => void })
                 Acessar o sistema
               </button>
             </div>
+            </div>
+            <img
+              src={logoFarolml}
+              alt="FarolML — megafone preto em fundo amarelo"
+              width={220}
+              height={220}
+              className="h-44 w-44 shrink-0 self-center rounded-[calc(var(--radius)*2)] object-cover shadow-2xl sm:h-56 sm:w-56"
+            />
           </div>
         </div>
       </header>

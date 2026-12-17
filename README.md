@@ -126,6 +126,19 @@ o código pelo token e a API valida o JWT (`mpia-api` como audience).
   usuário no Keycloak (Admin API) com a senha gerada; se não conseguir,
   a resposta avisa (`keycloak_provisioned: false`) e o admin cria no
   console do Keycloak com a senha mostrada na tela.
+- **Identidade visual única**: home pública, login do Keycloak e
+  painel logado usam a mesma paleta próxima ao preto (fundo
+  `#131315`, superfícies `#1e1e21`, amarelo `#ffe600`, fonte Archivo,
+  raio 12px). O login usa o tema `mpia`
+  (`keycloak/themes/mpia`, montado em `/opt/keycloak/themes`). O
+  import do realm só roda com o banco do Keycloak vazio, então o
+  serviço one-shot `keycloak-realm-theme` do compose da infra
+  reaplica `loginTheme=mpia` no realm MP-IA a cada subida — realm
+  antigo em volume existente ganha o tema sem precisar destruir
+  volume. Se o login ainda aparecer com a cara padrão do Keycloak,
+  rode `docker compose -f docker-compose.infra.yml up -d` de novo
+  (o job roda e sai) e confira
+  `docker compose -f docker-compose.infra.yml logs keycloak-realm-theme`.
 - Existe um login legado por hash (`POST /api/auth/login`) só como
   fallback de desenvolvimento — **desligado por padrão**
   (`Auth:LegacyLogin:Enabled=false`, devolve 410).

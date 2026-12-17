@@ -4,9 +4,9 @@
 <@layout.registrationLayout displayMessage=!messagesPerField.existsError('username') displayInfo=true; section>
     <#if section = "header">
         <div class="mpia-brand">
-            <img class="mpia-brand-logo" src="${url.resourcesPath}/img/logo.svg" alt="Painel de Anúncios" width="48" height="48" />
-            <p class="mpia-brand-title">Painel de Anúncios</p>
-            <p class="mpia-brand-subtitle">Gestão de anúncios · Mercado Livre</p>
+            <img class="mpia-brand-logo" src="${url.resourcesPath}/img/logo.svg" alt="FarolML" width="72" height="72" />
+            <p class="mpia-brand-title">FarolML</p>
+            <p class="mpia-brand-subtitle">Preço certo, buy box sob controle</p>
         </div>
     <#elseif section = "form">
         <form id="kc-reset-password-form" action="${url.loginAction}" method="post">

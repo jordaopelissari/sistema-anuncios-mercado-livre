@@ -440,9 +440,9 @@ export function App() {
 
   // Applies the appearance picked in Configurações to the logged-in
   // system only: theme.css keys every color token (and the `dark:`
-  // variant) off this attribute. Logged-out the attribute is removed,
-  // so the public home keeps its own fixed light-gray palette
-  // (.public-theme) whatever the system setting says.
+  // variant) off this attribute. Logged-out the attribute is removed
+  // and the public home renders in .public-theme — the same near-black
+  // identity as the Keycloak login and the panel.
   useEffect(() => {
     if (!session) {
       delete document.documentElement.dataset.appearance;
@@ -559,7 +559,7 @@ export function App() {
     // Capture the id_token BEFORE clearing the stored session: the
     // Keycloak logout needs it as id_token_hint to end the SSO
     // session directly, without its confirmation page.
-    const idToken = session?.idToken ?? null;
+    const idToken = session?.idToken ?? readSession()?.idToken ?? null;
     try {
       window.localStorage.removeItem(SESSION_KEY);
     } catch {
@@ -736,8 +736,9 @@ export function App() {
 
   // Public initial page — presents the MVP, no admin data. The system
   // entry lives in a discreet menu on this page and goes straight to
-  // Keycloak SSO. The public-theme wrapper fixes the public light-gray
-  // palette: the admin appearance setting never reaches this screen.
+  // Keycloak SSO. The public-theme wrapper fixes the near-black
+  // identity shared with the login and the panel: the admin
+  // appearance setting never reaches this screen.
   if (page === "inicio") {
     return (
       <div
@@ -1060,10 +1061,10 @@ export function App() {
               panel is the same product, not a different skin. */}
           <div className="mt-4">
             <p className="text-base leading-tight font-extrabold tracking-tight uppercase">
-              Painel de Anúncios
+              FarolML
             </p>
             <p className="text-xs opacity-70">
-              Gestão de anúncios · Mercado Livre
+              Preço certo, buy box sob controle · Mercado Livre
             </p>
           </div>
           {/* Store banner — small on purpose so it never covers the list.

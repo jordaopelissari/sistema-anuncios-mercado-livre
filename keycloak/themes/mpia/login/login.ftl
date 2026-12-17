@@ -8,9 +8,9 @@
 <@layout.registrationLayout displayMessage=!messagesPerField.existsError('username','password') displayInfo=realm.password && realm.registrationAllowed && !registrationDisabled??; section>
     <#if section = "header">
         <div class="mpia-brand">
-            <img class="mpia-brand-logo" src="${url.resourcesPath}/img/logo.svg" alt="Painel de Anúncios" width="48" height="48" />
-            <p class="mpia-brand-title">Painel de Anúncios</p>
-            <p class="mpia-brand-subtitle">Gestão de anúncios · Mercado Livre</p>
+            <img class="mpia-brand-logo" src="${url.resourcesPath}/img/logo.svg" alt="FarolML" width="72" height="72" />
+            <p class="mpia-brand-title">FarolML</p>
+            <p class="mpia-brand-subtitle">Preço certo, buy box sob controle</p>
         </div>
     <#elseif section = "form">
         <div id="kc-form">

@@ -32,7 +32,7 @@ export function AdminStoresPage(props: { stores: Store[]; onLogout: () => void }
           <div className="mt-4 flex items-center gap-3">
             <div className="min-w-0 flex-1">
               <p className="text-[11px] font-extrabold tracking-[0.18em] text-[var(--accent)] uppercase">
-                Painel de Anúncios
+                FarolML
               </p>
               <h1 className="mt-0.5 truncate text-lg leading-tight font-extrabold">
                 Ferramenta de publicações

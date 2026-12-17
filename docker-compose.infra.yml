@@ -13,6 +13,12 @@
 #   keycloak   → http://localhost:8080 (admin/admin, Keycloak console),
 #                with the MP-IA realm imported natively on first boot from
 #                keycloak/realm-export/ (see the keycloak service below).
+#   keycloak-realm-theme → one-shot job that (re)applies the "mpia"
+#                login theme to the MP-IA realm on every infra start.
+#                The realm import only runs on an empty Keycloak
+#                database, so a realm created before loginTheme existed
+#                in the export would keep the stock Keycloak login look
+#                forever; this job fixes that without wiping the volume.
 #   mailhog    → dev SMTP (port 1025) + inbox at http://localhost:8025 —
 #                this is where the Keycloak password-reset email goes
 #                ("Esqueci minha senha"). For real email, change the SMTP
@@ -117,6 +123,39 @@ services:
       start_period: 30s
     # The `keycloak` database is created by the Postgres init script
     # 00-create-keycloak-db.sql above — no helper container needed.
+
+  # One-shot: guarantees the MP-IA realm uses the "mpia" login theme
+  # (keycloak/themes/mpia — the system's near-black identity), even
+  # when the realm already exists in the volume from an older import
+  # that predates loginTheme in the export. Idempotent: setting the
+  # same theme again is a no-op. Runs on every infra start and exits.
+  keycloak-realm-theme:
+    image: quay.io/keycloak/keycloak:26.0
+    environment:
+      # Same dev-only admin credentials as the keycloak service above.
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: admin
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        until /opt/keycloak/bin/kcadm.sh config credentials \
+            --server http://keycloak:8080 --realm master \
+            --user "$$KEYCLOAK_ADMIN" --password "$$KEYCLOAK_ADMIN_PASSWORD" >/dev/null 2>&1; do
+          echo "waiting for keycloak..."
+          sleep 3
+        done
+        /opt/keycloak/bin/kcadm.sh update realms/MP-IA \
+          -s loginTheme=mpia \
+          -s displayName=FarolML \
+          -s internationalizationEnabled=true \
+          -s 'supportedLocales=["pt-BR"]' \
+          -s defaultLocale=pt-BR
+        echo "MP-IA realm: loginTheme=mpia, displayName=FarolML, locale pt-BR"
+    networks:
+      - mpia-net
+    depends_on:
+      keycloak:
+        condition: service_healthy
 
   # Dev SMTP: receives Keycloak emails and shows them at
   # http://localhost:8025 (nothing leaves for the internet).

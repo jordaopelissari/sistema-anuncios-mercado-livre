@@ -64,7 +64,7 @@
       "standardFlowEnabled": false
     }
   ],
-  "displayName": "MP-IA — Painel de Anúncios Mercado Livre",
+  "displayName": "FarolML",
   "duplicateEmailsAllowed": false,
   "editUsernameAllowed": false,
   "enabled": true,
@@ -211,5 +211,10 @@
     "ssl": "",
     "user": "",
     "password": ""
-  }
+  },
+  "internationalizationEnabled": true,
+  "supportedLocales": [
+    "pt-BR"
+  ],
+  "defaultLocale": "pt-BR"
 }

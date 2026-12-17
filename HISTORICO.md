@@ -1592,3 +1592,24 @@ API real:
   (vale em import novo; realm já existente precisa de reimport/volume
   limpo ou ajuste no console — o tema em si é arquivo montado e vale
   no restart do container).
+- **Identidade única próxima ao preto (2026-12-17)**: decisão do
+  Jordao substituindo a especificação da etapa 34 (home/SSO em cinza
+  claro) — home pública, login do Keycloak e painel logado com a
+  mesma paleta próxima ao preto, amarelo de destaque, Archivo e
+  raio 12px. `.public-theme` agora usa os tokens da aparência
+  "preto". Causa de o login continuar com a cara padrão do Keycloak
+  mesmo após o tema refeito: o import do realm só vale com o banco
+  do Keycloak vazio, então realm criado antes de existir
+  `loginTheme` no export nunca recebia o tema `mpia`. Correção sem
+  destruir volume: serviço one-shot `keycloak-realm-theme` no
+  compose da infra reaplica `loginTheme=mpia` via kcadm a cada
+  subida (idempotente). Marca pública **FarolML** na home, no login
+  e no painel (logo do megafone, tagline "Preço certo, buy box sob
+  controle"); login 100% em português (messages pt-BR do tema +
+  locale pt-BR do realm, reaplicados pelo mesmo job one-shot, junto
+  com displayName=FarolML); tela de confirmação de logout, se um dia
+  aparecer, também em português e com a marca. Logout: captura do
+  id_token com fallback para a sessão salva (refresh pode ter
+  rotacionado o token no localStorage) — sessão anterior à correção
+  sem id_token guardado ainda pode ver a confirmação uma última vez;
+  depois de logar de novo, sai direto.
