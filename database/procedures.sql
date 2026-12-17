@@ -15,9 +15,36 @@
 -- Calls in C#:
 --   Dapper: SELECT * FROM sp_ads_list(...)   /   CALL sp_ad_create(...)
 --
--- Idempotent: CREATE OR REPLACE everywhere — re-running only updates.
+-- Idempotent: every sp_* routine is dropped first (block below) and
+-- then recreated, so re-running always lands on the current shape.
 -- The API runs this file on startup (bootstrap) and the infra compose
 -- mounts it at /docker-entrypoint-initdb.d/02-procedures.sql.
+--
+-- Why drop first: when a table gains columns, the return type of
+-- RETURNS SETOF <table> / RETURNS TABLE functions changes and
+-- CREATE OR REPLACE fails with 42P13 ("cannot change return type of
+-- existing function") on any volume created before the new columns —
+-- which killed the API bootstrap (sp_companies_list, 2026-12-17).
+-- Dropping every sp_* routine regardless of signature also removes
+-- old overloads from volumes of any age. Nothing outside this file
+-- depends on these routines (no views/triggers; C# calls by name),
+-- and they are all recreated immediately below in the same run.
+
+DO $$
+DECLARE
+    routine record;
+BEGIN
+    FOR routine IN
+        SELECT p.oid::regprocedure AS signature
+        FROM pg_proc p
+        JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname = 'public'
+          AND p.proname LIKE 'sp\_%'
+    LOOP
+        EXECUTE 'DROP ROUTINE IF EXISTS ' || routine.signature || ' CASCADE';
+    END LOOP;
+END
+$$;
 --
 -- Text columns that can be NULL are returned with COALESCE(..., '')
 -- so the app never receives null (the app has no nullable strings).
