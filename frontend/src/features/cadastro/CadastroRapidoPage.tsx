@@ -307,9 +307,13 @@ export function CadastroRapidoPage(props: {
     { n: 5, label: "Publicado", icon: PackageCheck },
   ];
   const currentStepMeta = FLOW_STEPS[step - 1] ?? FLOW_STEPS[0]!;
+  // Demo codes are the four NEW catalog/buy-box scenarios (Monroe,
+  // battery, brake pad, fuel pump), so step 1 already returns the same
+  // product whose sheet step 2 searches. Used examples stay out of the
+  // catalog scheme.
   const demoCodes = isSku
-    ? ["FAR-MN-LE", "ALT-130A-SON", "PST-FRT-JG4"]
-    : ["7891234567890", "7891001001017", "7892002002024"];
+    ? ["AMT-TRS-MNR", "BAT-BSH-60D", "PST-FRT-JG4", "BMB-UNV-3BAR"]
+    : ["7896006006062", "7894004004048", "7892002002024", "7893003003031"];
 
   return (
     <>
@@ -473,7 +477,7 @@ export function CadastroRapidoPage(props: {
                       handleLookup();
                     }
                   }}
-                  placeholder={isSku ? "Ex.: FAR-MN-LE" : "Ex.: 7891234567890"}
+                  placeholder={isSku ? "Ex.: AMT-TRS-MNR" : "Ex.: 7896006006062"}
                   autoComplete="off"
                   className={`${inputClass} mt-1 font-mono text-base`}
                 />
@@ -648,7 +652,7 @@ export function CadastroRapidoPage(props: {
                 </div>
                 <div>
                   <label htmlFor="q-sku" className={labelClass}>SKU / código interno</label>
-                  <input id="q-sku" {...FIELDS.createAd.sku} value={sku} onChange={(e) => setSku(e.target.value)} placeholder="FAR-MN-LE" className={`${inputClass} mt-1`} />
+                  <input id="q-sku" {...FIELDS.createAd.sku} value={sku} onChange={(e) => setSku(e.target.value)} placeholder="AMT-TRS-MNR" className={`${inputClass} mt-1`} />
                 </div>
                 <div>
                   <label htmlFor="q-barcode" className={labelClass}>Código de barras</label>

@@ -970,6 +970,40 @@ LANGUAGE plpgsql AS $$
 DECLARE
     v_ad integer;
 BEGIN
+    -- Internal lookup entries for the four NEW catalog/buy-box demo
+    -- products, so the quick registration step 1 returns the same
+    -- product whose catalog sheet step 2 searches (titles match the
+    -- local sheets). Existing databases get them here, idempotently,
+    -- without destroying the volume.
+    INSERT INTO catalog_lookup (sku, barcode, title, vehicle, years,
+        side, condition, part_number, oem, price, stock, photo_key)
+    SELECT v.sku, v.barcode, v.title, v.vehicle, v.years, v.side,
+           v.condition, v.part_number, v.oem, v.price, v.stock, v.photo_key
+    FROM (VALUES
+        ('AMT-TRS-MNR', '7896006006062',
+         'Amortecedor Traseiro Monroe Onix / Prisma 2013 a 2019',
+         'Chevrolet Onix / Prisma', '2013 a 2019', 'Não se aplica',
+         'Novo', 'MONROE-ONIX-TR', 'Monroe MONROE-ONIX-TR',
+         259.9, 7, 'amortecedor'),
+        ('BAT-BSH-60D', '7894004004048',
+         'Bateria Bosch S6X 60D 12V 60Ah Livre de Manutenção',
+         'Universal', '—', 'Não se aplica',
+         'Novo', 'S6X60D', 'Bosch S6X 60D', 549.9, 10, 'bateria'),
+        ('PST-FRT-JG4', '7892002002024',
+         'Pastilha de Freio Dianteira — jogo com 4 peças',
+         'Aplicação universal (conferir na descrição)', '—',
+         'Não se aplica', 'Novo', 'N-1234', 'Cobreq N-1234',
+         119.9, 30, 'pastilha'),
+        ('BMB-UNV-3BAR', '7893003003031',
+         'Bomba de Combustível Elétrica Universal 3 Bar',
+         'Universal', '—', 'Não se aplica',
+         'Novo', '0580454001', 'OEM Bosch 0580454001',
+         189.9, 20, 'bomba')
+    ) AS v(sku, barcode, title, vehicle, years, side, condition,
+           part_number, oem, price, stock, photo_key)
+    WHERE NOT EXISTS (
+        SELECT 1 FROM catalog_lookup c WHERE c.sku = v.sku);
+
     -- Catalog ads (new): losing, winning, sharing first place, listed.
     UPDATE ads SET condition = 'novo', catalog_listing = true,
         catalog_product_id = 'MLB-CATALOG-MONROE-ONIX',

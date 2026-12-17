@@ -133,6 +133,13 @@ INSERT INTO catalog_lookup (sku, barcode, title, vehicle, years, side, condition
 INSERT INTO catalog_lookup (sku, barcode, title, vehicle, years, side, condition, part_number, oem, price, stock, photo_key) VALUES ('BMB-UNV-3BAR', '7893003003031', 'Bomba de Combustível Elétrica Universal 3 Bar', 'Universal', '—', 'Não se aplica', 'Novo', '0580454001', 'OEM Bosch 0580454001', 189.9, 20, 'bomba');
 INSERT INTO catalog_lookup (sku, barcode, title, vehicle, years, side, condition, part_number, oem, price, stock, photo_key) VALUES ('BAT-BSH-60D', '7894004004048', 'Bateria Bosch S6X 60D 12V 60Ah Livre de Manutenção', 'Universal', '—', 'Não se aplica', 'Novo', 'S6X60D', 'Bosch S6X 60D', 549.9, 10, 'bateria');
 INSERT INTO catalog_lookup (sku, barcode, title, vehicle, years, side, condition, part_number, oem, price, stock, photo_key) VALUES ('AMT-TRS-VW18', '7895005005055', 'Amortecedor Traseiro a Gás Polo / Virtus / T-Cross / Nivus', 'VW Polo / Virtus / T-Cross / Nivus', '2018 em diante', 'Par', 'Novo', '2Q0513049', 'OEM VW 2Q0513049', 289.9, 12, 'amortecedor');
+-- Demo SKUs of the quick registration flow: the four NEW catalog/buy-box
+-- scenarios (Monroe losing, battery winning, brake pad sharing, fuel pump
+-- listed). Titles match the local catalog sheets exactly, so the sheet
+-- search in step 2 finds the sheet from the step 1 title as-is. The used
+-- examples above (FAR-MN-LE, ALT-130A-SON) stay for the price-review
+-- queue, out of the catalog scheme.
+INSERT INTO catalog_lookup (sku, barcode, title, vehicle, years, side, condition, part_number, oem, price, stock, photo_key) VALUES ('AMT-TRS-MNR', '7896006006062', 'Amortecedor Traseiro Monroe Onix / Prisma 2013 a 2019', 'Chevrolet Onix / Prisma', '2013 a 2019', 'Não se aplica', 'Novo', 'MONROE-ONIX-TR', 'Monroe MONROE-ONIX-TR', 259.9, 7, 'amortecedor');
 INSERT INTO companies (id, name, tagline, theme, logo, custom_logo_key, super_user_username, super_user_email, super_user_disabled, active, inactive_reason, photos_per_ad_limit, max_photos_limit, ai_confidence_index, updated_at) VALUES ('vestuario', 'Veste Bem Modas', 'Roupas e moda · Mercado Livre', 'preto', 'sem-logo', NULL, '', NULL, false, true, NULL, 50, 50, 0.65, now()) ON CONFLICT (id) DO NOTHING;
 COMMIT;
 
