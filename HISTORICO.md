@@ -1717,3 +1717,5 @@ API real:
   do texto mantido. O escuro aprovado não mudou; login do
   Keycloak segue no escuro da identidade. Fotos de produto
   continuam sobre branco (é fundo de foto, não da tela).
+
+- Amarelo único da marca definido pelo Jordao ao vivo no F12: `#ffcc00` em tudo — logo refeita nesse tom, botões, gráfico, CTA, login e favicon, igual no claro e no escuro.

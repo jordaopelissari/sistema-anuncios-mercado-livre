@@ -130,7 +130,7 @@ o código pelo token e a API valida o JWT (`mpia-api` como audience).
   painel logado usam a mesma identidade leve e clean (branch
   `refazendo-identidade-visual`, design system da skill UI/UX Pro
   Max: fundo `#f8fafc`, superfícies brancas, texto `#1e293b`,
-  amarelo `#eab308` de destaque, fonte Plus Jakarta Sans, raio
+  amarelo `#ffcc00` de destaque, fonte Plus Jakarta Sans, raio
   14px). O painel pode trocar para "preto" em Configurações; home
   e login são sempre claros. O login usa o tema `mpia`
   (`keycloak/themes/mpia`, montado em `/opt/keycloak/themes`). O
