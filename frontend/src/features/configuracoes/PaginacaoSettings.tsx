@@ -1,17 +1,19 @@
-// The "Paginações" settings: the FOUR SEPARATE page sizes, together
+// The "Paginações" settings: the FIVE SEPARATE page sizes, together
 // in one section — the ads cards list's (10, 20 or 50 per page), the
 // price-analysis list's own (5, 10 or 15 per page), the reports
 // list's own (10, 20 or 50 per page) and the bulk-republish queue's
 // own (10, 20 or 50 per page — also the size of each republication
-// batch, since the queue is worked one page at a time). Which of
+// batch, since the queue is worked one page at a time) and the
+// catalog sheet search's own (5, 10 or 15 per page). Which of
 // them shows follows the releases the user already holds (pagination
 // has no release of its own): the cards pagination is ALWAYS visible
 // (seeing the ads is for everyone — it is not a release), the price
 // pagination comes with a price release (validate prices or change
 // prices), the reports pagination comes with the reports release
 // (view_reports), and the republish pagination comes with the
-// identity release (edit_identity); with no price release, only the
-// cards pagination shows. Only the store's super user edits —
+// identity release (edit_identity), and the catalog search comes
+// with registering ads, so it always shows like the cards. Only the
+// store's super user edits —
 // everyone else sees the current values read-only. The front asks
 // the backend for ONE page at a time (offset + limit), never
 // bringing every element.
@@ -25,16 +27,18 @@ export function PaginationSettings(props: {
   pricePageSize: number;
   reportPageSize: number;
   republishPageSize: number;
+  catalogPageSize: number;
   editable: boolean;
   showCards: boolean;
   showPrice: boolean;
   showReports: boolean;
   showRepublish: boolean;
+  showCatalog: boolean;
   managerUsername: string;
 }) {
   const queryClient = useQueryClient();
   const [savedWhich, setSavedWhich] = useState<
-    "cards" | "precos" | "relatorios" | "republicacao" | null
+    "cards" | "precos" | "relatorios" | "republicacao" | "catalogo" | null
   >(null);
   const mutation = useMutation({
     mutationFn: async (vars: {
@@ -42,6 +46,7 @@ export function PaginationSettings(props: {
       pricePageSize?: 5 | 10 | 15;
       reportPageSize?: 10 | 20 | 50;
       republishPageSize?: 10 | 20 | 50;
+      catalogPageSize?: 5 | 10 | 15;
     }) => await api.updateSettings(vars),
     onSuccess: (_data, vars) => {
       setSavedWhich(
@@ -51,7 +56,9 @@ export function PaginationSettings(props: {
             ? "relatorios"
             : vars.republishPageSize !== undefined
               ? "republicacao"
-              : "precos",
+              : vars.catalogPageSize !== undefined
+                ? "catalogo"
+                : "precos",
       );
       queryClient.invalidateQueries({ queryKey: ["settings"] });
       queryClient.invalidateQueries({ queryKey: ["ads"] });
@@ -193,6 +200,40 @@ export function PaginationSettings(props: {
             </p>
           )}
           {savedWhich === "republicacao" ? (
+            <p className="mt-2 text-sm font-semibold text-emerald-600 dark:text-emerald-400">
+              Preferência salva.
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+      {props.showCatalog ? (
+        <div
+          className={
+            props.showCards ||
+            props.showPrice ||
+            props.showReports ||
+            props.showRepublish
+              ? "mt-5"
+              : ""
+          }
+        >
+          <p className="block text-xs font-bold tracking-wide text-[var(--dim)] uppercase">
+            Busca de fichas do catálogo
+          </p>
+          {props.editable ? (
+            sizeButtons(
+              [5, 10, 15],
+              props.catalogPageSize,
+              (n) =>
+                mutation.mutate({ catalogPageSize: n as 5 | 10 | 15 }),
+              "Itens por página da busca de fichas do catálogo",
+            )
+          ) : (
+            <p className="mt-1.5 text-sm font-semibold">
+              {props.catalogPageSize} por página
+            </p>
+          )}
+          {savedWhich === "catalogo" ? (
             <p className="mt-2 text-sm font-semibold text-emerald-600 dark:text-emerald-400">
               Preferência salva.
             </p>

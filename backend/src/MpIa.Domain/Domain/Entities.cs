@@ -190,6 +190,9 @@ public class Settings
     /// <summary>Items per page of the republish queue: 10, 20 or 50.</summary>
     public int ItemsPerPageRepublish { get; set; } = 10;
 
+    /// <summary>Items per page of the catalog sheet search: 5, 10 or 15.</summary>
+    public int ItemsPerPageCatalog { get; set; } = 5;
+
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 }
 

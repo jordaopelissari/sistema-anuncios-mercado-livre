@@ -15,6 +15,7 @@ export function CadastroPage(props: {
   storeId: string;
   photoLimit: number;
   aiThreshold: number;
+  catalogPageSize: number;
   startField: StartField;
   adTemplate: AdTemplate;
   canPublish: boolean;
@@ -539,6 +540,7 @@ export function CadastroPage(props: {
               <div className="mt-4">
                 <CatalogSheetPicker
                   storeId={props.storeId}
+                  pageSize={props.catalogPageSize}
                   initialQuery={title}
                   selected={catalogSheet}
                   onSelect={(sheet) => {

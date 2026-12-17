@@ -23,6 +23,7 @@ export function CadastroRapidoPage(props: {
   ad: Ad | null;
   storeId: string;
   mode: "sku" | "codigo_barras" | "catalogo";
+  catalogPageSize: number;
   adTemplate: AdTemplate;
   canPublish: boolean;
   onBack: () => void;
@@ -437,6 +438,7 @@ export function CadastroRapidoPage(props: {
               <div className="mt-4">
                 <CatalogSheetPicker
                   storeId={props.storeId}
+                  pageSize={props.catalogPageSize}
                   initialQuery=""
                   selected={catalogSheet}
                   onSelect={handleSelectSheet}
@@ -603,6 +605,7 @@ export function CadastroRapidoPage(props: {
               <div className="mt-4">
                 <CatalogSheetPicker
                   storeId={props.storeId}
+                  pageSize={props.catalogPageSize}
                   initialQuery={title}
                   selected={catalogSheet}
                   onSelect={handleSelectSheet}

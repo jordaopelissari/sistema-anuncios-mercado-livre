@@ -152,6 +152,7 @@ export interface AppSettings {
     price_page_size: number;
     report_page_size: number;
     republish_page_size: number;
+    catalog_page_size: number;
   };
 }
 
@@ -236,6 +237,14 @@ export interface CatalogSheet {
   oem_code: string;
   attributes: string;
   catalog_listing: boolean;
+}
+
+export interface CatalogSheetSearchResponse {
+  sheets: CatalogSheet[];
+  total: number;
+  offset: number;
+  limit: number;
+  local_integration: boolean;
 }
 
 export interface Competition {

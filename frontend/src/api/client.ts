@@ -24,7 +24,7 @@ import type {
   Me,
   AnswerSuggestion,
   BuyerQuestion,
-  CatalogSheet,
+  CatalogSheetSearchResponse,
   PriceAnalysisResponse,
   PriceQueuesResponse,
   QuestionsResponse,
@@ -295,6 +295,7 @@ export const api = {
     pricePageSize?: number;
     reportPageSize?: number;
     republishPageSize?: number;
+    catalogPageSize?: number;
     salesFeePercent?: number;
     adTemplateEnabled?: boolean;
     adTemplateHtml?: string | null;
@@ -334,12 +335,20 @@ export const api = {
     rest<PriceQueuesResponse>("GET", "/api/prices/queues", {
       query: { storeId: args.storeId },
     }),
-  searchCatalogSheets: (args: { q: string }) =>
-    rest<{ sheets: CatalogSheet[]; local_integration: boolean }>(
-      "GET",
-      "/api/catalog/sheets",
-      { query: { q: args.q } },
-    ),
+  searchCatalogSheets: (args: {
+    storeId: string;
+    q: string;
+    offset: number;
+    limit: number;
+  }) =>
+    rest<CatalogSheetSearchResponse>("GET", "/api/catalog/sheets", {
+      query: {
+        storeId: args.storeId,
+        q: args.q,
+        offset: args.offset,
+        limit: args.limit,
+      },
+    }),
   listQuestions: (args: {
     storeId: string;
     status?: string;

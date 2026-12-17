@@ -2,8 +2,15 @@ import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { BookOpenCheck, Loader2, Search, Trophy, X } from "lucide-react";
 import { api } from "../../api/client";
-import type { CatalogSheet } from "../../api/types";
-import { BodyPortal, useLockPageScroll } from "../../components/shared";
+import type {
+  CatalogSheet,
+  CatalogSheetSearchResponse,
+} from "../../api/types";
+import {
+  BodyPortal,
+  ListPager,
+  useLockPageScroll,
+} from "../../components/shared";
 import { photoSrc } from "../../lib/photos";
 
 // Busca de ficha do catálogo do Mercado Livre (MVP 2026-12-17):
@@ -17,11 +24,17 @@ const POPUP_KEY = "catalog_dispute_popup_dismissed";
 export function CatalogSheetPicker(props: {
   storeId: string;
   initialQuery: string;
+  pageSize: number;
   selected: CatalogSheet | null;
   onSelect: (sheet: CatalogSheet | null) => void;
 }) {
   const [query, setQuery] = useState(props.initialQuery);
-  const [results, setResults] = useState<CatalogSheet[] | null>(null);
+  const [submittedQuery, setSubmittedQuery] = useState("");
+  const [page, setPage] = useState(0);
+  const [results, setResults] =
+    useState<CatalogSheetSearchResponse | null>(null);
+  const [validationError, setValidationError] = useState<string | null>(null);
+  const [searchError, setSearchError] = useState<string | null>(null);
   const [popupOpen, setPopupOpen] = useState(false);
   const [dontShowAgain, setDontShowAgain] = useState(false);
 
@@ -31,10 +44,47 @@ export function CatalogSheetPicker(props: {
   });
 
   const searchMutation = useMutation({
-    mutationFn: async (q: string) => await api.searchCatalogSheets({ q }),
-    onSuccess: (data) => setResults(data.sheets),
-    onError: () => setResults([]),
+    mutationFn: async (args: { q: string; page: number }) =>
+      await api.searchCatalogSheets({
+        storeId: props.storeId,
+        q: args.q,
+        offset: args.page * props.pageSize,
+        limit: props.pageSize,
+      }),
+    onSuccess: (data, args) => {
+      setResults(data);
+      setSubmittedQuery(args.q);
+      setPage(args.page);
+      setSearchError(null);
+    },
+    onError: (error) => {
+      setResults(null);
+      setSearchError(
+        error instanceof Error && error.message
+          ? error.message
+          : "Não foi possível buscar agora. Tente de novo.",
+      );
+    },
   });
+
+  function runSearch(nextPage = 0, rawQuery = query) {
+    const hasWord = rawQuery
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .some((word) => word.length >= 3);
+    if (!hasWord) {
+      setResults(null);
+      setSearchError(null);
+      setValidationError(
+        "Digite pelo menos uma palavra com 3 ou mais letras para buscar a ficha.",
+      );
+      return;
+    }
+    setValidationError(null);
+    searchMutation.mutate({ q: rawQuery.trim(), page: nextPage });
+  }
 
   const dismissMutation = useMutation({
     mutationFn: async () =>
@@ -101,20 +151,27 @@ export function CatalogSheetPicker(props: {
           <div className="mt-3 flex gap-2">
             <input
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setValidationError(null);
+              }}
               placeholder="Ex.: amortecedor Monroe Onix, bateria Bosch 60"
+              aria-invalid={validationError != null}
+              aria-describedby={
+                validationError ? "catalog-sheet-search-error" : undefined
+              }
               className="min-w-0 flex-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm"
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
                   e.preventDefault();
-                  searchMutation.mutate(query);
+                  runSearch();
                 }
               }}
             />
             <button
               type="button"
               disabled={searchMutation.isPending}
-              onClick={() => searchMutation.mutate(query)}
+              onClick={() => runSearch()}
               className="flex shrink-0 items-center gap-2 rounded-[var(--radius)] bg-[var(--accent)] px-4 py-2.5 text-sm font-bold text-[var(--accent-ink)] disabled:opacity-60"
             >
               {searchMutation.isPending ? (
@@ -125,49 +182,109 @@ export function CatalogSheetPicker(props: {
               Buscar ficha
             </button>
           </div>
+          {validationError ? (
+            <p
+              id="catalog-sheet-search-error"
+              role="alert"
+              className="mt-2 text-sm font-semibold text-red-600 dark:text-red-400"
+            >
+              {validationError}
+            </p>
+          ) : null}
+          {searchError ? (
+            <p
+              role="alert"
+              className="mt-2 text-sm font-semibold text-red-600 dark:text-red-400"
+            >
+              {searchError}
+            </p>
+          ) : null}
           {results != null ? (
-            results.length === 0 ? (
+            results.total === 0 ? (
               <p className="mt-3 text-sm text-[var(--dim)]">
                 Nenhuma ficha encontrada para essa busca. Sem problema:
                 o anúncio segue avulso, com título e fotos seus.
               </p>
             ) : (
-              <ul className="mt-3 flex flex-col gap-2">
-                {results.map((sheet) => (
-                  <li
-                    key={sheet.catalog_product_id}
-                    className="flex items-start gap-3 rounded-lg border border-[var(--border)] p-3"
-                  >
-                    {photoSrc(sheet.photo_key) ? (
-                      <img
-                        src={photoSrc(sheet.photo_key) ?? ""}
-                        alt=""
-                        className="h-14 w-14 shrink-0 rounded-lg object-cover"
-                      />
-                    ) : null}
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-bold">{sheet.title}</p>
-                      <p className="text-xs text-[var(--dim)]">
-                        {sheet.attributes}
-                        {sheet.part_number
-                          ? ` · Nº da peça ${sheet.part_number}`
-                          : ""}
-                      </p>
-                      <p className="mt-1 text-xs text-[var(--dim)]">
-                        Confira lado, ano e versão antes de ligar — ficha
-                        errada disputa a página do produto errado.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => choose(sheet)}
-                      className="shrink-0 rounded-[var(--radius)] bg-[var(--accent)] px-3 py-2 text-xs font-bold text-[var(--accent-ink)]"
+              <>
+                <div className="mt-3">
+                  <ListPager
+                    page={page}
+                    pages={Math.max(
+                      1,
+                      Math.ceil(results.total / props.pageSize),
+                    )}
+                    total={results.total}
+                    perPage={props.pageSize}
+                    itemLabel="fichas encontradas"
+                    ariaLabel="Páginas das fichas do catálogo"
+                    onGoTo={(nextPage) =>
+                      runSearch(nextPage, submittedQuery)
+                    }
+                  />
+                  {results.total <= props.pageSize ? (
+                    <p className="text-center text-xs text-[var(--dim)]">
+                      {results.total}{" "}
+                      {results.total === 1
+                        ? "ficha encontrada"
+                        : "fichas encontradas"}{" "}
+                      · {props.pageSize} por página
+                    </p>
+                  ) : null}
+                </div>
+                <ul className="mt-3 flex flex-col gap-2">
+                  {results.sheets.map((sheet) => (
+                    <li
+                      key={sheet.catalog_product_id}
+                      className="flex items-start gap-3 rounded-lg border border-[var(--border)] p-3"
                     >
-                      Publicar nesta ficha
-                    </button>
-                  </li>
-                ))}
-              </ul>
+                      {photoSrc(sheet.photo_key) ? (
+                        <img
+                          src={photoSrc(sheet.photo_key) ?? ""}
+                          alt=""
+                          className="h-14 w-14 shrink-0 rounded-lg object-cover"
+                        />
+                      ) : null}
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-bold">{sheet.title}</p>
+                        <p className="text-xs text-[var(--dim)]">
+                          {sheet.attributes}
+                          {sheet.part_number
+                            ? ` · Nº da peça ${sheet.part_number}`
+                            : ""}
+                        </p>
+                        <p className="mt-1 text-xs text-[var(--dim)]">
+                          Confira lado, ano e versão antes de ligar — ficha
+                          errada disputa a página do produto errado.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => choose(sheet)}
+                        className="shrink-0 rounded-[var(--radius)] bg-[var(--accent)] px-3 py-2 text-xs font-bold text-[var(--accent-ink)]"
+                      >
+                        Publicar nesta ficha
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-3">
+                  <ListPager
+                    page={page}
+                    pages={Math.max(
+                      1,
+                      Math.ceil(results.total / props.pageSize),
+                    )}
+                    total={results.total}
+                    perPage={props.pageSize}
+                    itemLabel="fichas encontradas"
+                    ariaLabel="Páginas das fichas do catálogo"
+                    onGoTo={(nextPage) =>
+                      runSearch(nextPage, submittedQuery)
+                    }
+                  />
+                </div>
+              </>
             )
           ) : null}
         </>

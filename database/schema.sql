@@ -63,6 +63,7 @@ CREATE TABLE IF NOT EXISTS settings (
     items_per_page_reports integer NOT NULL,
     items_per_page_republish integer NOT NULL,
     updated_at timestamp with time zone NOT NULL,
+    items_per_page_catalog integer NOT NULL DEFAULT 5,
     CONSTRAINT pk_settings PRIMARY KEY (id)
 );
 
@@ -169,7 +170,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS ix_user_permissions_company_username
 ALTER TABLE settings
     ADD COLUMN IF NOT EXISTS items_per_page_prices integer NOT NULL DEFAULT 10,
     ADD COLUMN IF NOT EXISTS items_per_page_reports integer NOT NULL DEFAULT 10,
-    ADD COLUMN IF NOT EXISTS items_per_page_republish integer NOT NULL DEFAULT 10;
+    ADD COLUMN IF NOT EXISTS items_per_page_republish integer NOT NULL DEFAULT 10,
+    ADD COLUMN IF NOT EXISTS items_per_page_catalog integer NOT NULL DEFAULT 5;
 ALTER TABLE ads
     ADD COLUMN IF NOT EXISTS template_republished_at timestamp with time zone;
 ALTER TABLE user_permissions

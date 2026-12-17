@@ -215,6 +215,7 @@ export function App() {
       price_page_size: 10,
       report_page_size: 10,
       republish_page_size: 10,
+      catalog_page_size: 5,
     };
   const pageSize = (
     [10, 20, 50].includes(paginationConfig.page_size)
@@ -249,6 +250,13 @@ export function App() {
       ? (paginationConfig.republish_page_size ?? 10)
       : 10
   ) as 10 | 20 | 50;
+  // The catalog sheet search's OWN page size (5, 10 or 15): the
+  // search always asks the backend for one page, never everything.
+  const catalogPageSize = (
+    [5, 10, 15].includes(paginationConfig.catalog_page_size ?? 5)
+      ? (paginationConfig.catalog_page_size ?? 5)
+      : 5
+  ) as 5 | 10 | 15;
 
   // A lista de cards do painel é paginada NO SERVIDOR: o front pede
   // só os elementos da página atual (offset + limit, com a etapa e a
@@ -901,6 +909,7 @@ export function App() {
             storeId={effectiveStoreId}
             photoLimit={photoLimit}
             aiThreshold={aiThreshold}
+            catalogPageSize={catalogPageSize}
             startField={cadastroFlowMode}
             adTemplate={adTemplate}
             canPublish={canPublish}
@@ -917,6 +926,7 @@ export function App() {
             ad={cadastroAd}
             storeId={effectiveStoreId}
             mode={cadastroFlowMode}
+            catalogPageSize={catalogPageSize}
             adTemplate={adTemplate}
             canPublish={canPublish}
             onBack={() => setPage("painel")}

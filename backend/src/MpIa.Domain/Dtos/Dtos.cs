@@ -182,7 +182,8 @@ public record PaginationDto(
     int PageSize,
     int PricePageSize,
     int ReportPageSize,
-    int RepublishPageSize);
+    int RepublishPageSize,
+    int CatalogPageSize);
 
 public record SettingsDto(
     [property: JsonPropertyName("cadastro_start_field")] string RegistrationStartField,
@@ -203,6 +204,7 @@ public class UpdateSettingsDto
     public int? PricePageSize { get; set; }
     public int? ReportPageSize { get; set; }
     public int? RepublishPageSize { get; set; }
+    public int? CatalogPageSize { get; set; }
     public decimal? SalesFeePercent { get; set; }
     public bool? AdTemplateEnabled { get; set; }
     public string AdTemplateHtml { get; set; } = "";
@@ -319,6 +321,15 @@ public record CatalogSheetDto(
     string Oem,
     string Attributes,
     bool HasPriceDispute);
+
+/// <summary>One page of catalog sheet search results. The search never
+/// returns the whole catalog: offset/limit slice it and Total says how
+/// many sheets matched, for the front pager.</summary>
+public record CatalogSheetSearchResultDto(
+    IReadOnlyList<CatalogSheetDto> Sheets,
+    int Total,
+    int Offset,
+    int Limit);
 
 /// <summary>Buy-box competition state of one catalog ad (price_to_win).</summary>
 public record CompetitionDto(

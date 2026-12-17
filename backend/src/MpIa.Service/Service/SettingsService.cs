@@ -34,7 +34,8 @@ public sealed class SettingsService(
                 cfg.ItemsPerPage,
                 cfg.ItemsPerPagePrices,
                 cfg.ItemsPerPageReports,
-                cfg.ItemsPerPageRepublish));
+                cfg.ItemsPerPageRepublish,
+                cfg.ItemsPerPageCatalog));
     }
 
     public async Task<UpdateSettingsResponseDto> UpdateAsync(
@@ -61,6 +62,8 @@ public sealed class SettingsService(
             cfg.ItemsPerPageReports = dto.ReportPageSize.Value;
         if (sent.Contains("republish_page_size") && dto.RepublishPageSize is 10 or 20 or 50)
             cfg.ItemsPerPageRepublish = dto.RepublishPageSize.Value;
+        if (sent.Contains("catalog_page_size") && dto.CatalogPageSize is 5 or 10 or 15)
+            cfg.ItemsPerPageCatalog = dto.CatalogPageSize.Value;
         if (sent.Contains("sales_fee_percent") && dto.SalesFeePercent is not null)
             cfg.SaleFeePercent = dto.SalesFeePercent.Value;
 

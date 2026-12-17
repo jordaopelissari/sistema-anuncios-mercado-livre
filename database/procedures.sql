@@ -366,7 +366,7 @@ LANGUAGE sql STABLE AS $$
     SELECT id, initial_registration_field, appearance, template_active,
            COALESCE(template_html, ''), template_version, sale_fee_percent,
            items_per_page, items_per_page_prices, items_per_page_reports,
-           items_per_page_republish, updated_at
+           items_per_page_republish, updated_at, items_per_page_catalog
     FROM settings WHERE id = 1;
 $$;
 
@@ -652,10 +652,10 @@ LANGUAGE sql AS $$
         template_html, template_version, sale_fee_percent,
         items_per_page, items_per_page_prices,
         items_per_page_reports, items_per_page_republish,
-        updated_at)
+        updated_at, items_per_page_catalog)
     VALUES (
         1, 'fotos', 'branco', true, NULL, 1, 17,
-        10, 10, 10, 10, now())
+        10, 10, 10, 10, now(), 5)
     ON CONFLICT (id) DO NOTHING;
 $$;
 
@@ -668,7 +668,7 @@ CREATE OR REPLACE PROCEDURE sp_settings_update(
     p_sale_fee_percent numeric,
     p_items_per_page integer, p_items_per_page_prices integer,
     p_items_per_page_reports integer, p_items_per_page_republish integer,
-    p_updated_at timestamptz)
+    p_items_per_page_catalog integer, p_updated_at timestamptz)
 LANGUAGE plpgsql AS $$
 BEGIN
     CALL sp_settings_ensure();
@@ -683,6 +683,7 @@ BEGIN
         items_per_page_prices = p_items_per_page_prices,
         items_per_page_reports = p_items_per_page_reports,
         items_per_page_republish = p_items_per_page_republish,
+        items_per_page_catalog = p_items_per_page_catalog,
         updated_at = p_updated_at
     WHERE id = 1;
 END;

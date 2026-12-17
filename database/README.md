@@ -33,7 +33,7 @@
 | `user_permissions` | The 10 permission flags of each user INSIDE each company (unique per company+user). |
 | `credentials` | Panel user base: username, company, role (`admin`/`comum`) and **only the password hash** (SHA-256 of `painel-ml-mvp-v1:senha`). The main login is Keycloak (see `docs/ARQUITETURA.md`); this table stays for panel user registration and for the dev fallback switched off by default (`Auth:LegacyLogin`). |
 | `credential_requests` | Password/login change requests waiting for admin approval. |
-| `settings` | Single row: initial registration field, appearance, HTML identity template (+version), sales fee and the four pagination sizes (cards 10/20/50, prices 5/10/15, reports 10/20/50, republish 10/20/50). |
+| `settings` | Single row: initial registration field, appearance, HTML identity template (+version), sales fee and the five pagination sizes (cards 10/20/50, prices 5/10/15, reports 10/20/50, republish 10/20/50, catalog sheets 5/10/15). |
 | `catalog_lookup` | Simple lookup base by SKU/barcode. |
 | `files` | Files the backend sends to the front, **in base64**: the banner's custom logo (`logos/...`), the default logos (`logos-padrao/...`) and the **sample ad photos** (`fotos/<photo_key>`, with `mime_type`). The seed already brings the 18 images; the API serves each one at `GET /api/arquivos/<key>`. The front never writes a file. |
 

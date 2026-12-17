@@ -14,7 +14,7 @@ public sealed class SettingsRepository(IDbConnectionFactory factory)
 
     public Task UpdateAsync(Settings settings, CancellationToken ct = default) =>
         ExecuteProcedureAsync(
-            "CALL sp_settings_update(@p_initial_field, @p_appearance, @p_template_active, @p_template_html, @p_template_version, @p_sale_fee_percent, @p_items_per_page, @p_items_per_page_prices, @p_items_per_page_reports, @p_items_per_page_republish, @p_updated_at)",
+            "CALL sp_settings_update(@p_initial_field, @p_appearance, @p_template_active, @p_template_html, @p_template_version, @p_sale_fee_percent, @p_items_per_page, @p_items_per_page_prices, @p_items_per_page_reports, @p_items_per_page_republish, @p_items_per_page_catalog, @p_updated_at)",
             new
             {
                 p_initial_field = settings.InitialRegistrationField,
@@ -27,6 +27,7 @@ public sealed class SettingsRepository(IDbConnectionFactory factory)
                 p_items_per_page_prices = settings.ItemsPerPagePrices,
                 p_items_per_page_reports = settings.ItemsPerPageReports,
                 p_items_per_page_republish = settings.ItemsPerPageRepublish,
+                p_items_per_page_catalog = settings.ItemsPerPageCatalog,
                 p_updated_at = settings.UpdatedAt,
             }, ct);
 }

@@ -16,10 +16,24 @@ public sealed class CatalogController(
 {
     [HttpGet("sheets")]
     public async Task<IActionResult> Sheets(
-        [FromQuery] string q = "", CancellationToken ct = default)
+        [FromQuery] string storeId = "",
+        [FromQuery] string q = "",
+        [FromQuery] int offset = 0,
+        [FromQuery] int limit = 5,
+        CancellationToken ct = default)
     {
-        var sheets = await integration.SearchCatalogSheetsAsync(q, ct);
-        return Ok(new { sheets, local_integration = integration.IsLocal });
+        // storeId scopes the per-company API rate limit: one store's
+        // searches never flood the shared application quota.
+        var result = await integration.SearchCatalogSheetsAsync(
+            storeId, q, Math.Max(0, offset), Math.Clamp(limit, 1, 50), ct);
+        return Ok(new
+        {
+            sheets = result.Sheets,
+            total = result.Total,
+            offset = result.Offset,
+            limit = result.Limit,
+            local_integration = integration.IsLocal,
+        });
     }
 }
 

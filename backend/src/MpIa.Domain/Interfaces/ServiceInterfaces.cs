@@ -34,9 +34,12 @@ public interface IMercadoLibreService
 public interface IMercadoLivreIntegrationService
 {
     bool IsLocal { get; }
-    /// <summary>Searches catalog sheets by text (new-product registration).</summary>
-    Task<IReadOnlyList<CatalogSheetDto>> SearchCatalogSheetsAsync(
-        string query, CancellationToken ct = default);
+    /// <summary>Searches catalog sheets by text (new-product registration),
+    /// one page at a time. The query must contain a word with 3+ characters;
+    /// an empty/short search is refused instead of returning everything.</summary>
+    Task<CatalogSheetSearchResultDto> SearchCatalogSheetsAsync(
+        string companyId, string query, int offset, int limit,
+        CancellationToken ct = default);
     /// <summary>Buy-box competition state of one catalog ad.</summary>
     Task<CompetitionDto> GetCompetitionAsync(
         SyncAdRow ad, CancellationToken ct = default);
@@ -49,7 +52,8 @@ public interface IMercadoLivreIntegrationService
         CancellationToken ct = default);
     /// <summary>Sends an answer the user approved (never automatic).</summary>
     Task AnswerQuestionAsync(
-        string mlQuestionId, string answerText, CancellationToken ct = default);
+        string companyId, string mlQuestionId, string answerText,
+        CancellationToken ct = default);
     /// <summary>ML price suggestion for one ad, when it exists.</summary>
     Task<decimal?> GetPriceSuggestionAsync(
         SyncAdRow ad, CancellationToken ct = default);

@@ -8,7 +8,7 @@
 -- The infra compose mounts this file at /docker-entrypoint-initdb.d/03-seed.sql
 -- and the API also runs it on startup when the database is empty (no companies).
 BEGIN;
-INSERT INTO settings (id, initial_registration_field, appearance, template_active, template_html, template_version, sale_fee_percent, items_per_page, items_per_page_prices, items_per_page_reports, items_per_page_republish, updated_at) VALUES (1, 'codigo_barras', 'preto', true, '<div style="font-family: Arial, Helvetica, sans-serif; color: #1a1a1e; max-width: 760px; margin: 0 auto;">
+INSERT INTO settings (id, initial_registration_field, appearance, template_active, template_html, template_version, sale_fee_percent, items_per_page, items_per_page_prices, items_per_page_reports, items_per_page_republish, updated_at, items_per_page_catalog) VALUES (1, 'codigo_barras', 'preto', true, '<div style="font-family: Arial, Helvetica, sans-serif; color: #1a1a1e; max-width: 760px; margin: 0 auto;">
   <div style="background: #1a1a1e; color: #ffe600; padding: 14px 18px; border-radius: 8px 8px 0 0;">
     <p style="margin: 0; font-size: 20px; font-weight: bold; letter-spacing: 0.5px;">UNIÃO AUTO PEÇAS</p>
     <p style="margin: 2px 0 0; font-size: 12px; color: #f5f4f0;">Peças com procedência</p>
@@ -33,7 +33,7 @@ INSERT INTO settings (id, initial_registration_field, appearance, template_activ
   <div style="background: #f5f4f0; border: 1px solid #e4e1d8; border-top: none; border-radius: 0 0 8px 8px; padding: 12px 18px; font-size: 12px; color: #6f6a5e;">
     <p style="margin: 0;">Em caso de dúvida sobre a aplicação, chame no chat antes de comprar — respondemos rápido e conferimos a peça com você.</p>
   </div>
-</div>', 1, 17, 10, 10, 10, 10, now()) ON CONFLICT (id) DO NOTHING;
+</div>', 1, 17, 10, 10, 10, 10, now(), 5) ON CONFLICT (id) DO NOTHING;
 INSERT INTO companies (id, name, tagline, theme, logo, custom_logo_key, super_user_username, super_user_email, super_user_disabled, active, inactive_reason, photos_per_ad_limit, max_photos_limit, ai_confidence_index, updated_at) VALUES ('uniao', 'União Auto Peças', 'Painel de anúncios · Mercado Livre', 'preto', 'exemplo', NULL, 'otavio', 'otavio@asd.com', false, true, NULL, 4, 4, 0.65, now()) ON CONFLICT (id) DO NOTHING;
 INSERT INTO companies (id, name, tagline, theme, logo, custom_logo_key, super_user_username, super_user_email, super_user_disabled, active, inactive_reason, photos_per_ad_limit, max_photos_limit, ai_confidence_index, updated_at) VALUES ('istranhu', 'Istranhu Auto Peças', 'Informática e tecnologia · Mercado Livre', 'preto', 'exemplo', NULL, 'douglas', 'douglas@istranhu.com', false, true, NULL, 50, 50, 0.65, now()) ON CONFLICT (id) DO NOTHING;
 INSERT INTO user_permissions (company_id, username, email, can_create_ads, can_publish_ads, can_change_price, can_edit_identity, can_edit_banner, can_edit_margin, can_edit_photo_limit, can_edit_ai_index, can_validate_price, can_view_reports, updated_at) VALUES ('uniao', 'jordao', 'jordao@asd.com', false, false, false, false, false, false, false, false, false, false, now());

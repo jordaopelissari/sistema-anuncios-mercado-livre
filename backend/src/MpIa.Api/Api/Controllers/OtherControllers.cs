@@ -5,7 +5,7 @@ using MpIa.Domain;
 namespace MpIa.Api.Api.Controllers;
 
 /// <summary>Global settings (initial field, appearance, visual identity,
-/// sales fee and the four paginations).</summary>
+/// sales fee and the five paginations).</summary>
 [ApiController]
 [Route("api/settings")]
 public sealed class SettingsController(ISettingsService service) : ControllerBase
@@ -30,6 +30,7 @@ public sealed class SettingsController(ISettingsService service) : ControllerBas
             PricePageSize = ControllerUtil.Int(body, "price_page_size"),
             ReportPageSize = ControllerUtil.Int(body, "report_page_size"),
             RepublishPageSize = ControllerUtil.Int(body, "republish_page_size"),
+            CatalogPageSize = ControllerUtil.Int(body, "catalog_page_size"),
             SalesFeePercent = ControllerUtil.Dec(body, "sales_fee_percent"),
             AdTemplateEnabled = ControllerUtil.Bool(body, "ad_template_enabled"),
             AdTemplateHtml = ControllerUtil.Str(body, "ad_template_html"),
