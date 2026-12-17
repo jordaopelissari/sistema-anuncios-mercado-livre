@@ -1612,4 +1612,10 @@ API real:
   id_token com fallback para a sessão salva (refresh pode ter
   rotacionado o token no localStorage) — sessão anterior à correção
   sem id_token guardado ainda pode ver a confirmação uma última vez;
-  depois de logar de novo, sai direto.
+  depois de logar de novo, sai direto. Confirmado pelo Jordao em
+  janela anônima que a confirmação persistia mesmo com login novo:
+  a causa restante era o `post.logout.redirect.uris` do client
+  `mpia-front` existir só no realm export — realm já criado nunca o
+  recebe, e sem redirect de logout registrado o Keycloak mostra a
+  confirmação mesmo com id_token_hint válido. O job one-shot agora
+  registra o atributo no client a cada subida também.

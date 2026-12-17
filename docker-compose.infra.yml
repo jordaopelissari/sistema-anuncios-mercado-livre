@@ -150,7 +150,17 @@ services:
           -s internationalizationEnabled=true \
           -s 'supportedLocales=["pt-BR"]' \
           -s defaultLocale=pt-BR
-        echo "MP-IA realm: loginTheme=mpia, displayName=FarolML, locale pt-BR"
+        # Direct logout (no Keycloak confirmation page) needs BOTH the
+        # id_token_hint from the front AND post.logout.redirect.uris
+        # registered on the client. The attribute only exists in the
+        # realm export, which an already-created realm never re-reads —
+        # without it Keycloak falls back to "Do you want to log out?"
+        # even with a valid hint. Register it here, every start.
+        CLIENT_UUID=$$(/opt/keycloak/bin/kcadm.sh get clients -r MP-IA \
+          -q clientId=mpia-front --fields id --format csv --noquotes)
+        /opt/keycloak/bin/kcadm.sh update "clients/$$CLIENT_UUID" -r MP-IA \
+          -s 'attributes."post.logout.redirect.uris"="http://localhost:5173/*##http://localhost:4173/*"'
+        echo "MP-IA realm: loginTheme=mpia, displayName=FarolML, locale pt-BR, post-logout redirect registered"
     networks:
       - mpia-net
     depends_on:
