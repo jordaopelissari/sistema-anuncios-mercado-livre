@@ -33,8 +33,10 @@ RUN npm ci --no-audit --no-fund
 COPY . ./
 ARG VITE_API_BASE_URL=http://localhost:5080
 ARG VITE_KEYCLOAK_URL=http://localhost:8080
+ARG VITE_SENTRY_DSN=
 ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
 ENV VITE_KEYCLOAK_URL=${VITE_KEYCLOAK_URL}
+ENV VITE_SENTRY_DSN=${VITE_SENTRY_DSN}
 RUN npm run build
 # Carimbo do build servido: conferir em /build-stamp.txt qual imagem
 # está no ar quando a tela parecer antiga depois de um rebuild.

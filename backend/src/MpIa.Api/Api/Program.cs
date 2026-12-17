@@ -25,6 +25,18 @@ using MpIa.Service;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// ── Sentry (projeto farolml-backend): erros + tracing ───────────────────────
+// DSN vem da secao Sentry do appsettings ou da variavel Sentry__Dsn
+// (vazia = desligado). Sem PII padrao. Sample rate: dev 1.0 para
+// validar, producao 0.1. Token de autenticacao nunca entra no codigo.
+builder.WebHost.UseSentry(o =>
+{
+    o.Dsn = builder.Configuration["Sentry:Dsn"] ?? string.Empty;
+    o.Environment = builder.Environment.EnvironmentName;
+    o.SendDefaultPii = false;
+    o.TracesSampleRate = builder.Environment.IsDevelopment() ? 1.0 : 0.1;
+});
+
 // The AutoValidateAntiforgeryTokenAttribute needs the
 // AutoValidateAntiforgeryTokenAuthorizationFilter, which AddControllers()
 // (pure API, no Views) does NOT register — every controller call blew up
@@ -253,6 +265,17 @@ app.MapGet("/health", (CacheService cache) => Results.Ok(new
     cache = cache.IsRedisActive ? "redis" : "memory",
 })).AllowAnonymous()
   .WithTags("Sistema").WithSummary("A API está no ar?");
+
+// Gatilho manual de teste do Sentry, so em Development:
+// GET /debug-sentry dispara um erro para conferir a chegada no Sentry.
+if (app.Environment.IsDevelopment())
+{
+    app.MapGet("/debug-sentry", () =>
+    {
+        throw new InvalidOperationException("FarolML backend Sentry test error");
+    }).AllowAnonymous()
+      .WithTags("Sistema").WithSummary("Dispara um erro de teste no Sentry (so Development)");
+}
 
 app.MapControllers();
 

@@ -1727,3 +1727,15 @@ API real:
   único #ffcc00, igual no claro e no escuro, legível em tamanho
   pequeno. Aplicado na home, painel, CTA, login do Keycloak (SVG),
   favicon e asset base64 do front. Sai o megafone.
+
+- Sentry vinculado (2026-12-17): backend e frontend reportam erros e
+  tracing para a organizacao jordaopelissari no Sentry, projetos
+  farolml-backend (Sentry.AspNetCore 7.1.0, grupo net10.0) e
+  farolml-frontend (@sentry/react 11.28.0, browser tracing + replay
+  so em erro com texto mascarado). DSN do backend na secao Sentry do
+  appsettings, trocavel pela variavel Sentry__Dsn (vazia desliga);
+  DSN do front no campo sentryDsn do config.json ou VITE_SENTRY_DSN
+  no build. Sem PII padrao; sample rate dev 1.0, producao 0.1.
+  Token de autenticacao nunca versionado. Teste manual: backend
+  GET /debug-sentry (so Development); front, no console do
+  navegador, window.__farolmlSentryTest().

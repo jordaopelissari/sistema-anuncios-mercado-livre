@@ -34,6 +34,7 @@ export interface RuntimeConfig {
   keycloakUrl: string;
   keycloakRealm: string;
   keycloakClientId: string;
+  sentryDsn?: string;
 }
 
 const DEFAULT_API_BASE_URL = "http://localhost:5080";
@@ -67,6 +68,7 @@ export function getRuntimeConfig(): Promise<RuntimeConfig> {
         ),
         keycloakRealm: file.keycloakRealm ?? "MP-IA",
         keycloakClientId: file.keycloakClientId ?? "mpia-front",
+        sentryDsn: file.sentryDsn,
       };
     })();
   }

@@ -243,3 +243,19 @@ Keycloak e Ingress) — ponto de partida, não produção pronta.
 - `frontend/README.md` — o front apartado.
 - `HISTORICO.md` — o histórico, etapa por etapa (a refatoração é a
   **etapa 32**).
+
+## Sentry (erros e tracing)
+
+Backend e frontend reportam para o Sentry (organizacao
+`jordaopelissari`, projetos `farolml-backend` e `farolml-frontend`).
+
+- Backend: DSN na secao `Sentry` do `appsettings.json`; troque ou
+  desligue com a variavel de ambiente `Sentry__Dsn` (vazia desliga).
+  No compose, `SENTRY_DSN_BACKEND`.
+- Frontend: DSN no campo `sentryDsn` do `frontend/public/config.json`
+  (tempo de execucao, sem rebuild) ou `VITE_SENTRY_DSN` no build.
+- DSN nao e segredo de login; token de autenticacao nunca vai no
+  codigo. Sem PII padrao; sample rate dev 1.0, producao 0.1.
+- Teste manual: `GET http://localhost:5080/debug-sentry` (so
+  Development) e, no console do navegador,
+  `window.__farolmlSentryTest()`.
