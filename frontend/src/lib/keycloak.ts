@@ -30,6 +30,24 @@ import {
 } from "./space-sdk/client";
 
 const STATE_KEY = "mpia-kc-state";
+
+/** The site's current appearance, for the Keycloak login theme
+ *  (Jordao, 2026-12-17): the login must open in the same theme the
+ *  person picked on the sun/moon toggle — claro with claro, escuro
+ *  with escuro. It travels as the `farolml_theme` query parameter;
+ *  the mpia theme script reads it, applies the matching palette and
+ *  persists it in a cookie on the Keycloak domain, so forgot-password
+ *  and logout keep the theme even though Keycloak drops unknown
+ *  parameters along the flow. */
+function themeParam(): "claro" | "escuro" {
+  try {
+    return window.localStorage.getItem("farolml-appearance") === "branco"
+      ? "claro"
+      : "escuro";
+  } catch {
+    return "escuro";
+  }
+}
 const VERIFIER_KEY = "mpia-kc-verifier";
 
 function base64Url(bytes: Uint8Array): string {
@@ -70,6 +88,7 @@ export async function startKeycloakLogin(): Promise<void> {
     state,
     code_challenge: challenge,
     code_challenge_method: "S256",
+    farolml_theme: themeParam(),
   });
   window.location.assign(
     `${cfg.keycloakUrl}/realms/${cfg.keycloakRealm}/protocol/openid-connect/auth?${params}`,
@@ -147,6 +166,7 @@ export async function forgotPasswordUrl(): Promise<string> {
   const params = new URLSearchParams({
     client_id: cfg.keycloakClientId,
     redirect_uri: window.location.origin + "/",
+    farolml_theme: themeParam(),
   });
   return (
     `${cfg.keycloakUrl}/realms/${cfg.keycloakRealm}/login-actions/reset-credentials?${params}`
@@ -181,6 +201,7 @@ export async function logout(idToken?: string | null): Promise<void> {
   const params = new URLSearchParams({
     client_id: cfg.keycloakClientId,
     post_logout_redirect_uri: window.location.origin + "/",
+    farolml_theme: themeParam(),
   });
   if (hint) params.set("id_token_hint", hint);
   window.location.assign(

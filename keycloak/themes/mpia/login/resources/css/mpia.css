@@ -1,10 +1,12 @@
 /* MPIA login theme (Keycloak 26, parent "keycloak").
-   The FarolML dark identity (Jordao, 2026-12-17) — the same
-   tokens as the public home and the logged-in panel in
-   frontend/src/theme.css (--bg #0b1120, --surface #111a2e,
-   --text #f1f5f9, --dim #9fb0c7, --border #22304d,
-   --accent #ffcc00, radius 14px, Plus Jakarta Sans), tuned with
-   the UI/UX Pro Max skill. Loaded AFTER the parent theme's
+   The FarolML identity in BOTH themes (Jordao, 2026-12-17): the
+   login follows the site — the front sends farolml_theme=claro|
+   escuro, js/mpia-theme.js applies data-farolml-theme on <html>
+   before first paint and persists it in a cookie. Same tokens as
+   the public home and the logged-in panel in
+   frontend/src/theme.css, same brand yellow #ffcc00 in both
+   themes, radius 14px, Plus Jakarta Sans, tuned with the UI/UX
+   Pro Max skill. Loaded AFTER the parent theme's
    css/login.css (see theme.properties): the parent provides the
    PatternFly layout, this file owns color, spacing and borders —
    the parent defaults (tight card, mismatched field rhythm) are
@@ -12,9 +14,12 @@
 
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
+/* Dark is the default (no parameter, nothing saved). */
 :root {
+  color-scheme: dark;
   --mpia-bg: #0b1120;
   --mpia-surface: #111a2e;
+  --mpia-input-bg: #0b1120;
   --mpia-text: #f1f5f9;
   --mpia-dim: #9fb0c7;
   --mpia-border: #22304d;
@@ -22,6 +27,28 @@
   --mpia-accent-ink: #1a1a1e;
   --mpia-radius: 14px;
   --mpia-focus: #93c5fd;
+  --mpia-focus-ring: rgb(147 197 253 / 0.35);
+  --mpia-card-shadow: 0 24px 64px rgb(0 0 0 / 0.45);
+  --mpia-error-text: #fca5a5;
+  --mpia-error-bg: #3f0d0d;
+  --mpia-error-border: #991b1b;
+}
+
+/* Light: the site's ice-gray "branco" tokens, exact same hex. */
+:root[data-farolml-theme="claro"] {
+  color-scheme: light;
+  --mpia-bg: #e8edf3;
+  --mpia-surface: #f4f7fa;
+  --mpia-input-bg: #fbfcfe;
+  --mpia-text: #1e293b;
+  --mpia-dim: #475569;
+  --mpia-border: #d3dce6;
+  --mpia-focus: #1d4ed8;
+  --mpia-focus-ring: rgb(29 78 216 / 0.25);
+  --mpia-card-shadow: 0 24px 64px rgb(30 41 59 / 0.14);
+  --mpia-error-text: #b91c1c;
+  --mpia-error-bg: #fef2f2;
+  --mpia-error-border: #fecaca;
 }
 
 *,
@@ -30,7 +57,7 @@
   box-sizing: border-box;
 }
 
-/* Page: dark slate-navy, NO parent artwork image. */
+/* Page: identity ground, NO parent artwork image. */
 html,
 html.login-pf,
 body.login-pf,
@@ -83,7 +110,7 @@ body {
   border: 1px solid var(--mpia-border);
   border-radius: var(--mpia-radius);
   color: var(--mpia-text);
-  box-shadow: 0 24px 64px rgb(0 0 0 / 0.45);
+  box-shadow: var(--mpia-card-shadow);
 }
 
 #kc-content,
@@ -149,7 +176,7 @@ input[type="email"] {
   width: 100%;
   height: 48px;
   padding: 0 14px;
-  background: var(--mpia-bg);
+  background: var(--mpia-input-bg);
   border: 1px solid var(--mpia-border);
   border-radius: var(--mpia-radius);
   color: var(--mpia-text);
@@ -168,7 +195,7 @@ input[type="text"]:focus,
 input[type="password"]:focus,
 input[type="email"]:focus {
   border-color: var(--mpia-focus);
-  box-shadow: 0 0 0 3px rgb(147 197 253 / 0.35);
+  box-shadow: 0 0 0 3px var(--mpia-focus-ring);
   outline: none;
 }
 
@@ -177,7 +204,7 @@ input[type="email"]:focus {
   display: block;
   margin-top: 6px;
   font-size: 13px;
-  color: #fca5a5;
+  color: var(--mpia-error-text);
 }
 
 /* Options row: remember-me left, reset right, same baseline. */
@@ -244,7 +271,7 @@ input[type="submit"].btn-primary {
   filter: brightness(0.96);
   color: var(--mpia-accent-ink);
   border-color: transparent;
-  box-shadow: 0 8px 24px rgb(255 230 0 / 0.18);
+  box-shadow: 0 8px 24px rgb(255 204 0 / 0.25);
 }
 
 /* Links and footer info. */
@@ -280,9 +307,9 @@ a:focus {
 }
 
 .alert-error {
-  background: #3f0d0d;
-  border-color: #991b1b;
-  color: #fca5a5;
+  background: var(--mpia-error-bg);
+  border-color: var(--mpia-error-border);
+  color: var(--mpia-error-text);
 }
 
 .alert-info {
