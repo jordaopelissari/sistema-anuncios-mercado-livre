@@ -101,7 +101,7 @@ export function CadastroModePicker(props: {
                     <span className="flex flex-wrap items-center gap-2 text-base font-extrabold">
                       {field.label}
                       {isDefault ? (
-                        <span className="rounded-full bg-[var(--accent)] px-2 py-0.5 text-[11px] font-bold text-[var(--accent-ink)]">
+                        <span className="rounded-full bg-[var(--accent)] px-2 py-0.5 text-xs font-bold text-[var(--accent-ink)]">
                           Padrão das configurações
                         </span>
                       ) : null}

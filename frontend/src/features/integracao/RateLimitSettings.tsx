@@ -277,12 +277,12 @@ export function RateLimitSettings(
       ) : null}
 
       {error ? (
-        <p className="text-sm text-red-600" role="alert">
+        <p className="text-sm text-[var(--danger)]" role="alert">
           {error}
         </p>
       ) : null}
       {saved ? (
-        <p className="flex items-center gap-1.5 text-sm font-semibold text-emerald-600 dark:text-emerald-400">
+        <p className="flex items-center gap-1.5 text-sm font-semibold text-[var(--success)] ">
           <Check size={15} aria-hidden /> Limites salvos — valem em até
           alguns segundos, sem reiniciar.
         </p>

@@ -456,7 +456,7 @@ export function CadastroPage(props: {
                         className="aspect-square w-full rounded-lg border border-[var(--border)] bg-white object-contain"
                       />
                       {i === 0 ? (
-                        <span className="absolute top-1.5 left-1.5 rounded-full bg-[var(--text)] px-2 py-0.5 text-[11px] font-bold text-[var(--bg)]">
+                        <span className="absolute top-1.5 left-1.5 rounded-full bg-[var(--text)] px-2 py-0.5 text-xs font-bold text-[var(--bg)]">
                           Capa
                         </span>
                       ) : null}
@@ -530,7 +530,7 @@ export function CadastroPage(props: {
                     : "Puxar informações da foto"}
               </button>
               {staged.length === 0 ? (
-                <p className="mt-2 flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-400">
+                <p className="mt-2 flex items-start gap-1.5 text-xs text-[var(--warning)] ">
                   <AlertTriangle size={14} aria-hidden className="mt-0.5 shrink-0" />
                   Sem fotos na Etapa 1 — a identificação abaixo é só uma
                   demonstração de como os campos chegam preenchidos.
@@ -576,7 +576,7 @@ export function CadastroPage(props: {
                       aria-label="Confiança da identificação"
                     >
                       <div
-                        className="h-full rounded-full bg-emerald-500"
+                        className="h-full rounded-full bg-[var(--success)]"
                         style={{ width: `${MOCK_ID.confidence * 100}%` }}
                       />
                     </div>
@@ -671,7 +671,7 @@ export function CadastroPage(props: {
 
               <div className="mt-4 flex flex-col gap-3.5">
                 {catalogSheet ? (
-                  <div className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-3 dark:border-emerald-900 dark:bg-emerald-950/40">
+                  <div className="rounded-lg border border-[var(--success-border)] bg-[var(--success-soft)] px-3 py-3 ">
                     <p className="text-sm font-bold">
                       Ligado à ficha: {catalogSheet.title}
                     </p>
@@ -716,7 +716,7 @@ export function CadastroPage(props: {
                     </p>
                   ) : null}
                   {showFieldErrors && fieldErrors.price ? (
-                    <p className="mt-1.5 text-xs font-semibold text-red-600">
+                    <p className="mt-1.5 text-xs font-semibold text-[var(--danger)]">
                       {fieldErrors.price}
                     </p>
                   ) : null}
@@ -758,15 +758,15 @@ export function CadastroPage(props: {
                     <p className="mt-1.5 flex items-center gap-1.5 text-sm font-semibold">
                       {partConfirmed ? (
                         <>
-                          <BadgeCheck size={16} aria-hidden className="text-emerald-600 dark:text-emerald-400" />
-                          <span className="text-emerald-600 dark:text-emerald-400">
+                          <BadgeCheck size={16} aria-hidden className="text-[var(--success)] " />
+                          <span className="text-[var(--success)] ">
                             Confirmado na pesquisa · {oem || MOCK_ID.oem}
                           </span>
                         </>
                       ) : (
                         <>
-                          <AlertTriangle size={16} aria-hidden className="text-amber-700 dark:text-amber-400" />
-                          <span className="text-amber-700 dark:text-amber-400">
+                          <AlertTriangle size={16} aria-hidden className="text-[var(--warning)] " />
+                          <span className="text-[var(--warning)] ">
                             Digitado/corrigido por você — confira na peça antes de publicar.
                           </span>
                         </>
@@ -823,7 +823,7 @@ export function CadastroPage(props: {
                       className={`${inputClass} mt-1`}
                     />
                     {showFieldErrors && fieldErrors.stock ? (
-                      <p className="mt-1.5 text-xs font-semibold text-red-600">
+                      <p className="mt-1.5 text-xs font-semibold text-[var(--danger)]">
                         {fieldErrors.stock}
                       </p>
                     ) : null}
@@ -868,7 +868,7 @@ export function CadastroPage(props: {
                         className="aspect-square w-full rounded-lg border border-[var(--border)] bg-white object-contain"
                       />
                       {i === 0 ? (
-                        <span className="absolute top-1 left-1 rounded-full bg-[var(--text)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--bg)]">
+                        <span className="absolute top-1 left-1 rounded-full bg-[var(--text)] px-1.5 py-0.5 text-xs font-bold text-[var(--bg)]">
                           Capa
                         </span>
                       ) : null}
@@ -1001,7 +1001,7 @@ export function CadastroPage(props: {
                     "Imagens de catálogo removidas",
                   ].map((item) => (
                     <li key={item} className="flex items-center gap-2">
-                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--success-soft)] text-[var(--success)] ">
                         <Check size={13} aria-hidden />
                       </span>
                       {item}
@@ -1011,7 +1011,7 @@ export function CadastroPage(props: {
               </div>
 
               {saveError ? (
-                <p className="mt-3 text-sm text-red-600">{saveError}</p>
+                <p className="mt-3 text-sm text-[var(--danger)]">{saveError}</p>
               ) : null}
             </section>
           ) : null}
@@ -1019,7 +1019,7 @@ export function CadastroPage(props: {
           {/* ================= ETAPA 6 — PUBLICADO ================= */}
           {step === 6 ? (
             <section aria-label="Etapa 6: Publicado" className="text-center">
-              <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+              <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[var(--success-soft)] text-[var(--success)] ">
                 <PackageCheck size={28} aria-hidden />
               </span>
               <h2 className="mt-3 text-lg font-extrabold">
@@ -1039,7 +1039,7 @@ export function CadastroPage(props: {
                 </p>
                 <p className="flex items-center justify-between gap-2 text-sm">
                   <span className="font-bold text-[var(--dim)]">Status</span>
-                  <span className="rounded-full bg-sky-500 px-2.5 py-0.5 text-xs font-extrabold text-white shadow-[0_0_10px_rgba(56,189,248,0.8)]">
+                  <span className="rounded-full bg-[var(--info)] px-2.5 py-0.5 text-xs font-extrabold text-white">
                     Ativo
                   </span>
                 </p>

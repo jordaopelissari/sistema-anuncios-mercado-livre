@@ -148,7 +148,7 @@ export function CatalogSheetPicker(props: {
       </p>
 
       {props.selected ? (
-        <div className="mt-3 flex items-start gap-3 rounded-lg border border-emerald-300 bg-emerald-50 p-3 dark:border-emerald-900 dark:bg-emerald-950/40">
+        <div className="mt-3 flex items-start gap-3 rounded-lg border border-[var(--success-border)] bg-[var(--success-soft)] p-3 ">
           {photoSrc(props.selected.photo_key) ? (
             <img
               src={photoSrc(props.selected.photo_key) ?? ""}
@@ -161,7 +161,7 @@ export function CatalogSheetPicker(props: {
             <p className="text-xs text-[var(--dim)]">
               {props.selected.attributes}
             </p>
-            <p className="mt-1 flex items-center gap-1 text-xs font-bold text-emerald-800 dark:text-emerald-200">
+            <p className="mt-1 flex items-center gap-1 text-xs font-bold text-[var(--success)] ">
               <Trophy size={13} aria-hidden />
               Vai publicar ligado à ficha e disputar o destaque. Você
               define preço, estoque e frete.
@@ -215,7 +215,7 @@ export function CatalogSheetPicker(props: {
             <p
               id="catalog-sheet-search-error"
               role="alert"
-              className="mt-2 text-sm font-semibold text-red-600 dark:text-red-400"
+              className="mt-2 text-sm font-semibold text-[var(--danger)] "
             >
               {validationError}
             </p>
@@ -223,7 +223,7 @@ export function CatalogSheetPicker(props: {
           {searchError ? (
             <p
               role="alert"
-              className="mt-2 text-sm font-semibold text-red-600 dark:text-red-400"
+              className="mt-2 text-sm font-semibold text-[var(--danger)] "
             >
               {searchError}
             </p>

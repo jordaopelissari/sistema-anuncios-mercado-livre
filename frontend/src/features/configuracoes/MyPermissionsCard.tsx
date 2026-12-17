@@ -20,7 +20,7 @@ export function MyPermissionsCard(props: { permissions: UserPermissions }) {
               <span
                 className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${
                   allowed
-                    ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
+                    ? "bg-[var(--success-soft)] text-[var(--success)] "
                     : "bg-[var(--bg)] text-[var(--dim)]"
                 }`}
               >

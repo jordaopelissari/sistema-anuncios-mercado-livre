@@ -41,17 +41,17 @@ const SEVERITY_META: Record<
 > = {
   high: {
     label: "Precisa de ação",
-    className: "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200",
+    className: "bg-[var(--danger-soft)] text-[var(--danger)] ",
   },
   attention: {
     label: "Atenção",
     className:
-      "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200",
+      "bg-[var(--warning-soft)] text-[var(--warning)] ",
   },
   ok: {
     label: "Sem sinal de problema",
     className:
-      "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200",
+      "bg-[var(--success-soft)] text-[var(--success)] ",
   },
 };
 
@@ -250,7 +250,7 @@ export function PriceAnalysisPage(props: {
               </button>
             </div>
             {queuesQuery.error ? (
-              <p className="mt-2 text-sm text-red-600">
+              <p className="mt-2 text-sm text-[var(--danger)]">
                 A consulta falhou. Tente de novo.
               </p>
             ) : null}
@@ -531,8 +531,8 @@ function PriceQueueCard(props: {
         <p
           className={
             props.result.ml_updated
-              ? "mt-2 text-sm text-emerald-700 dark:text-emerald-300"
-              : "mt-2 text-sm text-red-600"
+              ? "mt-2 text-sm text-[var(--success)] "
+              : "mt-2 text-sm text-[var(--danger)]"
           }
         >
           {props.result.message}

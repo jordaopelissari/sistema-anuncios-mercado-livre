@@ -210,7 +210,7 @@ export function LandingPage(props: { banner: Banner; onAdminClick: () => void })
               {["Disputa de buy box", "Perguntas com IA aprovada por você", "Cadastro por foto, SKU ou catálogo"].map(
                 (item) => (
                   <li key={item} className="flex items-center gap-1.5">
-                    <CheckCircle2 size={16} aria-hidden className="text-emerald-600" />
+                    <CheckCircle2 size={16} aria-hidden className="text-[var(--success)]" />
                     {item}
                   </li>
                 ),
@@ -224,7 +224,7 @@ export function LandingPage(props: { banner: Banner; onAdminClick: () => void })
                 <p className="text-sm font-bold">Vendas da loja</p>
                 <p className="text-xs text-[var(--dim)]">Últimas 12 semanas · dados ilustrativos</p>
               </div>
-              <span className="flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-extrabold text-emerald-700">
+              <span className="flex items-center gap-1 rounded-full bg-[var(--success-soft)] px-2.5 py-1 text-xs font-extrabold text-[var(--success)]">
                 <TrendingUp size={13} aria-hidden />
                 +272%
               </span>
@@ -337,6 +337,79 @@ export function LandingPage(props: { banner: Banner; onAdminClick: () => void })
           </section>
         </Reveal>
 
+
+        {/* Plans — placeholder pricing, same pattern as the skill demo
+            (three tiers, popular highlighted); checkout not wired yet. */}
+        <Reveal>
+          <section className="pb-14" aria-label="Planos do FarolML">
+            <h2 className="text-2xl font-extrabold tracking-tight">Planos para cada tamanho de loja</h2>
+            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[var(--dim)]">
+              Comece acompanhando seus preços e suba de plano quando a loja crescer. Sem fidelidade.
+            </p>
+            <div className="mt-6 grid items-stretch gap-4 sm:grid-cols-3">
+              {[
+                {
+                  name: "Essencial",
+                  price: "R$ 49",
+                  popular: false,
+                  items: ["Até 200 anúncios acompanhados", "Disputa de buy box e preço para ganhar", "Fila de revisão de preço"],
+                },
+                {
+                  name: "Profissional",
+                  price: "R$ 99",
+                  popular: true,
+                  items: ["Até 1.000 anúncios acompanhados", "Central de perguntas com sugestão de IA", "Cadastro por foto, SKU e catálogo", "Relatórios de vendas e margem"],
+                },
+                {
+                  name: "Loja grande",
+                  price: "R$ 199",
+                  popular: false,
+                  items: ["Anúncios sem limite prático", "Vários usuários com liberações", "Suporte prioritário"],
+                },
+              ].map((plan) => (
+                <article
+                  key={plan.name}
+                  className={`flex flex-col rounded-[calc(var(--radius)*1.5)] border bg-[var(--surface)] p-6 ${
+                    plan.popular
+                      ? "border-[var(--accent)] shadow-[0_12px_32px_rgb(30_41_59/0.10)]"
+                      : "border-[var(--border)]"
+                  }`}
+                >
+                  {plan.popular ? (
+                    <p className="mb-3 inline-flex w-fit rounded-full bg-[var(--accent)] px-3 py-1 text-xs font-extrabold text-[var(--accent-ink)]">
+                      Mais escolhido
+                    </p>
+                  ) : null}
+                  <h3 className="text-base font-extrabold">{plan.name}</h3>
+                  <p className="mt-2 text-3xl font-extrabold tracking-tight">
+                    {plan.price}
+                    <span className="text-sm font-semibold text-[var(--dim)]"> /mês</span>
+                  </p>
+                  <ul className="mt-4 flex-1 space-y-2 text-sm leading-relaxed text-[var(--dim)]">
+                    {plan.items.map((item) => (
+                      <li key={item} className="flex items-start gap-2">
+                        <span aria-hidden className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--accent)]" />
+                        {item}
+                      </li>
+                    ))}
+                  </ul>
+                  <a
+                    href="#assinar"
+                    aria-label={`Assinar o plano ${plan.name}`}
+                    className={`mt-6 rounded-[var(--radius)] px-5 py-3 text-center text-sm font-extrabold ${
+                      plan.popular
+                        ? "bg-[var(--accent)] text-[var(--accent-ink)]"
+                        : "border border-[var(--border)] bg-[var(--surface)]"
+                    }`}
+                  >
+                    Assinar
+                  </a>
+                </article>
+              ))}
+            </div>
+          </section>
+        </Reveal>
+
         {/* Subscribe CTA — placeholder link for now (no checkout yet). */}
         <Reveal>
           <section
@@ -379,7 +452,7 @@ export function LandingPage(props: { banner: Banner; onAdminClick: () => void })
             className="h-8 w-8 rounded-lg object-cover"
           />
           <p className="min-w-0 flex-1 text-sm text-[var(--dim)]">
-            FarolML — preço certo, buy box sob controle.
+            FarolML — preço certo, buy box sob controle. Identidade leve e clean.
           </p>
           <button
             type="button"

@@ -305,7 +305,7 @@ export function UsersSettings(props: {
           account's user limit. */}
       {props.canRegister ? (
         atLimit ? (
-          <p className="mt-4 flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2.5 text-sm leading-relaxed text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+          <p className="mt-4 flex items-start gap-2 rounded-lg bg-[var(--warning-soft)] px-3 py-2.5 text-sm leading-relaxed text-[var(--warning)] ">
             <AlertTriangle size={16} aria-hidden className="mt-0.5 shrink-0" />
             <span>
               <strong>
@@ -362,12 +362,12 @@ export function UsersSettings(props: {
               de controle desta conta.
             </p>
             {createdNote ? (
-              <p className="mt-1.5 text-sm font-semibold text-emerald-600 dark:text-emerald-400">
+              <p className="mt-1.5 text-sm font-semibold text-[var(--success)] ">
                 {createdNote}
               </p>
             ) : null}
             {createError ? (
-              <p className="mt-1.5 text-sm text-red-600" role="alert">
+              <p className="mt-1.5 text-sm text-[var(--danger)]" role="alert">
                 {createError}
               </p>
             ) : null}

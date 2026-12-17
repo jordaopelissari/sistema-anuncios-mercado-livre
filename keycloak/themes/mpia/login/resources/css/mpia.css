@@ -26,20 +26,35 @@
   --mpia-radius: 14px;
 }
 
-/* Page background: the system's light slate, no image. */
+/* Page background: the system's light slate, NO image. The parent
+   theme paints its dark geometric artwork as a background-image on
+   body/.login-pf — setting only `background` shorthand color here
+   left that image visible behind the card (seen in Jordao's test
+   2026-12-17). Kill the image explicitly, on html too. */
+html,
+html.login-pf,
 body.login-pf,
 body {
-  background: var(--mpia-bg);
+  background-color: var(--mpia-bg) !important;
+  background-image: none !important;
   font-family: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   color: var(--mpia-text);
 }
 
-/* Header bar: white with the brand block, like the panel top bar. */
+/* No stock header bar: the parent template prints the realm display
+   name ("FAROLML") in #kc-header AND our brand block inside the
+   card — duplicated brand. The card brand is the one that stays. */
 #kc-header,
 .login-pf #kc-header {
-  background: var(--mpia-header-bg);
-  color: var(--mpia-header-text);
-  border-bottom: 1px solid var(--mpia-border);
+  display: none !important;
+}
+
+/* Empty social-provider / info blocks render as a stray "Ou entre
+   com" divider when no provider is configured — hide when empty. */
+#kc-social-providers:empty,
+.kc-social-providers:empty,
+#kc-info:empty {
+  display: none !important;
 }
 
 #kc-header-wrapper {
@@ -100,15 +115,15 @@ input[type="text"],
 input[type="password"] {
   background: var(--mpia-surface);
   border: 1px solid var(--mpia-border);
-  border-radius: 10px;
+  border-radius: var(--mpia-radius);
   color: var(--mpia-text);
 }
 
 .form-control:focus,
 input[type="text"]:focus,
 input[type="password"]:focus {
-  border-color: var(--mpia-accent);
-  box-shadow: 0 0 0 2px rgb(255 230 0 / 0.25);
+  border-color: #1d4ed8;
+  box-shadow: 0 0 0 3px rgb(29 78 216 / 0.35);
   outline: none;
 }
 
@@ -170,4 +185,13 @@ a:focus {
   font-size: 16px;
   font-weight: 700;
   color: var(--mpia-text);
+}
+
+/* Visible keyboard focus (Anderson review): blue ring, contrasts on
+   white and on the yellow button. */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible {
+  outline: 3px solid #1d4ed8;
+  outline-offset: 2px;
 }

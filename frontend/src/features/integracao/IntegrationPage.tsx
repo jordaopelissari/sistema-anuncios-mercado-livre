@@ -64,7 +64,7 @@ export function preloadSessionImage(url: string | null | undefined): void {
 // backend real que está usando.
 export function IntegrationBadge(props: { apiBaseUrl: string | null }) {
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/20 px-2.5 py-1 text-xs font-bold text-emerald-200">
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--success)]/20 px-2.5 py-1 text-xs font-bold text-[var(--success)]">
       <Server size={13} aria-hidden />
       Backend real · {endpointHost(props.apiBaseUrl) ?? "sem base URL"}
     </span>
@@ -78,22 +78,22 @@ const STEP_STATUS_STYLE: Record<
   ok: {
     label: "OK",
     className:
-      "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200",
+      "bg-[var(--success-soft)] text-[var(--success)] ",
   },
   mock: {
     label: "Mock",
     className:
-      "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200",
+      "bg-[var(--warning-soft)] text-[var(--warning)] ",
   },
   falhou: {
     label: "Falhou",
     className:
-      "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200",
+      "bg-[var(--danger-soft)] text-[var(--danger)] ",
   },
   pulado: {
     label: "Pulado",
     className:
-      "bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300",
+      "bg-[var(--neutral-soft)] text-[var(--dim)] ",
   },
 };
 
@@ -106,7 +106,7 @@ function HandshakeSteps(props: { steps: HandshakeStep[] }) {
           className="flex items-start gap-2.5 rounded-lg border border-[var(--border)] px-3 py-2.5"
         >
           <span
-            className={`mt-0.5 inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[11px] font-bold ${
+            className={`mt-0.5 inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-xs font-bold ${
               STEP_STATUS_STYLE[step.status]?.className ??
               STEP_STATUS_STYLE.pulado.className
             }`}
@@ -287,12 +287,12 @@ export function AdminIntegrationPage(props: {
                 ) : null}
               </p>
               {baseUrlError ? (
-                <p className="mt-2 text-sm text-red-600" role="alert">
+                <p className="mt-2 text-sm text-[var(--danger)]" role="alert">
                   {baseUrlError}
                 </p>
               ) : null}
               {baseUrlSaved ? (
-                <p className="mt-2 flex items-center gap-1.5 text-sm font-semibold text-emerald-600 dark:text-emerald-400">
+                <p className="mt-2 flex items-center gap-1.5 text-sm font-semibold text-[var(--success)] ">
                   <Check size={15} aria-hidden /> Salvo. Recarregando…
                 </p>
               ) : null}
@@ -350,7 +350,7 @@ export function AdminIntegrationPage(props: {
               <HandshakeSteps steps={statusMutation.data.steps} />
             ) : null}
             {statusMutation.isError ? (
-              <p className="mt-2 text-sm text-red-600">
+              <p className="mt-2 text-sm text-[var(--danger)]">
                 Não foi possível rodar o teste agora. Tente de novo.
               </p>
             ) : null}

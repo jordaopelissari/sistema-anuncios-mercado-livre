@@ -117,8 +117,8 @@ export function UserPermissionsOverlay(props: {
                       !props.canManage ? "opacity-60" : ""
                     } ${
                       user[def.key]
-                        ? "bg-emerald-500"
-                        : "bg-zinc-400 dark:bg-zinc-600"
+                        ? "bg-[var(--success)]"
+                        : "bg-[var(--neutral-soft)]"
                     }`}
                   >
                     <span
@@ -131,7 +131,7 @@ export function UserPermissionsOverlay(props: {
               ))}
             </div>
             {props.hasError ? (
-              <p className="mt-2 text-sm text-red-600">
+              <p className="mt-2 text-sm text-[var(--danger)]">
                 Não foi possível salvar a liberação. Tente de novo.
               </p>
             ) : null}

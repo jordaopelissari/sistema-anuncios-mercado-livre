@@ -65,12 +65,12 @@ export function AppearanceSettings(props: { appearance: Appearance }) {
         })}
       </div>
       {savedNote ? (
-        <p className="mt-2 text-sm font-semibold text-emerald-600 dark:text-emerald-400">
+        <p className="mt-2 text-sm font-semibold text-[var(--success)] ">
           Aparência salva.
         </p>
       ) : null}
       {mutation.error ? (
-        <p className="mt-2 text-sm text-red-600">
+        <p className="mt-2 text-sm text-[var(--danger)]">
           Não foi possível salvar. Tente de novo.
         </p>
       ) : null}

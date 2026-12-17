@@ -52,6 +52,23 @@
   --header-text: #1e293b;
   --header-border: #e2e8f0;
   --radius: 14px;
+  /* Semantic status tokens (Anderson review 2026-12-17): components
+     use these, never raw palette classes. Contrast on white/soft
+     backgrounds >= 4.5:1. */
+  --success: #047857;
+  --success-soft: #ecfdf5;
+  --success-border: #a7f3d0;
+  --warning: #92400e;
+  --warning-soft: #fffbeb;
+  --warning-border: #fde68a;
+  --danger: #b91c1c;
+  --danger-soft: #fef2f2;
+  --danger-border: #fecaca;
+  --info: #1d4ed8;
+  --info-soft: #eff6ff;
+  --info-border: #bfdbfe;
+  --neutral-soft: #e2e8f0;
+  --focus-ring: #1d4ed8;
   --space-surface: var(--surface);
   --space-surface-alt: var(--surface);
   --space-muted: var(--dim);
@@ -75,6 +92,20 @@
   --header-bg: #0c0c0e;
   --header-text: #f5f4f0;
   --header-border: rgb(255 255 255 / 0.25);
+  --success: #6ee7b7;
+  --success-soft: #022c22;
+  --success-border: #065f46;
+  --warning: #fcd34d;
+  --warning-soft: #451a03;
+  --warning-border: #92400e;
+  --danger: #fca5a5;
+  --danger-soft: #450a0a;
+  --danger-border: #991b1b;
+  --info: #93c5fd;
+  --info-soft: #172554;
+  --info-border: #1e40af;
+  --neutral-soft: #27272a;
+  --focus-ring: #93c5fd;
 }
 
 body {
@@ -85,7 +116,13 @@ body {
 /* Phone tap targets: at least 32px tall. */
 @layer base {
   button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) {
-    min-height: 2rem;
+    min-height: 2.75rem;
+  }
+  /* Visible keyboard focus everywhere (Anderson review): 3px ring in
+     --focus-ring — yellow on white alone does not contrast. */
+  :focus-visible {
+    outline: 3px solid var(--focus-ring);
+    outline-offset: 2px;
   }
 }
 
@@ -330,7 +367,6 @@ a:active {
       rgba(0, 0, 0, 0.08)
     );
     box-shadow: 0 3px 12px rgb(0 0 0 / 0.16);
-    filter: brightness(1.04);
   }
 
   :root[data-appearance="preto"] button:not(:disabled):hover,
@@ -366,7 +402,7 @@ a:active {
      the slight scale-up is what marks a primary action. */
   button[class*="bg-[var(--accent)]"]:not(:disabled):hover,
   a[class*="bg-[var(--accent)]"]:hover,
-  button[class*="bg-amber-400"]:not(:disabled):hover {
+  button[class*="bg-[var(--warning-soft)]"]:not(:disabled):hover {
     transform: scale(1.02);
   }
 
@@ -389,7 +425,7 @@ a:active {
    global :active rule), instead of staying scaled up. */
 button[class*="bg-[var(--accent)]"]:not(:disabled):active,
 a[class*="bg-[var(--accent)]"]:active,
-button[class*="bg-amber-400"]:not(:disabled):active {
+button[class*="bg-[var(--warning-soft)]"]:not(:disabled):active {
   transform: scale(0.98);
 }
 

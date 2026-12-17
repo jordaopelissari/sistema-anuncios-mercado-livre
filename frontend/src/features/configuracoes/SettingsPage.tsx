@@ -115,7 +115,7 @@ export function SettingsPage(props: {
               <ShieldCheck
                 size={17}
                 aria-hidden
-                className="mt-0.5 shrink-0 text-emerald-600"
+                className="mt-0.5 shrink-0 text-[var(--success)]"
               />
               <span>
                 <strong>Você é o administrador desta conta</strong> — o super

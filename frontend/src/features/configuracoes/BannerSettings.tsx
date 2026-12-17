@@ -158,7 +158,7 @@ export function BannerSettings(props: { banner: Banner }) {
               className={`${inputClass} mt-1`}
             />
             {nameError ? (
-              <p className="mt-1 text-sm text-red-600">{nameError}</p>
+              <p className="mt-1 text-sm text-[var(--danger)]">{nameError}</p>
             ) : null}
           </div>
 
@@ -290,17 +290,17 @@ export function BannerSettings(props: { banner: Banner }) {
                           : "Enviar meu logo"}
                     </button>
                     {uploadError ? (
-                      <p className="mt-2 text-sm text-red-600">{uploadError}</p>
+                      <p className="mt-2 text-sm text-[var(--danger)]">{uploadError}</p>
                     ) : null}
               </div>
             ) : null}
           </div>
 
           {saveError ? (
-            <p className="text-sm text-red-600">{saveError}</p>
+            <p className="text-sm text-[var(--danger)]">{saveError}</p>
           ) : null}
           {savedNote ? (
-            <p className="text-sm font-semibold text-emerald-600 dark:text-emerald-400">
+            <p className="text-sm font-semibold text-[var(--success)] ">
               Banner salvo.
             </p>
           ) : null}

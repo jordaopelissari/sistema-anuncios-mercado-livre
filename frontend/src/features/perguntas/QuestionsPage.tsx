@@ -254,7 +254,7 @@ export function QuestionsPage(props: {
               </>
             )}
             {questionsQuery.error ? (
-              <p className="mt-2 text-sm text-red-600">
+              <p className="mt-2 text-sm text-[var(--danger)]">
                 A consulta falhou. Tente de novo.
               </p>
             ) : null}
@@ -305,7 +305,7 @@ function QuestionCard(props: {
     <article
       className={
         question.status === "pending"
-          ? "rounded-[var(--radius)] border-2 border-amber-400/70 p-3"
+          ? "rounded-[var(--radius)] border-2 border-[var(--warning-border)]/70 p-3"
           : "rounded-[var(--radius)] border border-[var(--border)] p-3"
       }
     >
@@ -327,11 +327,11 @@ function QuestionCard(props: {
             {question.buyer_username} ·{" "}
             {new Date(question.created_at).toLocaleString("pt-BR")}
             {question.status === "pending" ? (
-              <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 font-bold text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+              <span className="ml-2 rounded-full bg-[var(--warning-soft)] px-2 py-0.5 font-bold text-[var(--warning)] ">
                 Aguardando resposta
               </span>
             ) : (
-              <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
+              <span className="ml-2 rounded-full bg-[var(--success-soft)] px-2 py-0.5 font-bold text-[var(--success)] ">
                 Respondida
               </span>
             )}

@@ -31,7 +31,7 @@ export function AdminStoresPage(props: { stores: Store[]; onLogout: () => void }
         <div className="mx-auto w-full max-w-5xl px-4 pt-safe pb-5">
           <div className="mt-4 flex items-center gap-3">
             <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-extrabold tracking-[0.18em] text-[var(--accent)] uppercase">
+              <p className="text-xs font-extrabold tracking-[0.18em] text-[var(--accent)] uppercase">
                 FarolML
               </p>
               <h1 className="mt-0.5 truncate text-lg leading-tight font-extrabold">
@@ -130,7 +130,7 @@ export function AdminStoresPage(props: { stores: Store[]; onLogout: () => void }
                           </>
                         ) : (
                           <>
-                            <strong className="text-amber-700 dark:text-amber-300">
+                            <strong className="text-[var(--warning)] ">
                               Sem super usuário cadastrado
                             </strong>{" "}
                             · {store.user_count} usuários — abra a conta
@@ -138,7 +138,7 @@ export function AdminStoresPage(props: { stores: Store[]; onLogout: () => void }
                           </>
                         )}
                         {!store.active ? (
-                          <strong className="text-red-600">
+                          <strong className="text-[var(--danger)]">
                             {" "}
                             · CONTA INATIVADA
                             {store.inactive_reason

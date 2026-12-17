@@ -1637,3 +1637,17 @@ API real:
   foto/SKU/código/catálogo — sai o texto antigo de mediana),
   botão "Assinar"/"Comprar agora" placeholder sem checkout.
   Gráficos com dados ilustrativos rotulados.
+- **Auditoria da identidade (2026-12-17, mesma branch)**: no teste do
+  Jordao a home e o painel continuavam antigos e o login novo tinha o
+  fundo geométrico escuro padrão do Keycloak atrás do card. Causas:
+  (1) tema do Keycloak é volume montado e atualiza na hora, mas front
+  e API são imagens — sem `up -d --build front api` a home nova e a
+  migração de aparência (schema dentro da imagem da API) não entram;
+  (2) o CSS do tema não removia o `background-image` do tema pai;
+  (3) marca duplicada no login (header do realm + card) e bloco
+  social vazio. Correções: `background-image: none !important` em
+  html/body, header padrão oculto, bloco social vazio oculto,
+  `Cache-Control: no-store` no preview do front (index velho em cache
+  apontava para assets antigos), título da aba FarolML e marcador
+  visível "Identidade leve e clean" no rodapé da home para conferir
+  o build servido.

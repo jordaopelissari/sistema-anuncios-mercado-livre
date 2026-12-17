@@ -35,12 +35,12 @@ export const STAGES: Array<{
   icon: typeof Camera;
   badgeClass: string;
 }> = [
-  { key: "fotos", label: "Fotos", icon: Camera, badgeClass: "bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-200" },
-  { key: "cadastro", label: "Cadastro", icon: ClipboardList, badgeClass: "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200" },
-  { key: "revisao", label: "Revisão", icon: Eye, badgeClass: "bg-violet-100 text-violet-900 dark:bg-violet-950 dark:text-violet-200" },
-  { key: "publicado", label: "Publicado", icon: CheckCircle2, badgeClass: "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200" },
-  { key: "pausado", label: "Pausado", icon: PauseCircle, badgeClass: "bg-orange-100 text-orange-900 dark:bg-orange-950 dark:text-orange-200" },
-  { key: "finalizado", label: "Finalizado", icon: PackageCheck, badgeClass: "bg-zinc-200 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200" },
+  { key: "fotos", label: "Fotos", icon: Camera, badgeClass: "bg-[var(--info-soft)] text-[var(--info)]" },
+  { key: "cadastro", label: "Cadastro", icon: ClipboardList, badgeClass: "bg-[var(--warning-soft)] text-[var(--warning)] " },
+  { key: "revisao", label: "Revisão", icon: Eye, badgeClass: "bg-[var(--info-soft)] text-[var(--info)]" },
+  { key: "publicado", label: "Publicado", icon: CheckCircle2, badgeClass: "bg-[var(--success-soft)] text-[var(--success)] " },
+  { key: "pausado", label: "Pausado", icon: PauseCircle, badgeClass: "bg-[var(--warning-soft)] text-[var(--warning)]" },
+  { key: "finalizado", label: "Finalizado", icon: PackageCheck, badgeClass: "bg-[var(--neutral-soft)] text-[var(--dim)] " },
 ];
 
 export function stageMeta(stage: Stage) {
@@ -120,7 +120,7 @@ export function PublicationRow(props: { ad: Ad }) {
             .join(" · ")}
         </p>
         {ad.template_outdated ? (
-          <p className="mt-1 flex items-start gap-1 text-xs font-semibold text-amber-700 dark:text-amber-300">
+          <p className="mt-1 flex items-start gap-1 text-xs font-semibold text-[var(--warning)] ">
             <AlertTriangle size={12} aria-hidden className="mt-0.5 shrink-0" />
             Identidade visual diferente da atual — a publicação não foi
             atualizada.
@@ -617,7 +617,7 @@ export function ListPager(props: {
   // buttons shrink a step on small screens, and the info text gets
   // its own line above instead of competing for the row's width.
   const btnBase =
-    "flex shrink-0 items-center justify-center gap-0.5 whitespace-nowrap rounded-full px-2 py-1.5 text-[11px] font-bold transition-opacity disabled:opacity-40 sm:gap-1 sm:px-3 sm:text-xs";
+    "flex shrink-0 items-center justify-center gap-0.5 whitespace-nowrap rounded-full px-2 py-1.5 text-xs font-bold transition-opacity disabled:opacity-40 sm:gap-1 sm:px-3 sm:text-xs";
   return (
     <div ref={rootRef} className="no-scroll-anchor">
       <p className="text-center text-xs text-[var(--dim)]">
@@ -634,7 +634,7 @@ export function ListPager(props: {
           onClick={() => props.onGoTo(page - 1, "prev", rootRef.current)}
           disabled={page === 0}
           aria-label={`Página anterior: ${props.ariaLabel}`}
-          className={`${btnBase} bg-blue-600 text-white`}
+          className={`${btnBase} bg-[var(--info)] text-white`}
         >
           <ChevronLeft size={14} aria-hidden className="hidden sm:block" />
           {props.prevLabel ?? "Anterior"}
@@ -645,7 +645,7 @@ export function ListPager(props: {
               <span
                 key={`gap-${i}`}
                 aria-hidden
-                className="text-[11px] font-bold text-[var(--dim)] sm:text-xs"
+                className="text-xs font-bold text-[var(--dim)] sm:text-xs"
               >
                 …
               </span>
@@ -659,7 +659,7 @@ export function ListPager(props: {
                 disabled={n - 1 === page}
                 aria-label={`Ir para a página ${n}: ${props.ariaLabel}`}
                 aria-current={n - 1 === page ? "page" : undefined}
-                className={`min-w-6 shrink-0 rounded-full px-1 py-1.5 text-[11px] font-bold sm:min-w-8 sm:px-2 sm:text-xs ${
+                className={`min-w-6 shrink-0 rounded-full px-1 py-1.5 text-xs font-bold sm:min-w-8 sm:px-2 sm:text-xs ${
                   n - 1 === page
                     ? "bg-[var(--text)] text-[var(--bg)]"
                     : "border border-[var(--border)] bg-[var(--surface)]"
@@ -798,12 +798,12 @@ export function SkeletonRows(props: { count: number; framed?: boolean }) {
 // instead of losing them until the data arrives.
 export function PagerPlaceholder() {
   const btnBase =
-    "flex shrink-0 items-center justify-center gap-0.5 whitespace-nowrap rounded-full px-2 py-1.5 text-[11px] font-bold opacity-40 sm:gap-1 sm:px-3 sm:text-xs";
+    "flex shrink-0 items-center justify-center gap-0.5 whitespace-nowrap rounded-full px-2 py-1.5 text-xs font-bold opacity-40 sm:gap-1 sm:px-3 sm:text-xs";
   return (
     <div aria-hidden className="no-scroll-anchor">
       <p className="text-center text-xs text-[var(--dim)]">Carregando…</p>
       <div className="mt-1.5 flex flex-nowrap items-center gap-1 sm:gap-1.5">
-        <span className={`${btnBase} bg-blue-600 text-white`}>
+        <span className={`${btnBase} bg-[var(--info)] text-white`}>
           <ChevronLeft size={14} aria-hidden className="hidden sm:block" />
           Anterior
         </span>
@@ -811,12 +811,12 @@ export function PagerPlaceholder() {
           {[1, 2, 3].map((n) => (
             <span
               key={n}
-              className="min-w-6 shrink-0 rounded-full border border-[var(--border)] bg-[var(--surface)] px-1 py-1.5 text-center text-[11px] font-bold opacity-40 sm:min-w-8 sm:px-2 sm:text-xs"
+              className="min-w-6 shrink-0 rounded-full border border-[var(--border)] bg-[var(--surface)] px-1 py-1.5 text-center text-xs font-bold opacity-40 sm:min-w-8 sm:px-2 sm:text-xs"
             >
               {n}
             </span>
           ))}
-          <span className="text-[11px] font-bold text-[var(--dim)]">…</span>
+          <span className="text-xs font-bold text-[var(--dim)]">…</span>
         </div>
         <span className={`${btnBase} bg-[var(--accent)] text-[var(--accent-ink)]`}>
           Próxima

@@ -537,8 +537,8 @@ export function CadastroRapidoPage(props: {
               </div>
 
               {lookupState === "found" && foundProduct ? (
-                <div className="mt-4 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-3 dark:border-emerald-900 dark:bg-emerald-950/40">
-                  <p className="flex items-center gap-1.5 text-sm font-bold text-emerald-700 dark:text-emerald-300">
+                <div className="mt-4 rounded-lg border border-[var(--success-border)] bg-[var(--success-soft)] px-3 py-3 ">
+                  <p className="flex items-center gap-1.5 text-sm font-bold text-[var(--success)] ">
                     <BadgeCheck size={16} aria-hidden />
                     Peça encontrada na consulta
                   </p>
@@ -574,8 +574,8 @@ export function CadastroRapidoPage(props: {
               ) : null}
 
               {lookupState === "notfound" ? (
-                <div className="mt-4 rounded-lg border border-amber-300 bg-amber-50 px-3 py-3 dark:border-amber-900 dark:bg-amber-950/40">
-                  <p className="flex items-center gap-1.5 text-sm font-bold text-amber-800 dark:text-amber-300">
+                <div className="mt-4 rounded-lg border border-[var(--warning-border)] bg-[var(--warning-soft)] px-3 py-3 ">
+                  <p className="flex items-center gap-1.5 text-sm font-bold text-[var(--warning)] ">
                     <AlertTriangle size={16} aria-hidden />
                     Código não encontrado na base de demonstração
                   </p>
@@ -669,7 +669,7 @@ export function CadastroRapidoPage(props: {
                     </p>
                   ) : null}
                   {showFieldErrors && fieldErrors.price ? (
-                    <p className="mt-1 text-xs font-semibold text-red-600">
+                    <p className="mt-1 text-xs font-semibold text-[var(--danger)]">
                       {fieldErrors.price}
                     </p>
                   ) : null}
@@ -678,7 +678,7 @@ export function CadastroRapidoPage(props: {
                   <label htmlFor="q-stock" className={labelClass}>Estoque</label>
                   <input id="q-stock" {...FIELDS.createAd.stock} type="number" min="1" value={stock} onChange={(e) => setStock(e.target.value)} placeholder="0" className={`${inputClass} mt-1`} />
                   {showFieldErrors && fieldErrors.stock ? (
-                    <p className="mt-1 text-xs font-semibold text-red-600">
+                    <p className="mt-1 text-xs font-semibold text-[var(--danger)]">
                       {fieldErrors.stock}
                     </p>
                   ) : null}
@@ -781,7 +781,7 @@ export function CadastroRapidoPage(props: {
                         className="aspect-square w-full rounded-lg border border-[var(--border)] bg-white object-contain"
                       />
                       {i === 0 ? (
-                        <span className="absolute top-1.5 left-1.5 rounded-full bg-[var(--text)] px-2 py-0.5 text-[11px] font-bold text-[var(--bg)]">
+                        <span className="absolute top-1.5 left-1.5 rounded-full bg-[var(--text)] px-2 py-0.5 text-xs font-bold text-[var(--bg)]">
                           Capa
                         </span>
                       ) : null}
@@ -845,7 +845,7 @@ export function CadastroRapidoPage(props: {
                         className="aspect-square w-full rounded-lg border border-[var(--border)] bg-white object-contain"
                       />
                       {i === 0 ? (
-                        <span className="absolute top-1 left-1 rounded-full bg-[var(--text)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--bg)]">
+                        <span className="absolute top-1 left-1 rounded-full bg-[var(--text)] px-1.5 py-0.5 text-xs font-bold text-[var(--bg)]">
                           Capa
                         </span>
                       ) : null}
@@ -975,7 +975,7 @@ export function CadastroRapidoPage(props: {
                     "Imagens de catálogo removidas",
                   ].map((item) => (
                     <li key={item} className="flex items-center gap-2">
-                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--success-soft)] text-[var(--success)] ">
                         <Check size={13} aria-hidden />
                       </span>
                       {item}
@@ -985,7 +985,7 @@ export function CadastroRapidoPage(props: {
               </div>
 
               {saveError ? (
-                <p className="mt-3 text-sm text-red-600">{saveError}</p>
+                <p className="mt-3 text-sm text-[var(--danger)]">{saveError}</p>
               ) : null}
             </section>
           ) : null}
@@ -993,7 +993,7 @@ export function CadastroRapidoPage(props: {
           {/* ================= ETAPA 5 — PUBLICADO ================= */}
           {step === 5 ? (
             <section aria-label="Etapa 5: Publicado" className="text-center">
-              <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+              <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[var(--success-soft)] text-[var(--success)] ">
                 <PackageCheck size={28} aria-hidden />
               </span>
               <h2 className="mt-3 text-lg font-extrabold">
@@ -1013,7 +1013,7 @@ export function CadastroRapidoPage(props: {
                 </p>
                 <p className="flex items-center justify-between gap-2 text-sm">
                   <span className="font-bold text-[var(--dim)]">Status</span>
-                  <span className="rounded-full bg-sky-500 px-2.5 py-0.5 text-xs font-extrabold text-white shadow-[0_0_10px_rgba(56,189,248,0.8)]">
+                  <span className="rounded-full bg-[var(--info)] px-2.5 py-0.5 text-xs font-extrabold text-white">
                     Ativo
                   </span>
                 </p>

@@ -13,6 +13,7 @@ import { CadastroPage } from "./features/cadastro/CadastroPage";
 import { CadastroRapidoPage } from "./features/cadastro/CadastroRapidoPage";
 import { SettingsPage } from "./features/configuracoes/SettingsPage";
 import { LandingPage } from "./features/inicio/LandingPage";
+import logoFarolml from "./assets-base64/logo-farolml";
 import { IntegrationBadge, preloadSessionImage } from "./features/integracao/IntegrationPage";
 import { PriceAnalysisPage } from "./features/precos/PriceAnalysisPage";
 import { QuestionsPage } from "./features/perguntas/QuestionsPage";
@@ -441,7 +442,7 @@ export function App() {
   // Applies the appearance picked in Configurações to the logged-in
   // system only: theme.css keys every color token (and the `dark:`
   // variant) off this attribute. Logged-out the attribute is removed
-  // and the public home renders in .public-theme — the same near-black
+  // and the public home renders in .public-theme — the same light/clean
   // identity as the Keycloak login and the panel.
   useEffect(() => {
     if (!session) {
@@ -736,7 +737,7 @@ export function App() {
 
   // Public initial page — presents the MVP, no admin data. The system
   // entry lives in a discreet menu on this page and goes straight to
-  // Keycloak SSO. The public-theme wrapper fixes the near-black
+  // Keycloak SSO. The public-theme wrapper fixes the light/clean
   // identity shared with the login and the panel: the admin
   // appearance setting never reaches this screen.
   if (page === "inicio") {
@@ -1059,13 +1060,22 @@ export function App() {
         <div className="mx-auto w-full max-w-5xl px-4 pt-safe pb-5">
           {/* Product brand, same as the public home's header: the logged-in
               panel is the same product, not a different skin. */}
-          <div className="mt-4">
-            <p className="text-base leading-tight font-extrabold tracking-tight uppercase">
-              FarolML
-            </p>
-            <p className="text-xs opacity-70">
-              Preço certo, buy box sob controle · Mercado Livre
-            </p>
+          <div className="mt-4 flex items-center gap-3">
+            <img
+              src={logoFarolml}
+              alt=""
+              width={40}
+              height={40}
+              className="h-10 w-10 rounded-[var(--radius)] object-cover"
+            />
+            <div>
+              <p className="text-base leading-tight font-extrabold tracking-tight uppercase">
+                FarolML
+              </p>
+              <p className="text-xs opacity-70">
+                Preço certo, buy box sob controle · Mercado Livre
+              </p>
+            </div>
           </div>
           {/* Store banner — small on purpose so it never covers the list.
               The default logo is the app's own emblem (black shield, white
@@ -1097,7 +1107,7 @@ export function App() {
             {(
               <div className="shrink-0 text-right">
                 <p className="text-xl leading-none font-extrabold">{total}</p>
-                <p className="mt-0.5 text-[10px] tracking-wide uppercase opacity-60">
+                <p className="mt-0.5 text-xs tracking-wide uppercase opacity-60">
                   anúncios
                 </p>
               </div>
@@ -1153,7 +1163,7 @@ export function App() {
                 <MessageCircleQuestion size={19} aria-hidden />
                 Perguntas
                 {pendingQuestions > 0 ? (
-                  <span className="rounded-full bg-amber-400 px-2 py-0.5 text-xs font-extrabold text-amber-950">
+                  <span className="rounded-full bg-[var(--warning-soft)] px-2 py-0.5 text-xs font-extrabold text-[var(--warning)]">
                     {pendingQuestions}
                   </span>
                 ) : null}
@@ -1173,11 +1183,11 @@ export function App() {
               <button
                 type="button"
                 onClick={() => setPage("republicar")}
-                className="flex w-full items-center justify-center gap-2 rounded-[var(--radius)] border border-amber-300/60 bg-amber-400/15 px-4 py-3 text-base font-bold sm:w-auto"
+                className="flex w-full items-center justify-center gap-2 rounded-[var(--radius)] border border-[var(--warning-border)]/60 bg-[var(--warning-soft)]/15 px-4 py-3 text-base font-bold sm:w-auto"
               >
                 <RefreshCw size={19} aria-hidden />
                 Republicar identidade
-                <span className="rounded-full bg-amber-400 px-2 py-0.5 text-xs font-extrabold text-amber-950">
+                <span className="rounded-full bg-[var(--warning-soft)] px-2 py-0.5 text-xs font-extrabold text-[var(--warning)]">
                   {republishCount}
                 </span>
               </button>
@@ -1254,7 +1264,7 @@ export function App() {
           currentStore &&
           currentStore.manager_username === session.username &&
           currentStore.manager_disabled ? (
-            <p className="mt-2 flex items-start gap-1.5 text-xs font-semibold text-red-300">
+            <p className="mt-2 flex items-start gap-1.5 text-xs font-semibold text-[var(--danger)]">
               <AlertTriangle size={14} aria-hidden className="mt-px shrink-0" />
               <span>
                 Seu super usuário está desativado pelo administrador da
@@ -1384,7 +1394,7 @@ export function App() {
               ) : null}
             </div>
             {seedMutation.error ? (
-              <p className="mt-3 text-sm text-red-600">
+              <p className="mt-3 text-sm text-[var(--danger)]">
                 Não foi possível carregar os exemplos. Tente de novo.
               </p>
             ) : null}
@@ -1484,7 +1494,7 @@ export function App() {
               “{confirmDelete.title}” sai do painel e não dá para desfazer.
             </p>
             {deleteMutation.error ? (
-              <p className="mt-2 text-sm text-red-600">
+              <p className="mt-2 text-sm text-[var(--danger)]">
                 Não foi possível excluir. Tente de novo.
               </p>
             ) : null}
@@ -1500,7 +1510,7 @@ export function App() {
                 type="button"
                 onClick={() => deleteMutation.mutate(confirmDelete.id)}
                 disabled={deleteMutation.isPending}
-                className="flex-1 rounded-[var(--radius)] bg-red-600 px-4 py-2.5 font-bold text-white disabled:opacity-60"
+                className="flex-1 rounded-[var(--radius)] bg-[var(--danger)] px-4 py-2.5 font-bold text-white disabled:opacity-60"
               >
                 {deleteMutation.isPending ? "Excluindo…" : "Excluir"}
               </button>
@@ -1587,7 +1597,7 @@ export function App() {
                 </p>
               )}
               {descriptionAd.template_outdated ? (
-                <p className="mt-2 flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2.5 text-xs leading-relaxed text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+                <p className="mt-2 flex items-start gap-2 rounded-lg bg-[var(--warning-soft)] px-3 py-2.5 text-xs leading-relaxed text-[var(--warning)] ">
                   <AlertTriangle
                     size={14}
                     aria-hidden

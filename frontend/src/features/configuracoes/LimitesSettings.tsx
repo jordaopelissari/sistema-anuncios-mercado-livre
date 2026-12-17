@@ -189,12 +189,12 @@ export function LimitesSettings(props: {
         </div>
       </div>
       {error ? (
-        <p className="mt-3 text-sm text-red-600" role="alert">
+        <p className="mt-3 text-sm text-[var(--danger)]" role="alert">
           {error}
         </p>
       ) : null}
       {saved && !error ? (
-        <p className="mt-3 text-sm font-semibold text-emerald-600">
+        <p className="mt-3 text-sm font-semibold text-[var(--success)]">
           Limites salvos — já valem no cadastro.
         </p>
       ) : null}

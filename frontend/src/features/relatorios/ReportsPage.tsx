@@ -777,7 +777,7 @@ export function ReportsPage(props: {
                 na tela.
               </p>
               {exportError ? (
-                <p className="mt-1.5 text-sm text-red-600" role="alert">
+                <p className="mt-1.5 text-sm text-[var(--danger)]" role="alert">
                   {exportError}
                 </p>
               ) : null}
@@ -840,13 +840,13 @@ export function ReportsPage(props: {
                       </button>
                     ) : null}
                     {feeSaved ? (
-                      <p className="pb-2.5 text-sm font-semibold text-emerald-600 dark:text-emerald-400">
+                      <p className="pb-2.5 text-sm font-semibold text-[var(--success)] ">
                         Porcentagem salva.
                       </p>
                     ) : null}
                   </div>
                   {feeError ? (
-                    <p className="mt-1.5 text-sm text-red-600">{feeError}</p>
+                    <p className="mt-1.5 text-sm text-[var(--danger)]">{feeError}</p>
                   ) : null}
                 </section>
 
@@ -881,7 +881,7 @@ export function ReportsPage(props: {
                     <p className="text-xs font-bold tracking-wide uppercase text-[var(--dim)]">
                       Ganho real
                     </p>
-                    <p className="mt-1 text-2xl font-extrabold text-emerald-600 dark:text-emerald-400">
+                    <p className="mt-1 text-2xl font-extrabold text-[var(--success)] ">
                       {formatPrice(totalGain)}
                     </p>
                     <p className="mt-0.5 text-xs text-[var(--dim)]">
@@ -1033,7 +1033,7 @@ export function ReportsPage(props: {
                         {report === "vendas" && gainValue != null ? (
                           <p className="mt-0.5 text-xs text-[var(--dim)]">
                             taxa {formatPrice(feeValue)} · ganho{" "}
-                            <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                            <span className="font-bold text-[var(--success)] ">
                               {formatPrice(gainValue)}
                             </span>
                           </p>

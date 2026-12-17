@@ -119,7 +119,7 @@ export function PaginationSettings(props: {
             </p>
           )}
           {savedWhich === "cards" ? (
-            <p className="mt-2 text-sm font-semibold text-emerald-600 dark:text-emerald-400">
+            <p className="mt-2 text-sm font-semibold text-[var(--success)] ">
               Preferência salva.
             </p>
           ) : null}
@@ -144,7 +144,7 @@ export function PaginationSettings(props: {
             </p>
           )}
           {savedWhich === "precos" ? (
-            <p className="mt-2 text-sm font-semibold text-emerald-600 dark:text-emerald-400">
+            <p className="mt-2 text-sm font-semibold text-[var(--success)] ">
               Preferência salva.
             </p>
           ) : null}
@@ -169,7 +169,7 @@ export function PaginationSettings(props: {
             </p>
           )}
           {savedWhich === "relatorios" ? (
-            <p className="mt-2 text-sm font-semibold text-emerald-600 dark:text-emerald-400">
+            <p className="mt-2 text-sm font-semibold text-[var(--success)] ">
               Preferência salva.
             </p>
           ) : null}
@@ -200,7 +200,7 @@ export function PaginationSettings(props: {
             </p>
           )}
           {savedWhich === "republicacao" ? (
-            <p className="mt-2 text-sm font-semibold text-emerald-600 dark:text-emerald-400">
+            <p className="mt-2 text-sm font-semibold text-[var(--success)] ">
               Preferência salva.
             </p>
           ) : null}
@@ -234,14 +234,14 @@ export function PaginationSettings(props: {
             </p>
           )}
           {savedWhich === "catalogo" ? (
-            <p className="mt-2 text-sm font-semibold text-emerald-600 dark:text-emerald-400">
+            <p className="mt-2 text-sm font-semibold text-[var(--success)] ">
               Preferência salva.
             </p>
           ) : null}
         </div>
       ) : null}
       {mutation.error ? (
-        <p className="mt-2 text-sm text-red-600">
+        <p className="mt-2 text-sm text-[var(--danger)]">
           Não foi possível salvar. Tente de novo.
         </p>
       ) : null}

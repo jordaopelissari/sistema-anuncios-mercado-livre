@@ -246,12 +246,12 @@ export function AdminStoreDetail(props: { store: Store; onBack: () => void }) {
       </div>
 
       {notice ? (
-        <p className="mt-4 rounded-lg bg-emerald-50 px-3 py-2.5 text-sm leading-relaxed text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">
+        <p className="mt-4 rounded-lg bg-[var(--success-soft)] px-3 py-2.5 text-sm leading-relaxed text-[var(--success)] ">
           {notice}
         </p>
       ) : null}
       {error ? (
-        <p className="mt-4 text-sm text-red-600" role="alert">
+        <p className="mt-4 text-sm text-[var(--danger)]" role="alert">
           {error}
         </p>
       ) : null}
@@ -290,7 +290,7 @@ export function AdminStoreDetail(props: { store: Store; onBack: () => void }) {
             </p>
           </>
         ) : (
-          <p className="mt-2 flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2.5 text-sm leading-relaxed text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+          <p className="mt-2 flex items-start gap-2 rounded-lg bg-[var(--warning-soft)] px-3 py-2.5 text-sm leading-relaxed text-[var(--warning)] ">
             <AlertTriangle size={16} aria-hidden className="mt-0.5 shrink-0" />
             <span>
               <strong>
@@ -494,7 +494,7 @@ export function AdminStoreDetail(props: { store: Store; onBack: () => void }) {
                         reason: inactiveReason.trim() || undefined,
                       })
                     }
-                    className="rounded-[var(--radius)] bg-red-600 px-3.5 py-2 text-sm font-bold text-white disabled:opacity-60"
+                    className="rounded-[var(--radius)] bg-[var(--danger)] px-3.5 py-2 text-sm font-bold text-white disabled:opacity-60"
                   >
                     Inativar a conta
                   </button>
@@ -511,7 +511,7 @@ export function AdminStoreDetail(props: { store: Store; onBack: () => void }) {
               <button
                 type="button"
                 onClick={() => setShowInactivate(true)}
-                className="mt-3 text-sm font-bold text-red-600 underline underline-offset-2"
+                className="mt-3 text-sm font-bold text-[var(--danger)] underline underline-offset-2"
               >
                 Inativar esta conta
               </button>
@@ -519,7 +519,7 @@ export function AdminStoreDetail(props: { store: Store; onBack: () => void }) {
           </>
         ) : (
           <>
-            <p className="mt-1.5 text-sm leading-relaxed text-red-700 dark:text-red-300">
+            <p className="mt-1.5 text-sm leading-relaxed text-[var(--danger)] ">
               <strong>Conta inativada</strong>
               {store.inactive_reason ? ` — ${store.inactive_reason}` : ""}.
               Ninguém entra nas publicações dela enquanto estiver assim.
@@ -596,8 +596,8 @@ export function AdminStoreDetail(props: { store: Store; onBack: () => void }) {
                   aria-hidden
                   className={`relative h-10 w-[72px] shrink-0 rounded-full transition-colors ${
                     managerPerms[def.key]
-                      ? "bg-emerald-500"
-                      : "bg-zinc-400 dark:bg-zinc-600"
+                      ? "bg-[var(--success)]"
+                      : "bg-[var(--neutral-soft)]"
                   }`}
                 >
                   <span
@@ -611,7 +611,7 @@ export function AdminStoreDetail(props: { store: Store; onBack: () => void }) {
           </div>
         )}
         {permMutation.error ? (
-          <p className="mt-2 text-sm text-red-600" role="alert">
+          <p className="mt-2 text-sm text-[var(--danger)]" role="alert">
             Não foi possível salvar a liberação. Tente de novo.
           </p>
         ) : null}
