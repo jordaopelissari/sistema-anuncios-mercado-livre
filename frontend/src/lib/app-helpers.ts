@@ -129,16 +129,16 @@ export const APPEARANCES: Array<{
   swatchClass: string;
 }> = [
   {
-    key: "branco",
-    label: "Claro (padrão)",
-    hint: "A identidade FarolML: mesmo visual leve e limpo da página inicial e do login, com o amarelo de destaque.",
-    swatchClass: "bg-white",
+    key: "preto",
+    label: "Escuro (padrão)",
+    hint: "A identidade FarolML: mesmo visual escuro, leve e limpo da página inicial e do login, com o amarelo de destaque.",
+    swatchClass: "bg-[#0b1120]",
   },
   {
-    key: "preto",
-    label: "Preto",
-    hint: "Painel escuro, para quem prefere trabalhar no preto.",
-    swatchClass: "bg-[#131315]",
+    key: "branco",
+    label: "Claro",
+    hint: "Painel claro, para quem prefere trabalhar no branco.",
+    swatchClass: "bg-white",
   },
 ];
 

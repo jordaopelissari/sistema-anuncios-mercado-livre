@@ -1,36 +1,36 @@
 /* MPIA login theme (Keycloak 26, parent "keycloak").
-   The FarolML light/clean identity (2026-12-17, branch
-   refazendo-identidade-visual) — the same tokens as the public
-   home and the logged-in panel in frontend/src/theme.css
-   (--bg #f8fafc, --surface #ffffff, --text #1e293b, --dim #475569,
-   --border #e2e8f0, --accent #ffe600, radius 14px, Plus Jakarta
-   Sans). Generated with the UI/UX Pro Max skill; the login page is
-   the front door of the system, so it wears the system's identity,
-   not a palette of its own.
-   Loaded AFTER the parent theme's css/login.css (see
-   theme.properties): the parent provides the PatternFly layout,
-   this file only recolors it. */
+   The FarolML dark identity (Jordao, 2026-12-17) — the same
+   tokens as the public home and the logged-in panel in
+   frontend/src/theme.css (--bg #0b1120, --surface #111a2e,
+   --text #f1f5f9, --dim #9fb0c7, --border #22304d,
+   --accent #ffe600, radius 14px, Plus Jakarta Sans), tuned with
+   the UI/UX Pro Max skill. Loaded AFTER the parent theme's
+   css/login.css (see theme.properties): the parent provides the
+   PatternFly layout, this file owns color, spacing and borders —
+   the parent defaults (tight card, mismatched field rhythm) are
+   overridden explicitly below. */
 
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
 :root {
-  --mpia-bg: #f8fafc;
-  --mpia-surface: #ffffff;
-  --mpia-text: #1e293b;
-  --mpia-dim: #475569;
-  --mpia-border: #e2e8f0;
+  --mpia-bg: #0b1120;
+  --mpia-surface: #111a2e;
+  --mpia-text: #f1f5f9;
+  --mpia-dim: #9fb0c7;
+  --mpia-border: #22304d;
   --mpia-accent: #ffe600;
   --mpia-accent-ink: #1a1a1e;
-  --mpia-header-bg: #ffffff;
-  --mpia-header-text: #1e293b;
   --mpia-radius: 14px;
+  --mpia-focus: #93c5fd;
 }
 
-/* Page background: the system's light slate, NO image. The parent
-   theme paints its dark geometric artwork as a background-image on
-   body/.login-pf — setting only `background` shorthand color here
-   left that image visible behind the card (seen in Jordao's test
-   2026-12-17). Kill the image explicitly, on html too. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+/* Page: dark slate-navy, NO parent artwork image. */
 html,
 html.login-pf,
 body.login-pf,
@@ -39,109 +39,196 @@ body {
   background-image: none !important;
   font-family: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   color: var(--mpia-text);
+  margin: 0;
+  min-height: 100vh;
 }
 
-/* No stock header bar: the parent template prints the realm display
-   name ("FAROLML") in #kc-header AND our brand block inside the
-   card — duplicated brand. The card brand is the one that stays. */
+/* No stock header bar: brand lives once, inside the card. */
 #kc-header,
 .login-pf #kc-header {
   display: none !important;
 }
 
-/* Empty social-provider / info blocks render as a stray "Ou entre
-   com" divider when no provider is configured — hide when empty. */
 #kc-social-providers:empty,
 .kc-social-providers:empty,
 #kc-info:empty {
   display: none !important;
 }
 
-#kc-header-wrapper {
-  color: var(--mpia-header-text);
-  padding: 20px 16px 24px;
+/* Centering + breathing room around the card. */
+.login-pf-page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 32px 16px;
 }
 
-.mpia-brand {
-  text-align: center;
+.login-pf-page .card-pf {
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto;
+  padding: 40px 36px 32px;
 }
 
-.mpia-brand-logo {
-  width: 72px;
-  height: 72px;
-  border-radius: var(--mpia-radius);
-}
-
-.mpia-brand-title {
-  margin: 10px 0 0;
-  font-size: 18px;
-  line-height: 1.2;
-  font-weight: 800;
-  letter-spacing: -0.01em;
-  text-transform: uppercase;
-  color: var(--mpia-header-text);
-}
-
-.mpia-brand-subtitle {
-  margin: 2px 0 0;
-  font-size: 12px;
-  opacity: 0.75;
-  color: var(--mpia-header-text);
-}
-
-/* Card: white surface on light slate, app radius, soft shadow. */
-.card-pf,
-#kc-content,
-#kc-content-wrapper {
+/* Card: one surface, one border, app radius, deep soft shadow. */
+.card-pf {
   background: var(--mpia-surface);
   border: 1px solid var(--mpia-border);
   border-radius: var(--mpia-radius);
   color: var(--mpia-text);
+  box-shadow: 0 24px 64px rgb(0 0 0 / 0.45);
 }
 
-.login-pf .card-pf {
-  box-shadow: 0 12px 32px rgb(30 41 59 / 0.08);
+#kc-content,
+#kc-content-wrapper {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  margin: 0;
 }
 
-/* Form labels, inputs and errors. */
+/* Brand block: logo, name, tagline on one rhythm. */
+.mpia-brand {
+  text-align: center;
+  margin: 0 0 28px;
+}
+
+.mpia-brand-logo {
+  width: 64px;
+  height: 64px;
+  border-radius: var(--mpia-radius);
+  display: block;
+  margin: 0 auto;
+}
+
+.mpia-brand-title {
+  margin: 14px 0 0;
+  font-size: 20px;
+  line-height: 1.2;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--mpia-text);
+}
+
+.mpia-brand-subtitle {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--mpia-dim);
+}
+
+/* Form rhythm: 20px between groups, 8px label→field. */
+#kc-form .form-group,
+#kc-form-wrapper .form-group {
+  margin: 0 0 20px;
+}
+
 .control-label,
 label {
-  color: var(--mpia-text);
+  display: block;
+  margin: 0 0 8px;
+  font-size: 14px;
+  line-height: 1.4;
   font-weight: 700;
+  color: var(--mpia-text);
 }
 
 .form-control,
 input[type="text"],
-input[type="password"] {
-  background: var(--mpia-surface);
+input[type="password"],
+input[type="email"] {
+  display: block;
+  width: 100%;
+  height: 48px;
+  padding: 0 14px;
+  background: var(--mpia-bg);
   border: 1px solid var(--mpia-border);
   border-radius: var(--mpia-radius);
   color: var(--mpia-text);
+  font: inherit;
+  font-size: 15px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.form-control::placeholder,
+input::placeholder {
+  color: var(--mpia-dim);
 }
 
 .form-control:focus,
 input[type="text"]:focus,
-input[type="password"]:focus {
-  border-color: #1d4ed8;
-  box-shadow: 0 0 0 3px rgb(29 78 216 / 0.35);
+input[type="password"]:focus,
+input[type="email"]:focus {
+  border-color: var(--mpia-focus);
+  box-shadow: 0 0 0 3px rgb(147 197 253 / 0.35);
   outline: none;
 }
 
 .help-block,
 .kc-input-error-message {
-  color: #b91c1c;
+  display: block;
+  margin-top: 6px;
+  font-size: 13px;
+  color: #fca5a5;
 }
 
-/* Primary button: the app's yellow with black text. */
+/* Options row: remember-me left, reset right, same baseline. */
+#kc-form-options {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0 0 24px;
+  font-size: 14px;
+  color: var(--mpia-dim);
+}
+
+#kc-form-options .checkbox {
+  margin: 0;
+}
+
+#kc-form-options .checkbox label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-weight: 500;
+  color: var(--mpia-dim);
+  cursor: pointer;
+}
+
+#kc-form-options input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--mpia-accent);
+}
+
+/* Primary button: full width, 48px, yellow with black text. */
+#kc-form-buttons {
+  margin: 0;
+}
+
 .btn-primary,
 #kc-login,
 input[type="submit"].btn-primary {
+  display: block;
+  width: 100%;
+  height: 48px;
+  padding: 0 20px;
   background: var(--mpia-accent);
   background-image: none;
   border: 1px solid transparent;
   border-radius: var(--mpia-radius);
   color: var(--mpia-accent-ink);
+  font: inherit;
+  font-size: 15px;
   font-weight: 800;
+  cursor: pointer;
+  transition: filter 0.2s ease, box-shadow 0.2s ease;
 }
 
 .btn-primary:hover,
@@ -149,29 +236,48 @@ input[type="submit"].btn-primary {
 #kc-login:hover,
 #kc-login:focus {
   background: var(--mpia-accent);
-  filter: brightness(0.97);
+  filter: brightness(0.96);
   color: var(--mpia-accent-ink);
   border-color: transparent;
+  box-shadow: 0 8px 24px rgb(255 230 0 / 0.18);
 }
 
-/* Links: slate dim, underlined — no new color introduced. */
-a,
+/* Links and footer info. */
+a {
+  color: var(--mpia-dim);
+  text-decoration: none;
+}
+
 a:hover,
 a:focus {
-  color: var(--mpia-dim);
+  color: var(--mpia-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
-#kc-form-options,
 #kc-registration,
 #kc-info-message {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--mpia-border);
+  text-align: center;
+  font-size: 14px;
   color: var(--mpia-dim);
 }
 
-/* Error / info alerts stay readable on the white card. */
+.alert {
+  margin: 0 0 20px;
+  padding: 12px 14px;
+  border: 1px solid var(--mpia-border);
+  border-radius: var(--mpia-radius);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
 .alert-error {
-  background: #fef2f2;
-  border-color: #fecaca;
-  color: #b91c1c;
+  background: #3f0d0d;
+  border-color: #991b1b;
+  color: #fca5a5;
 }
 
 .alert-info {
@@ -185,13 +291,23 @@ a:focus {
   font-size: 16px;
   font-weight: 700;
   color: var(--mpia-text);
+  margin: 0 0 24px;
 }
 
-/* Visible keyboard focus (Anderson review): blue ring, contrasts on
-   white and on the yellow button. */
+/* Visible keyboard focus: light blue ring on dark and on yellow. */
 a:focus-visible,
 button:focus-visible,
 input:focus-visible {
-  outline: 3px solid #1d4ed8;
+  outline: 3px solid var(--mpia-focus);
   outline-offset: 2px;
+}
+
+@media (max-width: 480px) {
+  .login-pf-page {
+    padding: 20px 12px;
+  }
+
+  .login-pf-page .card-pf {
+    padding: 32px 22px 26px;
+  }
 }

@@ -154,7 +154,7 @@ export function SettingsPage(props: {
           <SettingsSection
             icon={<Palette size={17} aria-hidden />}
             title="Aparência do painel"
-            summary="Claro (padrão FarolML) ou preto — liberado para todos."
+            summary="Escuro (padrão FarolML) ou claro — liberado para todos."
             open={openSection === "aparencia"}
             onToggle={() => toggle("aparencia")}
           >

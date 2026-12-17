@@ -8,7 +8,7 @@
 -- The infra compose mounts this file at /docker-entrypoint-initdb.d/03-seed.sql
 -- and the API also runs it on startup when the database is empty (no companies).
 BEGIN;
-INSERT INTO settings (id, initial_registration_field, appearance, template_active, template_html, template_version, sale_fee_percent, items_per_page, items_per_page_prices, items_per_page_reports, items_per_page_republish, updated_at, items_per_page_catalog) VALUES (1, 'codigo_barras', 'branco', true, '<div style="font-family: Arial, Helvetica, sans-serif; color: #1a1a1e; max-width: 760px; margin: 0 auto;">
+INSERT INTO settings (id, initial_registration_field, appearance, template_active, template_html, template_version, sale_fee_percent, items_per_page, items_per_page_prices, items_per_page_reports, items_per_page_republish, updated_at, items_per_page_catalog) VALUES (1, 'codigo_barras', 'preto', true, '<div style="font-family: Arial, Helvetica, sans-serif; color: #1a1a1e; max-width: 760px; margin: 0 auto;">
   <div style="background: #1a1a1e; color: #ffe600; padding: 14px 18px; border-radius: 8px 8px 0 0;">
     <p style="margin: 0; font-size: 20px; font-weight: bold; letter-spacing: 0.5px;">UNIÃO AUTO PEÇAS</p>
     <p style="margin: 2px 0 0; font-size: 12px; color: #f5f4f0;">Peças com procedência</p>

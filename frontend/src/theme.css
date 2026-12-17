@@ -28,17 +28,58 @@
    (data-appearance on <html>), not the operating system. */
 @custom-variant dark (&:where([data-appearance="preto"], [data-appearance="preto"] *));
 
-/* ONE identity everywhere (Jordao, 2026-12-17, refactor2): light and
-   clean, generated with the UI/UX Pro Max skill (SaaS B2B design
-   system: slate neutrals on #f8fafc, white cards, Plus Jakarta Sans)
-   with the FarolML yellow kept as the brand accent. The public home,
-   the Keycloak login (keycloak/themes/mpia, same hex values in
-   mpia.css) and the logged-in panel wear EXACTLY these tokens.
-   "Preto" remains selectable in Configurações for the panel only;
-   the default appearance is this light identity. */
+/* ONE identity everywhere (Jordao, 2026-12-17): DARK by default,
+   light selectable. Deep slate-navy surfaces with the FarolML
+   yellow accent — the investment-platform reference he picked
+   (uupm.cc/demo/investment-platform), tuned with the UI/UX Pro Max
+   skill. The public home, the Keycloak login
+   (keycloak/themes/mpia, same hex values in mpia.css) and the
+   logged-in panel wear EXACTLY these tokens. "Branco" (light)
+   remains selectable in Configurações for the panel. */
 :root,
-:root[data-appearance="branco"],
+:root[data-appearance="preto"],
 .public-theme {
+  color-scheme: dark;
+  --bg: #0b1120;
+  --surface: #111a2e;
+  --text: #f1f5f9;
+  --dim: #9fb0c7;
+  --border: #22304d;
+  --accent: #ffe600;
+  --accent-ink: #1a1a1e;
+  --accent-soft: #2e2a08;
+  --header-bg: #0b1120;
+  --header-text: #f8fafc;
+  --header-border: #22304d;
+  --radius: 14px;
+  /* Semantic status tokens: components use these, never raw
+     palette classes. Contrast on the dark surfaces >= 4.5:1. */
+  --success: #34d399;
+  --success-soft: #052e22;
+  --success-border: #065f46;
+  --warning: #fcd34d;
+  --warning-soft: #3a2a05;
+  --warning-border: #92400e;
+  --danger: #fca5a5;
+  --danger-soft: #3f0d0d;
+  --danger-border: #991b1b;
+  --info: #93c5fd;
+  --info-soft: #12264d;
+  --info-border: #1e40af;
+  --neutral-soft: #1b2740;
+  --focus-ring: #93c5fd;
+  --space-surface: var(--surface);
+  --space-surface-alt: var(--surface);
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--accent);
+}
+
+/* "Branco" (light) appearance, picked on the Configurações page
+   and applied as data-appearance="branco" on <html> — panel only;
+   the public home and the Keycloak login always wear the dark
+   identity above. */
+:root[data-appearance="branco"] {
   color-scheme: light;
   --bg: #f8fafc;
   --surface: #ffffff;
@@ -51,10 +92,6 @@
   --header-bg: #ffffff;
   --header-text: #1e293b;
   --header-border: #e2e8f0;
-  --radius: 14px;
-  /* Semantic status tokens (Anderson review 2026-12-17): components
-     use these, never raw palette classes. Contrast on white/soft
-     backgrounds >= 4.5:1. */
   --success: #047857;
   --success-soft: #ecfdf5;
   --success-border: #a7f3d0;
@@ -69,43 +106,6 @@
   --info-border: #bfdbfe;
   --neutral-soft: #e2e8f0;
   --focus-ring: #1d4ed8;
-  --space-surface: var(--surface);
-  --space-surface-alt: var(--surface);
-  --space-muted: var(--dim);
-  --space-border: var(--border);
-  --space-accent: var(--accent);
-}
-
-/* "Preto" appearance, picked on the Configurações page and applied
-   as data-appearance="preto" on <html> — panel only; the public
-   home and the Keycloak login always wear the light identity. */
-:root[data-appearance="preto"] {
-  color-scheme: dark;
-  --bg: #131315;
-  --surface: #1e1e21;
-  --text: #f2f1ec;
-  --dim: #a39e92;
-  --border: #33322e;
-  --accent: #ffe600;
-  --accent-ink: #1a1a1e;
-  --accent-soft: #33300a;
-  --header-bg: #0c0c0e;
-  --header-text: #f5f4f0;
-  --header-border: rgb(255 255 255 / 0.25);
-  --success: #6ee7b7;
-  --success-soft: #022c22;
-  --success-border: #065f46;
-  --warning: #fcd34d;
-  --warning-soft: #451a03;
-  --warning-border: #92400e;
-  --danger: #fca5a5;
-  --danger-soft: #450a0a;
-  --danger-border: #991b1b;
-  --info: #93c5fd;
-  --info-soft: #172554;
-  --info-border: #1e40af;
-  --neutral-soft: #27272a;
-  --focus-ring: #93c5fd;
 }
 
 body {
@@ -341,9 +341,9 @@ a:active {
 }
 
 /* Button hover motion: every button eases its colors, and under a
-   mouse it CHANGES color on hover — a translucent overlay darkens
-   the button in the "branco" (light) style and lightens it in the
-   "preto" (dark) style, with a soft shadow lift, so the effect reads
+   mouse it CHANGES color on hover — a translucent overlay lightens
+   the button in the default dark style and darkens it in the
+   "branco" (light) style, with a soft shadow lift, so the effect reads
    in both appearances. Touch screens have no hover; the media query
    keeps this mouse-only. */
 @layer base {
@@ -363,19 +363,19 @@ a:active {
   button:not(:disabled):hover,
   [role="button"]:hover {
     background-image: linear-gradient(
+      rgba(255, 255, 255, 0.1),
+      rgba(255, 255, 255, 0.1)
+    );
+    box-shadow: 0 3px 12px rgb(0 0 0 / 0.5);
+  }
+
+  :root[data-appearance="branco"] button:not(:disabled):hover,
+  :root[data-appearance="branco"] [role="button"]:hover {
+    background-image: linear-gradient(
       rgba(0, 0, 0, 0.08),
       rgba(0, 0, 0, 0.08)
     );
     box-shadow: 0 3px 12px rgb(0 0 0 / 0.16);
-  }
-
-  :root[data-appearance="preto"] button:not(:disabled):hover,
-  :root[data-appearance="preto"] [role="button"]:hover {
-    background-image: linear-gradient(
-      rgba(255, 255, 255, 0.13),
-      rgba(255, 255, 255, 0.13)
-    );
-    box-shadow: 0 3px 12px rgb(0 0 0 / 0.55);
   }
 }
 
@@ -515,11 +515,11 @@ a[href]:not([class*="rounded"]) {
   .card-clickable:hover {
     translate: 0 -2px;
     border-color: var(--dim);
-    box-shadow: 0 8px 24px rgb(0 0 0 / 0.14);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.5);
   }
 
-  :root[data-appearance="preto"] .card-clickable:hover {
-    box-shadow: 0 8px 24px rgb(0 0 0 / 0.55);
+  :root[data-appearance="branco"] .card-clickable:hover {
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.14);
   }
 }
 

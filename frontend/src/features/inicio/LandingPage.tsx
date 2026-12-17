@@ -1,15 +1,12 @@
-import { useState } from "react";
 import {
   Barcode,
   CheckCircle2,
   Lock,
-  Menu,
   MessageCircleQuestion,
   Search,
   Sparkles,
   TrendingUp,
   Trophy,
-  X,
 } from "lucide-react";
 import { Reveal, type Stage } from "../../components/shared";
 import { type Banner } from "../../lib/app-helpers";
@@ -54,12 +51,12 @@ function SalesChart() {
       <polyline
         points={line}
         fill="none"
-        stroke="#b45309"
+        stroke="var(--accent)"
         strokeWidth="2.5"
         strokeLinejoin="round"
         strokeLinecap="round"
       />
-      <circle cx={last[0]} cy={last[1]} r="4" fill="#b45309" />
+      <circle cx={last[0]} cy={last[1]} r="4" fill="var(--accent)" />
     </svg>
   );
 }
@@ -94,11 +91,10 @@ function BeforeAfterBars() {
 }
 
 export function LandingPage(props: { banner: Banner; onAdminClick: () => void }) {
-  const [menuOpen, setMenuOpen] = useState(false);
   // The landing is the product's public face, not any one seller's: the
   // store that uses the panel is just one user of the system, so its
   // name and logo stay inside the admin area only. Public palette: the
-  // landing always renders inside .public-theme — the light/clean
+  // landing always renders inside .public-theme — the dark
   // FarolML identity shared with the Keycloak login and the panel
   // (UI/UX Pro Max design system, 2026-12-17) — never under the admin
   // appearance setting.
@@ -106,74 +102,46 @@ export function LandingPage(props: { banner: Banner; onAdminClick: () => void })
 
   return (
     <>
-      <header className="border-b border-[var(--border)] bg-[var(--header-bg)] text-[var(--header-text)]">
-        <div className="mx-auto flex w-full max-w-6xl items-center gap-3 px-4 pt-safe py-4">
-          <img
-            src={logoFarolml}
-            alt="FarolML"
-            width={44}
-            height={44}
-            className="h-11 w-11 shrink-0 rounded-[var(--radius)] object-cover"
-          />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-base leading-tight font-extrabold tracking-tight">
-              FarolML
-            </p>
-            <p className="truncate text-xs text-[var(--dim)]">
-              Preço certo, buy box sob controle
-            </p>
-          </div>
-          <a
-            href="#assinar"
-            className="hidden shrink-0 rounded-[var(--radius)] bg-[var(--accent)] px-4 py-2.5 text-sm font-extrabold text-[var(--accent-ink)] sm:block"
-          >
-            Assinar
+      <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--header-bg)]/95 text-[var(--header-text)] backdrop-blur">
+        <div className="mx-auto flex h-[72px] w-full max-w-6xl items-center gap-4 px-4 pt-safe sm:px-6">
+          <a href="#" className="flex min-w-0 items-center gap-3" aria-label="FarolML — página inicial">
+            <img
+              src={logoFarolml}
+              alt=""
+              width={44}
+              height={44}
+              className="h-11 w-11 shrink-0 rounded-[var(--radius)] object-cover"
+            />
+            <span className="min-w-0">
+              <span className="block truncate text-lg leading-tight font-extrabold tracking-tight">
+                FarolML
+              </span>
+              <span className="block truncate text-xs leading-tight text-[var(--dim)]">
+                Preço certo, buy box sob controle
+              </span>
+            </span>
           </a>
-          <div className="relative shrink-0">
+          <nav className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3" aria-label="Ações">
+            <a
+              href="#assinar"
+              className="rounded-[var(--radius)] bg-[var(--accent)] px-4 py-2.5 text-sm font-extrabold text-[var(--accent-ink)] sm:px-5"
+            >
+              Assinar
+            </a>
             <button
               type="button"
-              onClick={() => setMenuOpen((open) => !open)}
-              aria-expanded={menuOpen}
-              aria-label={menuOpen ? "Fechar menu" : "Abrir menu"}
-              className="flex items-center gap-2 rounded-full border border-[var(--header-border)] px-3 py-2 text-sm font-bold"
+              onClick={props.onAdminClick}
+              className="flex items-center gap-2 rounded-[var(--radius)] border border-[var(--header-border)] bg-[var(--surface)] px-4 py-2.5 text-sm font-bold sm:px-5"
             >
-              {menuOpen ? <X size={18} aria-hidden /> : <Menu size={18} aria-hidden />}
-              Menu
+              <Lock size={16} aria-hidden />
+              <span className="hidden sm:inline">Acessar o sistema</span>
+              <span className="sm:hidden">Acessar</span>
             </button>
-            {menuOpen ? (
-              <div className="absolute top-full right-0 z-20 mt-2 w-60 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-2 text-[var(--text)] shadow-lg">
-                <button
-                  type="button"
-                  onClick={props.onAdminClick}
-                  className="menu-item flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-bold"
-                >
-                  <Lock size={16} aria-hidden />
-                  <span>
-                    Acessar o sistema
-                    <span className="block text-xs font-medium text-[var(--dim)]">
-                      Painel, cadastro e configurações — precisa entrar.
-                    </span>
-                  </span>
-                </button>
-                <a
-                  href="#assinar"
-                  className="menu-item flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-bold"
-                >
-                  <Sparkles size={16} aria-hidden />
-                  <span>
-                    Assinar o FarolML
-                    <span className="block text-xs font-medium text-[var(--dim)]">
-                      Comece a vender com o preço certo.
-                    </span>
-                  </span>
-                </a>
-              </div>
-            ) : null}
-          </div>
+          </nav>
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl px-4">
+      <main className="mx-auto w-full max-w-6xl px-4 sm:px-6">
         {/* Hero: pitch on the left, result dashboard on the right. */}
         <section className="grid items-center gap-10 py-12 lg:grid-cols-2 lg:py-16">
           <div>
@@ -218,7 +186,7 @@ export function LandingPage(props: { banner: Banner; onAdminClick: () => void })
             </ul>
           </div>
 
-          <div className="rounded-[calc(var(--radius)*1.5)] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-[0_16px_40px_rgb(30_41_59/0.08)]">
+          <div className="rounded-[calc(var(--radius)*1.5)] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-[0_24px_64px_rgb(0_0_0/0.45)]">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-sm font-bold">Vendas da loja</p>
@@ -452,7 +420,7 @@ export function LandingPage(props: { banner: Banner; onAdminClick: () => void })
             className="h-8 w-8 rounded-lg object-cover"
           />
           <p className="min-w-0 flex-1 text-sm text-[var(--dim)]">
-            FarolML — preço certo, buy box sob controle. Identidade leve e clean.
+            FarolML — preço certo, buy box sob controle. Identidade escura, leve e clean.
           </p>
           <button
             type="button"

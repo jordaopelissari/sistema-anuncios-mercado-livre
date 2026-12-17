@@ -373,7 +373,8 @@ LANGUAGE sql STABLE AS $$
            items_per_page, items_per_page_prices, items_per_page_reports,
            items_per_page_republish, updated_at, items_per_page_catalog,
            ml_requests_per_second_per_company,
-           ml_max_concurrent_per_company, ml_max_concurrent_requests
+           ml_max_concurrent_per_company, ml_max_concurrent_requests,
+           identity_version
     FROM settings WHERE id = 1;
 $$;
 
@@ -666,7 +667,7 @@ LANGUAGE sql AS $$
         items_per_page_reports, items_per_page_republish,
         updated_at, items_per_page_catalog)
     VALUES (
-        1, 'fotos', 'branco', true, NULL, 1, 17,
+        1, 'fotos', 'preto', true, NULL, 1, 17,
         10, 10, 10, 10, now(), 5)
     ON CONFLICT (id) DO NOTHING;
 $$;

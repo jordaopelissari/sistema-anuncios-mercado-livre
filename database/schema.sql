@@ -309,11 +309,15 @@ CREATE TABLE IF NOT EXISTS user_preferences (
 CREATE UNIQUE INDEX IF NOT EXISTS ix_user_preferences_company_username_key
     ON user_preferences (company_id, username, preference_key);
 
--- ── FarolML light identity (2026-12-17, refactor2) ────────────────────────
--- One-time flip of existing volumes to the new light/clean default
--- appearance. The marker column makes it run exactly once: after this,
--- the admin can pick "preto" again in Configurações and it stays.
+-- ── FarolML identity (2026-12-17) ──────────────────────────────────────────
+-- One-time flips of existing volumes to the current default appearance,
+-- gated by identity_version so each flip runs exactly once and the
+-- admin's later choice in Configurações stays. v1 was the light
+-- identity; v2 (Jordao, same day) makes the DARK identity the default
+-- again, light selectable. NOTE: identity_version is a real column of
+-- settings, so every RETURNS SETOF settings function must list it
+-- (sp_settings_get) or procedures.sql fails and the API never starts.
 ALTER TABLE settings
     ADD COLUMN IF NOT EXISTS identity_version integer NOT NULL DEFAULT 0;
-UPDATE settings SET appearance = 'branco', identity_version = 1
-    WHERE identity_version = 0;
+UPDATE settings SET appearance = 'preto', identity_version = 2
+    WHERE identity_version < 2;

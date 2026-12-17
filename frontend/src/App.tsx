@@ -199,7 +199,7 @@ export function App() {
   const startField: StartField =
     settingsQuery.data?.settings.cadastro_start_field ?? "fotos";
   const appearance: Appearance =
-    settingsQuery.data?.settings.appearance ?? "branco";
+    settingsQuery.data?.settings.appearance ?? "preto";
   const adTemplate: AdTemplate =
     settingsQuery.data?.settings.ad_template ?? DEFAULT_AD_TEMPLATE;
   const salesFeePercent: number =
@@ -442,7 +442,7 @@ export function App() {
   // Applies the appearance picked in Configurações to the logged-in
   // system only: theme.css keys every color token (and the `dark:`
   // variant) off this attribute. Logged-out the attribute is removed
-  // and the public home renders in .public-theme — the same light/clean
+  // and the public home renders in .public-theme — the same dark
   // identity as the Keycloak login and the panel.
   useEffect(() => {
     if (!session) {
@@ -737,7 +737,7 @@ export function App() {
 
   // Public initial page — presents the MVP, no admin data. The system
   // entry lives in a discreet menu on this page and goes straight to
-  // Keycloak SSO. The public-theme wrapper fixes the light/clean
+  // Keycloak SSO. The public-theme wrapper fixes the dark
   // identity shared with the login and the panel: the admin
   // appearance setting never reaches this screen.
   if (page === "inicio") {
