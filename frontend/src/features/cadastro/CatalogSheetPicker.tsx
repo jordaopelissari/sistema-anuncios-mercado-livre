@@ -1,0 +1,259 @@
+import { useState } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { BookOpenCheck, Loader2, Search, Trophy, X } from "lucide-react";
+import { api } from "../../api/client";
+import type { CatalogSheet } from "../../api/types";
+import { BodyPortal, useLockPageScroll } from "../../components/shared";
+import { photoSrc } from "../../lib/photos";
+
+// Busca de ficha do catálogo do Mercado Livre (MVP 2026-12-17):
+// produto novo ligado a uma ficha entra na disputa do destaque da
+// página (buy box). Sem ficha, o anúncio segue avulso. Na primeira
+// escolha, um popup explica a disputa em linguagem simples, com
+// "não mostrar de novo" POR USUÁRIO, persistido no backend.
+
+const POPUP_KEY = "catalog_dispute_popup_dismissed";
+
+export function CatalogSheetPicker(props: {
+  storeId: string;
+  initialQuery: string;
+  selected: CatalogSheet | null;
+  onSelect: (sheet: CatalogSheet | null) => void;
+}) {
+  const [query, setQuery] = useState(props.initialQuery);
+  const [results, setResults] = useState<CatalogSheet[] | null>(null);
+  const [popupOpen, setPopupOpen] = useState(false);
+  const [dontShowAgain, setDontShowAgain] = useState(false);
+
+  const preferenceQuery = useQuery({
+    queryKey: ["preference", props.storeId, POPUP_KEY],
+    queryFn: () => api.getPreference({ storeId: props.storeId, key: POPUP_KEY }),
+  });
+
+  const searchMutation = useMutation({
+    mutationFn: async (q: string) => await api.searchCatalogSheets({ q }),
+    onSuccess: (data) => setResults(data.sheets),
+    onError: () => setResults([]),
+  });
+
+  const dismissMutation = useMutation({
+    mutationFn: async () =>
+      await api.setPreference({
+        storeId: props.storeId,
+        key: POPUP_KEY,
+        value: "1",
+      }),
+  });
+
+  function choose(sheet: CatalogSheet) {
+    props.onSelect(sheet);
+    if (preferenceQuery.data?.value !== "1") setPopupOpen(true);
+  }
+
+  function closePopup() {
+    if (dontShowAgain) dismissMutation.mutate();
+    setPopupOpen(false);
+  }
+
+  return (
+    <div className="rounded-[var(--radius)] border border-dashed border-[var(--border)] p-3">
+      <h3 className="flex items-center gap-2 text-sm font-extrabold">
+        <BookOpenCheck size={17} aria-hidden className="text-[var(--dim)]" />
+        Ficha do catálogo do Mercado Livre
+      </h3>
+      <p className="mt-1 text-sm text-[var(--dim)]">
+        Se esta peça nova já tem ficha no catálogo, publique ligado nela:
+        título, fotos e especificações vêm da ficha e seu anúncio entra
+        na disputa do destaque da página. Sem ficha, segue como anúncio
+        avulso — usado nunca entra em catálogo.
+      </p>
+
+      {props.selected ? (
+        <div className="mt-3 flex items-start gap-3 rounded-lg border border-emerald-300 bg-emerald-50 p-3 dark:border-emerald-900 dark:bg-emerald-950/40">
+          {photoSrc(props.selected.photo_key) ? (
+            <img
+              src={photoSrc(props.selected.photo_key) ?? ""}
+              alt=""
+              className="h-14 w-14 shrink-0 rounded-lg object-cover"
+            />
+          ) : null}
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-bold">{props.selected.title}</p>
+            <p className="text-xs text-[var(--dim)]">
+              {props.selected.attributes}
+            </p>
+            <p className="mt-1 flex items-center gap-1 text-xs font-bold text-emerald-800 dark:text-emerald-200">
+              <Trophy size={13} aria-hidden />
+              Vai publicar ligado à ficha e disputar o destaque. Você
+              define preço, estoque e frete.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => props.onSelect(null)}
+            className="shrink-0 rounded-full border border-[var(--border)] px-3 py-1.5 text-xs font-bold"
+          >
+            Publicar avulso
+          </button>
+        </div>
+      ) : (
+        <>
+          <div className="mt-3 flex gap-2">
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Ex.: amortecedor Monroe Onix, bateria Bosch 60"
+              className="min-w-0 flex-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm"
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  searchMutation.mutate(query);
+                }
+              }}
+            />
+            <button
+              type="button"
+              disabled={searchMutation.isPending}
+              onClick={() => searchMutation.mutate(query)}
+              className="flex shrink-0 items-center gap-2 rounded-[var(--radius)] bg-[var(--accent)] px-4 py-2.5 text-sm font-bold text-[var(--accent-ink)] disabled:opacity-60"
+            >
+              {searchMutation.isPending ? (
+                <Loader2 size={15} aria-hidden className="animate-spin" />
+              ) : (
+                <Search size={15} aria-hidden />
+              )}
+              Buscar ficha
+            </button>
+          </div>
+          {results != null ? (
+            results.length === 0 ? (
+              <p className="mt-3 text-sm text-[var(--dim)]">
+                Nenhuma ficha encontrada para essa busca. Sem problema:
+                o anúncio segue avulso, com título e fotos seus.
+              </p>
+            ) : (
+              <ul className="mt-3 flex flex-col gap-2">
+                {results.map((sheet) => (
+                  <li
+                    key={sheet.catalog_product_id}
+                    className="flex items-start gap-3 rounded-lg border border-[var(--border)] p-3"
+                  >
+                    {photoSrc(sheet.photo_key) ? (
+                      <img
+                        src={photoSrc(sheet.photo_key) ?? ""}
+                        alt=""
+                        className="h-14 w-14 shrink-0 rounded-lg object-cover"
+                      />
+                    ) : null}
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-bold">{sheet.title}</p>
+                      <p className="text-xs text-[var(--dim)]">
+                        {sheet.attributes}
+                        {sheet.part_number
+                          ? ` · Nº da peça ${sheet.part_number}`
+                          : ""}
+                      </p>
+                      <p className="mt-1 text-xs text-[var(--dim)]">
+                        Confira lado, ano e versão antes de ligar — ficha
+                        errada disputa a página do produto errado.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => choose(sheet)}
+                      className="shrink-0 rounded-[var(--radius)] bg-[var(--accent)] px-3 py-2 text-xs font-bold text-[var(--accent-ink)]"
+                    >
+                      Publicar nesta ficha
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )
+          ) : null}
+        </>
+      )}
+
+      {popupOpen ? (
+        <DisputeExplainerPopup
+          dontShowAgain={dontShowAgain}
+          onDontShowAgain={setDontShowAgain}
+          onClose={closePopup}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function DisputeExplainerPopup(props: {
+  dontShowAgain: boolean;
+  onDontShowAgain: (value: boolean) => void;
+  onClose: () => void;
+}) {
+  useLockPageScroll();
+  return (
+    <BodyPortal>
+      <div
+        className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 p-4 pt-[max(1rem,env(safe-area-inset-top))] sm:items-center"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Como funciona a disputa de preço do catálogo"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) props.onClose();
+        }}
+      >
+        <div className="w-full max-w-md rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-5 text-[var(--text)]">
+          <div className="flex items-start gap-3">
+            <Trophy size={22} aria-hidden className="mt-0.5 shrink-0" />
+            <h2 className="flex-1 text-base font-extrabold">
+              Seu anúncio vai disputar o destaque da página
+            </h2>
+            <button
+              type="button"
+              onClick={props.onClose}
+              aria-label="Fechar explicação"
+              className="shrink-0 rounded-full border border-[var(--border)] p-1.5"
+            >
+              <X size={15} aria-hidden />
+            </button>
+          </div>
+          <div className="mt-3 flex flex-col gap-2 text-sm leading-relaxed text-[var(--dim)]">
+            <p>
+              Na ficha do catálogo, todos os vendedores da mesma peça
+              aparecem numa página só — e um deles ganha o destaque, que
+              é quem vende primeiro.
+            </p>
+            <p>
+              Não é só preço: frete grátis, envio Full, reputação e
+              parcelamento também contam. O sistema acompanha a disputa
+              por você na <strong>Análise de preços</strong>: mostra se
+              você está ganhando, qual é o preço pra ganhar e o que está
+              faltando.
+            </p>
+            <p>
+              Peça usada não entra nessa disputa — ela é única e vende
+              pelo próprio anúncio. Para usado, o sistema observa
+              visitas, perguntas e vendas e avisa quando o preço parece
+              alto.
+            </p>
+          </div>
+          <label className="mt-4 flex items-center gap-2 text-sm font-bold">
+            <input
+              type="checkbox"
+              checked={props.dontShowAgain}
+              onChange={(e) => props.onDontShowAgain(e.target.checked)}
+              className="h-4 w-4"
+            />
+            Não mostrar de novo para mim
+          </label>
+          <button
+            type="button"
+            onClick={props.onClose}
+            className="mt-4 w-full rounded-[var(--radius)] bg-[var(--accent)] px-4 py-3 font-bold text-[var(--accent-ink)]"
+          >
+            Entendi
+          </button>
+        </div>
+      </div>
+    </BodyPortal>
+  );
+}

@@ -7,6 +7,8 @@ import { AdHtmlPreview } from "../anuncios/AdHtmlPreview";
 import { parsePriceInput } from "../anuncios/ad-helpers";
 import { FIELDS, buildAdHtml, suggestedAdText, type AdTemplate, type LookupProduct } from "../../lib/app-helpers";
 import { PHOTOS } from "../../lib/photos";
+import { CatalogSheetPicker } from "./CatalogSheetPicker";
+import type { CatalogSheet } from "../../api/types";
 
 // Short cadastro flow used when the settings say the cadastro receives the
 // part by SKU or barcode: the product data is simpler there and already
@@ -58,6 +60,9 @@ export function CadastroRapidoPage(props: {
   const [sku, setSku] = useState(editing?.sku ?? "");
   const [barcode, setBarcode] = useState(editing?.barcode ?? "");
   const [notes, setNotes] = useState(editing?.notes ?? "");
+  // Catalog sheet chosen for a NEW part: publishing linked to the
+  // sheet enters the buy-box dispute; null = standalone ad.
+  const [catalogSheet, setCatalogSheet] = useState<CatalogSheet | null>(null);
 
   // ----- Fotos (só para preencher o anúncio) ---------------------------------
   type StagedPhoto = { id: string; src: string; label: string; exampleKey: string | null };
@@ -228,6 +233,9 @@ export function CadastroRapidoPage(props: {
         mlId: mlbValue,
         stage: "publicado" as Stage,
         notes: notes.trim() === "" ? null : notes.trim(),
+        condition: condicao.toLowerCase(),
+        catalogProductId: catalogSheet?.catalog_product_id ?? "",
+        catalogListing: catalogSheet != null,
       };
       return editing
         ? await api.updateAd({ id: editing.id, ...payload })
@@ -485,6 +493,37 @@ export function CadastroRapidoPage(props: {
                 Dados vindos da consulta pelo código — nenhuma foto foi
                 analisada neste modo. Tudo fica editável.
               </p>
+
+              <div className="mt-4">
+                <CatalogSheetPicker
+                  storeId={props.storeId}
+                  initialQuery={title}
+                  selected={catalogSheet}
+                  onSelect={(sheet) => {
+                    setCatalogSheet(sheet);
+                    if (sheet) {
+                      setTitle(sheet.title);
+                      setCondicao("Novo");
+                      if (sheet.part_number) setPartNumber(sheet.part_number);
+                      if (sheet.photo_key && PHOTOS[sheet.photo_key]) {
+                        const photo = PHOTOS[sheet.photo_key]!;
+                        setStaged((prev) =>
+                          prev.length > 0
+                            ? prev
+                            : [
+                                {
+                                  id: "ficha",
+                                  src: photo.src,
+                                  label: photo.label,
+                                  exampleKey: sheet.photo_key,
+                                },
+                              ],
+                        );
+                      }
+                    }
+                  }}
+                />
+              </div>
 
               <div className="mt-4 grid grid-cols-2 gap-3">
                 <div className="col-span-2">
