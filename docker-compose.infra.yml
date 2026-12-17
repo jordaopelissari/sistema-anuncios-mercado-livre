@@ -42,6 +42,10 @@
 
 services:
   postgres:
+    # Optional: CI runners have no .env; locally it loads if present.
+    env_file:
+      - path: .env
+        required: false
     image: postgres:16-alpine
     environment:
       POSTGRES_DB: mpia
@@ -65,6 +69,10 @@ services:
       retries: 10
 
   keycloak:
+    # Optional: CI runners have no .env; locally it loads if present.
+    env_file:
+      - path: .env
+        required: false
     image: quay.io/keycloak/keycloak:26.0
     # --import-realm imports the MP-IA realm from /opt/keycloak/data/import
     # on first boot (empty Keycloak database). No helper container needed.
@@ -130,6 +138,10 @@ services:
   # that predates loginTheme in the export. Idempotent: setting the
   # same theme again is a no-op. Runs on every infra start and exits.
   keycloak-realm-theme:
+    # Optional: CI runners have no .env; locally it loads if present.
+    env_file:
+      - path: .env
+        required: false
     image: quay.io/keycloak/keycloak:26.0
     environment:
       # Same dev-only admin credentials as the keycloak service above
@@ -193,6 +205,10 @@ services:
   # Dev SMTP: receives Keycloak emails and shows them at
   # http://localhost:8025 (nothing leaves for the internet).
   mailhog:
+    # Optional: CI runners have no .env; locally it loads if present.
+    env_file:
+      - path: .env
+        required: false
     image: mailhog/mailhog:v1.0.1
     ports:
       - "1025:1025"
