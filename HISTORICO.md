@@ -1719,3 +1719,11 @@ API real:
   continuam sobre branco (é fundo de foto, não da tela).
 
 - Amarelo único da marca definido pelo Jordao ao vivo no F12: `#ffcc00` em tudo — logo refeita nesse tom, botões, gráfico, CTA, login e favicon, igual no claro e no escuro.
+- Logo nova do FarolML (2026-12-17): pedido do Jordao — usar como
+  base o logo do AltaVista como farol. Símbolo original inspirado no
+  conceito clássico (pico + amarelo assinatura), redesenhado como
+  farol de verdade: torre listrada com lâmpada acesa, feixes de luz
+  laterais e base em crista de montanha, preto sobre o amarelo
+  único #ffcc00, igual no claro e no escuro, legível em tamanho
+  pequeno. Aplicado na home, painel, CTA, login do Keycloak (SVG),
+  favicon e asset base64 do front. Sai o megafone.
