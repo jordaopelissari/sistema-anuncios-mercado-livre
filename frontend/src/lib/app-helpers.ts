@@ -40,7 +40,7 @@ export type PermissionPatch = Omit<
   "storeId"
 >;
 
-export type Page = "inicio" | "painel" | "cadastro" | "configuracoes" | "precos" | "relatorios" | "republicar";
+export type Page = "inicio" | "painel" | "cadastro" | "configuracoes" | "precos" | "perguntas" | "relatorios" | "republicar";
 
 // MVP admin access — hardcoded on purpose for now, per the user's request
 // ("pode ser até chapada no código que posteriormente isso será uma

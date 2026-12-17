@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from "@tanstack/react-query";
-import { AlertTriangle, FileCode2, ListChecks, ListFilter, Lock, LogOut, Plus, RefreshCw, Search, Settings, ShieldCheck, TrendingUp, X } from "lucide-react";
+import { AlertTriangle, FileCode2, ListChecks, ListFilter, Lock, LogOut, Plus, RefreshCw, Search, MessageCircleQuestion, Settings, ShieldCheck, TrendingUp, X } from "lucide-react";
 import { api } from "./api/client";
 import { AguardePopup, BodyPortal, ComboSelect, ListPager, PagerPlaceholder, STAGES, SkeletonBlock, SkeletonCards, SortSelect, holdPagerInPlace, openPopupAtTop, pagerGoesUp, scrollToListTop, type Ad, type ListSort, type PaginationConfig, type PagerVia, type Stage } from "./components/shared";
 import { AdminStoresPage } from "./features/admin/AdminStoresPage";
@@ -14,6 +14,7 @@ import { SettingsPage } from "./features/configuracoes/SettingsPage";
 import { LandingPage } from "./features/inicio/LandingPage";
 import { IntegrationBadge, preloadSessionImage } from "./features/integracao/IntegrationPage";
 import { PriceAnalysisPage } from "./features/precos/PriceAnalysisPage";
+import { QuestionsPage } from "./features/perguntas/QuestionsPage";
 import { RepublishPage } from "./features/republicar/RepublishPage";
 import { ReportsPage } from "./features/relatorios/ReportsPage";
 import {
@@ -372,6 +373,26 @@ export function App() {
   // is for everyone): the Relatórios button and page only exist for
   // whoever holds the view_reports release.
   const canViewReports = isAdmin || (myPermissions?.view_reports ?? false);
+  // Buyer questions: answering and using the AI suggestion are
+  // SEPARATE releases; the Central de Perguntas exists for whoever
+  // holds either one (the server re-checks both on write).
+  const canAnswerQuestions =
+    isAdmin || (myPermissions?.answer_questions ?? false);
+  const canUseAnswerSuggestion =
+    isAdmin || (myPermissions?.use_answer_suggestion ?? false);
+  const canSeeQuestions = canAnswerQuestions || canUseAnswerSuggestion;
+  const pendingQuestionsQuery = useQuery({
+    queryKey: ["questions-pending", storeId],
+    queryFn: () =>
+      api.listQuestions({
+        storeId: effectiveStoreId,
+        status: "pending",
+        offset: 0,
+        limit: 1,
+      }),
+    enabled: !!storeId && canSeeQuestions,
+  });
+  const pendingQuestions = pendingQuestionsQuery.data?.pending ?? 0;
   // Republishing in bulk with the new identity is NOT a new release:
   // it rides on the identity release itself — whoever may change the
   // visual identity (edit_identity) gets the "Republicar com nova
@@ -936,6 +957,23 @@ export function App() {
     );
   }
 
+  if (page === "perguntas" && canSeeQuestions) {
+    return (
+      <div
+        key={pageAnim.key}
+        className={`min-h-screen bg-[var(--bg)] text-[var(--text)] ${pageAnimClass}`}
+      >
+        <QuestionsPage
+          storeId={effectiveStoreId}
+          canAnswer={canAnswerQuestions}
+          canUseSuggestion={canUseAnswerSuggestion}
+          onBack={() => setPage("painel")}
+          onLogout={handleLogout}
+        />
+      </div>
+    );
+  }
+
   if (page === "republicar" && canRepublish) {
     return (
       <div
@@ -1067,6 +1105,21 @@ export function App() {
               >
                 <TrendingUp size={19} aria-hidden />
                 Análise de preços
+              </button>
+            ) : null}
+            {canSeeQuestions ? (
+              <button
+                type="button"
+                onClick={() => setPage("perguntas")}
+                className="flex w-full items-center justify-center gap-2 rounded-[var(--radius)] border border-white/25 px-4 py-3 text-base font-bold sm:w-auto"
+              >
+                <MessageCircleQuestion size={19} aria-hidden />
+                Perguntas
+                {pendingQuestions > 0 ? (
+                  <span className="rounded-full bg-amber-400 px-2 py-0.5 text-xs font-extrabold text-amber-950">
+                    {pendingQuestions}
+                  </span>
+                ) : null}
               </button>
             ) : null}
             {canViewReports ? (
