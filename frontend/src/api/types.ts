@@ -47,6 +47,11 @@ export interface Ad {
   ml_sync_message: string | null;
   created_at: string;
   updated_at: string;
+  condition: string;
+  catalog_product_id: string;
+  catalog_listing: boolean;
+  visits: number;
+  sales_count: number;
 }
 
 export interface ListAdsResponse {
@@ -114,6 +119,8 @@ export interface UserPermissions {
   edit_ai_threshold: boolean;
   validate_price: boolean;
   view_reports: boolean;
+  answer_questions: boolean;
+  use_answer_suggestion: boolean;
 }
 
 export interface UserPermissionsResponse {
@@ -216,4 +223,84 @@ export interface Me {
   role: "admin" | "comum";
   store_id: string | null;
   email: string | null;
+}
+
+// ── MVP Mercado Livre: disputa de catálogo, revisão de preço, perguntas ──
+
+export interface CatalogSheet {
+  catalog_product_id: string;
+  title: string;
+  photo_key: string;
+  condition: string;
+  part_number: string;
+  oem_code: string;
+  attributes: string;
+  catalog_listing: boolean;
+}
+
+export interface Competition {
+  ad_id: number;
+  catalog_product_id: string;
+  status: "winning" | "competing" | "sharing_first_place" | "listed";
+  price_to_win: number | null;
+  current_price: number;
+  visit_share: number;
+  competitors_sharing_first_place: number;
+  boosts: string[];
+  winner_seller: string;
+  winner_price: number | null;
+  read_at: string;
+}
+
+export interface PriceQueueItem {
+  id: number;
+  title: string;
+  photo_key: string;
+  ml_id: string;
+  condition: string;
+  catalog_listing: boolean;
+  price: number;
+  severity: "high" | "attention" | "ok";
+  reason: string;
+  suggested_price: number | null;
+  competition: Competition | null;
+  days_published: number;
+  visits: number;
+  questions: number;
+  sales_count: number;
+}
+
+export interface PriceQueuesResponse {
+  catalog_queue: PriceQueueItem[];
+  review_queue: PriceQueueItem[];
+  local_integration: boolean;
+}
+
+export interface BuyerQuestion {
+  id: number;
+  ad_id: number;
+  ad_title: string;
+  photo_key: string;
+  buyer_username: string;
+  question_text: string;
+  status: "pending" | "answered";
+  created_at: string;
+  answer_text: string;
+  answered_by: string;
+  answer_source: string;
+  answered_at: string | null;
+}
+
+export interface QuestionsResponse {
+  questions: BuyerQuestion[];
+  total: number;
+  pending: number;
+}
+
+export interface AnswerSuggestion {
+  suggestion: string;
+  confidence: number;
+  kind: string;
+  human_only: boolean;
+  note: string;
 }

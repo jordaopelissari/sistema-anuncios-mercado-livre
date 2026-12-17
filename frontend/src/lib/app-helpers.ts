@@ -116,6 +116,8 @@ export function permissionsFor(
       edit_ai_threshold: false,
       validate_price: false,
       view_reports: false,
+      answer_questions: false,
+      use_answer_suggestion: false,
     }
   );
 }

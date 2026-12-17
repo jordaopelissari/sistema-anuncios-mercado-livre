@@ -22,7 +22,12 @@ import type {
   ListAdsResponse,
   LookupProduct,
   Me,
+  AnswerSuggestion,
+  BuyerQuestion,
+  CatalogSheet,
   PriceAnalysisResponse,
+  PriceQueuesResponse,
+  QuestionsResponse,
   ReportResponse,
   RepublishResponse,
   Store,
@@ -53,6 +58,9 @@ type AdUpsertArgs = {
   mlId?: string | null;
   stage?: string;
   notes?: string | null;
+  condition?: string;
+  catalogProductId?: string;
+  catalogListing?: boolean;
 };
 
 export const api = {
@@ -245,6 +253,8 @@ export const api = {
     editAiThreshold?: boolean;
     validatePrice?: boolean;
     viewReports?: boolean;
+    answerQuestions?: boolean;
+    useAnswerSuggestion?: boolean;
   }) => {
     const { storeId, username, ...body } = args;
     return rest<{ ok: boolean }>(
@@ -320,6 +330,62 @@ export const api = {
     rest<PriceAnalysisResponse>("GET", "/api/prices/analysis", {
       query: { storeId: args.storeId },
     }),
+  getPriceQueues: (args: { storeId: string }) =>
+    rest<PriceQueuesResponse>("GET", "/api/prices/queues", {
+      query: { storeId: args.storeId },
+    }),
+  searchCatalogSheets: (args: { q: string }) =>
+    rest<{ sheets: CatalogSheet[]; local_integration: boolean }>(
+      "GET",
+      "/api/catalog/sheets",
+      { query: { q: args.q } },
+    ),
+  listQuestions: (args: {
+    storeId: string;
+    status?: string;
+    offset?: number;
+    limit?: number;
+  }) =>
+    rest<QuestionsResponse>("GET", "/api/questions", {
+      query: {
+        storeId: args.storeId,
+        status: args.status,
+        offset: args.offset,
+        limit: args.limit,
+      },
+    }),
+  questionHistory: (args: { storeId: string; adId: number; buyer: string }) =>
+    rest<{ questions: BuyerQuestion[] }>("GET", "/api/questions/history", {
+      query: { storeId: args.storeId, adId: args.adId, buyer: args.buyer },
+    }),
+  answerQuestion: (args: {
+    id: number;
+    companyId: string;
+    answerText: string;
+    source: string;
+  }) => {
+    const { id, ...body } = args;
+    return rest<BuyerQuestion>("POST", `/api/questions/${id}/answer`, {
+      body,
+    });
+  },
+  suggestAnswer: (args: { id: number; storeId: string }) =>
+    rest<AnswerSuggestion>("POST", `/api/questions/${args.id}/suggestion`, {
+      query: { storeId: args.storeId },
+      body: {},
+    }),
+  getPreference: (args: { storeId: string; key: string }) =>
+    rest<{ key: string; value: string }>(
+      "GET",
+      `/api/preferences/${encodeURIComponent(args.key)}`,
+      { query: { storeId: args.storeId } },
+    ),
+  setPreference: (args: { storeId: string; key: string; value: string }) =>
+    rest<{ key: string; value: string }>(
+      "PUT",
+      `/api/preferences/${encodeURIComponent(args.key)}`,
+      { query: { storeId: args.storeId }, body: { key: args.key, value: args.value } },
+    ),
   applyPriceCorrections: (args: {
     corrections: Array<{ id: number; price: number }>;
   }) =>
