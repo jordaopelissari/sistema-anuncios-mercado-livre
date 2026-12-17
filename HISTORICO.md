@@ -1514,3 +1514,54 @@ mudou (mesmos nomes de campo snake_case).
   run — é o aceite do backend (sem dotnet aqui).
 - O diagnóstico do 400 da main (log Debug do antiforgery, head
   `cb593b1f`) continua pendente e separado — o refactor não o tocou.
+
+## MVP integração Mercado Livre (2026-12-17, branch `upgrade`)
+
+O FarolML foi aprovado no DevCenter, mas a API não entrega preço de
+concorrente nem mediana (busca pública e ofertas de catálogo retornam
+403 de política para aplicativo comum). A análise de preço foi
+redesenhada e o MVP roda com mock pelo backend, pronto para plugar a
+API real:
+
+- **Chave de integração**: `MercadoLivre:UseLocalIntegration` no
+  `appsettings.json` (padrão `true` = implementação local/mock com
+  dado de seed, sem chamada ao Mercado Livre; `false` = cliente real
+  da API, esqueleto compilável com OAuth client_credentials e
+  authorization_code, catálogo, price_to_win e perguntas). Mesma
+  interface em Domain (`IMercadoLivreIntegrationService`) nos dois
+  casos; secret nunca versionado.
+- **Backend (etapa 1)**: tabelas/procedures de perguntas e respostas
+  com histórico, leituras de competição, diagnóstico de preço e
+  preferência por usuário; anúncios ganham condição, ficha de
+  catálogo, visitas, vendas e data de publicação; job de
+  sincronização (`MercadoLivreSyncWorker`, intervalo configurável)
+  coleta visitas/perguntas/competição pelo mock do mesmo jeito que
+  coletará da API real e escreve o diagnóstico: catálogo pela
+  disputa da buy box (status, preço pra ganhar, boosts, vencedor),
+  usado/avulso pelo próprio anúncio (dias, visitas, perguntas,
+  vendas — motivo escrito). Seed de demonstração idempotente
+  (`sp_ml_local_seed_demo`): catálogo ganhando/perdendo/
+  compartilhando/listado, usados parados com visita alta e perguntas
+  sem venda, perguntas pendentes e respondida. Contagens do CI
+  intactas (340/3/18).
+- **Front preços (etapa 2)**: Análise de preços em duas filas —
+  "Disputa de catálogo" e "Revisão de preço" — diagnóstico e motivo
+  escritos, paginação 5/10/15 existente, correção de preço mantida.
+  Card e helpers da mediana antiga removidos.
+- **Front perguntas (etapa 3)**: Central de Perguntas com pendentes
+  em destaque, responder, histórico por anúncio/comprador e sugestão
+  de resposta gerada no backend local que a pessoa edita e aprova —
+  nunca envio automático; negociação/garantia/estado de usado são
+  decisão humana. Liberações separadas `answer_questions` e
+  `use_answer_suggestion`, conferidas no servidor; super usuário só
+  libera o que possui (cascade existente).
+- **Front cadastro (etapa 4)**: busca de ficha do catálogo nos dois
+  fluxos de cadastro, publicar ligado à ficha puxando
+  título/foto/especificações (preço/estoque/frete do usuário), sem
+  ficha segue avulso; popup explicativo da disputa na primeira
+  escolha, com "não mostrar de novo" por usuário persistido no
+  backend; etapa de preço do cadastro por fotos sem mediana.
+- Commits na `upgrade`: `12b6044` (backend), `1532f73` + `b495f84` +
+  `0dad8bd` (preços), `a446ca1` (perguntas), `b522e90` (cadastro).
+  Front com typecheck e build locais verdes; backend sem dotnet no
+  ambiente do agente — CI e teste local são a confirmação.
