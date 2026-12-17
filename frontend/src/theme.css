@@ -28,49 +28,16 @@
    (data-appearance on <html>), not the operating system. */
 @custom-variant dark (&:where([data-appearance="preto"], [data-appearance="preto"] *));
 
-:root {
-  color-scheme: light;
-  --bg: #f5f4f0;
-  --surface: #ffffff;
-  --text: #1a1a1e;
-  --dim: #6f6a5e;
-  --border: #e4e1d8;
-  --accent: #ffe600;
-  --accent-ink: #1a1a1e;
-  --header-bg: #1a1a1e;
-  --header-text: #f5f4f0;
-  --radius: 12px;
-  --space-surface: var(--surface);
-  --space-surface-alt: var(--surface);
-  --space-muted: var(--dim);
-  --space-border: var(--border);
-  --space-accent: var(--accent);
-}
-
-/* "Preto" appearance (dark mode), picked on the Configurações page and
-   applied as data-appearance="preto" on <html>. The default (no attribute,
-   or "branco") is the clean light palette above. */
-:root[data-appearance="preto"] {
-  color-scheme: dark;
-  --bg: #131315;
-  --surface: #1e1e21;
-  --text: #f2f1ec;
-  --dim: #a39e92;
-  --border: #33322e;
-  --accent: #ffe600;
-  --accent-ink: #1a1a1e;
-  --header-bg: #0c0c0e;
-  --header-text: #f5f4f0;
-}
-
-/* One identity everywhere (Jordao, 2026-12-17): the public home, the
-   Keycloak login (keycloak/themes/mpia) and the logged-in panel all
-   wear the same near-black palette — same tokens as the "preto"
-   appearance above, same yellow accent, same radius, same type.
-   The public screens render inside .public-theme, whose tokens win
-   over anything inherited from <html>, so the admin appearance
-   setting (branco/preto inside the system) never changes the home:
-   logged out it is always this black, like the login that follows. */
+/* ONE identity everywhere (Jordao, 2026-12-17): the public home,
+   the Keycloak login (keycloak/themes/mpia, same hex values in
+   mpia.css) and the logged-in panel wear EXACTLY the same tokens —
+   same near-black background, surface, header, text, dim, border
+   and yellow accent. This block is the single source of truth;
+   .public-theme (home) and the panel default both read from here.
+   "Branco (clean)" remains selectable in Configurações for the
+   panel only; the default appearance is this black. */
+:root,
+:root[data-appearance="preto"],
 .public-theme {
   color-scheme: dark;
   --bg: #131315;
@@ -81,6 +48,28 @@
   --accent: #ffe600;
   --accent-ink: #1a1a1e;
   --header-bg: #0c0c0e;
+  --header-text: #f5f4f0;
+  --radius: 12px;
+  --space-surface: var(--surface);
+  --space-surface-alt: var(--surface);
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--accent);
+}
+
+/* "Branco (clean)" appearance, picked on the Configurações page and
+   applied as data-appearance="branco" on <html> — panel only; the
+   public home and the Keycloak login never wear it. */
+:root[data-appearance="branco"] {
+  color-scheme: light;
+  --bg: #f5f4f0;
+  --surface: #ffffff;
+  --text: #1a1a1e;
+  --dim: #6f6a5e;
+  --border: #e4e1d8;
+  --accent: #ffe600;
+  --accent-ink: #1a1a1e;
+  --header-bg: #1a1a1e;
   --header-text: #f5f4f0;
 }
 
@@ -427,8 +416,8 @@ button[class*="bg-amber-400"]:not(:disabled):active {
   transform: translateX(-50%) translateY(-4px);
   padding: 4px 8px;
   border-radius: 6px;
-  background: #1a1a1e;
-  color: #f5f4f0;
+  background: var(--header-bg);
+  color: var(--header-text);
   font-size: 12px;
   font-weight: 600;
   line-height: 1.4;

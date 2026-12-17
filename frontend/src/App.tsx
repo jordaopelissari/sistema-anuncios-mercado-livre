@@ -198,7 +198,7 @@ export function App() {
   const startField: StartField =
     settingsQuery.data?.settings.cadastro_start_field ?? "fotos";
   const appearance: Appearance =
-    settingsQuery.data?.settings.appearance ?? "branco";
+    settingsQuery.data?.settings.appearance ?? "preto";
   const adTemplate: AdTemplate =
     settingsQuery.data?.settings.ad_template ?? DEFAULT_AD_TEMPLATE;
   const salesFeePercent: number =

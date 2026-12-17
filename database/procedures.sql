@@ -666,7 +666,7 @@ LANGUAGE sql AS $$
         items_per_page_reports, items_per_page_republish,
         updated_at, items_per_page_catalog)
     VALUES (
-        1, 'fotos', 'branco', true, NULL, 1, 17,
+        1, 'fotos', 'preto', true, NULL, 1, 17,
         10, 10, 10, 10, now(), 5)
     ON CONFLICT (id) DO NOTHING;
 $$;

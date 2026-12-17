@@ -129,16 +129,16 @@ export const APPEARANCES: Array<{
   swatchClass: string;
 }> = [
   {
+    key: "preto",
+    label: "Preto (padrão)",
+    hint: "A identidade FarolML: mesmo preto da página inicial e do login, com o amarelo de destaque.",
+    swatchClass: "bg-[#131315]",
+  },
+  {
     key: "branco",
     label: "Branco (clean)",
     hint: "Fundo claro e visual limpo em todo o painel.",
     swatchClass: "bg-white",
-  },
-  {
-    key: "preto",
-    label: "Preto (dark)",
-    hint: "Fundo escuro em todo o painel, com o amarelo de destaque mantido.",
-    swatchClass: "bg-[#141416]",
   },
 ];
 
@@ -268,8 +268,8 @@ export const BANNER_THEMES: Array<{
   {
     key: "preto",
     label: "Preto",
-    barClass: "bg-[#141416] text-[#f5f4f0] border-white/15",
-    swatchClass: "bg-[#141416]",
+    barClass: "bg-[#0c0c0e] text-[#f5f4f0] border-white/15",
+    swatchClass: "bg-[#0c0c0e]",
   },
   {
     key: "amarelo",
