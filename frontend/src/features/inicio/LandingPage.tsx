@@ -578,7 +578,7 @@ export function LandingPage(props: {
             className="h-8 w-8 rounded-lg object-cover"
           />
           <p className="min-w-0 flex-1 text-sm text-[var(--dim)]">
-            FarolML — preço certo, buy box sob controle. Identidade escura, leve e clean.
+            FarolML — inteligência de preço para quem vende no Mercado Livre: disputa de buy box monitorada em tempo real, perguntas respondidas com aprovação humana e cadastro da foto à publicação.
           </p>
           <button
             type="button"
