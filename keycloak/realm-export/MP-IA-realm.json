@@ -4,7 +4,8 @@
   "clients": [
     {
       "attributes": {
-        "pkce.code.challenge.method": "S256"
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:5173/*##http://localhost:4173/*"
       },
       "clientId": "mpia-front",
       "directAccessGrantsEnabled": true,
@@ -38,6 +39,17 @@
             "jsonType.label": "String",
             "multivalued": "false"
           }
+        },
+        {
+          "name": "audience-mpia-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "mpia-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
         }
       ]
     },
@@ -52,11 +64,12 @@
       "standardFlowEnabled": false
     }
   ],
-  "displayName": "MP-IA — Painel de Anúncios Mercado Livre",
+  "displayName": "FarolML",
   "duplicateEmailsAllowed": false,
   "editUsernameAllowed": false,
   "enabled": true,
   "loginWithEmailAllowed": true,
+  "loginTheme": "mpia",
   "realm": "MP-IA",
   "registrationAllowed": false,
   "resetPasswordAllowed": true,
@@ -198,5 +211,10 @@
     "ssl": "",
     "user": "",
     "password": ""
-  }
+  },
+  "internationalizationEnabled": true,
+  "supportedLocales": [
+    "pt-BR"
+  ],
+  "defaultLocale": "pt-BR"
 }

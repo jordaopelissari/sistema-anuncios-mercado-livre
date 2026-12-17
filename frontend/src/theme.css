@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 @import "tailwindcss";
 @import "tailwindcss-safe-area";
 
@@ -21,25 +21,73 @@
   --text-4xl--line-height: 40px;
   --text-5xl: 48px;
   --text-5xl--line-height: 52px;
-  --font-sans: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
-/* The `dark:` variant follows the admin appearance chosen in Configurações
+/* The `dark:` variant follows the sun/moon toggle in the top bar
    (data-appearance on <html>), not the operating system. */
 @custom-variant dark (&:where([data-appearance="preto"], [data-appearance="preto"] *));
 
-:root {
-  color-scheme: light;
-  --bg: #f5f4f0;
-  --surface: #ffffff;
-  --text: #1a1a1e;
-  --dim: #6f6a5e;
-  --border: #e4e1d8;
-  --accent: #ffe600;
+/* ONE identity everywhere (Jordao, 2026-12-17): DARK by default,
+   light selectable. Deep slate-navy surfaces with the FarolML
+   yellow accent — the investment-platform reference he picked
+   (uupm.cc/demo/investment-platform), tuned with the UI/UX Pro Max
+   skill. The public home, the Keycloak login
+   (keycloak/themes/mpia, same hex values in mpia.css) and the
+   logged-in panel wear EXACTLY these tokens. "Branco" (light) is
+   one tap away on the sun/moon toggle in the top bar.
+   ONE brand yellow, picked by Jordao live in DevTools
+   (2026-12-17): #ffcc00 is the logo tile, every button fill,
+   the chart and the login accent, in BOTH themes — logo
+   included, no tone variation between light and dark. The
+   only other yellow is --accent-strong on light, a darker
+   shade of the same hue reserved for small text/lines, where
+   #ffcc00 cannot reach 4.5:1 on the ice ground. */
+:root,
+:root[data-appearance="preto"] {
+  color-scheme: dark;
+  --bg: #0b1120;
+  --surface: #111a2e;
+  --text: #f1f5f9;
+  --dim: #9fb0c7;
+  --border: #22304d;
+  --accent: #ffcc00;
+  --accent-strong: #ffcc00;
   --accent-ink: #1a1a1e;
-  --header-bg: #1a1a1e;
-  --header-text: #f5f4f0;
-  --radius: 12px;
+  --accent-soft: #2e2a08;
+  --header-bg: #0b1120;
+  --header-text: #f8fafc;
+  --header-border: #22304d;
+  /* Store banner follows the sun/moon theme (Jordao, 2026-12-17):
+     no per-store color choice anymore. */
+  --banner-bg: #111a2e;
+  --banner-text: #f1f5f9;
+  --banner-border: #22304d;
+  /* Final CTA panel: deep navy in BOTH themes, so the yellow logo
+     tile and the yellow button always sit on a contrasting ground
+     (yellow-on-yellow was unreadable — Jordao, 2026-12-17). */
+  --cta-bg: #0e1730;
+  --cta-border: #2a3a5f;
+  --cta-text: #f8fafc;
+  --cta-dim: #aebdd4;
+  --cta-accent: #ffcc00;
+  --radius: 14px;
+  /* Semantic status tokens: components use these, never raw
+     palette classes. Contrast on the dark surfaces >= 4.5:1. */
+  --success: #34d399;
+  --success-soft: #052e22;
+  --success-border: #065f46;
+  --warning: #fcd34d;
+  --warning-soft: #3a2a05;
+  --warning-border: #92400e;
+  --danger: #fca5a5;
+  --danger-soft: #3f0d0d;
+  --danger-border: #991b1b;
+  --info: #93c5fd;
+  --info-soft: #12264d;
+  --info-border: #1e40af;
+  --neutral-soft: #1b2740;
+  --focus-ring: #93c5fd;
   --space-surface: var(--surface);
   --space-surface-alt: var(--surface);
   --space-muted: var(--dim);
@@ -47,20 +95,57 @@
   --space-accent: var(--accent);
 }
 
-/* "Preto" appearance (dark mode), picked on the Configurações page and
-   applied as data-appearance="preto" on <html>. The default (no attribute,
-   or "branco") is the clean light palette above. */
-:root[data-appearance="preto"] {
-  color-scheme: dark;
-  --bg: #131315;
-  --surface: #1e1e21;
-  --text: #f2f1ec;
-  --dim: #a39e92;
-  --border: #33322e;
-  --accent: #ffe600;
+/* "Branco" (light) appearance, picked on the sun/moon toggle and
+   applied as data-appearance="branco" on <html> — home and panel.
+   The Keycloak login follows the same choice: the front sends it
+   as farolml_theme=claro|escuro and the mpia theme wears these
+   exact tokens (mpia.css).
+   Ice-gray, not pure white (Jordao, 2026-12-17: the logged-in
+   light mode was hurting his eyes): the page sits on a cool
+   gray-ice ground, cards a step lighter with room to breathe,
+   text contrast stays >= 4.5:1 everywhere. */
+:root[data-appearance="branco"] {
+  color-scheme: light;
+  --bg: #e8edf3;
+  --surface: #f4f7fa;
+  --text: #1e293b;
+  --dim: #475569;
+  --border: #d3dce6;
+  /* Same brand yellow as the logo and the dark theme (#ffcc00).
+     Only small text/lines step down to --accent-strong, the
+     darker shade of the same hue that keeps >= 4.5:1 on ice. */
+  --accent: #ffcc00;
+  --accent-strong: #7a6000;
   --accent-ink: #1a1a1e;
-  --header-bg: #0c0c0e;
-  --header-text: #f5f4f0;
+  --accent-soft: #fff0b3;
+  --header-bg: #eef2f7;
+  --header-text: #1e293b;
+  --header-border: #d3dce6;
+  --banner-bg: #dde5ee;
+  --banner-text: #1e293b;
+  --banner-border: #c3d0df;
+  /* Final CTA panel stays deep navy on the light theme too: a
+     contained dark closing block, yellow reserved for the logo
+     tile and the button, where it has contrast. */
+  --cta-bg: #0b1120;
+  --cta-border: #0b1120;
+  --cta-text: #f8fafc;
+  --cta-dim: #aebdd4;
+  --cta-accent: #ffcc00;
+  --success: #047857;
+  --success-soft: #ecfdf5;
+  --success-border: #a7f3d0;
+  --warning: #92400e;
+  --warning-soft: #fffbeb;
+  --warning-border: #fde68a;
+  --danger: #b91c1c;
+  --danger-soft: #fef2f2;
+  --danger-border: #fecaca;
+  --info: #1d4ed8;
+  --info-soft: #eff6ff;
+  --info-border: #bfdbfe;
+  --neutral-soft: #dde5ee;
+  --focus-ring: #1d4ed8;
 }
 
 body {
@@ -71,7 +156,13 @@ body {
 /* Phone tap targets: at least 32px tall. */
 @layer base {
   button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) {
-    min-height: 2rem;
+    min-height: 2.75rem;
+  }
+  /* Visible keyboard focus everywhere (Anderson review): 3px ring in
+     --focus-ring — yellow on white alone does not contrast. */
+  :focus-visible {
+    outline: 3px solid var(--focus-ring);
+    outline-offset: 2px;
   }
 }
 
@@ -290,9 +381,9 @@ a:active {
 }
 
 /* Button hover motion: every button eases its colors, and under a
-   mouse it CHANGES color on hover — a translucent overlay darkens
-   the button in the "branco" (light) style and lightens it in the
-   "preto" (dark) style, with a soft shadow lift, so the effect reads
+   mouse it CHANGES color on hover — a translucent overlay lightens
+   the button in the default dark style and darkens it in the
+   "branco" (light) style, with a soft shadow lift, so the effect reads
    in both appearances. Touch screens have no hover; the media query
    keeps this mouse-only. */
 @layer base {
@@ -312,20 +403,19 @@ a:active {
   button:not(:disabled):hover,
   [role="button"]:hover {
     background-image: linear-gradient(
+      rgba(255, 255, 255, 0.1),
+      rgba(255, 255, 255, 0.1)
+    );
+    box-shadow: 0 3px 12px rgb(0 0 0 / 0.5);
+  }
+
+  :root[data-appearance="branco"] button:not(:disabled):hover,
+  :root[data-appearance="branco"] [role="button"]:hover {
+    background-image: linear-gradient(
       rgba(0, 0, 0, 0.08),
       rgba(0, 0, 0, 0.08)
     );
     box-shadow: 0 3px 12px rgb(0 0 0 / 0.16);
-    filter: brightness(1.04);
-  }
-
-  :root[data-appearance="preto"] button:not(:disabled):hover,
-  :root[data-appearance="preto"] [role="button"]:hover {
-    background-image: linear-gradient(
-      rgba(255, 255, 255, 0.13),
-      rgba(255, 255, 255, 0.13)
-    );
-    box-shadow: 0 3px 12px rgb(0 0 0 / 0.55);
   }
 }
 
@@ -334,4 +424,311 @@ a:active {
   [role="button"] {
     transition: none;
   }
+}
+
+/* ── Standardized interaction effects (hover) ───────────────────
+   ONE set of hover rules for the whole system: every button, text
+   link, clickable card and menu item reads the same way, in both
+   appearances and on the public home (whose fixed light-gray
+   palette shares the same tokens). These rules ride on the global
+   button hover above — darken/lighten overlay + shadow lift — and
+   only add what makes each KIND distinct. Touch screens have no
+   hover, so everything here is mouse-only (hover: hover); the
+   transforms are killed under reduced motion. No blinking: only
+   smooth 0.15–0.25s transitions, never a pulse or flash. */
+@media (hover: hover) {
+  /* PRIMARY button — the accent-yellow CTA (and the amber republish
+     CTA on ad cards): the darken comes from the global rule above;
+     the slight scale-up is what marks a primary action. */
+  button[class*="bg-[var(--accent)]"]:not(:disabled):hover,
+  a[class*="bg-[var(--accent)]"]:hover,
+  button[class*="bg-[var(--warning-soft)]"]:not(:disabled):hover {
+    transform: scale(1.02);
+  }
+
+  /* SECONDARY button — bordered, on the header: soft fill and a
+     stronger border, readable on the light and dark headers. */
+  button[class*="border-[var(--header-border)]"]:not(:disabled):hover {
+    background-color: var(--bg);
+    border-color: var(--dim);
+  }
+
+  /* SECONDARY button — bordered, on a surface: fill with the page
+     background and darken the border. */
+  button[class*="border-[var(--border)]"]:not(:disabled):hover {
+    background-color: var(--bg);
+    border-color: var(--dim);
+  }
+}
+
+/* A pressed primary button dips like every other button (the
+   global :active rule), instead of staying scaled up. */
+button[class*="bg-[var(--accent)]"]:not(:disabled):active,
+a[class*="bg-[var(--accent)]"]:active,
+button[class*="bg-[var(--warning-soft)]"]:not(:disabled):active {
+  transform: scale(0.98);
+}
+
+/* ICON-ONLY button (.btn-icon): a subtle background on hover — the
+   button is mostly transparent, so the hover is a soft disc, not a
+   color change. The tooltip rides on data-tooltip (see below); the
+   app had no tooltip mechanism, so this CSS-only one is the
+   standard — same look on every icon-only button. */
+.btn-icon {
+  position: relative;
+}
+
+@media (hover: hover) {
+  .btn-icon:not(:disabled):hover {
+    background-color: var(--bg);
+  }
+}
+
+/* Standard tooltip, from data-tooltip: a small dark bubble below
+   the element, shown on hover (mouse only) and on keyboard focus.
+   Below, not above — these buttons sit at the top of their panels,
+   where a bubble above would clip against the viewport. */
+[data-tooltip]::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%) translateY(-4px);
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--header-bg);
+  color: var(--header-text);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease;
+  z-index: 60;
+}
+
+@media (hover: hover) {
+  [data-tooltip]:hover::after {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+}
+
+[data-tooltip]:focus-visible::after {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* TEXT links: dim by default, full text color + underline on
+   hover. Button-styled links (rounded + filled, e.g. the hero
+   "Ver como funciona" CTA) are excluded — they hover as buttons. */
+a[href]:not([class*="rounded"]) {
+  color: var(--dim);
+  text-decoration: none;
+}
+
+@media (hover: hover) {
+  a[href]:not([class*="rounded"]):hover {
+    color: var(--text);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+/* CLICKABLE cards (.card-clickable): lift + shadow on hover, so a
+   card that acts reads as one before the tap. The lift uses the
+   `translate` property, not `transform`: ad cards also carry the
+   .pager-card-enter animation, whose fill keeps a `transform`
+   behind — a hover `transform` would lose to it, while `translate`
+   composes with it. */
+.card-clickable {
+  transition:
+    translate 0.2s ease,
+    box-shadow 0.25s ease,
+    border-color 0.25s ease;
+}
+
+@media (hover: hover) {
+  .card-clickable:hover {
+    translate: 0 -2px;
+    border-color: var(--dim);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.5);
+  }
+
+  :root[data-appearance="branco"] .card-clickable:hover {
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.14);
+  }
+}
+
+/* MENU items (.menu-item): the rows of every menu in the app — the
+   public home's dropdown, the settings sections, the user picker
+   rows and the permission rows. There is NO lateral sidebar in
+   this app (navigation is the header button row, covered by the
+   primary/secondary rules above), so this is the menu treatment:
+   highlighted background + transition, no layout shift. */
+.menu-item {
+  transition: background-color 0.25s ease;
+}
+
+@media (hover: hover) {
+  .menu-item:hover {
+    background-color: var(--bg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-clickable,
+  .menu-item,
+  [data-tooltip]::after {
+    transition: none;
+  }
+
+  .card-clickable:hover {
+    translate: 0;
+  }
+}
+/* ── Home marketing charts in motion ─────────────────────────────
+   Staged, deterministic entrance in the spirit of a seekable
+   timeline (the HyperFrames idea Jordao pointed at, applied by
+   hand with CSS/SVG only — no video framework, no dependency):
+   grid fades in, the area wipes left→right, the line draws itself
+   (stroke-dashoffset over pathLength=100), points pop in sequence
+   and the final point keeps a soft pulse ring. The before/after
+   bars grow when their Reveal block enters the viewport. Final
+   states are the base styles, so reduced motion (and no-JS)
+   simply shows the finished chart. */
+@keyframes chart-grid-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes chart-area-in {
+  from { transform: scaleX(0); opacity: 0; }
+  to { transform: scaleX(1); opacity: 1; }
+}
+@keyframes chart-line-draw {
+  from { stroke-dashoffset: 100; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes chart-point-in {
+  from { opacity: 0; transform: scale(0.3); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes chart-pulse {
+  0% { opacity: 0.55; transform: scale(1); }
+  70% { opacity: 0; transform: scale(2.6); }
+  100% { opacity: 0; transform: scale(2.6); }
+}
+@keyframes chart-bar-grow {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+.sales-chart .chart-grid {
+  animation: chart-grid-in 0.9s ease both;
+}
+.sales-chart .chart-area {
+  transform-box: fill-box;
+  transform-origin: left center;
+  animation: chart-area-in 1.5s cubic-bezier(0.22, 0.61, 0.36, 1) 0.15s both;
+}
+.sales-chart .chart-line {
+  stroke-dasharray: 100;
+  animation: chart-line-draw 1.6s cubic-bezier(0.4, 0, 0.2, 1) 0.15s both;
+}
+/* Dark theme: the line glows softly over the navy surface. */
+:root[data-appearance="preto"] .sales-chart .chart-line {
+  filter: drop-shadow(0 0 6px rgb(255 230 0 / 0.45));
+}
+.sales-chart .chart-point {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: chart-point-in 0.45s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+  animation-delay: var(--point-delay, 0s);
+}
+.sales-chart .chart-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: chart-pulse 2.4s ease-out 1.9s infinite;
+}
+.chart-bar-fill {
+  transform-origin: left center;
+}
+.reveal .chart-bar-fill {
+  animation: chart-bar-grow 1.1s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+  animation-delay: var(--bar-delay, 0s);
+  animation-play-state: paused;
+}
+.reveal-in .chart-bar-fill {
+  animation-play-state: running;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sales-chart .chart-grid,
+  .sales-chart .chart-area,
+  .sales-chart .chart-line,
+  .sales-chart .chart-point,
+  .sales-chart .chart-pulse,
+  .reveal .chart-bar-fill {
+    animation: none;
+  }
+}
+
+/* ── Farol girando (hero/CTA/login) ─────────────────────────────
+   Feixes varrem uma volta completa ao redor da lâmpada, como um
+   farol real; brilho pulsante contido. Só transform/opacity. */
+@keyframes farol-sweep {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes farol-glow-pulse {
+  0%, 100% { opacity: 0.45; transform: scale(1); }
+  50% { opacity: 0.85; transform: scale(1.18); }
+}
+.farol-beams {
+  transform-box: view-box;
+  transform-origin: 48px 30px;
+  animation: farol-sweep 9s linear infinite;
+  will-change: transform;
+}
+.farol-glow {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: farol-glow-pulse 3s ease-in-out infinite;
+}
+.farol-lamp {
+  filter: drop-shadow(0 0 4px rgb(255 255 255 / 0.9));
+}
+
+/* Gráfico: varredura de luz sobre a linha depois do desenho,
+   um degrau mais cinematográfico sem exagerar. */
+@keyframes chart-sweep {
+  0% { stroke-dashoffset: 28; opacity: 0; }
+  12% { opacity: 0.9; }
+  88% { opacity: 0.9; }
+  100% { stroke-dashoffset: -100; opacity: 0; }
+}
+@keyframes chart-label-in {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.sales-chart .chart-sweep {
+  stroke-dasharray: 14 114;
+  animation: chart-sweep 3.6s cubic-bezier(0.4, 0, 0.2, 1) 2s infinite;
+}
+.sales-chart .chart-label {
+  animation: chart-label-in 0.6s ease both;
+  animation-delay: var(--label-delay, 1.2s);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .farol-beams,
+  .farol-glow,
+  .sales-chart .chart-sweep,
+  .sales-chart .chart-label {
+    animation: none;
+  }
+  .sales-chart .chart-sweep { opacity: 0; }
 }

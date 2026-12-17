@@ -1,40 +1,76 @@
 using AutoMapper;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using MpIa.Domain;
 using MpIa.Repository;
 
 namespace MpIa.Service;
 
-/// <summary>Registra repositórios, AutoMapper, cache e todos os serviços.</summary>
+/// <summary>Registers repositories, AutoMapper, cache and all services.</summary>
 public static class ServiceExtensions
 {
-    public static IServiceCollection AddServices(this IServiceCollection services)
+    public static IServiceCollection AddServices(
+        this IServiceCollection services, IConfiguration config)
     {
         services.AddRepositories();
-        // Sem AutoMapper.Extensions.Microsoft.DependencyInjection (o
-        // AddAutoMapper por Type vive lá, não no core 17): o mapper é
-        // registrado à mão com o core — Mapper é thread-safe, pode ser
-        // singleton, e os serviços continuam recebendo IMapper por DI.
-        // No AutoMapper 15+ (incluindo o 17) o construtor de
-        // MapperConfiguration exige um ILoggerFactory como 2º argumento
-        // (o de 1 argumento foi removido) — resolve-se do próprio
-        // container, sem pacote novo.
+        // Without AutoMapper.Extensions.Microsoft.DependencyInjection (the
+        // AddAutoMapper by Type lives there, not in core 17): the mapper is
+        // registered by hand with the core — Mapper is thread-safe, it can
+        // be a singleton, and services keep receiving IMapper via DI.
+        // In AutoMapper 15+ (including 17) the MapperConfiguration
+        // constructor requires an ILoggerFactory as its 2nd argument (the
+        // 1-argument one was removed) — resolved from the container
+        // itself, with no new package.
         services.AddSingleton<IMapper>(sp =>
             new MapperConfiguration(
                 cfg => cfg.AddProfile<MappingProfile>(),
                 sp.GetRequiredService<ILoggerFactory>()).CreateMapper());
         services.AddScoped<CacheService>();
         services.AddScoped<TokenService>();
-        services.AddScoped<IMercadoLivreService, MercadoLivreService>();
-        services.AddScoped<IIaCatalogacaoService, IaCatalogacaoService>();
+        services.AddScoped<IMercadoLibreService, MercadoLibreService>();
+        // Mercado Livre integration switch: UseLocalIntegration=true
+        // (default) runs the local/mock implementation; false runs the
+        // real API client. Same interface either way.
+        services.AddHttpClient("mercadolivre");
+        // Every integration call passes the rate limiter (per-company
+        // pacing + per-company and global concurrency ceilings),
+        // local/mock included, so the simulation never floods and
+        // production cannot either. In memory by default; with
+        // Cache:Provider = "Redis" the pacing state is shared through
+        // Redis (several API instances, one limit), falling back to
+        // memory if Redis is unavailable.
+        services.AddSingleton<MercadoLivreRateLimitOptionsProvider>();
+        services.AddSingleton<InMemoryMercadoLivreRateLimiter>();
+        if (string.Equals(config["Cache:Provider"], "Redis",
+                StringComparison.OrdinalIgnoreCase))
+            services.AddSingleton<IMercadoLivreRateLimiter,
+                RedisMercadoLivreRateLimiter>();
+        else
+            services.AddSingleton<IMercadoLivreRateLimiter>(sp =>
+                sp.GetRequiredService<InMemoryMercadoLivreRateLimiter>());
+        if (config.GetValue("MercadoLivre:UseLocalIntegration", true))
+            services.AddScoped<LocalMercadoLivreIntegrationService>();
+        else
+            services.AddScoped<MercadoLivreApiIntegrationService>();
+        services.AddScoped<IMercadoLivreIntegrationService>(sp =>
+            new RateLimitedMercadoLivreIntegrationService(
+                config.GetValue("MercadoLivre:UseLocalIntegration", true)
+                    ? sp.GetRequiredService<LocalMercadoLivreIntegrationService>()
+                    : sp.GetRequiredService<MercadoLivreApiIntegrationService>(),
+                sp.GetRequiredService<IMercadoLivreRateLimiter>()));
+        services.AddScoped<IMercadoLivreSyncService, MercadoLivreSyncService>();
+        services.AddScoped<IQuestionService, QuestionService>();
+        services.AddScoped<IUserPreferenceService, UserPreferenceService>();
+        services.AddScoped<ICatalogAiService, CatalogAiService>();
         services.AddScoped<KeycloakProvisioningService>();
-        services.AddScoped<AnuncioService>();
-        services.AddScoped<LojaService>();
-        services.AddScoped<UsuarioService>();
-        services.AddScoped<ConfiguracaoService>();
-        services.AddScoped<PrecoService>();
-        services.AddScoped<RelatorioService>();
-        services.AddScoped<SistemaService>();
+        services.AddScoped<IAdService, AdService>();
+        services.AddScoped<ICompanyService, CompanyService>();
+        services.AddScoped<IUserService, UserService>();
+        services.AddScoped<ISettingsService, SettingsService>();
+        services.AddScoped<IPriceService, PriceService>();
+        services.AddScoped<IReportService, ReportService>();
+        services.AddScoped<ISystemService, SystemService>();
         return services;
     }
 }

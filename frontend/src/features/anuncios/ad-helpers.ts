@@ -31,3 +31,23 @@ export function adStoredDescription(ad: Ad): string {
   ];
   return lines.filter((l) => l !== "").join("\n");
 }
+
+// Publishing requires price and stock, like Mercado Livre itself: an
+// ad without them cannot go live. Returns the message for each field
+// (null when valid) so both cadastro flows validate the same way.
+export function priceStockErrors(
+  priceValue: number | null,
+  stockRaw: string,
+): { price: string | null; stock: string | null } {
+  const stockValue = stockRaw.trim() === "" ? null : Number(stockRaw);
+  return {
+    price:
+      priceValue == null || priceValue <= 0
+        ? "Informe um preço maior que zero para publicar."
+        : null,
+    stock:
+      stockValue == null || !Number.isInteger(stockValue) || stockValue < 1
+        ? "Informe um estoque de pelo menos 1 para publicar."
+        : null,
+  };
+}

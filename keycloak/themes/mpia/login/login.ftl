@@ -1,0 +1,85 @@
+<#-- MPIA login page (Keycloak 26, parent "keycloak").
+     Same brand as the site: the system's dark identity.
+     Labels are hardcoded in Portuguese — the realm has no i18n enabled
+     and the product speaks Portuguese. The form itself is the stock
+     Keycloak login form (username/password, remember-me, reset link,
+     per-field errors); only the header/brand and the wording change. -->
+<#import "template.ftl" as layout>
+<@layout.registrationLayout displayMessage=!messagesPerField.existsError('username','password') displayInfo=realm.password && realm.registrationAllowed && !registrationDisabled??; section>
+    <#if section = "header">
+        <div class="mpia-brand">
+            <img class="mpia-brand-logo" src="${url.resourcesPath}/img/logo.svg" alt="FarolML" width="72" height="72" />
+            <p class="mpia-brand-title">FarolML</p>
+            <p class="mpia-brand-subtitle">Preço certo, buy box sob controle</p>
+        </div>
+    <#elseif section = "form">
+        <div id="kc-form">
+          <div id="kc-form-wrapper">
+            <#if realm.password>
+                <form id="kc-form-login" onsubmit="login.disabled = true; return true;" action="${url.loginAction}" method="post">
+                    <div class="${properties.kcFormGroupClass!}">
+                        <label for="username" class="${properties.kcLabelClass!}">Usuário ou e-mail</label>
+                        <input tabindex="2" id="username" class="${properties.kcInputClass!}" name="username" value="${(login.username!'')}" type="text" autofocus autocomplete="username"
+                               aria-invalid="<#if messagesPerField.existsError('username')>true</#if>"
+                        />
+                        <#if messagesPerField.existsError('username')>
+                            <span id="input-error-username" class="${properties.kcInputErrorMessageClass!}" aria-live="polite">
+                                ${kcSanitize(messagesPerField.get('username'))?no_esc}
+                            </span>
+                        </#if>
+                    </div>
+                    <div class="${properties.kcFormGroupClass!}">
+                        <label for="password" class="${properties.kcLabelClass!}">Senha</label>
+                        <input tabindex="3" id="password" class="${properties.kcInputClass!}" name="password" type="password" autocomplete="current-password"
+                               aria-invalid="<#if messagesPerField.existsError('password')>true</#if>"
+                        />
+                        <#if messagesPerField.existsError('password')>
+                            <span id="input-error-password" class="${properties.kcInputErrorMessageClass!}" aria-live="polite">
+                                ${kcSanitize(messagesPerField.get('password'))?no_esc}
+                            </span>
+                        </#if>
+                    </div>
+                    <div class="${properties.kcFormGroupClass!} ${properties.kcFormSettingClass!}">
+                        <div id="kc-form-options">
+                            <#if realm.rememberMe && !usernameEditDisabled??>
+                                <div class="checkbox">
+                                    <label>
+                                        <#if login.rememberMe??>
+                                            <input tabindex="5" id="rememberMe" name="rememberMe" type="checkbox" checked> Lembrar de mim
+                                        <#else>
+                                            <input tabindex="5" id="rememberMe" name="rememberMe" type="checkbox"> Lembrar de mim
+                                        </#if>
+                                    </label>
+                                </div>
+                            </#if>
+                        </div>
+                        <div class="${properties.kcFormOptionsWrapperClass!}">
+                            <#if realm.resetPasswordAllowed>
+                                <span><a tabindex="6" href="${url.loginResetCredentialsUrl}">Esqueci minha senha</a></span>
+                            </#if>
+                        </div>
+                    </div>
+                    <div id="kc-form-buttons" class="${properties.kcFormGroupClass!}">
+                        <input type="hidden" id="id-hidden-input" name="credentialId" <#if auth.selectedCredential?has_content>value="${auth.selectedCredential}"</#if>/>
+                        <input tabindex="7" class="${properties.kcButtonClass!} ${properties.kcButtonPrimaryClass!} ${properties.kcButtonBlockClass!} ${properties.kcButtonLargeClass!}" name="login" id="kc-login" type="submit" value="Acessar o sistema"/>
+                    </div>
+                </form>
+            </#if>
+          </div>
+        </div>
+    <#elseif section = "info" >
+        <#if realm.password && realm.registrationAllowed && !registrationDisabled??>
+            <div id="kc-registration-container">
+                <div id="kc-registration">
+                    <span>Sem conta? <a tabindex="8" href="${url.registrationUrl}">Criar conta</a></span>
+                </div>
+            </div>
+        </#if>
+    <#-- No socialProviders section on purpose: the product has no
+         social/identity-provider login. Rendering the stock block
+         with an empty provider list left a stray divider and the
+         "Ou entre com" heading on the card (Jordao, 2026-12-17).
+         If social login ever ships, re-add the section guarded by
+         social.providers?has_content. -->
+    </#if>
+</@layout.registrationLayout>

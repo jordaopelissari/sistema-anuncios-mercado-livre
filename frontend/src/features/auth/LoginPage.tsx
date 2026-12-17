@@ -44,7 +44,7 @@ export function LoginPage(props: { onBack: () => void }) {
               type="button"
               onClick={props.onBack}
               aria-label="Voltar à página inicial"
-              className="flex shrink-0 items-center gap-1.5 rounded-full border border-white/25 px-3 py-2 text-sm font-bold"
+              className="flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--header-border)] px-3 py-2 text-sm font-bold"
             >
               <ArrowLeft size={16} aria-hidden />
               Início
@@ -81,7 +81,7 @@ export function LoginPage(props: { onBack: () => void }) {
 
           <div className="mt-5 flex flex-col gap-3.5">
             {error ? (
-              <p className="text-sm text-red-600" role="alert">
+              <p className="text-sm text-[var(--danger)]" role="alert">
                 {error}
               </p>
             ) : null}
@@ -98,7 +98,7 @@ export function LoginPage(props: { onBack: () => void }) {
             <button
               type="button"
               onClick={handleForgotPassword}
-              className="text-center text-sm font-semibold text-[var(--accent)] underline"
+              className="text-center text-sm font-semibold text-[var(--accent-strong)] underline"
             >
               Esqueci minha senha
             </button>

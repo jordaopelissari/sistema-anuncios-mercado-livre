@@ -13,7 +13,9 @@ export const PERMISSION_DEFS: Array<{
     | "edit_photo_limit"
     | "edit_ai_threshold"
     | "validate_price"
-    | "view_reports";
+    | "view_reports"
+    | "answer_questions"
+    | "use_answer_suggestion";
   field:
     | "createAds"
     | "publishAds"
@@ -24,7 +26,9 @@ export const PERMISSION_DEFS: Array<{
     | "editPhotoLimit"
     | "editAiThreshold"
     | "validatePrice"
-    | "viewReports";
+    | "viewReports"
+    | "answerQuestions"
+    | "useAnswerSuggestion";
   label: string;
   hint: string;
 }> = [
@@ -56,7 +60,7 @@ export const PERMISSION_DEFS: Array<{
     key: "edit_banner",
     field: "editBanner",
     label: "Mudar o banner da loja",
-    hint: "Pode trocar o nome da loja, a frase, a cor e o logo do banner.",
+    hint: "Pode trocar o nome da loja, a frase e o logo do banner.",
   },
   {
     key: "edit_margin",
@@ -80,7 +84,19 @@ export const PERMISSION_DEFS: Array<{
     key: "validate_price",
     field: "validatePrice",
     label: "Validar preços",
-    hint: "Vê o botão Análise de preços e confere se o preço está de acordo com a mediana do mercado. Enviar as correções continua pedindo a liberação “Mudar preços”.",
+    hint: "Vê o botão Análise de preços: disputa de catálogo e revisão de preço dos usados/avulsos. Enviar as correções continua pedindo a liberação “Mudar preços”.",
+  },
+  {
+    key: "answer_questions",
+    field: "answerQuestions",
+    label: "Responder perguntas",
+    hint: "Vê a Central de Perguntas e responde compradores. A resposta é pública e não pode ser editada depois de enviada.",
+  },
+  {
+    key: "use_answer_suggestion",
+    field: "useAnswerSuggestion",
+    label: "Usar sugestão de resposta (IA)",
+    hint: "Pode pedir a sugestão de resposta gerada pelo sistema na Central de Perguntas. A sugestão nunca envia sozinha: a pessoa lê, edita e aprova antes de enviar. Negociação, garantia e estado de peça usada continuam sendo decisão humana.",
   },
   {
     key: "view_reports",
@@ -103,6 +119,8 @@ export function permissionSummary(user: UserPermissions): string {
   if (user.edit_photo_limit) parts.push("fotos");
   if (user.edit_ai_threshold) parts.push("IA");
   if (user.validate_price) parts.push("validar preços");
+  if (user.answer_questions) parts.push("responder perguntas");
+  if (user.use_answer_suggestion) parts.push("sugestão IA");
   if (user.view_reports) parts.push("relatórios");
   if (parts.length === 0) return "só vê os anúncios (nada de edição liberado)";
   return `pode: ${parts.join(", ")}`;

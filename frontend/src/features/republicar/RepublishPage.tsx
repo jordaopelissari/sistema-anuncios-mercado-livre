@@ -188,7 +188,7 @@ export function RepublishPage(props: {
               type="button"
               onClick={props.onBack}
               aria-label="Voltar à página inicial do painel"
-              className="group flex shrink-0 items-center gap-1.5 rounded-full border border-white/25 px-3 py-2 text-sm font-bold"
+              className="group flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--header-border)] px-3 py-2 text-sm font-bold"
             >
               <ArrowLeft
                 size={16}
@@ -209,7 +209,7 @@ export function RepublishPage(props: {
               type="button"
               onClick={props.onLogout}
               aria-label="Sair da área do admin"
-              className="flex shrink-0 items-center gap-1.5 rounded-full border border-white/25 px-3 py-2 text-sm font-bold"
+              className="flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--header-border)] px-3 py-2 text-sm font-bold"
             >
               <LogOut size={16} aria-hidden />
               Sair
@@ -284,10 +284,10 @@ export function RepublishPage(props: {
 
           {done ? (
             <section
-              className="rounded-[var(--radius)] border border-emerald-300 bg-emerald-50 p-4 dark:border-emerald-900 dark:bg-emerald-950"
+              className="rounded-[var(--radius)] border border-[var(--success-border)] bg-[var(--success-soft)] p-4 "
               aria-live="polite"
             >
-              <p className="flex items-start gap-2 text-sm leading-relaxed font-semibold text-emerald-900 dark:text-emerald-200">
+              <p className="flex items-start gap-2 text-sm leading-relaxed font-semibold text-[var(--success)] ">
                 <BadgeCheck size={17} aria-hidden className="mt-0.5 shrink-0" />
                 <span>
                   {done.count}{" "}
@@ -301,7 +301,7 @@ export function RepublishPage(props: {
                 </span>
               </p>
               {done.skipped.length > 0 ? (
-                <ul className="mt-2 list-disc pl-5 text-sm text-emerald-900 dark:text-emerald-200">
+                <ul className="mt-2 list-disc pl-5 text-sm text-[var(--success)] ">
                   {done.skipped.map((s) => (
                     <li key={s.id}>{s.message}</li>
                   ))}
@@ -311,13 +311,13 @@ export function RepublishPage(props: {
           ) : null}
 
           {republishMutation.error ? (
-            <p className="rounded-[var(--radius)] border border-red-300 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
+            <p className="rounded-[var(--radius)] border border-[var(--danger-border)] bg-[var(--danger-soft)] px-4 py-3 text-sm font-semibold text-[var(--danger)] ">
               Não foi possível republicar. Tente de novo.
             </p>
           ) : null}
 
           {started && queueQuery.error ? (
-            <p className="rounded-[var(--radius)] border border-red-300 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
+            <p className="rounded-[var(--radius)] border border-[var(--danger-border)] bg-[var(--danger-soft)] px-4 py-3 text-sm font-semibold text-[var(--danger)] ">
               A busca da fila falhou. Clique em Buscar de novo para
               tentar outra vez.
             </p>
@@ -351,7 +351,7 @@ export function RepublishPage(props: {
               <CheckCircle2
                 size={30}
                 aria-hidden
-                className="mx-auto text-emerald-600"
+                className="mx-auto text-[var(--success)]"
               />
               <p className="mt-2 font-bold">
                 Nenhum anúncio com identidade desatualizada
@@ -462,7 +462,7 @@ export function RepublishPage(props: {
                               .filter(Boolean)
                               .join(" · ")}
                           </p>
-                          <p className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+                          <p className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-[var(--warning-soft)] px-2 py-0.5 text-xs font-bold text-[var(--warning)] ">
                             <AlertTriangle size={12} aria-hidden />
                             Identidade desatualizada
                           </p>

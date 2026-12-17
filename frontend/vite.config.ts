@@ -10,5 +10,12 @@ export default defineConfig({
   server: { port: 5173 },
   // O Docker serve o build de produção com `vite preview` (etapa 23):
   // mesma porta do dev, para nada mudar para quem abre localhost:5173.
-  preview: { port: 5173, host: true },
+  preview: {
+    port: 5173,
+    host: true,
+    // Never let the browser cache index.html across rebuilds: a stale
+    // cached index points at old hashed assets and the user sees the
+    // previous identity after updating (Jordao, 2026-12-17).
+    headers: { "Cache-Control": "no-store" },
+  },
 });

@@ -4,13 +4,12 @@ import { ImagePlus, RotateCcw, Upload } from "lucide-react";
 import { fileToBase64 } from "../../lib/space-sdk/client";
 import { api } from "../../api/client";
 import logoUniao from "../../assets-base64/logo-uniao";
-import { BANNER_THEMES, DEFAULT_BANNER, FIELDS, LOGO_CLASS, LOGO_SIZE_PX, bannerLogoSrc, bannerThemeMeta, type Banner, type BannerLogo, type BannerTheme } from "../../lib/app-helpers";
+import { BANNER_BAR_CLASS, DEFAULT_BANNER, FIELDS, LOGO_CLASS, LOGO_SIZE_PX, bannerLogoSrc, type Banner, type BannerLogo } from "../../lib/app-helpers";
 
 export function BannerSettings(props: { banner: Banner }) {
   const queryClient = useQueryClient();
   const [storeName, setStoreName] = useState(props.banner.store_name);
   const [tagline, setTagline] = useState(props.banner.tagline);
-  const [theme, setTheme] = useState<BannerTheme>(props.banner.theme);
   const [logo, setLogo] = useState<BannerLogo>(props.banner.logo);
   const customUrl = props.banner.custom_logo_url;
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -46,7 +45,7 @@ export function BannerSettings(props: { banner: Banner }) {
         storeId: props.banner.store_id,
         storeName: storeName.trim(),
         tagline: tagline.trim(),
-        theme,
+        theme: props.banner.theme,
         logo,
       }),
     onSuccess: () => {
@@ -81,7 +80,6 @@ export function BannerSettings(props: { banner: Banner }) {
   function restoreExample() {
     setStoreName(DEFAULT_BANNER.store_name);
     setTagline(DEFAULT_BANNER.tagline);
-    setTheme(DEFAULT_BANNER.theme);
     setLogo("exemplo");
     setPreviewUrl(null);
     setSavedNote(false);
@@ -91,7 +89,7 @@ export function BannerSettings(props: { banner: Banner }) {
     store_id: props.banner.store_id,
     store_name: storeName || DEFAULT_BANNER.store_name,
     tagline,
-    theme,
+    theme: props.banner.theme,
     logo,
     custom_logo_url: previewUrl ?? customUrl,
   };
@@ -115,14 +113,15 @@ export function BannerSettings(props: { banner: Banner }) {
     <form onSubmit={handleSubmit} aria-label="Configurações do banner da loja">
       <p className="text-sm text-[var(--dim)]">
         O banner fica pequeno no topo do painel e rola junto com a página.
-        Troque o nome, a frase, a cor e o logo quando quiser. O logo tem
+        Troque o nome, a frase e o logo quando quiser. A cor do banner
+        acompanha o tema claro/escuro do botão no topo. O logo tem
         tamanho padrão fixo de {LOGO_SIZE_PX} × {LOGO_SIZE_PX} px no banner,
         em qualquer tela.
       </p>
 
         {/* Live preview, same size and alignment as the real banner. */}
         <div
-          className={`mt-4 flex items-center gap-3 rounded-xl border px-3 py-2.5 ${bannerThemeMeta(theme).barClass}`}
+          className={`mt-4 flex items-center gap-3 rounded-xl border px-3 py-2.5 ${BANNER_BAR_CLASS}`}
           aria-label="Pré-visualização do banner"
         >
           {previewSrc ? (
@@ -158,7 +157,7 @@ export function BannerSettings(props: { banner: Banner }) {
               className={`${inputClass} mt-1`}
             />
             {nameError ? (
-              <p className="mt-1 text-sm text-red-600">{nameError}</p>
+              <p className="mt-1 text-sm text-[var(--danger)]">{nameError}</p>
             ) : null}
           </div>
 
@@ -174,31 +173,6 @@ export function BannerSettings(props: { banner: Banner }) {
               placeholder="Painel de anúncios · Mercado Livre"
               className={`${inputClass} mt-1`}
             />
-          </div>
-
-          <div>
-            <span className={labelClass}>Cor do banner</span>
-            <div className="mt-1.5 flex gap-2" role="group" aria-label="Cor do banner">
-              {BANNER_THEMES.map((t) => (
-                <button
-                  key={t.key}
-                  type="button"
-                  onClick={() => setTheme(t.key)}
-                  aria-pressed={theme === t.key}
-                  className={`flex flex-1 items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold ${
-                    theme === t.key
-                      ? "border-[var(--text)] bg-[var(--bg)]"
-                      : "border-[var(--border)]"
-                  }`}
-                >
-                  <span
-                    className={`h-4 w-4 shrink-0 rounded-full border border-black/20 ${t.swatchClass}`}
-                    aria-hidden
-                  />
-                  {t.label}
-                </button>
-              ))}
-            </div>
           </div>
 
           <div>
@@ -266,7 +240,7 @@ export function BannerSettings(props: { banner: Banner }) {
                   </p>
                 </div>
                 {/* O logo sobe para o backend validar (POST
-                    /api/lojas/{id}/logo) e fica em cache na sessão do
+                    /api/companies/{id}/logo) e fica em cache na sessão do
                     navegador — o front nunca guarda o arquivo. */}
                     <input
                       ref={fileRef}
@@ -290,17 +264,17 @@ export function BannerSettings(props: { banner: Banner }) {
                           : "Enviar meu logo"}
                     </button>
                     {uploadError ? (
-                      <p className="mt-2 text-sm text-red-600">{uploadError}</p>
+                      <p className="mt-2 text-sm text-[var(--danger)]">{uploadError}</p>
                     ) : null}
               </div>
             ) : null}
           </div>
 
           {saveError ? (
-            <p className="text-sm text-red-600">{saveError}</p>
+            <p className="text-sm text-[var(--danger)]">{saveError}</p>
           ) : null}
           {savedNote ? (
-            <p className="text-sm font-semibold text-emerald-600 dark:text-emerald-400">
+            <p className="text-sm font-semibold text-[var(--success)] ">
               Banner salvo.
             </p>
           ) : null}

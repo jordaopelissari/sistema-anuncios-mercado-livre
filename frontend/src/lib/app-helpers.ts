@@ -20,7 +20,6 @@ setFailureNoticeText(() => "Algo deu errado ao salvar. Tente de novo.");
 export const FIELDS = actionFields();
 
 export type Banner = ApiBanner;
-export type BannerTheme = Banner["theme"];
 export type BannerLogo = Banner["logo"];
 export type StartField = ApiAppSettings["cadastro_start_field"];
 export type Appearance = ApiAppSettings["appearance"];
@@ -40,7 +39,7 @@ export type PermissionPatch = Omit<
   "storeId"
 >;
 
-export type Page = "inicio" | "login" | "painel" | "cadastro" | "configuracoes" | "precos" | "relatorios" | "republicar";
+export type Page = "inicio" | "painel" | "cadastro" | "configuracoes" | "precos" | "perguntas" | "relatorios" | "republicar";
 
 // MVP admin access — hardcoded on purpose for now, per the user's request
 // ("pode ser até chapada no código que posteriormente isso será uma
@@ -62,6 +61,9 @@ export type SessionUser = {
   token: string | null;
   refreshToken?: string | null;
   expiresAt?: number | null;
+  // O id_token do Keycloak, guardado no login: o logout o devolve como
+  // id_token_hint para encerrar o SSO sem a confirmação do Keycloak.
+  idToken: string | null;
 };
 
 // No user list lives in the client anymore: who exists, their roles
@@ -86,6 +88,7 @@ export function readSession(): SessionUser | null {
     token: stored.token,
     refreshToken: stored.refreshToken ?? null,
     expiresAt: stored.expiresAt ?? null,
+    idToken: stored.idToken ?? null,
   };
 }
 
@@ -112,29 +115,12 @@ export function permissionsFor(
       edit_ai_threshold: false,
       validate_price: false,
       view_reports: false,
+      answer_questions: false,
+      use_answer_suggestion: false,
     }
   );
 }
 
-export const APPEARANCES: Array<{
-  key: Appearance;
-  label: string;
-  hint: string;
-  swatchClass: string;
-}> = [
-  {
-    key: "branco",
-    label: "Branco (clean)",
-    hint: "Fundo claro e visual limpo em todo o painel.",
-    swatchClass: "bg-white",
-  },
-  {
-    key: "preto",
-    label: "Preto (dark)",
-    hint: "Fundo escuro em todo o painel, com o amarelo de destaque mantido.",
-    swatchClass: "bg-[#141416]",
-  },
-];
 
 export const START_FIELDS: Array<{
   key: StartField;
@@ -167,7 +153,7 @@ export const DEFAULT_AD_TEMPLATE: AdTemplate = {
   version: 1,
   html: [
     '<div style="font-family: Arial, Helvetica, sans-serif; color: #1a1a1e; max-width: 760px; margin: 0 auto;">',
-    '  <div style="background: #1a1a1e; color: #ffe600; padding: 14px 18px; border-radius: 8px 8px 0 0;">',
+    '  <div style="background: #1a1a1e; color: #ffcc00; padding: 14px 18px; border-radius: 8px 8px 0 0;">',
     '    <p style="margin: 0; font-size: 20px; font-weight: bold; letter-spacing: 0.5px;">UNIÃO AUTO PEÇAS</p>',
     '    <p style="margin: 2px 0 0; font-size: 12px; color: #f5f4f0;">Peças com procedência · Vendedor Allef</p>',
     "  </div>",
@@ -253,35 +239,13 @@ export function storeDefaultLogo(storeId: string): string {
   return storeId === "istranhu" ? logoIstranhu : logoUniao;
 }
 
-export const BANNER_THEMES: Array<{
-  key: BannerTheme;
-  label: string;
-  barClass: string;
-  swatchClass: string;
-}> = [
-  {
-    key: "preto",
-    label: "Preto",
-    barClass: "bg-[#141416] text-[#f5f4f0] border-white/15",
-    swatchClass: "bg-[#141416]",
-  },
-  {
-    key: "amarelo",
-    label: "Amarelo",
-    barClass: "bg-[#ffe600] text-[#1a1a1e] border-black/15",
-    swatchClass: "bg-[#ffe600]",
-  },
-  {
-    key: "branco",
-    label: "Branco",
-    barClass: "bg-white text-[#1a1a1e] border-black/10",
-    swatchClass: "bg-white",
-  },
-];
-
-export function bannerThemeMeta(theme: BannerTheme) {
-  return BANNER_THEMES.find((t) => t.key === theme) ?? BANNER_THEMES[0]!;
-}
+// The store banner wears the identity of the theme picked on the
+// sun/moon toggle (data-appearance on <html>): dark identity in
+// dark mode, light identity in light mode. There is no per-store
+// banner color anymore (Jordao, 2026-12-17) — the stored
+// companies.theme value is dormant and the front ignores it.
+export const BANNER_BAR_CLASS =
+  "bg-[var(--banner-bg)] text-[var(--banner-text)] border-[var(--banner-border)]";
 
 export function bannerLogoSrc(banner: Banner): string | null {
   if (banner.logo === "sem-logo") return null;

@@ -7,47 +7,48 @@ using Microsoft.Extensions.Configuration;
 namespace MpIa.Service;
 
 /// <summary>
-/// Emite e valida o JWT da sessão do login LEGADO (Auth:LegacyLogin).
+/// Issues and validates the JWT of the LEGACY login session (Auth:LegacyLogin).
 ///
-/// DESLIGADO por padrão: o login principal é o Keycloak (realm MP-IA) e
-/// esta classe só existe para desenvolvimento sem Keycloak — quando
-/// <c>Auth:LegacyLogin:Enabled = true</c>, o endpoint POST /api/auth/login
-/// confere a senha contra o hash da tabela credenciais e emite este JWT
-/// (HS256, Auth:DevSigningKey). Nunca ligue em produção.
+/// OFF by default: the main login is Keycloak (realm MP-IA) and this class
+/// only exists for development without Keycloak — when
+/// <c>Auth:LegacyLogin:Enabled = true</c>, the POST /api/auth/login
+/// endpoint checks the password against the hash in the credentials table
+/// and issues this JWT (HS256, Auth:DevSigningKey). Never enable it in
+/// production.
 /// </summary>
 public class TokenService(IConfiguration config)
 {
-    private string Chave => config["Auth:DevSigningKey"]
+    private string Key => config["Auth:DevSigningKey"]
         ?? "dev-only-troque-esta-chave-em-producao-0123456789";
 
-    public string Emitir(string username, string papel)
+    public string Issue(string username, string role)
     {
         var claims = new[]
         {
             new Claim(JwtRegisteredClaimNames.Sub, username),
             new Claim("preferred_username", username),
-            new Claim("papel", papel),
-            new Claim(ClaimTypes.Role, papel),
+            new Claim("papel", role),
+            new Claim(ClaimTypes.Role, role),
         };
-        var cred = new SigningCredentials(
-            new SymmetricSecurityKey(Encoding.UTF8.GetBytes(Chave)),
+        var credentials = new SigningCredentials(
+            new SymmetricSecurityKey(Encoding.UTF8.GetBytes(Key)),
             SecurityAlgorithms.HmacSha256);
         var token = new JwtSecurityToken(
             issuer: "mpia-dev",
             audience: "mpia-front",
             claims: claims,
             expires: DateTime.UtcNow.AddHours(12),
-            signingCredentials: cred);
+            signingCredentials: credentials);
         return new JwtSecurityTokenHandler().WriteToken(token);
     }
 
-    public TokenValidationParameters ParametrosValidacaoDev() => new()
+    public TokenValidationParameters DevValidationParameters() => new()
     {
         ValidateIssuer = true,
         ValidIssuer = "mpia-dev",
         ValidateAudience = true,
         ValidAudience = "mpia-front",
         ValidateLifetime = true,
-        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(Chave)),
+        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(Key)),
     };
 }

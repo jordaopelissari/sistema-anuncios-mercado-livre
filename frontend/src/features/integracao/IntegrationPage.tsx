@@ -11,7 +11,7 @@
 //     troca é salva no navegador (localStorage "mpia-api-base-url") e
 //     vale na hora — sem rebuild, sem mexer no código. A base padrão
 //     vem de public/config.json (ou de VITE_API_BASE_URL na build).
-//   • Testa a conexão com o backend (GET /api/sistema/status): banco,
+//   • Testa a conexão com o backend (GET /api/system/status): banco,
 //     Keycloak, Redis e seed, passo a passo.
 //   • Explica como o front conversa com o backend: Bearer do Keycloak
 //     + antiforgery real (X-XSRF-TOKEN, pedido na abertura e guardado
@@ -35,6 +35,7 @@ import {
   setApiBaseUrlOverride,
 } from "../../lib/space-sdk/client";
 import type { HandshakeStep } from "../../api/types";
+import { RateLimitSettings } from "./RateLimitSettings";
 
 export function endpointHost(endpoint: string | null): string | null {
   if (!endpoint) return null;
@@ -63,7 +64,7 @@ export function preloadSessionImage(url: string | null | undefined): void {
 // backend real que está usando.
 export function IntegrationBadge(props: { apiBaseUrl: string | null }) {
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/20 px-2.5 py-1 text-xs font-bold text-emerald-200">
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--success)]/20 px-2.5 py-1 text-xs font-bold text-[var(--success)]">
       <Server size={13} aria-hidden />
       Backend real · {endpointHost(props.apiBaseUrl) ?? "sem base URL"}
     </span>
@@ -77,22 +78,22 @@ const STEP_STATUS_STYLE: Record<
   ok: {
     label: "OK",
     className:
-      "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200",
+      "bg-[var(--success-soft)] text-[var(--success)] ",
   },
   mock: {
     label: "Mock",
     className:
-      "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200",
+      "bg-[var(--warning-soft)] text-[var(--warning)] ",
   },
   falhou: {
     label: "Falhou",
     className:
-      "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200",
+      "bg-[var(--danger-soft)] text-[var(--danger)] ",
   },
   pulado: {
     label: "Pulado",
     className:
-      "bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300",
+      "bg-[var(--neutral-soft)] text-[var(--dim)] ",
   },
 };
 
@@ -105,7 +106,7 @@ function HandshakeSteps(props: { steps: HandshakeStep[] }) {
           className="flex items-start gap-2.5 rounded-lg border border-[var(--border)] px-3 py-2.5"
         >
           <span
-            className={`mt-0.5 inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[11px] font-bold ${
+            className={`mt-0.5 inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-xs font-bold ${
               STEP_STATUS_STYLE[step.status]?.className ??
               STEP_STATUS_STYLE.pulado.className
             }`}
@@ -197,7 +198,7 @@ export function AdminIntegrationPage(props: {
               type="button"
               onClick={props.onBack}
               aria-label="Voltar"
-              className="flex shrink-0 items-center gap-1.5 rounded-full border border-white/25 px-3 py-2 text-sm font-bold"
+              className="flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--header-border)] px-3 py-2 text-sm font-bold"
             >
               <ArrowLeft size={16} aria-hidden />
               Voltar
@@ -214,7 +215,7 @@ export function AdminIntegrationPage(props: {
               type="button"
               onClick={props.onLogout}
               aria-label="Sair da área do admin"
-              className="flex shrink-0 items-center gap-1.5 rounded-full border border-white/25 px-3 py-2 text-sm font-bold"
+              className="flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--header-border)] px-3 py-2 text-sm font-bold"
             >
               <LogOut size={16} aria-hidden />
               Sair
@@ -286,12 +287,12 @@ export function AdminIntegrationPage(props: {
                 ) : null}
               </p>
               {baseUrlError ? (
-                <p className="mt-2 text-sm text-red-600" role="alert">
+                <p className="mt-2 text-sm text-[var(--danger)]" role="alert">
                   {baseUrlError}
                 </p>
               ) : null}
               {baseUrlSaved ? (
-                <p className="mt-2 flex items-center gap-1.5 text-sm font-semibold text-emerald-600 dark:text-emerald-400">
+                <p className="mt-2 flex items-center gap-1.5 text-sm font-semibold text-[var(--success)] ">
                   <Check size={15} aria-hidden /> Salvo. Recarregando…
                 </p>
               ) : null}
@@ -312,6 +313,16 @@ export function AdminIntegrationPage(props: {
                   Voltar ao padrão (localhost)
                 </button>
               </div>
+            </div>
+          </section>
+
+          {/* Limites de consultas ao Mercado Livre (admin) */}
+          <section className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-5">
+            <h2 className="text-base font-extrabold">
+              Limites de consultas ao Mercado Livre
+            </h2>
+            <div className="mt-3">
+              <RateLimitSettings mode="padrao" />
             </div>
           </section>
 
@@ -339,7 +350,7 @@ export function AdminIntegrationPage(props: {
               <HandshakeSteps steps={statusMutation.data.steps} />
             ) : null}
             {statusMutation.isError ? (
-              <p className="mt-2 text-sm text-red-600">
+              <p className="mt-2 text-sm text-[var(--danger)]">
                 Não foi possível rodar o teste agora. Tente de novo.
               </p>
             ) : null}
@@ -355,13 +366,13 @@ export function AdminIntegrationPage(props: {
               <li>
                 Cada tela chama a sua rota REST (
                 <code className="font-mono text-[var(--text)]">
-                  /api/anuncios
+                  /api/ads
                 </code>
                 ,{" "}
-                <code className="font-mono text-[var(--text)]">/api/lojas</code>
+                <code className="font-mono text-[var(--text)]">/api/companies</code>
                 ,{" "}
                 <code className="font-mono text-[var(--text)]">
-                  /api/configuracoes
+                  /api/settings
                 </code>
                 , …) — não existe mais uma única chamada para tudo.
               </li>

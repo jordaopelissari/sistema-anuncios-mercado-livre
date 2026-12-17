@@ -31,7 +31,10 @@ export function AdminStoresPage(props: { stores: Store[]; onLogout: () => void }
         <div className="mx-auto w-full max-w-5xl px-4 pt-safe pb-5">
           <div className="mt-4 flex items-center gap-3">
             <div className="min-w-0 flex-1">
-              <h1 className="truncate text-lg leading-tight font-extrabold">
+              <p className="text-xs font-extrabold tracking-[0.18em] text-[var(--accent-strong)] uppercase">
+                FarolML
+              </p>
+              <h1 className="mt-0.5 truncate text-lg leading-tight font-extrabold">
                 Ferramenta de publicações
               </h1>
               <p className="truncate text-xs opacity-70">
@@ -42,7 +45,7 @@ export function AdminStoresPage(props: { stores: Store[]; onLogout: () => void }
             <button
               type="button"
               onClick={() => setShowIntegration(true)}
-              className="flex shrink-0 items-center gap-1.5 rounded-full border border-white/25 px-3 py-2 text-sm font-bold"
+              className="flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--header-border)] px-3 py-2 text-sm font-bold"
             >
               <Server size={16} aria-hidden />
               Integração
@@ -51,7 +54,7 @@ export function AdminStoresPage(props: { stores: Store[]; onLogout: () => void }
               type="button"
               onClick={props.onLogout}
               aria-label="Sair da área do admin"
-              className="flex shrink-0 items-center gap-1.5 rounded-full border border-white/25 px-3 py-2 text-sm font-bold"
+              className="flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--header-border)] px-3 py-2 text-sm font-bold"
             >
               <LogOut size={16} aria-hidden />
               Sair
@@ -96,7 +99,7 @@ export function AdminStoresPage(props: { stores: Store[]; onLogout: () => void }
                     type="button"
                     onClick={() => setSelectedId(store.id)}
                     aria-label={`Administrar a conta ${store.name}`}
-                    className="flex items-center gap-3 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-4 py-3.5 text-left"
+                    className="card-clickable menu-item flex items-center gap-3 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-4 py-3.5 text-left"
                   >
                     {storeLogoSrc(store) ? (
                       <img
@@ -127,7 +130,7 @@ export function AdminStoresPage(props: { stores: Store[]; onLogout: () => void }
                           </>
                         ) : (
                           <>
-                            <strong className="text-amber-700 dark:text-amber-300">
+                            <strong className="text-[var(--warning)] ">
                               Sem super usuário cadastrado
                             </strong>{" "}
                             · {store.user_count} usuários — abra a conta
@@ -135,7 +138,7 @@ export function AdminStoresPage(props: { stores: Store[]; onLogout: () => void }
                           </>
                         )}
                         {!store.active ? (
-                          <strong className="text-red-600">
+                          <strong className="text-[var(--danger)]">
                             {" "}
                             · CONTA INATIVADA
                             {store.inactive_reason

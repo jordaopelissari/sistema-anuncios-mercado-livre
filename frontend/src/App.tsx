@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from "@tanstack/react-query";
-import { AlertTriangle, FileCode2, ListChecks, ListFilter, Lock, LogOut, Plus, RefreshCw, Search, Settings, ShieldCheck, TrendingUp, X } from "lucide-react";
+import { AlertTriangle, FileCode2, ListChecks, ListFilter, Lock, LogOut, Plus, RefreshCw, Search, MessageCircleQuestion, Settings, ShieldCheck, TrendingUp, X } from "lucide-react";
 import { api } from "./api/client";
 import { AguardePopup, BodyPortal, ComboSelect, ListPager, PagerPlaceholder, STAGES, SkeletonBlock, SkeletonCards, SortSelect, holdPagerInPlace, openPopupAtTop, pagerGoesUp, scrollToListTop, type Ad, type ListSort, type PaginationConfig, type PagerVia, type Stage } from "./components/shared";
 import { AdminStoresPage } from "./features/admin/AdminStoresPage";
@@ -8,22 +8,26 @@ import { CredentialApprovalCard } from "./features/admin/CredentialApprovalCard"
 import { AdCard } from "./features/anuncios/AdCard";
 import { AdHtmlPreview } from "./features/anuncios/AdHtmlPreview";
 import { adStoredDescription } from "./features/anuncios/ad-helpers";
-import { LoginPage } from "./features/auth/LoginPage";
+import { CadastroModePicker, type CadastroMode } from "./features/cadastro/CadastroModePicker";
 import { CadastroPage } from "./features/cadastro/CadastroPage";
 import { CadastroRapidoPage } from "./features/cadastro/CadastroRapidoPage";
 import { SettingsPage } from "./features/configuracoes/SettingsPage";
 import { LandingPage } from "./features/inicio/LandingPage";
+import { ThemeToggle, useAppearance } from "./components/ThemeToggle";
+import { FarolAnimated } from "./components/FarolAnimated";
 import { IntegrationBadge, preloadSessionImage } from "./features/integracao/IntegrationPage";
 import { PriceAnalysisPage } from "./features/precos/PriceAnalysisPage";
+import { QuestionsPage } from "./features/perguntas/QuestionsPage";
 import { RepublishPage } from "./features/republicar/RepublishPage";
 import { ReportsPage } from "./features/relatorios/ReportsPage";
 import {
   handleKeycloakCallback,
   hasKeycloakCallback,
   logout as keycloakLogout,
+  startKeycloakLogin,
 } from "./lib/keycloak";
-import { resetAntiforgeryToken } from "./lib/space-sdk/client";
-import { DEFAULT_AD_TEMPLATE, DEFAULT_BANNER, LOGO_CLASS, LOGO_SIZE_PX, SESSION_KEY, bannerLogoSrc, bannerThemeMeta, buildAdHtml, permissionsFor, readSession, type AdTemplate, type Appearance, type Banner, type Page, type SessionUser, type StartField, type Store, type UserPermissions, type UserRole } from "./lib/app-helpers";
+import { resetAntiforgeryToken, setUnauthorizedHandler } from "./lib/space-sdk/client";
+import { DEFAULT_AD_TEMPLATE, DEFAULT_BANNER, LOGO_CLASS, LOGO_SIZE_PX, SESSION_KEY, bannerLogoSrc, BANNER_BAR_CLASS, buildAdHtml, permissionsFor, readSession, type AdTemplate, type Appearance, type Banner, type Page, type SessionUser, type StartField, type Store, type UserPermissions, type UserRole } from "./lib/app-helpers";
 
 export function App() {
   const queryClient = useQueryClient();
@@ -38,15 +42,27 @@ export function App() {
   // The ad open on the cadastro page: an existing ad to edit, or null for a
   // brand-new one.
   const [cadastroAd, setCadastroAd] = useState<Ad | null>(null);
+  // Mode chosen on the opening step of a NEW ad (fotos / código de
+  // barras / SKU / busca no catálogo). Null while the choice has not
+  // been made yet; the configured initial field is only the
+  // pre-selected default there.
+  const [cadastroMode, setCadastroMode] = useState<CadastroMode | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<Ad | null>(null);
   // The ad whose description is open in the "Ver descrição" modal.
   const [descriptionAd, setDescriptionAd] = useState<Ad | null>(null);
 
   const storeId = session?.storeId ?? null;
+  // The store every store-scoped call defaults to (the user's own
+  // store, or "uniao" while it is still resolving).
+  const effectiveStoreId = storeId ?? "uniao";
 
   const storesQuery = useQuery({
     queryKey: ["stores"],
     queryFn: () => api.getStores(),
+    // Authenticated endpoint: never runs on the public home or after
+    // logout — without a token it only earned repeated 401s in the
+    // console. Every other query here is gated the same way.
+    enabled: !!session?.token,
   });
   const stores: Store[] = storesQuery.data?.stores ?? [];
   const currentStore: Store | null =
@@ -76,7 +92,7 @@ export function App() {
 
   const bannerQuery = useQuery({
     queryKey: ["banner", storeId],
-    queryFn: () => api.getBanner({ storeId: storeId ?? "uniao" }),
+    queryFn: () => api.getBanner({ storeId: effectiveStoreId }),
     enabled: !!storeId,
   });
   const banner: Banner =
@@ -91,6 +107,7 @@ export function App() {
           custom_logo_url: currentStore.custom_logo_url,
         }
       : DEFAULT_BANNER);
+  const bannerLogo = bannerLogoSrc(banner);
 
   // O backend envia os assets e o front os guarda em cache na sessão
   // — pré-carrega o logo personalizado do banner uma vez, para as telas
@@ -121,7 +138,7 @@ export function App() {
     (async () => {
       const tokens = await handleKeycloakCallback();
       if (!tokens) {
-        setPage("login");
+        setPage("inicio");
         return;
       }
       // Guarda os tokens provisoriamente para o Bearer do /me funcionar.
@@ -134,6 +151,7 @@ export function App() {
         expiresAt: tokens.expiresIn
           ? Date.now() + tokens.expiresIn * 1000
           : null,
+        idToken: tokens.idToken,
       };
       try {
         window.localStorage.setItem(SESSION_KEY, JSON.stringify(provisional));
@@ -152,6 +170,7 @@ export function App() {
           token: tokens.accessToken,
           refreshToken: tokens.refreshToken,
           expiresAt: provisional.expiresAt,
+          idToken: tokens.idToken,
           storeId: me.store_id,
         });
       } catch {
@@ -163,7 +182,7 @@ export function App() {
           }
           resetAntiforgeryToken();
           setSession(null);
-          setPage("login");
+          setPage("inicio");
         }
       }
     })();
@@ -176,13 +195,18 @@ export function App() {
   const settingsQuery = useQuery({
     // The function limits inside the settings are per store, so the
     // query is keyed by the current store and asks for its limits.
+    // Logged-out it never runs: the settings (including the appearance)
+    // belong to the logged-in system only, never to the public home.
     queryKey: ["settings", storeId],
     queryFn: () => api.getSettings({ storeId: storeId ?? undefined }),
+    enabled: !!session,
   });
   const startField: StartField =
     settingsQuery.data?.settings.cadastro_start_field ?? "fotos";
-  const appearance: Appearance =
-    settingsQuery.data?.settings.appearance ?? "branco";
+  // Appearance is the person's own choice on this device (the
+  // sun/moon toggle in the top bar), dark by default — no longer a
+  // Configurações/admin setting.
+  const [appearance, toggleAppearance] = useAppearance();
   const adTemplate: AdTemplate =
     settingsQuery.data?.settings.ad_template ?? DEFAULT_AD_TEMPLATE;
   const salesFeePercent: number =
@@ -199,6 +223,7 @@ export function App() {
       price_page_size: 10,
       report_page_size: 10,
       republish_page_size: 10,
+      catalog_page_size: 5,
     };
   const pageSize = (
     [10, 20, 50].includes(paginationConfig.page_size)
@@ -233,6 +258,13 @@ export function App() {
       ? (paginationConfig.republish_page_size ?? 10)
       : 10
   ) as 10 | 20 | 50;
+  // The catalog sheet search's OWN page size (5, 10 or 15): the
+  // search always asks the backend for one page, never everything.
+  const catalogPageSize = (
+    [5, 10, 15].includes(paginationConfig.catalog_page_size ?? 5)
+      ? (paginationConfig.catalog_page_size ?? 5)
+      : 5
+  ) as 5 | 10 | 15;
 
   // A lista de cards do painel é paginada NO SERVIDOR: o front pede
   // só os elementos da página atual (offset + limit, com a etapa e a
@@ -279,7 +311,7 @@ export function App() {
     queryKey: ["ads", storeId, adsPage, pageSize, filter, search, cardsSort],
     queryFn: () =>
       api.listAds({
-        storeId: storeId ?? "uniao",
+        storeId: effectiveStoreId,
         offset: adsPage * pageSize,
         limit: pageSize,
         ...(filter !== "todos" ? { stage: filter } : {}),
@@ -318,7 +350,7 @@ export function App() {
   // uma consulta separada, sem offset/limit, só quando a tela abre.
   const reportsAdsQuery = useQuery({
     queryKey: ["ads-all", storeId],
-    queryFn: () => api.listAds({ storeId: storeId ?? "uniao" }),
+    queryFn: () => api.listAds({ storeId: effectiveStoreId }),
     enabled: !!storeId && page === "relatorios",
   });
 
@@ -330,7 +362,7 @@ export function App() {
 
   const permissionsQuery = useQuery({
     queryKey: ["user-permissions", storeId],
-    queryFn: () => api.getUserPermissions({ storeId: storeId ?? "uniao" }),
+    queryFn: () => api.getUserPermissions({ storeId: effectiveStoreId }),
     enabled: !!storeId,
   });
   const userPermissions: UserPermissions[] =
@@ -363,6 +395,26 @@ export function App() {
   // is for everyone): the Relatórios button and page only exist for
   // whoever holds the view_reports release.
   const canViewReports = isAdmin || (myPermissions?.view_reports ?? false);
+  // Buyer questions: answering and using the AI suggestion are
+  // SEPARATE releases; the Central de Perguntas exists for whoever
+  // holds either one (the server re-checks both on write).
+  const canAnswerQuestions =
+    isAdmin || (myPermissions?.answer_questions ?? false);
+  const canUseAnswerSuggestion =
+    isAdmin || (myPermissions?.use_answer_suggestion ?? false);
+  const canSeeQuestions = canAnswerQuestions || canUseAnswerSuggestion;
+  const pendingQuestionsQuery = useQuery({
+    queryKey: ["questions-pending", storeId],
+    queryFn: () =>
+      api.listQuestions({
+        storeId: effectiveStoreId,
+        status: "pending",
+        offset: 0,
+        limit: 1,
+      }),
+    enabled: !!storeId && canSeeQuestions,
+  });
+  const pendingQuestions = pendingQuestionsQuery.data?.pending ?? 0;
   // Republishing in bulk with the new identity is NOT a new release:
   // it rides on the identity release itself — whoever may change the
   // visual identity (edit_identity) gets the "Republicar com nova
@@ -383,7 +435,7 @@ export function App() {
   const outdatedCountQuery = useQuery({
     queryKey: ["republish-count", storeId],
     queryFn: () =>
-      api.getRepublishCount({ storeId: storeId ?? "uniao" }),
+      api.getRepublishCount({ storeId: effectiveStoreId }),
     enabled: !!storeId && canRepublish,
   });
   useEffect(() => {
@@ -394,20 +446,18 @@ export function App() {
   }, [page, storeId]);
 
 
-  // Applies the appearance picked in Configurações to the whole admin:
-  // theme.css keys every color token (and the `dark:` variant) off this
-  // attribute, so the choice wins over the system preference.
-  useEffect(() => {
-    document.documentElement.dataset.appearance = appearance;
-  }, [appearance]);
+  // The appearance toggle applies data-appearance on <html> itself
+  // (see useAppearance): home and panel share the same tokens, and
+  // the choice survives logout — it belongs to the device.
 
-  // Route guard: public pages (inicio/login) only when logged out, the
-  // logged-in area only with an active session (any registered user).
+  // Route guard: the public home only when logged out, the logged-in
+  // area only with an active session (any registered user). There is
+  // no login page anymore — entering goes straight to Keycloak SSO.
   useEffect(() => {
-    if (!session && page !== "inicio" && page !== "login") {
+    if (!session && page !== "inicio") {
       setPage("inicio");
     }
-    if (session && (page === "inicio" || page === "login")) {
+    if (session && page === "inicio") {
       setPage("painel");
     }
   }, [session, page]);
@@ -430,6 +480,7 @@ export function App() {
     token: string | null;
     refreshToken?: string | null;
     expiresAt?: number | null;
+    idToken?: string | null;
     storeId?: string | null;
   }) {
     // The platform admin has no store. A common user belongs to exactly
@@ -450,8 +501,18 @@ export function App() {
       token: user.token,
       refreshToken: user.refreshToken ?? null,
       expiresAt: user.expiresAt ?? null,
+      idToken: user.idToken ?? null,
     });
     setPage("painel");
+  }
+
+  // Entering the system goes straight to Keycloak SSO — no
+  // intermediate page. A failed redirect leaves the user on the
+  // public home.
+  function handleEnterSystem() {
+    startKeycloakLogin().catch((error: unknown) => {
+      console.error("Could not open the Keycloak login page.", error);
+    });
   }
 
   // Auto-entry: a common user enters his ONE store directly once the
@@ -493,24 +554,63 @@ export function App() {
     setPage("painel");
   }
 
+  // Sessão expirada (401 definitivo, refresh falhou): limpa tudo e
+  // volta para a home pública UMA vez. Sem isso, as queries em cache
+  // continuavam chamando a API sem token válido e o console enchia
+  // de 401 repetido na página principal.
+  const unauthorizedHandledRef = useRef(false);
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      if (unauthorizedHandledRef.current) return;
+      unauthorizedHandledRef.current = true;
+      try {
+        window.localStorage.removeItem(SESSION_KEY);
+      } catch {
+        // ignore
+      }
+      resetAntiforgeryToken();
+      void queryClient.cancelQueries();
+      queryClient.clear();
+      setSession(null);
+      setPage("inicio");
+    });
+    return () => setUnauthorizedHandler(null);
+  }, [queryClient]);
+  useEffect(() => {
+    if (session?.token) unauthorizedHandledRef.current = false;
+  }, [session?.token]);
+
   function handleLogout() {
+    // Capture the id_token BEFORE clearing the stored session: the
+    // Keycloak logout needs it as id_token_hint to end the SSO
+    // session directly, without its confirmation page.
+    const idToken = session?.idToken ?? readSession()?.idToken ?? null;
     try {
       window.localStorage.removeItem(SESSION_KEY);
     } catch {
       // ignore
     }
     resetAntiforgeryToken();
+    // Para qualquer query/polling autenticado e descarta o cache da
+    // sessão: nada pode chamar a API depois do logout (era o 401
+    // repetido ao sair / na home pública).
+    void queryClient.cancelQueries();
+    queryClient.clear();
     setSession(null);
     setCadastroAd(null);
+    setCadastroMode(null);
     setConfirmDelete(null);
     setDescriptionAd(null);
     setPage("inicio");
     // Encerra também a sessão SSO no Keycloak (redireciona para lá).
-    void keycloakLogout();
+    void keycloakLogout(idToken);
   }
 
   function openCadastro(ad: Ad | null) {
     setCadastroAd(ad);
+    // A new ad opens on the mode choice (configured field pre-selected
+    // there); editing keeps the configured mode, as before.
+    setCadastroMode(ad ? startField : null);
     setPage("cadastro");
   }
 
@@ -540,7 +640,7 @@ export function App() {
 
   const seedMutation = useMutation({
     mutationFn: async () =>
-      await api.seedExampleAds({ storeId: storeId ?? "uniao" }),
+      await api.seedExampleAds({ storeId: effectiveStoreId }),
     onSuccess: invalidate,
     onError: () => {},
   });
@@ -602,6 +702,10 @@ export function App() {
   // minimum showing time keeps the spinner from flashing, and a
   // failsafe caps the wait so a slow answer never traps the user
   // on the loading screen.
+  // Logged-out there is no boot screen at all: without a session (and
+  // no Keycloak callback in flight) the public home renders at once,
+  // with no "Aguarde..." — the skeleton only ever appears when there
+  // IS a session and the logged-in panel is loading.
   const bootPending =
     storesQuery.isPending ||
     settingsQuery.isPending ||
@@ -615,7 +719,9 @@ export function App() {
       (adsQuery.isPending ||
         bannerQuery.isPending ||
         permissionsQuery.isPending));
-  const [booted, setBooted] = useState(false);
+  const [booted, setBooted] = useState(
+    () => !readSession() && !hasKeycloakCallback(),
+  );
   const bootStartRef = useRef(Date.now());
   useEffect(() => {
     if (booted || bootPending) return;
@@ -634,7 +740,9 @@ export function App() {
   // and card boxes at their real sizes, so nothing collapses or
   // jumps when the data lands) with the "Aguarde" popup in front —
   // and reveals the real screen, with its enter transition, once
-  // everything has loaded.
+  // everything has loaded. This branch only ever runs with a session
+  // (or a Keycloak callback in flight): logged-out, booted starts
+  // true and the public home renders at once.
   if (!booted) {
     return (
       <div className="boot-screen min-h-screen bg-[var(--bg)] text-[var(--text)]">
@@ -656,8 +764,10 @@ export function App() {
     );
   }
 
-  // Public initial page — presents the MVP, no admin data. The admin entry
-  // lives in a discreet menu on this page.
+  // Public initial page — presents the MVP, no admin data. The system
+  // entry goes straight to Keycloak SSO. The home wears the same
+  // identity as the login and the panel, in the theme the visitor
+  // picked with the sun/moon toggle (dark by default).
   if (page === "inicio") {
     return (
       <div
@@ -666,19 +776,10 @@ export function App() {
       >
         <LandingPage
           banner={banner}
-          onAdminClick={() => setPage("login")}
+          appearance={appearance}
+          onToggleAppearance={toggleAppearance}
+          onAdminClick={handleEnterSystem}
         />
-      </div>
-    );
-  }
-
-  if (page === "login") {
-    return (
-      <div
-        key={pageAnim.key}
-        className={`min-h-screen bg-[var(--bg)] text-[var(--text)] ${pageAnimClass}`}
-      >
-        <LoginPage onBack={() => setPage("inicio")} />
       </div>
     );
   }
@@ -724,7 +825,7 @@ export function App() {
                 type="button"
                 onClick={handleLogout}
                 aria-label="Sair da área logada"
-                className="flex shrink-0 items-center gap-1.5 rounded-full border border-white/25 px-3 py-2 text-sm font-bold"
+                className="flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--header-border)] px-3 py-2 text-sm font-bold"
               >
                 <LogOut size={16} aria-hidden />
                 Sair
@@ -780,7 +881,7 @@ export function App() {
                 type="button"
                 onClick={handleLogout}
                 aria-label="Sair da área logada"
-                className="flex shrink-0 items-center gap-1.5 rounded-full border border-white/25 px-3 py-2 text-sm font-bold"
+                className="flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--header-border)] px-3 py-2 text-sm font-bold"
               >
                 <LogOut size={16} aria-hidden />
                 Sair
@@ -816,23 +917,36 @@ export function App() {
   // Painel, Cadastro and Configurações all live behind the login, and every
   // admin top bar carries the Sair (logoff) button.
   if (page === "cadastro") {
-    // The configured receive mode changes the whole cadastro flow: Fotos
-    // runs the full 6-step flow with photo analysis; SKU / código de
-    // barras run the short consultation flow, where the photo only fills
-    // the ad.
+    // A new ad first asks how the part enters (fotos / código de
+    // barras / SKU / busca no catálogo), with the configured initial
+    // field pre-selected; the chosen mode then drives the whole flow:
+    // Fotos runs the full 6-step flow with photo analysis; SKU /
+    // código de barras run the short consultation flow, where the
+    // photo only fills the ad; catálogo runs the same short flow but
+    // opens straight on the Mercado Livre catalog sheet search
+    // (buy box).
+    const cadastroFlowMode = cadastroMode ?? startField;
     return (
       <div
         key={pageAnim.key}
         className={`min-h-screen bg-[var(--bg)] text-[var(--text)] ${pageAnimClass}`}
       >
-        {startField === "fotos" ? (
+        {!cadastroAd && cadastroMode === null ? (
+          <CadastroModePicker
+            defaultMode={startField}
+            onChoose={setCadastroMode}
+            onBack={() => setPage("painel")}
+            onLogout={handleLogout}
+          />
+        ) : cadastroFlowMode === "fotos" ? (
           <CadastroPage
             key={cadastroAd?.id ?? "novo"}
             ad={cadastroAd}
-            storeId={storeId ?? "uniao"}
+            storeId={effectiveStoreId}
             photoLimit={photoLimit}
             aiThreshold={aiThreshold}
-            startField={startField}
+            catalogPageSize={catalogPageSize}
+            startField={cadastroFlowMode}
             adTemplate={adTemplate}
             canPublish={canPublish}
             onBack={() => setPage("painel")}
@@ -844,10 +958,11 @@ export function App() {
           />
         ) : (
           <CadastroRapidoPage
-            key={`${startField}-${cadastroAd?.id ?? "novo"}`}
+            key={`${cadastroFlowMode}-${cadastroAd?.id ?? "novo"}`}
             ad={cadastroAd}
-            storeId={storeId ?? "uniao"}
-            mode={startField}
+            storeId={effectiveStoreId}
+            mode={cadastroFlowMode}
+            catalogPageSize={catalogPageSize}
             adTemplate={adTemplate}
             canPublish={canPublish}
             onBack={() => setPage("painel")}
@@ -870,9 +985,8 @@ export function App() {
       >
         <SettingsPage
           banner={banner}
-          storeId={storeId ?? "uniao"}
+          storeId={effectiveStoreId}
           startField={startField}
-          appearance={appearance}
           adTemplate={adTemplate}
           pagination={paginationConfig}
           photoLimit={photoLimit}
@@ -900,9 +1014,26 @@ export function App() {
         className={`min-h-screen bg-[var(--bg)] text-[var(--text)] ${pageAnimClass}`}
       >
         <PriceAnalysisPage
-          storeId={storeId ?? "uniao"}
+          storeId={effectiveStoreId}
           canChangePrice={canChangePrice}
           pageSize={pricePageSize}
+          onBack={() => setPage("painel")}
+          onLogout={handleLogout}
+        />
+      </div>
+    );
+  }
+
+  if (page === "perguntas" && canSeeQuestions) {
+    return (
+      <div
+        key={pageAnim.key}
+        className={`min-h-screen bg-[var(--bg)] text-[var(--text)] ${pageAnimClass}`}
+      >
+        <QuestionsPage
+          storeId={effectiveStoreId}
+          canAnswer={canAnswerQuestions}
+          canUseSuggestion={canUseAnswerSuggestion}
           onBack={() => setPage("painel")}
           onLogout={handleLogout}
         />
@@ -917,7 +1048,7 @@ export function App() {
         className={`min-h-screen bg-[var(--bg)] text-[var(--text)] ${pageAnimClass}`}
       >
         <RepublishPage
-          storeId={storeId ?? "uniao"}
+          storeId={effectiveStoreId}
           pageSize={republishPageSize}
           adTemplate={adTemplate}
           onBack={() => setPage("painel")}
@@ -935,7 +1066,7 @@ export function App() {
       >
         <ReportsPage
           key={salesFeePercent}
-          storeId={storeId ?? "uniao"}
+          storeId={effectiveStoreId}
           ads={reportsAdsQuery.data?.ads ?? []}
           salesFeePercent={salesFeePercent}
           canEditMargin={canEditMargin}
@@ -956,19 +1087,43 @@ export function App() {
           away with the content instead of staying fixed over the list. */}
       <header className="bg-[var(--header-bg)] text-[var(--header-text)]">
         <div className="mx-auto w-full max-w-5xl px-4 pt-safe pb-5">
+          {/* Product brand, same as the public home's header: the logged-in
+              panel is the same product, not a different skin. */}
+          <div className="mt-4 flex items-center gap-3">
+            <FarolAnimated
+              size={40}
+              decorative
+              className="h-10 w-10 rounded-[var(--radius)]"
+            />
+            <div>
+              <p className="text-base leading-tight font-extrabold tracking-tight uppercase">
+                FarolML
+              </p>
+              <p className="text-xs opacity-70">
+                Preço certo, buy box sob controle · Mercado Livre
+              </p>
+            </div>
+            <div className="ml-auto">
+              <ThemeToggle
+                appearance={appearance}
+                onToggle={toggleAppearance}
+              />
+            </div>
+          </div>
           {/* Store banner — small on purpose so it never covers the list.
               The default logo is the app's own emblem (black shield, white
               car, red gear), always rendered in the fixed 48 × 48 px slot
               beside the store name; the whole banner is swappable from the
-              Configurações page (name, tagline, colors and logo, including
-              uploading your own logo). It scrolls away with the page like
+              Configurações page (name, tagline and logo, including
+              uploading your own logo); its color follows the sun/moon
+              theme, there is no per-store banner color. It scrolls away with the page like
               everything else. */}
           <div
-            className={`mt-4 flex items-center gap-3 rounded-xl border px-3 py-2.5 ${bannerThemeMeta(banner.theme).barClass}`}
+            className={`mt-3 flex items-center gap-3 rounded-xl border px-3 py-2.5 ${BANNER_BAR_CLASS}`}
           >
-            {bannerLogoSrc(banner) ? (
+            {bannerLogo ? (
               <img
-                src={bannerLogoSrc(banner)!}
+                src={bannerLogo}
                 alt={`Logo de ${banner.store_name}`}
                 width={LOGO_SIZE_PX}
                 height={LOGO_SIZE_PX}
@@ -986,7 +1141,7 @@ export function App() {
             {(
               <div className="shrink-0 text-right">
                 <p className="text-xl leading-none font-extrabold">{total}</p>
-                <p className="mt-0.5 text-[10px] tracking-wide uppercase opacity-60">
+                <p className="mt-0.5 text-xs tracking-wide uppercase opacity-60">
                   anúncios
                 </p>
               </div>
@@ -1004,7 +1159,7 @@ export function App() {
                 <p className="truncate text-xs tracking-wide uppercase opacity-60">
                   {i + 1}. {stage.label}
                 </p>
-                <p className="mt-0.5 text-2xl leading-none font-extrabold text-[var(--accent)]">
+                <p className="mt-0.5 text-2xl leading-none font-extrabold text-[var(--accent-strong)]">
                   {counts[stage.key] ?? 0}
                 </p>
               </li>
@@ -1027,17 +1182,32 @@ export function App() {
               <button
                 type="button"
                 onClick={() => setPage("precos")}
-                className="flex w-full items-center justify-center gap-2 rounded-[var(--radius)] border border-white/25 px-4 py-3 text-base font-bold sm:w-auto"
+                className="flex w-full items-center justify-center gap-2 rounded-[var(--radius)] border border-[var(--header-border)] px-4 py-3 text-base font-bold sm:w-auto"
               >
                 <TrendingUp size={19} aria-hidden />
                 Análise de preços
+              </button>
+            ) : null}
+            {canSeeQuestions ? (
+              <button
+                type="button"
+                onClick={() => setPage("perguntas")}
+                className="flex w-full items-center justify-center gap-2 rounded-[var(--radius)] border border-[var(--header-border)] px-4 py-3 text-base font-bold sm:w-auto"
+              >
+                <MessageCircleQuestion size={19} aria-hidden />
+                Perguntas
+                {pendingQuestions > 0 ? (
+                  <span className="rounded-full bg-[var(--warning-soft)] px-2 py-0.5 text-xs font-extrabold text-[var(--warning)]">
+                    {pendingQuestions}
+                  </span>
+                ) : null}
               </button>
             ) : null}
             {canViewReports ? (
               <button
                 type="button"
                 onClick={() => setPage("relatorios")}
-                className="flex w-full items-center justify-center gap-2 rounded-[var(--radius)] border border-white/25 px-4 py-3 text-base font-bold sm:w-auto"
+                className="flex w-full items-center justify-center gap-2 rounded-[var(--radius)] border border-[var(--header-border)] px-4 py-3 text-base font-bold sm:w-auto"
               >
                 <ListChecks size={19} aria-hidden />
                 Relatórios
@@ -1047,11 +1217,11 @@ export function App() {
               <button
                 type="button"
                 onClick={() => setPage("republicar")}
-                className="flex w-full items-center justify-center gap-2 rounded-[var(--radius)] border border-amber-300/60 bg-amber-400/15 px-4 py-3 text-base font-bold sm:w-auto"
+                className="flex w-full items-center justify-center gap-2 rounded-[var(--radius)] border border-[var(--warning-border)]/60 bg-[var(--warning-soft)]/15 px-4 py-3 text-base font-bold sm:w-auto"
               >
                 <RefreshCw size={19} aria-hidden />
                 Republicar identidade
-                <span className="rounded-full bg-amber-400 px-2 py-0.5 text-xs font-extrabold text-amber-950">
+                <span className="rounded-full bg-[var(--warning-soft)] px-2 py-0.5 text-xs font-extrabold text-[var(--warning)]">
                   {republishCount}
                 </span>
               </button>
@@ -1059,7 +1229,7 @@ export function App() {
             <button
               type="button"
               onClick={() => setPage("configuracoes")}
-              className="flex w-full items-center justify-center gap-2 rounded-[var(--radius)] border border-white/25 px-4 py-3 text-base font-bold sm:w-auto"
+              className="flex w-full items-center justify-center gap-2 rounded-[var(--radius)] border border-[var(--header-border)] px-4 py-3 text-base font-bold sm:w-auto"
             >
               <Settings size={19} aria-hidden />
               Configurações
@@ -1068,7 +1238,7 @@ export function App() {
               type="button"
               onClick={handleLogout}
               aria-label="Sair da área do admin"
-              className="flex w-full items-center justify-center gap-2 rounded-[var(--radius)] border border-white/25 px-4 py-3 text-base font-bold sm:w-auto"
+              className="flex w-full items-center justify-center gap-2 rounded-[var(--radius)] border border-[var(--header-border)] px-4 py-3 text-base font-bold sm:w-auto"
             >
               <LogOut size={19} aria-hidden />
               Sair
@@ -1116,7 +1286,7 @@ export function App() {
             </p>
           ) : null}
           {session && isStoreManager ? (
-            <p className="mt-2 flex items-start gap-1.5 text-xs font-semibold text-[var(--accent)]">
+            <p className="mt-2 flex items-start gap-1.5 text-xs font-semibold text-[var(--accent-strong)]">
               <ShieldCheck size={14} aria-hidden className="mt-px shrink-0" />
               <span>
                 Você é o administrador desta conta (super usuário de
@@ -1128,7 +1298,7 @@ export function App() {
           currentStore &&
           currentStore.manager_username === session.username &&
           currentStore.manager_disabled ? (
-            <p className="mt-2 flex items-start gap-1.5 text-xs font-semibold text-red-300">
+            <p className="mt-2 flex items-start gap-1.5 text-xs font-semibold text-[var(--danger)]">
               <AlertTriangle size={14} aria-hidden className="mt-px shrink-0" />
               <span>
                 Seu super usuário está desativado pelo administrador da
@@ -1258,7 +1428,7 @@ export function App() {
               ) : null}
             </div>
             {seedMutation.error ? (
-              <p className="mt-3 text-sm text-red-600">
+              <p className="mt-3 text-sm text-[var(--danger)]">
                 Não foi possível carregar os exemplos. Tente de novo.
               </p>
             ) : null}
@@ -1347,6 +1517,10 @@ export function App() {
           role="dialog"
           aria-modal="true"
           aria-label="Excluir anúncio"
+          onClick={(event) => {
+            // A tap/click on the dimmed backdrop (outside the panel) closes.
+            if (event.target === event.currentTarget) setConfirmDelete(null);
+          }}
         >
           <div className="w-full max-w-sm rounded-[var(--radius)] bg-[var(--surface)] p-5">
             <p className="font-bold">Excluir este anúncio?</p>
@@ -1354,7 +1528,7 @@ export function App() {
               “{confirmDelete.title}” sai do painel e não dá para desfazer.
             </p>
             {deleteMutation.error ? (
-              <p className="mt-2 text-sm text-red-600">
+              <p className="mt-2 text-sm text-[var(--danger)]">
                 Não foi possível excluir. Tente de novo.
               </p>
             ) : null}
@@ -1370,7 +1544,7 @@ export function App() {
                 type="button"
                 onClick={() => deleteMutation.mutate(confirmDelete.id)}
                 disabled={deleteMutation.isPending}
-                className="flex-1 rounded-[var(--radius)] bg-red-600 px-4 py-2.5 font-bold text-white disabled:opacity-60"
+                className="flex-1 rounded-[var(--radius)] bg-[var(--danger)] px-4 py-2.5 font-bold text-white disabled:opacity-60"
               >
                 {deleteMutation.isPending ? "Excluindo…" : "Excluir"}
               </button>
@@ -1387,6 +1561,10 @@ export function App() {
           role="dialog"
           aria-modal="true"
           aria-label={`Descrição do anúncio ${descriptionAd.title}`}
+          onClick={(event) => {
+            // A tap/click on the dimmed backdrop (outside the panel) closes.
+            if (event.target === event.currentTarget) setDescriptionAd(null);
+          }}
         >
           {/* Same place as the price-correction overlay: on the phone
               the panel sits at the TOP of the overlay and takes almost
@@ -1409,7 +1587,8 @@ export function App() {
                 type="button"
                 onClick={() => setDescriptionAd(null)}
                 aria-label="Fechar descrição"
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--border)]"
+                data-tooltip="Fechar descrição"
+                className="btn-icon flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--border)]"
               >
                 <X size={16} aria-hidden />
               </button>
@@ -1452,7 +1631,7 @@ export function App() {
                 </p>
               )}
               {descriptionAd.template_outdated ? (
-                <p className="mt-2 flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2.5 text-xs leading-relaxed text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+                <p className="mt-2 flex items-start gap-2 rounded-lg bg-[var(--warning-soft)] px-3 py-2.5 text-xs leading-relaxed text-[var(--warning)] ">
                   <AlertTriangle
                     size={14}
                     aria-hidden

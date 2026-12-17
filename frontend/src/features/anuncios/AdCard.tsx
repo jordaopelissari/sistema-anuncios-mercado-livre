@@ -39,7 +39,7 @@ export function AdCard(props: {
           "--enter-delay": `${props.enterDelayMs ?? 0}ms`,
         } as CSSProperties
       }
-      className={`flex h-full min-w-0 gap-3 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-3 pager-card-enter`}
+      className={`card-clickable flex h-full min-w-0 gap-3 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-3 pager-card-enter`}
     >
       {src ? (
         <img
@@ -92,7 +92,7 @@ export function AdCard(props: {
           </p>
         ) : null}
         {props.templateOutdated ? (
-          <p className="mt-1.5 flex items-start gap-1.5 rounded-lg bg-amber-50 px-2 py-1.5 text-xs leading-snug font-semibold text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+          <p className="mt-1.5 flex items-start gap-1.5 rounded-lg bg-[var(--warning-soft)] px-2 py-1.5 text-xs leading-snug font-semibold text-[var(--warning)] ">
             <AlertTriangle size={13} aria-hidden className="mt-0.5 shrink-0" />
             <span>
               <strong>Identidade desatualizada:</strong> este anúncio
@@ -102,7 +102,7 @@ export function AdCard(props: {
           </p>
         ) : null}
         {!props.templateOutdated && ad.template_republished_at ? (
-          <p className="mt-1.5 flex items-start gap-1.5 rounded-lg bg-emerald-50 px-2 py-1.5 text-xs leading-snug font-semibold text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">
+          <p className="mt-1.5 flex items-start gap-1.5 rounded-lg bg-[var(--success-soft)] px-2 py-1.5 text-xs leading-snug font-semibold text-[var(--success)] ">
             <BadgeCheck size={13} aria-hidden className="mt-0.5 shrink-0" />
             Republicado com a nova identidade em{" "}
             {new Date(ad.template_republished_at).toLocaleDateString(
@@ -158,7 +158,7 @@ export function AdCard(props: {
               type="button"
               onClick={props.onRepublish}
               aria-label={`Republicar ${ad.title} com a nova identidade`}
-              className="flex items-center gap-1 rounded-full bg-amber-400 px-3 py-1.5 text-xs font-bold text-amber-950"
+              className="flex items-center gap-1 rounded-full bg-[var(--warning-soft)] px-3 py-1.5 text-xs font-bold text-[var(--warning)]"
             >
               <RefreshCw size={13} aria-hidden />
               Republicar com nova identidade
@@ -180,7 +180,7 @@ export function AdCard(props: {
               type="button"
               onClick={props.onDelete}
               aria-label={`Excluir ${ad.title}`}
-              className="flex items-center gap-1 rounded-full border border-[var(--border)] px-3 py-1.5 text-xs font-semibold text-red-600"
+              className="flex items-center gap-1 rounded-full border border-[var(--border)] px-3 py-1.5 text-xs font-semibold text-[var(--danger)]"
             >
               <Trash2 size={13} aria-hidden />
               Excluir

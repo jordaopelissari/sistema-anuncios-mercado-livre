@@ -126,6 +126,22 @@ o código pelo token e a API valida o JWT (`mpia-api` como audience).
   usuário no Keycloak (Admin API) com a senha gerada; se não conseguir,
   a resposta avisa (`keycloak_provisioned: false`) e o admin cria no
   console do Keycloak com a senha mostrada na tela.
+- **Identidade visual única**: home pública, login do Keycloak e
+  painel logado usam a mesma identidade leve e clean (branch
+  `refazendo-identidade-visual`, design system da skill UI/UX Pro
+  Max: fundo `#f8fafc`, superfícies brancas, texto `#1e293b`,
+  amarelo `#ffcc00` de destaque, fonte Plus Jakarta Sans, raio
+  14px). O painel pode trocar para "preto" em Configurações; home
+  e login são sempre claros. O login usa o tema `mpia`
+  (`keycloak/themes/mpia`, montado em `/opt/keycloak/themes`). O
+  import do realm só roda com o banco do Keycloak vazio, então o
+  serviço one-shot `keycloak-realm-theme` do compose da infra
+  reaplica `loginTheme=mpia` no realm MP-IA a cada subida — realm
+  antigo em volume existente ganha o tema sem precisar destruir
+  volume. Se o login ainda aparecer com a cara padrão do Keycloak,
+  rode `docker compose -f docker-compose.infra.yml up -d` de novo
+  (o job roda e sai) e confira
+  `docker compose -f docker-compose.infra.yml logs keycloak-realm-theme`.
 - Existe um login legado por hash (`POST /api/auth/login`) só como
   fallback de desenvolvimento — **desligado por padrão**
   (`Auth:LegacyLogin:Enabled=false`, devolve 410).
@@ -182,7 +198,7 @@ frontend/                React + Vite — projeto apartado
   src/lib/keycloak.ts    Login PKCE, refresh, logout, "esqueci a senha"
   public/config.json     Base URL da API + Keycloak em tempo de execução
 database/                schema.sql, procedures.sql, seed.sql, README.md
-keycloak/                Realm MP-IA (export + script de atualização)
+keycloak/                Realm MP-IA (export + import nativo, tema mpia)
 k8s/                     Manifests básicos para Kubernetes
 docs/ARQUITETURA.md      O desenho completo (DDD, procedures, Keycloak, Redis, k8s)
 HISTORICO.md             O histórico, etapa por etapa
@@ -227,3 +243,19 @@ Keycloak e Ingress) — ponto de partida, não produção pronta.
 - `frontend/README.md` — o front apartado.
 - `HISTORICO.md` — o histórico, etapa por etapa (a refatoração é a
   **etapa 32**).
+
+## Sentry (erros e tracing)
+
+Backend e frontend reportam para o Sentry (organizacao
+`jordaopelissari`, projetos `farolml-backend` e `farolml-frontend`).
+
+- Backend: DSN na secao `Sentry` do `appsettings.json`; troque ou
+  desligue com a variavel de ambiente `Sentry__Dsn` (vazia desliga).
+  No compose, `SENTRY_DSN_BACKEND`.
+- Frontend: DSN no campo `sentryDsn` do `frontend/public/config.json`
+  (tempo de execucao, sem rebuild) ou `VITE_SENTRY_DSN` no build.
+- DSN nao e segredo de login; token de autenticacao nunca vai no
+  codigo. Sem PII padrao; sample rate dev 1.0, producao 0.1.
+- Teste manual: `GET http://localhost:5080/debug-sentry` (so
+  Development) e, no console do navegador,
+  `window.__farolmlSentryTest()`.

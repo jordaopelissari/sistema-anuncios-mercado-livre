@@ -1,0 +1,104 @@
+# Atualizacao automatica de pacotes (Dependabot).
+#
+# Por que nao versao flutuante (Version="*" / "latest") nos projetos:
+# o build passaria a depender do dia em que roda — uma versao nova com
+# breaking change quebraria o CI/producao sem ninguem ter mudado codigo,
+# e nao daria para reproduzir um build antigo. Com o Dependabot o efeito
+# pratico e o mesmo ("sempre o pacote mais recente"), mas cada atualizacao
+# chega como Pull Request, passa pelo CI e so entra com merge — inclusive
+# major nova, sem medo, porque o CI acusa se quebrar.
+#
+# target-branch "upgrade": enquanto a branch upgrade nao mergear na main,
+# os PRs precisam mirar nela (senao miram a main, que esta atrasada).
+# Depois do merge upgrade -> main, remover as linhas target-branch.
+version: 2
+updates:
+  # Backend .NET (NuGet): escaneia os .csproj abaixo de /backend.
+  - package-ecosystem: "nuget"
+    directory: "/backend"
+    target-branch: "upgrade"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+    groups:
+      # Pacotes Microsoft sobem juntos (mesmo trem de servicing).
+      microsoft:
+        patterns:
+          - "Microsoft.*"
+      # Demais pacotes: minor/patch agrupados num PR so; major vem
+      # em PR separado para revisao (o CI valida igual).
+      nuget-minor-patch:
+        patterns:
+          - "*"
+        exclude-patterns:
+          - "Microsoft.*"
+        update-types:
+          - "minor"
+          - "patch"
+    ignore:
+      # Microsoft.AspNetCore.* / Microsoft.Extensions.* acompanham a
+      # versao do framework: major nova (11.x) so junto com a troca do
+      # TargetFramework para net11.0. Minor/patch continuam vindo.
+      - dependency-name: "Microsoft.AspNetCore.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.Extensions.*"
+        update-types: ["version-update:semver-major"]
+      # Npgsql 11 exige Microsoft.Extensions.* >= 11 (conflita com o
+      # conjunto 10.0.16 do .NET 10 LTS e quebra o restore com NU1605).
+      # Major do Npgsql so junto com a troca de framework/LTS.
+      - dependency-name: "Npgsql"
+        update-types: ["version-update:semver-major"]
+
+  # Frontend (npm): package.json + package-lock.json em /frontend.
+  - package-ecosystem: "npm"
+    directory: "/frontend"
+    target-branch: "upgrade"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+    groups:
+      # React e tipos sobem juntos.
+      react:
+        patterns:
+          - "react"
+          - "react-dom"
+          - "@types/react"
+          - "@types/react-dom"
+      # Ferramentas de build sobem juntas (Vite + plugin + Tailwind).
+      build-tools:
+        patterns:
+          - "vite"
+          - "@vitejs/*"
+          - "tailwindcss"
+          - "@tailwindcss/*"
+          - "typescript"
+      npm-minor-patch:
+        patterns:
+          - "*"
+        exclude-patterns:
+          - "react"
+          - "react-dom"
+          - "@types/react"
+          - "@types/react-dom"
+          - "vite"
+          - "@vitejs/*"
+          - "tailwindcss"
+          - "@tailwindcss/*"
+          - "typescript"
+        update-types:
+          - "minor"
+          - "patch"
+
+  # GitHub Actions usadas no CI.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    target-branch: "upgrade"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    groups:
+      actions:
+        patterns:
+          - "*"

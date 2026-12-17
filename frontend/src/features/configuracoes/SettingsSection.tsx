@@ -22,7 +22,7 @@ export function SettingsSection(props: {
         onClick={props.onToggle}
         aria-expanded={props.open}
         aria-label={`${props.open ? "Fechar" : "Abrir"} ${props.title}`}
-        className="flex w-full items-center gap-3 px-4 py-3.5 text-left"
+        className="flex w-full items-center gap-3 px-4 py-3.5 text-left menu-item"
       >
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--bg)]">
           {props.icon}

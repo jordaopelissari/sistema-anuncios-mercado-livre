@@ -22,7 +22,12 @@ import type {
   ListAdsResponse,
   LookupProduct,
   Me,
+  AnswerSuggestion,
+  BuyerQuestion,
+  CatalogSheetSearchResponse,
   PriceAnalysisResponse,
+  PriceQueuesResponse,
+  QuestionsResponse,
   ReportResponse,
   RepublishResponse,
   Store,
@@ -53,6 +58,9 @@ type AdUpsertArgs = {
   mlId?: string | null;
   stage?: string;
   notes?: string | null;
+  condition?: string;
+  catalogProductId?: string;
+  catalogListing?: boolean;
 };
 
 export const api = {
@@ -68,7 +76,7 @@ export const api = {
     search?: string;
     sort?: string;
   }) =>
-    rest<ListAdsResponse>("GET", "/api/anuncios", {
+    rest<ListAdsResponse>("GET", "/api/ads", {
       query: {
         storeId: args.storeId,
         offset: args.offset,
@@ -79,32 +87,32 @@ export const api = {
       },
     }),
   getAd: (args: { id: number }) =>
-    rest<import("./types").Ad>("GET", `/api/anuncios/${args.id}`),
+    rest<import("./types").Ad>("GET", `/api/ads/${args.id}`),
   createAd: (args: AdUpsertArgs & { storeId: string }) =>
-    rest<{ id: number }>("POST", "/api/anuncios", { body: args }),
+    rest<{ id: number }>("POST", "/api/ads", { body: args }),
   updateAd: (args: AdUpsertArgs & { id: number }) => {
     const { id, ...body } = args;
-    return rest<{ ok: boolean }>("PUT", `/api/anuncios/${id}`, { body });
+    return rest<{ ok: boolean }>("PUT", `/api/ads/${id}`, { body });
   },
   setAdStage: (args: { id: number; stage: string }) =>
-    rest<{ ok: boolean }>("PATCH", `/api/anuncios/${args.id}/estagio`, {
+    rest<{ ok: boolean }>("PATCH", `/api/ads/${args.id}/stage`, {
       body: { stage: args.stage },
     }),
   deleteAd: (args: { id: number }) =>
-    rest<{ ok: boolean }>("DELETE", `/api/anuncios/${args.id}`),
+    rest<{ ok: boolean }>("DELETE", `/api/ads/${args.id}`),
   seedExampleAds: (args: { storeId: string }) =>
-    rest<{ seeded: number }>("POST", "/api/anuncios/seed-exemplo", {
+    rest<{ seeded: number }>("POST", "/api/ads/seed-example", {
       body: { storeId: args.storeId },
     }),
   seedPlatform: () =>
     rest<{ stores: number; users: number; ads: number }>(
       "GET",
-      "/api/sistema/seed-plataforma",
+      "/api/system/seed-platform",
     ),
   seedUniaoCatalog300: () =>
     rest<{ added: number; total: number }>(
       "POST",
-      "/api/anuncios/seed-catalogo-uniao",
+      "/api/ads/seed-union-catalog",
       { body: {} },
     ),
 
@@ -116,7 +124,7 @@ export const api = {
     limit: number;
     sort?: string;
   }) =>
-    rest<ReportResponse>("GET", "/api/relatorios", {
+    rest<ReportResponse>("GET", "/api/reports", {
       query: {
         storeId: args.storeId,
         report: args.report,
@@ -131,7 +139,7 @@ export const api = {
     limit: number;
     sort?: string;
   }) =>
-    rest<ReportResponse>("GET", "/api/republicar/fila", {
+    rest<ReportResponse>("GET", "/api/republish/queue", {
       query: {
         storeId: args.storeId,
         offset: args.offset,
@@ -140,18 +148,18 @@ export const api = {
       },
     }),
   getRepublishCount: (args: { storeId: string }) =>
-    rest<{ count: number }>("GET", "/api/republicar/contagem", {
+    rest<{ count: number }>("GET", "/api/republish/count", {
       query: { storeId: args.storeId },
     }),
   republishAdsWithNewIdentity: (args: { storeId: string; ids: number[] }) =>
-    rest<RepublishResponse>("POST", "/api/republicar", { body: args }),
+    rest<RepublishResponse>("POST", "/api/republish", { body: args }),
 
   // ── Lojas e banner ──────────────────────────────────────────────────────
-  getStores: () => rest<{ stores: Store[] }>("GET", "/api/lojas"),
+  getStores: () => rest<{ stores: Store[] }>("GET", "/api/companies"),
   getBanner: (args: { storeId: string }) =>
     rest<{ banner: import("./types").Banner }>(
       "GET",
-      `/api/lojas/${args.storeId}/banner`,
+      `/api/companies/${args.storeId}/banner`,
     ),
   updateBanner: (args: {
     storeId: string;
@@ -161,7 +169,7 @@ export const api = {
     logo: string;
   }) => {
     const { storeId, ...body } = args;
-    return rest<{ ok: boolean }>("PUT", `/api/lojas/${storeId}/banner`, {
+    return rest<{ ok: boolean }>("PUT", `/api/companies/${storeId}/banner`, {
       body,
     });
   },
@@ -171,7 +179,7 @@ export const api = {
     mimeType: string;
   }) => {
     const { storeId, ...body } = args;
-    return rest<{ ok: boolean }>("POST", `/api/lojas/${storeId}/logo`, {
+    return rest<{ ok: boolean }>("POST", `/api/companies/${storeId}/logo`, {
       body,
     });
   },
@@ -184,7 +192,7 @@ export const api = {
       registered: boolean;
       senha_gerada: string | null;
       keycloak_provisioned: boolean;
-    }>("POST", `/api/lojas/${storeId}/gestor`, { body });
+    }>("POST", `/api/companies/${storeId}/manager`, { body });
   },
   replaceStoreManager: (args: {
     storeId: string;
@@ -196,7 +204,7 @@ export const api = {
       wiped_users: number;
       senha_gerada: string;
       keycloak_provisioned: boolean;
-    }>("POST", `/api/lojas/${storeId}/gestor/trocar`, { body });
+    }>("POST", `/api/companies/${storeId}/manager/replace`, { body });
   },
   setStoreActive: (args: {
     storeId: string;
@@ -204,7 +212,7 @@ export const api = {
     reason?: string | null;
   }) => {
     const { storeId, ...body } = args;
-    return rest<{ ok: boolean }>("PATCH", `/api/lojas/${storeId}/ativa`, {
+    return rest<{ ok: boolean }>("PATCH", `/api/companies/${storeId}/active`, {
       body,
     });
   },
@@ -212,7 +220,7 @@ export const api = {
     const { storeId, ...body } = args;
     return rest<{ ok: boolean }>(
       "PATCH",
-      `/api/lojas/${storeId}/gestor/acesso`,
+      `/api/companies/${storeId}/manager/access`,
       { body },
     );
   },
@@ -221,7 +229,7 @@ export const api = {
   getUserPermissions: (args: { storeId: string }) =>
     rest<UserPermissionsResponse>(
       "GET",
-      `/api/lojas/${args.storeId}/usuarios`,
+      `/api/companies/${args.storeId}/users`,
     ),
   createUser: (args: { storeId: string; username: string; email: string }) => {
     const { storeId, ...body } = args;
@@ -230,7 +238,7 @@ export const api = {
       username: string;
       senha_gerada: string;
       keycloak_provisioned: boolean;
-    }>("POST", `/api/lojas/${storeId}/usuarios`, { body });
+    }>("POST", `/api/companies/${storeId}/users`, { body });
   },
   updateUserPermissions: (args: {
     storeId: string;
@@ -245,11 +253,13 @@ export const api = {
     editAiThreshold?: boolean;
     validatePrice?: boolean;
     viewReports?: boolean;
+    answerQuestions?: boolean;
+    useAnswerSuggestion?: boolean;
   }) => {
     const { storeId, username, ...body } = args;
     return rest<{ ok: boolean }>(
       "PATCH",
-      `/api/lojas/${storeId}/usuarios/${encodeURIComponent(username)}/permissoes`,
+      `/api/companies/${storeId}/users/${encodeURIComponent(username)}/permissions`,
       { body },
     );
   },
@@ -258,24 +268,24 @@ export const api = {
     kind: string;
     newUsername?: string | null;
   }) =>
-    rest<{ ok: boolean; id: number }>("POST", "/api/credenciais/solicitacoes", {
+    rest<{ ok: boolean; id: number }>("POST", "/api/credentials/requests", {
       body: args,
     }),
   listCredentialRequests: () =>
     rest<{ requests: CredentialRequest[] }>(
       "GET",
-      "/api/credenciais/solicitacoes",
+      "/api/credentials/requests",
     ),
   resolveCredentialRequest: (args: { id: number; approve: boolean }) =>
     rest<{ ok: boolean; nova_senha: string | null }>(
       "POST",
-      `/api/credenciais/solicitacoes/${args.id}/resolver`,
+      `/api/credentials/requests/${args.id}/resolve`,
       { body: { approve: args.approve } },
     ),
 
   // ── Configurações ───────────────────────────────────────────────────────
   getSettings: (args: { storeId?: string }) =>
-    rest<{ settings: AppSettings }>("GET", "/api/configuracoes", {
+    rest<{ settings: AppSettings }>("GET", "/api/settings", {
       query: { storeId: args.storeId },
     }),
   updateSettings: (args: {
@@ -285,6 +295,7 @@ export const api = {
     pricePageSize?: number;
     reportPageSize?: number;
     republishPageSize?: number;
+    catalogPageSize?: number;
     salesFeePercent?: number;
     adTemplateEnabled?: boolean;
     adTemplateHtml?: string | null;
@@ -292,40 +303,109 @@ export const api = {
     photoLimitPerAd?: number;
     photoLimitMax?: number;
     aiConfidenceThreshold?: number;
+    mlRequestsPerSecondPerCompany?: number | null;
+    mlMaxConcurrentPerCompany?: number | null;
+    mlMaxConcurrentRequests?: number | null;
+    mlRequestsPerSecondOverride?: number | null;
+    mlMaxConcurrentOverride?: number | null;
   }) =>
     rest<{
       ok: boolean;
       template_changed: boolean;
       template_version: number;
-    }>("PUT", "/api/configuracoes", { body: args }),
+    }>("PUT", "/api/settings", { body: args }),
 
   // ── Sistema / integração ────────────────────────────────────────────────
-  getIntegration: () => rest<Integration>("GET", "/api/sistema/integracao"),
-  getSystemStatus: () => rest<SystemStatus>("GET", "/api/sistema/status"),
+  getIntegration: () => rest<Integration>("GET", "/api/system/integration"),
+  getSystemStatus: () => rest<SystemStatus>("GET", "/api/system/status"),
 
   // ── Preços e catálogo ───────────────────────────────────────────────────
   lookupByCode: (args: { mode: string; code: string }) =>
     rest<{ found: boolean; product: LookupProduct | null }>(
       "GET",
-      "/api/catalogo/lookup",
+      "/api/catalog/lookup",
       { query: { mode: args.mode, code: args.code } },
     ),
   seedPriceCatalog: (args: { storeId: string }) =>
     rest<{ added: number; assigned: number; total: number }>(
       "POST",
-      "/api/precos/catalogo/seed",
+      "/api/prices/catalog/seed",
       { body: { storeId: args.storeId } },
     ),
   getPriceAnalysis: (args: { storeId: string }) =>
-    rest<PriceAnalysisResponse>("GET", "/api/precos/analise", {
+    rest<PriceAnalysisResponse>("GET", "/api/prices/analysis", {
       query: { storeId: args.storeId },
     }),
+  getPriceQueues: (args: { storeId: string }) =>
+    rest<PriceQueuesResponse>("GET", "/api/prices/queues", {
+      query: { storeId: args.storeId },
+    }),
+  searchCatalogSheets: (args: {
+    storeId: string;
+    q: string;
+    offset: number;
+    limit: number;
+  }) =>
+    rest<CatalogSheetSearchResponse>("GET", "/api/catalog/sheets", {
+      query: {
+        storeId: args.storeId,
+        q: args.q,
+        offset: args.offset,
+        limit: args.limit,
+      },
+    }),
+  listQuestions: (args: {
+    storeId: string;
+    status?: string;
+    offset?: number;
+    limit?: number;
+  }) =>
+    rest<QuestionsResponse>("GET", "/api/questions", {
+      query: {
+        storeId: args.storeId,
+        status: args.status,
+        offset: args.offset,
+        limit: args.limit,
+      },
+    }),
+  questionHistory: (args: { storeId: string; adId: number; buyer: string }) =>
+    rest<{ questions: BuyerQuestion[] }>("GET", "/api/questions/history", {
+      query: { storeId: args.storeId, adId: args.adId, buyer: args.buyer },
+    }),
+  answerQuestion: (args: {
+    id: number;
+    companyId: string;
+    answerText: string;
+    source: string;
+  }) => {
+    const { id, ...body } = args;
+    return rest<BuyerQuestion>("POST", `/api/questions/${id}/answer`, {
+      body,
+    });
+  },
+  suggestAnswer: (args: { id: number; storeId: string }) =>
+    rest<AnswerSuggestion>("POST", `/api/questions/${args.id}/suggestion`, {
+      query: { storeId: args.storeId },
+      body: {},
+    }),
+  getPreference: (args: { storeId: string; key: string }) =>
+    rest<{ key: string; value: string }>(
+      "GET",
+      `/api/preferences/${encodeURIComponent(args.key)}`,
+      { query: { storeId: args.storeId } },
+    ),
+  setPreference: (args: { storeId: string; key: string; value: string }) =>
+    rest<{ key: string; value: string }>(
+      "PUT",
+      `/api/preferences/${encodeURIComponent(args.key)}`,
+      { query: { storeId: args.storeId }, body: { key: args.key, value: args.value } },
+    ),
   applyPriceCorrections: (args: {
     corrections: Array<{ id: number; price: number }>;
   }) =>
     rest<{
       results: Array<{ id: number; ml_updated: boolean; message: string }>;
-    }>("POST", "/api/precos/correcoes", { body: args }),
+    }>("POST", "/api/prices/corrections", { body: args }),
 
   // ── IA de catalogação ───────────────────────────────────────────────────
   identify: (args: { fotoKey?: string | null; sku?: string | null }) =>
@@ -336,5 +416,5 @@ export const api = {
       part_number: string | null;
       oem: string | null;
       observacao: string;
-    }>("POST", "/api/ia/identificar", { body: args }),
+    }>("POST", "/api/ai/identify", { body: args }),
 };

@@ -1,22 +1,29 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { AlertTriangle, ArrowLeft, ArrowRight, BadgeCheck, Barcode, Camera, Check, ClipboardList, FileCode2, Hash, Images, ListChecks, Loader2, Lock, LogOut, PackageCheck, Search, ShieldCheck, Sparkles, X } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, BadgeCheck, Barcode, Camera, Check, ClipboardList, FileCode2, Hash, Images, ListChecks, Loader2, Lock, LogOut, PackageCheck, Search, ShieldCheck, Sparkles, Trophy, X } from "lucide-react";
 import { api } from "../../api/client";
 import { brl, type Ad, type Stage } from "../../components/shared";
 import { AdHtmlPreview } from "../anuncios/AdHtmlPreview";
-import { parsePriceInput } from "../anuncios/ad-helpers";
+import { parsePriceInput, priceStockErrors } from "../anuncios/ad-helpers";
 import { FIELDS, buildAdHtml, suggestedAdText, type AdTemplate, type LookupProduct } from "../../lib/app-helpers";
 import { PHOTOS } from "../../lib/photos";
+import { CatalogSheetPicker } from "./CatalogSheetPicker";
+import type { CatalogSheet } from "../../api/types";
 
-// Short cadastro flow used when the settings say the cadastro receives the
-// part by SKU or barcode: the product data is simpler there and already
-// known, so a plain code consultation fills everything — NO photo
-// analysis. The photos only fill the ad. Five steps: Código → Dados →
-// Fotos → Revisão → Publicado.
+// Short cadastro flow used when the cadastro receives the part by SKU
+// or barcode, or straight from the Mercado Livre catalog sheet
+// (buy box): the product data is simpler there and already known, so
+// a plain consultation fills everything — NO photo analysis. The
+// photos only fill the ad. Five steps: Código/Catálogo → Dados →
+// Fotos → Revisão → Publicado. In catalog mode step 1 is the sheet
+// search itself: the client arrives with a new part, the sheet is
+// found by name and the ad publishes linked to it, disputing the
+// page highlight; with no sheet it follows as a standalone ad.
 export function CadastroRapidoPage(props: {
   ad: Ad | null;
   storeId: string;
-  mode: "sku" | "codigo_barras";
+  mode: "sku" | "codigo_barras" | "catalogo";
+  catalogPageSize: number;
   adTemplate: AdTemplate;
   canPublish: boolean;
   onBack: () => void;
@@ -25,6 +32,7 @@ export function CadastroRapidoPage(props: {
 }) {
   const editing = props.ad;
   const isSku = props.mode === "sku";
+  const isCatalog = props.mode === "catalogo";
   const [step, setStep] = useState(1);
 
   // ----- Etapa 1 — consulta pelo código ------------------------------------
@@ -58,6 +66,9 @@ export function CadastroRapidoPage(props: {
   const [sku, setSku] = useState(editing?.sku ?? "");
   const [barcode, setBarcode] = useState(editing?.barcode ?? "");
   const [notes, setNotes] = useState(editing?.notes ?? "");
+  // Catalog sheet chosen for a NEW part: publishing linked to the
+  // sheet enters the buy-box dispute; null = standalone ad.
+  const [catalogSheet, setCatalogSheet] = useState<CatalogSheet | null>(null);
 
   // ----- Fotos (só para preencher o anúncio) ---------------------------------
   type StagedPhoto = { id: string; src: string; label: string; exampleKey: string | null };
@@ -100,6 +111,34 @@ export function CadastroRapidoPage(props: {
 
   function removeStaged(id: string) {
     setStaged((prev) => prev.filter((p) => p.id !== id));
+  }
+
+  // Choosing a catalog sheet (step 1 in catalog mode, step 2 in the
+  // code modes) clones the standard listing: title, condition, part
+  // number and cover photo come from the sheet; price, stock and
+  // freight stay with the user.
+  function handleSelectSheet(sheet: CatalogSheet | null) {
+    setCatalogSheet(sheet);
+    if (sheet) {
+      setTitle(sheet.title);
+      setCondicao("Novo");
+      if (sheet.part_number) setPartNumber(sheet.part_number);
+      if (sheet.photo_key && PHOTOS[sheet.photo_key]) {
+        const photo = PHOTOS[sheet.photo_key]!;
+        setStaged((prev) =>
+          prev.length > 0
+            ? prev
+            : [
+                {
+                  id: "ficha",
+                  src: photo.src,
+                  label: photo.label,
+                  exampleKey: sheet.photo_key,
+                },
+              ],
+        );
+      }
+    }
   }
 
   // ----- Consulta (mock simples, sem análise de foto) ------------------------
@@ -149,10 +188,10 @@ export function CadastroRapidoPage(props: {
     onError: () => setLookupState("notfound"),
   });
 
-  function handleLookup(value?: string) {
-    const target = (value ?? code).trim();
+  function handleLookup(value: string = "") {
+    const target = (value || code).trim();
     if (!target) return;
-    if (value !== undefined) setCode(value);
+    if (value) setCode(value);
     setLookupState("searching");
     lookupMutation.mutate(target);
   }
@@ -160,6 +199,18 @@ export function CadastroRapidoPage(props: {
   // ----- Revisão -------------------------------------------------------------
   const finalPriceValue = parsePriceInput(finalPrice);
   const premiumFee = finalPriceValue != null ? finalPriceValue * 0.17 : null;
+  // Price and stock are required to publish (Mercado Livre rule): the
+  // errors show next to the fields after the first blocked attempt.
+  const fieldErrors = priceStockErrors(finalPriceValue, stock);
+  const [showFieldErrors, setShowFieldErrors] = useState(false);
+
+  function handleContinue() {
+    if (step === 2 && (fieldErrors.price || fieldErrors.stock)) {
+      setShowFieldErrors(true);
+      return;
+    }
+    setStep(step + 1);
+  }
 
   const baseDescription = useMemo(() => {
     const lines = [
@@ -228,6 +279,9 @@ export function CadastroRapidoPage(props: {
         mlId: mlbValue,
         stage: "publicado" as Stage,
         notes: notes.trim() === "" ? null : notes.trim(),
+        condition: condicao.toLowerCase(),
+        catalogProductId: catalogSheet?.catalog_product_id ?? "",
+        catalogListing: catalogSheet != null,
       };
       return editing
         ? await api.updateAd({ id: editing.id, ...payload })
@@ -243,6 +297,14 @@ export function CadastroRapidoPage(props: {
       setSaveError("Dê um título ao anúncio antes de publicar (Etapa 2).");
       return;
     }
+    if (fieldErrors.price || fieldErrors.stock) {
+      setShowFieldErrors(true);
+      setSaveError(
+        "Preço e estoque são obrigatórios para publicar — confira a Etapa 2.",
+      );
+      setStep(2);
+      return;
+    }
     setSaveError(null);
     const mlbValue =
       mlb ?? `MLB${Math.floor(1000000000 + Math.random() * 8999999999)}`;
@@ -255,16 +317,24 @@ export function CadastroRapidoPage(props: {
   const labelClass = "block text-xs font-bold tracking-wide uppercase text-[var(--dim)]";
 
   const FLOW_STEPS = [
-    { n: 1, label: isSku ? "SKU" : "Código", icon: isSku ? Hash : Barcode },
+    {
+      n: 1,
+      label: isCatalog ? "Catálogo" : isSku ? "SKU" : "Código",
+      icon: isCatalog ? Trophy : isSku ? Hash : Barcode,
+    },
     { n: 2, label: "Dados", icon: ClipboardList },
     { n: 3, label: "Fotos", icon: Camera },
     { n: 4, label: "Revisão", icon: ListChecks },
     { n: 5, label: "Publicado", icon: PackageCheck },
   ];
   const currentStepMeta = FLOW_STEPS[step - 1] ?? FLOW_STEPS[0]!;
+  // Demo codes are the four NEW catalog/buy-box scenarios (Monroe,
+  // battery, brake pad, fuel pump), so step 1 already returns the same
+  // product whose sheet step 2 searches. Used examples stay out of the
+  // catalog scheme.
   const demoCodes = isSku
-    ? ["FAR-MN-LE", "ALT-130A-SON", "PST-FRT-JG4"]
-    : ["7891234567890", "7891001001017", "7892002002024"];
+    ? ["AMT-TRS-MNR", "BAT-BSH-60D", "PST-FRT-JG4", "BMB-UNV-3BAR"]
+    : ["7896006006062", "7894004004048", "7892002002024", "7893003003031"];
 
   return (
     <>
@@ -275,7 +345,7 @@ export function CadastroRapidoPage(props: {
               type="button"
               onClick={props.onBack}
               aria-label="Voltar à página inicial do painel"
-              className="group flex shrink-0 items-center gap-1.5 rounded-full border border-white/25 px-3 py-2 text-sm font-bold"
+              className="group flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--header-border)] px-3 py-2 text-sm font-bold"
             >
               <ArrowLeft
                 size={16}
@@ -289,15 +359,16 @@ export function CadastroRapidoPage(props: {
                 {editing ? "Editar anúncio" : "Novo anúncio"}
               </h1>
               <p className="truncate text-xs opacity-70">
-                Cadastro por {isSku ? "SKU" : "código de barras"} — consulta
-                direta, sem análise da foto.
+                {isCatalog
+                  ? "Cadastro pelo catálogo do Mercado Livre — publica ligado à ficha e disputa o destaque (buy box)."
+                  : `Cadastro por ${isSku ? "SKU" : "código de barras"} — consulta direta, sem análise da foto.`}
               </p>
             </div>
             <button
               type="button"
               onClick={props.onLogout}
               aria-label="Sair da área do admin"
-              className="flex shrink-0 items-center gap-1.5 rounded-full border border-white/25 px-3 py-2 text-sm font-bold"
+              className="flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--header-border)] px-3 py-2 text-sm font-bold"
             >
               <LogOut size={16} aria-hidden />
               Sair
@@ -310,7 +381,7 @@ export function CadastroRapidoPage(props: {
                 <span
                   key={s.n}
                   className={`h-1.5 flex-1 rounded-full ${
-                    s.n <= step ? "bg-[var(--accent)]" : "bg-white/25"
+                    s.n <= step ? "bg-[var(--accent)]" : "bg-[var(--header-border)]"
                   }`}
                 />
               ))}
@@ -328,7 +399,7 @@ export function CadastroRapidoPage(props: {
                       aria-current={s.n === step ? "step" : undefined}
                       className={`flex items-center gap-1 text-xs font-bold ${
                         state === "atual"
-                          ? "text-[var(--accent)]"
+                          ? "text-[var(--accent-strong)]"
                           : state === "feita"
                             ? "opacity-90"
                             : "opacity-50"
@@ -347,8 +418,52 @@ export function CadastroRapidoPage(props: {
 
       <main className="mx-auto w-full max-w-5xl px-4 pt-5 pb-10">
         <div className="mx-auto w-full max-w-2xl rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-5">
+          {/* ================= ETAPA 1 — CATÁLOGO (BUY BOX) ================= */}
+          {step === 1 && isCatalog ? (
+            <section aria-label="Etapa 1: Buscar no catálogo">
+              <h2 className="flex items-center gap-2 text-base font-extrabold">
+                <Trophy size={19} aria-hidden />
+                Etapa 1 — Buscar no catálogo (buy box)
+              </h2>
+              <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
+                O cliente chegou com um produto novo que já tem página no
+                Mercado Livre? Consulte a ficha pelo nome — por exemplo{" "}
+                <strong>amortecedor Monroe</strong> — e publique ligado a
+                ela: título, foto e especificações vêm da ficha, seu
+                anúncio entra na disputa do destaque da página e você só
+                define <strong>preço, estoque e frete</strong> nas próximas
+                etapas.
+              </p>
+
+              <div className="mt-4">
+                <CatalogSheetPicker
+                  storeId={props.storeId}
+                  pageSize={props.catalogPageSize}
+                  initialQuery=""
+                  selected={catalogSheet}
+                  onSelect={handleSelectSheet}
+                />
+              </div>
+
+              {catalogSheet ? (
+                <p className="mt-3 text-sm text-[var(--dim)]">
+                  Ficha escolhida — continue para os dados do anúncio e
+                  defina preço, estoque e frete.
+                </p>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setStep(2)}
+                  className="mt-3 w-full rounded-[var(--radius)] border border-[var(--border)] px-4 py-3 text-sm font-bold"
+                >
+                  Não achei a ficha — seguir como anúncio avulso
+                </button>
+              )}
+            </section>
+          ) : null}
+
           {/* ================= ETAPA 1 — CÓDIGO ================= */}
-          {step === 1 ? (
+          {step === 1 && !isCatalog ? (
             <section aria-label={isSku ? "Etapa 1: SKU" : "Etapa 1: Código de barras"}>
               <h2 className="flex items-center gap-2 text-base font-extrabold">
                 {isSku ? (
@@ -384,7 +499,7 @@ export function CadastroRapidoPage(props: {
                       handleLookup();
                     }
                   }}
-                  placeholder={isSku ? "Ex.: FAR-MN-LE" : "Ex.: 7891234567890"}
+                  placeholder={isSku ? "Ex.: AMT-TRS-MNR" : "Ex.: 7896006006062"}
                   autoComplete="off"
                   className={`${inputClass} mt-1 font-mono text-base`}
                 />
@@ -422,8 +537,8 @@ export function CadastroRapidoPage(props: {
               </div>
 
               {lookupState === "found" && foundProduct ? (
-                <div className="mt-4 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-3 dark:border-emerald-900 dark:bg-emerald-950/40">
-                  <p className="flex items-center gap-1.5 text-sm font-bold text-emerald-700 dark:text-emerald-300">
+                <div className="mt-4 rounded-lg border border-[var(--success-border)] bg-[var(--success-soft)] px-3 py-3 ">
+                  <p className="flex items-center gap-1.5 text-sm font-bold text-[var(--success)] ">
                     <BadgeCheck size={16} aria-hidden />
                     Peça encontrada na consulta
                   </p>
@@ -459,8 +574,8 @@ export function CadastroRapidoPage(props: {
               ) : null}
 
               {lookupState === "notfound" ? (
-                <div className="mt-4 rounded-lg border border-amber-300 bg-amber-50 px-3 py-3 dark:border-amber-900 dark:bg-amber-950/40">
-                  <p className="flex items-center gap-1.5 text-sm font-bold text-amber-800 dark:text-amber-300">
+                <div className="mt-4 rounded-lg border border-[var(--warning-border)] bg-[var(--warning-soft)] px-3 py-3 ">
+                  <p className="flex items-center gap-1.5 text-sm font-bold text-[var(--warning)] ">
                     <AlertTriangle size={16} aria-hidden />
                     Código não encontrado na base de demonstração
                   </p>
@@ -482,9 +597,20 @@ export function CadastroRapidoPage(props: {
               </h2>
               <p className="mt-1 flex items-start gap-1.5 text-sm leading-relaxed text-[var(--dim)]">
                 <ShieldCheck size={15} aria-hidden className="mt-0.5 shrink-0" />
-                Dados vindos da consulta pelo código — nenhuma foto foi
-                analisada neste modo. Tudo fica editável.
+                {isCatalog
+                  ? "Dados vindos da ficha do catálogo — defina preço, estoque e frete. Tudo fica editável."
+                  : "Dados vindos da consulta pelo código — nenhuma foto foi analisada neste modo. Tudo fica editável."}
               </p>
+
+              <div className="mt-4">
+                <CatalogSheetPicker
+                  storeId={props.storeId}
+                  pageSize={props.catalogPageSize}
+                  initialQuery={title}
+                  selected={catalogSheet}
+                  onSelect={handleSelectSheet}
+                />
+              </div>
 
               <div className="mt-4 grid grid-cols-2 gap-3">
                 <div className="col-span-2">
@@ -542,14 +668,24 @@ export function CadastroRapidoPage(props: {
                       recebe {brl.format((finalPriceValue ?? 0) - premiumFee)}
                     </p>
                   ) : null}
+                  {showFieldErrors && fieldErrors.price ? (
+                    <p className="mt-1 text-xs font-semibold text-[var(--danger)]">
+                      {fieldErrors.price}
+                    </p>
+                  ) : null}
                 </div>
                 <div>
                   <label htmlFor="q-stock" className={labelClass}>Estoque</label>
-                  <input id="q-stock" {...FIELDS.createAd.stock} type="number" value={stock} onChange={(e) => setStock(e.target.value)} placeholder="0" className={`${inputClass} mt-1`} />
+                  <input id="q-stock" {...FIELDS.createAd.stock} type="number" min="1" value={stock} onChange={(e) => setStock(e.target.value)} placeholder="0" className={`${inputClass} mt-1`} />
+                  {showFieldErrors && fieldErrors.stock ? (
+                    <p className="mt-1 text-xs font-semibold text-[var(--danger)]">
+                      {fieldErrors.stock}
+                    </p>
+                  ) : null}
                 </div>
                 <div>
                   <label htmlFor="q-sku" className={labelClass}>SKU / código interno</label>
-                  <input id="q-sku" {...FIELDS.createAd.sku} value={sku} onChange={(e) => setSku(e.target.value)} placeholder="FAR-MN-LE" className={`${inputClass} mt-1`} />
+                  <input id="q-sku" {...FIELDS.createAd.sku} value={sku} onChange={(e) => setSku(e.target.value)} placeholder="AMT-TRS-MNR" className={`${inputClass} mt-1`} />
                 </div>
                 <div>
                   <label htmlFor="q-barcode" className={labelClass}>Código de barras</label>
@@ -645,7 +781,7 @@ export function CadastroRapidoPage(props: {
                         className="aspect-square w-full rounded-lg border border-[var(--border)] bg-white object-contain"
                       />
                       {i === 0 ? (
-                        <span className="absolute top-1.5 left-1.5 rounded-full bg-[var(--text)] px-2 py-0.5 text-[11px] font-bold text-[var(--bg)]">
+                        <span className="absolute top-1.5 left-1.5 rounded-full bg-[var(--text)] px-2 py-0.5 text-xs font-bold text-[var(--bg)]">
                           Capa
                         </span>
                       ) : null}
@@ -653,6 +789,7 @@ export function CadastroRapidoPage(props: {
                         type="button"
                         onClick={() => removeStaged(photo.id)}
                         aria-label={`Tirar a foto ${i + 1} da seleção`}
+                        data-tooltip={`Tirar a foto ${i + 1} da seleção`}
                         className="absolute top-1.5 right-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-black/70 text-white"
                       >
                         <X size={15} aria-hidden />
@@ -708,7 +845,7 @@ export function CadastroRapidoPage(props: {
                         className="aspect-square w-full rounded-lg border border-[var(--border)] bg-white object-contain"
                       />
                       {i === 0 ? (
-                        <span className="absolute top-1 left-1 rounded-full bg-[var(--text)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--bg)]">
+                        <span className="absolute top-1 left-1 rounded-full bg-[var(--text)] px-1.5 py-0.5 text-xs font-bold text-[var(--bg)]">
                           Capa
                         </span>
                       ) : null}
@@ -838,7 +975,7 @@ export function CadastroRapidoPage(props: {
                     "Imagens de catálogo removidas",
                   ].map((item) => (
                     <li key={item} className="flex items-center gap-2">
-                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--success-soft)] text-[var(--success)] ">
                         <Check size={13} aria-hidden />
                       </span>
                       {item}
@@ -848,7 +985,7 @@ export function CadastroRapidoPage(props: {
               </div>
 
               {saveError ? (
-                <p className="mt-3 text-sm text-red-600">{saveError}</p>
+                <p className="mt-3 text-sm text-[var(--danger)]">{saveError}</p>
               ) : null}
             </section>
           ) : null}
@@ -856,7 +993,7 @@ export function CadastroRapidoPage(props: {
           {/* ================= ETAPA 5 — PUBLICADO ================= */}
           {step === 5 ? (
             <section aria-label="Etapa 5: Publicado" className="text-center">
-              <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+              <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[var(--success-soft)] text-[var(--success)] ">
                 <PackageCheck size={28} aria-hidden />
               </span>
               <h2 className="mt-3 text-lg font-extrabold">
@@ -876,7 +1013,7 @@ export function CadastroRapidoPage(props: {
                 </p>
                 <p className="flex items-center justify-between gap-2 text-sm">
                   <span className="font-bold text-[var(--dim)]">Status</span>
-                  <span className="rounded-full bg-sky-500 px-2.5 py-0.5 text-xs font-extrabold text-white shadow-[0_0_10px_rgba(56,189,248,0.8)]">
+                  <span className="rounded-full bg-[var(--info)] px-2.5 py-0.5 text-xs font-extrabold text-white">
                     Ativo
                   </span>
                 </p>
@@ -919,7 +1056,7 @@ export function CadastroRapidoPage(props: {
               {step < 4 ? (
                 <button
                   type="button"
-                  onClick={() => setStep(step + 1)}
+                  onClick={handleContinue}
                   className="flex flex-1 items-center justify-center gap-1.5 rounded-[var(--radius)] bg-[var(--accent)] px-4 py-2.5 font-bold text-[var(--accent-ink)]"
                 >
                   Continuar para {FLOW_STEPS[step]?.label ?? "a próxima etapa"}
@@ -945,9 +1082,9 @@ export function CadastroRapidoPage(props: {
           ) : null}
         </div>
         <p className="mx-auto mt-3 w-full max-w-2xl text-center text-xs text-[var(--dim)]">
-          Demonstração visual do fluxo: a consulta pelo código usa uma base
-          de exemplo para mostrar como o cadastro curto vai funcionar, sem
-          análise da foto.
+          {isCatalog
+            ? "Demonstração visual do fluxo: a busca de ficha usa o mock local da integração, nos mesmos formatos da API do Mercado Livre."
+            : "Demonstração visual do fluxo: a consulta pelo código usa uma base de exemplo para mostrar como o cadastro curto vai funcionar, sem análise da foto."}
         </p>
       </main>
     </>

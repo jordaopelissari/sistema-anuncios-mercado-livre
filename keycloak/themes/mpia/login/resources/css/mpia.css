@@ -1,0 +1,475 @@
+/* MPIA login theme (Keycloak 26, parent "keycloak").
+   The FarolML identity in BOTH themes (Jordao, 2026-12-17): the
+   login follows the site — the front sends farolml_theme=claro|
+   escuro, js/mpia-theme.js applies data-farolml-theme on <html>
+   before first paint and persists it in a cookie. Same tokens as
+   the public home and the logged-in panel in
+   frontend/src/theme.css, same brand yellow #ffcc00 in both
+   themes, radius 14px, Plus Jakarta Sans, tuned with the UI/UX
+   Pro Max skill. Loaded AFTER the parent theme's
+   css/login.css (see theme.properties): the parent provides the
+   PatternFly layout, this file owns color, spacing and borders —
+   the parent defaults (tight card, mismatched field rhythm) are
+   overridden explicitly below. */
+
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+/* Dark is the default (no parameter, nothing saved). */
+:root {
+  color-scheme: dark;
+  --mpia-bg: #0b1120;
+  --mpia-surface: #111a2e;
+  --mpia-input-bg: #0b1120;
+  --mpia-text: #f1f5f9;
+  --mpia-dim: #9fb0c7;
+  --mpia-border: #22304d;
+  --mpia-accent: #ffcc00;
+  --mpia-accent-ink: #1a1a1e;
+  --mpia-radius: 14px;
+  --mpia-focus: #93c5fd;
+  --mpia-focus-ring: rgb(147 197 253 / 0.35);
+  --mpia-card-shadow: 0 24px 64px rgb(0 0 0 / 0.45);
+  /* Error on navy (Jordao, 2026-12-17): rose 300 text / rose 400
+     border — the stock PatternFly danger red (#c9190b) is muddy
+     and unreadable on the dark card. Contrast on #111a2e:
+     text 9.17:1, border 6.44:1, alert text 7.82:1. */
+  --mpia-error-text: #fda4af;
+  --mpia-error-bg: rgb(251 113 133 / 0.12);
+  --mpia-error-border: #fb7185;
+  --mpia-error-ring: rgb(251 113 133 / 0.28);
+  --mpia-success-text: #6ee7b7;
+  --mpia-success-bg: rgb(110 231 183 / 0.12);
+  --mpia-success-border: #34d399;
+  --mpia-info-text: #93c5fd;
+  --mpia-info-bg: rgb(147 197 253 / 0.12);
+  --mpia-info-border: #60a5fa;
+  --mpia-warning-text: #fcd34d;
+  --mpia-warning-bg: rgb(252 211 77 / 0.12);
+  --mpia-warning-border: #fbbf24;
+  /* PatternFly v5 danger tokens, so parent components that read
+     the variables (alert, helper text) follow the same system. */
+  --pf-v5-global--danger-color--100: var(--mpia-error-text);
+  --pf-v5-global--danger-color--200: var(--mpia-error-border);
+  --pf-v5-c-form__helper-text--m-error--Color: var(--mpia-error-text);
+  --pf-v5-c-alert--m-danger--BackgroundColor: var(--mpia-error-bg);
+  --pf-v5-c-alert--m-danger__title--Color: var(--mpia-error-text);
+}
+
+/* Light: the site's ice-gray "branco" tokens, exact same hex. */
+:root[data-farolml-theme="claro"] {
+  color-scheme: light;
+  --mpia-bg: #e8edf3;
+  --mpia-surface: #f4f7fa;
+  --mpia-input-bg: #fbfcfe;
+  --mpia-text: #1e293b;
+  --mpia-dim: #475569;
+  --mpia-border: #d3dce6;
+  --mpia-focus: #1d4ed8;
+  --mpia-focus-ring: rgb(29 78 216 / 0.25);
+  --mpia-card-shadow: 0 24px 64px rgb(30 41 59 / 0.14);
+  /* Contrast on the ice card #f4f7fa: text 6.02:1, alert 5.32:1. */
+  --mpia-error-text: #b91c1c;
+  --mpia-error-bg: rgb(220 38 38 / 0.08);
+  --mpia-error-border: #dc2626;
+  --mpia-error-ring: rgb(220 38 38 / 0.18);
+  --mpia-success-text: #047857;
+  --mpia-success-bg: rgb(4 120 87 / 0.08);
+  --mpia-success-border: #059669;
+  --mpia-info-text: #1d4ed8;
+  --mpia-info-bg: rgb(29 78 216 / 0.08);
+  --mpia-info-border: #2563eb;
+  --mpia-warning-text: #b45309;
+  --mpia-warning-bg: rgb(180 83 9 / 0.08);
+  --mpia-warning-border: #d97706;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+/* Page: identity ground, NO parent artwork image. */
+html,
+html.login-pf,
+body.login-pf,
+body {
+  background-color: var(--mpia-bg) !important;
+  background-image: none !important;
+  font-family: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--mpia-text);
+  margin: 0;
+  min-height: 100vh;
+}
+
+/* No stock header bar: brand lives once, inside the card. */
+#kc-header,
+.login-pf #kc-header {
+  display: none !important;
+}
+
+/* No social/identity-provider login in the product: the stock
+   block must never render (it left a stray divider + "Ou entre
+   com" heading with an empty provider list). The login template
+   no longer emits the section; this is the belt to that braces,
+   covering parent-theme screens too. */
+#kc-social-providers,
+.kc-social-providers,
+#kc-info:empty {
+  display: none !important;
+}
+
+/* Centering + breathing room around the card. */
+.login-pf-page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 32px 16px;
+}
+
+.login-pf-page .card-pf {
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto;
+  padding: 40px 36px 32px;
+}
+
+/* Card: one surface, one border, app radius, deep soft shadow. */
+.card-pf {
+  background: var(--mpia-surface);
+  border: 1px solid var(--mpia-border);
+  border-radius: var(--mpia-radius);
+  color: var(--mpia-text);
+  box-shadow: var(--mpia-card-shadow);
+}
+
+#kc-content,
+#kc-content-wrapper {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+/* Brand block: logo, name, tagline on one rhythm. */
+.mpia-brand {
+  text-align: center;
+  margin: 0 0 28px;
+}
+
+.mpia-brand-logo {
+  width: 64px;
+  height: 64px;
+  border-radius: var(--mpia-radius);
+  display: block;
+  margin: 0 auto;
+}
+
+.mpia-brand-title {
+  margin: 14px 0 0;
+  font-size: 20px;
+  line-height: 1.2;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--mpia-text);
+}
+
+.mpia-brand-subtitle {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--mpia-dim);
+}
+
+/* Form rhythm: 20px between groups, 8px label→field. */
+#kc-form .form-group,
+#kc-form-wrapper .form-group {
+  margin: 0 0 20px;
+}
+
+.control-label,
+label {
+  display: block;
+  margin: 0 0 8px;
+  font-size: 14px;
+  line-height: 1.4;
+  font-weight: 700;
+  color: var(--mpia-text);
+}
+
+.form-control,
+input[type="text"],
+input[type="password"],
+input[type="email"] {
+  display: block;
+  width: 100%;
+  height: 48px;
+  padding: 0 14px;
+  background: var(--mpia-input-bg);
+  border: 1px solid var(--mpia-border);
+  border-radius: var(--mpia-radius);
+  color: var(--mpia-text);
+  font: inherit;
+  font-size: 15px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.form-control::placeholder,
+input::placeholder {
+  color: var(--mpia-dim);
+}
+
+.form-control:focus,
+input[type="text"]:focus,
+input[type="password"]:focus,
+input[type="email"]:focus {
+  border-color: var(--mpia-focus);
+  box-shadow: 0 0 0 3px var(--mpia-focus-ring);
+  outline: none;
+}
+
+.help-block,
+.kc-input-error-message {
+  display: block;
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--mpia-error-text);
+}
+
+/* Options row: remember-me left, reset right, same baseline. */
+#kc-form-options {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0 0 24px;
+  font-size: 14px;
+  color: var(--mpia-dim);
+}
+
+#kc-form-options .checkbox {
+  margin: 0;
+}
+
+#kc-form-options .checkbox label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-weight: 500;
+  color: var(--mpia-dim);
+  cursor: pointer;
+}
+
+#kc-form-options input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--mpia-accent);
+}
+
+/* Primary button: full width, 48px, yellow with black text. */
+#kc-form-buttons {
+  margin: 0;
+}
+
+.btn-primary,
+#kc-login,
+input[type="submit"].btn-primary {
+  display: block;
+  width: 100%;
+  height: 48px;
+  padding: 0 20px;
+  background: var(--mpia-accent);
+  background-image: none;
+  border: 1px solid transparent;
+  border-radius: var(--mpia-radius);
+  color: var(--mpia-accent-ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: filter 0.2s ease, box-shadow 0.2s ease;
+}
+
+.btn-primary:hover,
+.btn-primary:focus,
+#kc-login:hover,
+#kc-login:focus {
+  background: var(--mpia-accent);
+  filter: brightness(0.96);
+  color: var(--mpia-accent-ink);
+  border-color: transparent;
+  box-shadow: 0 8px 24px rgb(255 204 0 / 0.25);
+}
+
+/* Links and footer info. */
+a {
+  color: var(--mpia-dim);
+  text-decoration: none;
+}
+
+a:hover,
+a:focus {
+  color: var(--mpia-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+#kc-registration,
+#kc-info-message {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--mpia-border);
+  text-align: center;
+  font-size: 14px;
+  color: var(--mpia-dim);
+}
+
+/* Alerts (top banner: "Você demorou muito para entrar..." etc.).
+   The parent template renders PatternFly v5 classes
+   (pf-v5-c-alert pf-m-danger/success/warning/info), NOT the old
+   .alert-error — styling only the old names let the stock dark
+   red fill + dark red text leak through on the navy card
+   (Jordao, 2026-12-17). One token system for every variant:
+   translucent tint, contained border, readable text. */
+.alert,
+.pf-c-alert,
+.pf-v5-c-alert {
+  margin: 0 0 20px;
+  padding: 12px 14px;
+  border: 1px solid var(--mpia-border);
+  border-radius: var(--mpia-radius);
+  background: var(--mpia-info-bg);
+  background-image: none !important;
+  color: var(--mpia-info-text);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+  box-shadow: none;
+}
+
+.alert-error,
+.pf-c-alert.pf-m-danger,
+.pf-v5-c-alert.pf-m-danger {
+  background: var(--mpia-error-bg) !important;
+  border-color: var(--mpia-error-border);
+  color: var(--mpia-error-text);
+}
+
+.alert-success,
+.pf-c-alert.pf-m-success,
+.pf-v5-c-alert.pf-m-success {
+  background: var(--mpia-success-bg) !important;
+  border-color: var(--mpia-success-border);
+  color: var(--mpia-success-text);
+}
+
+.alert-warning,
+.pf-c-alert.pf-m-warning,
+.pf-v5-c-alert.pf-m-warning {
+  background: var(--mpia-warning-bg) !important;
+  border-color: var(--mpia-warning-border);
+  color: var(--mpia-warning-text);
+}
+
+.alert-info,
+.pf-c-alert.pf-m-info,
+.pf-v5-c-alert.pf-m-info {
+  background: var(--mpia-info-bg) !important;
+  border-color: var(--mpia-info-border);
+  color: var(--mpia-info-text);
+}
+
+/* Alert inner title/text/icon inherit the variant color. */
+.pf-v5-c-alert__title,
+.pf-c-alert__title,
+.pf-v5-c-alert__description,
+.pf-c-alert__description,
+.kc-feedback-text {
+  color: inherit !important;
+  font-weight: 600;
+}
+
+.pf-v5-c-alert__icon,
+.pf-c-alert__icon {
+  color: inherit;
+}
+
+.mpia-logout-question {
+  text-align: center;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--mpia-text);
+  margin: 0 0 24px;
+}
+
+/* Visible keyboard focus: light blue ring on dark and on yellow. */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible {
+  outline: 3px solid var(--mpia-focus);
+  outline-offset: 2px;
+}
+
+@media (max-width: 480px) {
+  .login-pf-page {
+    padding: 20px 12px;
+  }
+
+  .login-pf-page .card-pf {
+    padding: 32px 22px 26px;
+  }
+}
+
+/* Error state, elegant in both themes (Jordao, 2026-12-17): the
+   parent PatternFly paints invalid fields with a solid red fill
+   and a repeating exclamation background image — higher
+   specificity than the base input rule, so it leaked through.
+   Here: same input surface, soft red border + ring, readable
+   message, no icon wallpaper. Covers empty submit, invalid
+   credentials and forgot-password. */
+.form-control[aria-invalid="true"],
+input[aria-invalid="true"],
+.has-error .form-control,
+.has-error input,
+.pf-c-form-control[aria-invalid="true"],
+.pf-v5-c-form-control[aria-invalid="true"] {
+  background-color: var(--mpia-input-bg) !important;
+  background-image: none !important;
+  border: 1px solid var(--mpia-error-border) !important;
+  box-shadow: 0 0 0 3px var(--mpia-error-ring) !important;
+  color: var(--mpia-text);
+}
+
+.form-control[aria-invalid="true"]:focus,
+input[aria-invalid="true"]:focus,
+.pf-v5-c-form-control[aria-invalid="true"]:focus {
+  border-color: var(--mpia-error-border) !important;
+  box-shadow: 0 0 0 3px var(--mpia-error-ring) !important;
+  outline: none;
+}
+
+.has-error .control-label,
+.has-error label {
+  color: var(--mpia-text);
+}
+
+/* Field error message. kcInputErrorMessageClass resolves to the
+   PatternFly v5 helper text (pf-v5-c-form__helper-text pf-m-error),
+   whose stock color is the muddy danger red — name every variant
+   and force the token color, or the dark theme stays unreadable. */
+.kc-input-error-message,
+#input-error,
+[id^="input-error"],
+.pf-c-form__helper-text.pf-m-error,
+.pf-v5-c-form__helper-text.pf-m-error,
+.pf-v5-c-helper-text__item.pf-m-error {
+  background: none !important;
+  color: var(--mpia-error-text) !important;
+  font-weight: 600;
+  line-height: 1.45;
+}

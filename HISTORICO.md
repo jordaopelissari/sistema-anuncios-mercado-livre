@@ -1350,3 +1350,399 @@ como o sistema é montado por dentro.
   view/procedimento devolvendo só o dia ou os últimos 5 dias) e
   gatilhos por push/webhook em vez de polling, com hospedagem de
   baixo custo. Aguardando a análise dele para prosseguir.
+
+## Pendências pós-upgrade (não implementar agora)
+
+- **Visibilidade de permissões (registrado 2026-12-09, para olhar
+  depois do upgrade):** o super usuário deve VER somente as
+  permissões liberadas para ele — ex.: se ele tem 3 funções, só pode
+  liberar essas 3, e os usuários abaixo dele só veem que essas funções
+  existem. A regra de cascata (o liberador só libera o que tem; perder
+  uma função derruba as liberações que ele fez) já existe como intenção
+  do produto e já há cascata no código; o que falta é essa visibilidade
+  restrita na lista/tela.
+
+## Etapa 34 — refactor na branch `upgrade` (2026-12-09/10)
+
+Branch `upgrade` criada a partir da main (`cb593b1f`). Tudo abaixo foi
+publicado só nela, em commits por área; nada na main. Head antes desta
+consolidação: `3742173c`.
+
+Regras aplicadas (todas do Jordao): nenhum SQL no código, só
+procedures; métodos, variáveis, colunas e procedures em inglês; sem
+`string?` no app; camadas estritas; comentários não pertinentes
+removidos (TODO em português onde marcavam tarefa; principais e
+sumários em inglês); sem code smell. O contrato JSON com o front NÃO
+mudou (mesmos nomes de campo snake_case).
+
+### SQL — `1146a221`
+- Tabelas: `lojas`→`companies`, `anuncios`→`ads`,
+  `liberacoes_usuario`→`user_permissions`, `credenciais`→`credentials`,
+  `solicitacoes_credencial`→`credential_requests`,
+  `configuracoes`→`settings`, `catalogo_consulta`→`catalog_lookup`,
+  `arquivos`→`files`. **"Lojas" virou `company`/`companies`, não
+  `store`** (decisão do Jordao).
+- 35 procedures renomeadas (ex.: `sp_anuncios_listar`→`sp_ads_list`,
+  `sp_lojas_listar`→`sp_companies_list`). Lógica, ordem e filtros
+  intactos.
+- `companies` é tabela própria com Id próprio (`id text`, PK
+  `pk_companies`; ids semeados `uniao`/`istranhu`/`vestuario` não
+  mudaram — são dados). FKs `ads.company_id` e
+  `user_permissions.company_id` → `companies(id)`.
+- COALESCE nas colunas de texto anuláveis nas rotinas que devolvem
+  linhas, para o app nunca receber null.
+- Seed intacto: 340 anúncios, 3 companies, 18 arquivos (literais do
+  seed verificados 2410/2410, zero diferença). Mapa completo da
+  renomeação em `upgrade-sql-mapping.md` (fora do repo, não publicado).
+
+### Backend — `4e532d98`, `e2ea8652`, `6c1ac860` + 17 deletes
+- Tudo em inglês; procedures-only (só `SELECT * FROM sp_*` /
+  `CALL sp_*` e `sp_counts()` no bootstrap); zero `string?` em
+  `backend/` (grep); zero nomes antigos de procedures/rotas/classes.
+- Camadas: interfaces de serviços E de repositórios em
+  `MpIa.Domain/Interfaces/`; DTOs no Domain (`Dtos/Dtos.cs`);
+  `MappingProfile` — ver desvios abaixo.
+- Rotas em inglês (lista completa no relatório do backend): ex.
+  `/api/anuncios`→`/api/ads`, `/api/lojas`→`/api/companies`,
+  `/api/lojas/{id}/usuarios`→`/api/companies/{companyId}/users`,
+  `/api/configuracoes`→`/api/settings`,
+  `/api/precos/analise`→`/api/prices/analysis`,
+  `/api/arquivos/{key}`→`/api/files/{key}`,
+  `/api/ia/identificar`→`/api/ai/identify`. Sem mudança em
+  `/api/auth/me`, `/api/auth/login`, `/health`, `/antiforgery/*`,
+  `/swagger`. `storeId`/`store_id` e as chaves de resposta não mudaram.
+- Chave de config renomeada: `Senhas:ComprimentoGerada` →
+  `Passwords:GeneratedLength`. `Auth:ExigirAutenticacao` mantida (o
+  compose a define). Chaves de cache em inglês (`companies:all`,
+  `banner:{id}`…).
+- **Desvios das regras pedidas (decisão do agente de backend, com
+  justificativa em `backend/README.md`):** as entidades NÃO foram
+  movidas para o Repository — ficaram no Domain, porque as interfaces
+  do Domain e o mapping precisam dos tipos das entidades e o
+  Repository precisa das interfaces do Domain (mover criaria ciclo e
+  impediria compilar; em DDD o lugar delas é o Domain). O
+  `MappingProfile` NÃO foi para o Domain — ficou em
+  `MpIa.Service/Service/Mapping/`, porque mapear entidade→DTO exige
+  os dois lados e só o Service referencia ambos. O Jordao decide se
+  aceita ou pede outro desenho.
+- Não há dotnet nem Docker neste ambiente — o aceite é o CI + o
+  build local do Jordao.
+
+### Docker — `8d3edf20`, `11932007`, `19a790e0`
+- Só os containers necessários: infra = postgres, keycloak, mailhog;
+  app = api, front, redis. Removidos `init-keycloak-db` e
+  `keycloak-realm-update` (arquivos `keycloak/init-keycloak-db.sh` e
+  `keycloak/apply-realm-updates.py` excluídos).
+- Realm importado nativamente pelo Keycloak na subida
+  (`--import-realm` + volume do export); banco do Keycloak criado
+  pelo init do Postgres (`keycloak/create-keycloak-db.sql`, idempotente).
+- Mount de temas: `./keycloak/themes:/opt/keycloak/themes:ro`.
+  Portas, rede `mpia-net`, healthcheck na 9000 e MailHog mantidos.
+  YAML validado; sem Docker aqui, a confirmação é o `up` local.
+
+### Front — `847d767b`, `7fcbe915`, `266c615b`, `d2abc674`, `cfdece61`, `3742173c`
+- Identidade visual própria igual à da home: painel/admin com a mesma
+  linguagem da home (marca, tipografia Archivo, `max-w-5xl`).
+  Paletas: **fora do login (home pública + SSO) = cinza claro fixo,
+  sem preto**, sem ser afetada pela configuração de aparência do
+  sistema; **dentro do sistema logado = fundos em preto, branco e
+  amarelo** da identidade. O tema dark/clean só vale dentro do sistema.
+- Botão virou **"Acessar o sistema"** e vai direto ao SSO do Keycloak.
+  A página "Entrar com Keycloak" deixou de existir (`LoginPage.tsx`
+  excluída).
+- Logout direto: `id_token` guardado na sessão, `end_session_endpoint`
+  com `id_token_hint` + `post_logout_redirect_uri` para a home, sem a
+  página de confirmação do Keycloak.
+- Deslogado: sem esqueleto — a home pública renderiza direto, sem
+  "Aguarde..."; o esqueleto só aparece com sessão e o painel
+  carregando; após o logout, volta direto para a home.
+- Tema Keycloak próprio `mpia` (`keycloak/themes/mpia/`, login +
+  reset com a paleta cinza clara) e `"loginTheme": "mpia"` no realm.
+- Fila de correção de preços usa a mesma paginação 5/10/15 da tabela
+  de análise (`266c615b`).
+- Todo overlay trava a rolagem do fundo (sem scrollbar
+  visível/utilizável) e fecha ao clicar no backdrop (`d2abc674`,
+  helper único `useLockPageScroll`).
+- Hover padronizado (`cfdece61`): primário escurece + escala leve;
+  secundário muda fundo + borda; ícone-only fundo sutil + tooltip;
+  links cor + underline; cards clicáveis elevam + sombra; menu fundo
+  destacado + transição. Tudo com transições suaves, sem piscar.
+  Não existe menu lateral no app (navegação é a linha de botões do
+  header).
+- Rotas do front atualizadas para as novas rotas em inglês
+  (`3742173c`; grep final: zero rotas antigas em `frontend/src`).
+  `npm run typecheck` passou em cada parte de front.
+- Ressalva: os comentários gerados em
+  `frontend/src/assets-base64/*.ts` ainda dizem
+  `GET /arquivos/fotos/<key>` (sem o prefixo `/api/`); são arquivos
+  gerados e ficaram intactos — não são strings de rota.
+
+### CI da `upgrade` — pendente de colar via web UI
+- O `ci.yml` da `upgrade` ainda é o antigo (só dispara na `main`) —
+  o commit `70e70ff2` ("Add 'upgrade' branch to CI workflow
+  triggers") está só na **main**, não na `upgrade`. Por isso o CI
+  **não rodou** para nenhum push da `upgrade` até aqui.
+- O conteúdo completo do `ci.yml` atualizado (triggers
+  `[main, upgrade]` + job `database` com `ads`/`companies`/`files` +
+  demais jobs coerentes com a nova estrutura) foi entregue no
+  relatório final do refactor, pronto para o Jordao colar via web UI
+  na `upgrade` (o conector não edita workflow — dá 403).
+- Jobs que mudam: `database` (contagens `ads` 340, `companies` 3,
+  `files` 18); os demais continuam iguais (mesmos paths de solução,
+  composes e healthchecks).
+
+### Verificação das publicações
+- `list_commits` respeita o parâmetro de branch (`sha=upgrade` →
+  head da `upgrade`; `sha=main` → head da main). Uma leitura de
+  `70e70ff2` como head da `upgrade` veio de chamada sem o parâmetro
+  (cai na main) — reconciliado: a cadeia da `upgrade` está íntegra,
+  sem buracos, e o sync record foi corrigido (entradas de snapshot de
+  todas as áreas; deletes não entram no registro, por prática
+  anterior).
+
+### O que o Jordao precisa testar localmente
+- `git fetch && git checkout upgrade` (nada de merge na main ainda),
+  `docker compose -f docker-compose.infra.yml up -d` (primeira subida
+  com volume novo — o import do realm só vale com o banco do Keycloak
+  vazio; se o volume já existe, `down -v`) e depois
+  `docker compose -f docker-compose.app.yml up -d --build`.
+- Login (`otavio` / `user`) e logout direto; home sem esqueleto
+  deslogado; tela do Keycloak com o tema `mpia`; listas (340 anúncios);
+  toggle de liberação; paginação da fila de correção; overlays sem
+  rolagem do fundo; hover.
+- Colar o `ci.yml` atualizado via web UI na `upgrade` e acompanhar a
+  run — é o aceite do backend (sem dotnet aqui).
+- O diagnóstico do 400 da main (log Debug do antiforgery, head
+  `cb593b1f`) continua pendente e separado — o refactor não o tocou.
+
+## MVP integração Mercado Livre (2026-12-17, branch `upgrade`)
+
+O FarolML foi aprovado no DevCenter, mas a API não entrega preço de
+concorrente nem mediana (busca pública e ofertas de catálogo retornam
+403 de política para aplicativo comum). A análise de preço foi
+redesenhada e o MVP roda com mock pelo backend, pronto para plugar a
+API real:
+
+- **Chave de integração**: `MercadoLivre:UseLocalIntegration` no
+  `appsettings.json` (padrão `true` = implementação local/mock com
+  dado de seed, sem chamada ao Mercado Livre; `false` = cliente real
+  da API, esqueleto compilável com OAuth client_credentials e
+  authorization_code, catálogo, price_to_win e perguntas). Mesma
+  interface em Domain (`IMercadoLivreIntegrationService`) nos dois
+  casos; secret nunca versionado.
+- **Backend (etapa 1)**: tabelas/procedures de perguntas e respostas
+  com histórico, leituras de competição, diagnóstico de preço e
+  preferência por usuário; anúncios ganham condição, ficha de
+  catálogo, visitas, vendas e data de publicação; job de
+  sincronização (`MercadoLivreSyncWorker`, intervalo configurável)
+  coleta visitas/perguntas/competição pelo mock do mesmo jeito que
+  coletará da API real e escreve o diagnóstico: catálogo pela
+  disputa da buy box (status, preço pra ganhar, boosts, vencedor),
+  usado/avulso pelo próprio anúncio (dias, visitas, perguntas,
+  vendas — motivo escrito). Seed de demonstração idempotente
+  (`sp_ml_local_seed_demo`): catálogo ganhando/perdendo/
+  compartilhando/listado, usados parados com visita alta e perguntas
+  sem venda, perguntas pendentes e respondida. Contagens do CI
+  intactas (340/3/18).
+- **Front preços (etapa 2)**: Análise de preços em duas filas —
+  "Disputa de catálogo" e "Revisão de preço" — diagnóstico e motivo
+  escritos, paginação 5/10/15 existente, correção de preço mantida.
+  Card e helpers da mediana antiga removidos.
+- **Front perguntas (etapa 3)**: Central de Perguntas com pendentes
+  em destaque, responder, histórico por anúncio/comprador e sugestão
+  de resposta gerada no backend local que a pessoa edita e aprova —
+  nunca envio automático; negociação/garantia/estado de usado são
+  decisão humana. Liberações separadas `answer_questions` e
+  `use_answer_suggestion`, conferidas no servidor; super usuário só
+  libera o que possui (cascade existente).
+- **Front cadastro (etapa 4)**: busca de ficha do catálogo nos dois
+  fluxos de cadastro, publicar ligado à ficha puxando
+  título/foto/especificações (preço/estoque/frete do usuário), sem
+  ficha segue avulso; popup explicativo da disputa na primeira
+  escolha, com "não mostrar de novo" por usuário persistido no
+  backend; etapa de preço do cadastro por fotos sem mediana.
+- Commits na `upgrade`: `12b6044` (backend), `1532f73` + `b495f84` +
+  `0dad8bd` (preços), `a446ca1` (perguntas), `b522e90` (cadastro).
+  Front com typecheck e build locais verdes; backend sem dotnet no
+  ambiente do agente — CI e teste local são a confirmação.
+- **Pacotes atualizados (2026-12-17)**: backend nas últimas versões
+  estáveis compatíveis com .NET 10 — Npgsql 11.0.0, Swashbuckle
+  11.0.1 (Microsoft.OpenApi 3.x), StackExchange.Redis 3.5.15
+  (corrige advisory alta GHSA-xwcw-j975-4rq6 presente na 3.5.0),
+  System.IdentityModel.Tokens.Jwt 8.25.0, pacotes Microsoft.*
+  10.0.16; Dapper 2.1.100, AutoMapper 17.0.0 e JwtBearer 10.0.16 já
+  eram as últimas. Frontend nas últimas estáveis — Vite 8.4.4,
+  @vitejs/plugin-react 6.3.1, TypeScript 7.0.2 (ajuste de tipo
+  `Uint8Array<ArrayBuffer>` no zip do relatório), React 19.3.1,
+  Tailwind 4.3.5, lucide-react 1.94.0, @tanstack/react-query
+  5.108.8, tailwindcss-safe-area 2.0.0; typecheck e build verdes,
+  package-lock e bun.lock atualizados. `.github/dependabot.yml`
+  semanal (NuGet + npm + GitHub Actions, PRs mirando a `upgrade`
+  até o merge na main) mantém tudo atualizado sem versão flutuante.
+- **Login do Keycloak em preto + logout direto (2026-12-17)**: tema
+  `mpia` refeito na identidade preta do site (mesmos tokens da
+  aparência "preto" do painel) e `styles` do tema agora inclui o
+  `css/login.css` do tema pai antes do `mpia.css` — definir `styles`
+  no tema filho substituía a lista do pai e a página renderizava sem
+  o layout PatternFly. Logout: `handleLogout` apagava a sessão do
+  localStorage antes de `keycloakLogout()` ler o `idToken`, então o
+  `id_token_hint` nunca era enviado e o Keycloak mostrava a página de
+  confirmação; agora o token é capturado antes e passado explicitamente.
+  Realm: `post.logout.redirect.uris` registrado no client `mpia-front`
+  (vale em import novo; realm já existente precisa de reimport/volume
+  limpo ou ajuste no console — o tema em si é arquivo montado e vale
+  no restart do container).
+- **Identidade única próxima ao preto (2026-12-17)**: decisão do
+  Jordao substituindo a especificação da etapa 34 (home/SSO em cinza
+  claro) — home pública, login do Keycloak e painel logado com a
+  mesma paleta próxima ao preto, amarelo de destaque, Archivo e
+  raio 12px. `.public-theme` agora usa os tokens da aparência
+  "preto". Causa de o login continuar com a cara padrão do Keycloak
+  mesmo após o tema refeito: o import do realm só vale com o banco
+  do Keycloak vazio, então realm criado antes de existir
+  `loginTheme` no export nunca recebia o tema `mpia`. Correção sem
+  destruir volume: serviço one-shot `keycloak-realm-theme` no
+  compose da infra reaplica `loginTheme=mpia` via kcadm a cada
+  subida (idempotente). Marca pública **FarolML** na home, no login
+  e no painel (logo do megafone, tagline "Preço certo, buy box sob
+  controle"); login 100% em português (messages pt-BR do tema +
+  locale pt-BR do realm, reaplicados pelo mesmo job one-shot, junto
+  com displayName=FarolML); tela de confirmação de logout, se um dia
+  aparecer, também em português e com a marca. Logout: captura do
+  id_token com fallback para a sessão salva (refresh pode ter
+  rotacionado o token no localStorage) — sessão anterior à correção
+  sem id_token guardado ainda pode ver a confirmação uma última vez;
+  depois de logar de novo, sai direto. Confirmado pelo Jordao em
+  janela anônima que a confirmação persistia mesmo com login novo:
+  a causa restante era o `post.logout.redirect.uris` do client
+  `mpia-front` existir só no realm export — realm já criado nunca o
+  recebe, e sem redirect de logout registrado o Keycloak mostra a
+  confirmação mesmo com id_token_hint válido. O job one-shot agora
+  registra o atributo no client a cada subida também.
+- **Identidade leve e clean com UI/UX Pro Max (2026-12-17, branch
+  `refazendo-identidade-visual`)**: Jordao pediu redesenho
+  profissional ("vc fazendo o frontend esta parecendo eu") usando a
+  skill UI/UX Pro Max, leve e clean, mesma identidade em home,
+  login do Keycloak e painel. Design system gerado pela skill para
+  SaaS B2B: fundo `#f8fafc`, superfícies brancas, texto `#1e293b`,
+  secundário `#475569`, borda `#e2e8f0`, fonte Plus Jakarta Sans,
+  raio 14px, sombras suaves; amarelo `#ffe600` do megafone mantido
+  como acento/CTA. Aparência padrão do painel vira "claro"
+  ("preto" continua selecionável só no painel); migração única no
+  schema (`identity_version`) vira volumes existentes para o claro
+  uma vez, sem travar a escolha do admin depois. Home refeita como
+  página de marketing: hero com gráfico de vendas subindo e KPIs,
+  antes/depois de buy box ganha, recursos atuais (disputa de
+  catálogo, perguntas com IA aprovada, cadastro por
+  foto/SKU/código/catálogo — sai o texto antigo de mediana),
+  botão "Assinar"/"Comprar agora" placeholder sem checkout.
+  Gráficos com dados ilustrativos rotulados.
+- **Auditoria da identidade (2026-12-17, mesma branch)**: no teste do
+  Jordao a home e o painel continuavam antigos e o login novo tinha o
+  fundo geométrico escuro padrão do Keycloak atrás do card. Causas:
+  (1) tema do Keycloak é volume montado e atualiza na hora, mas front
+  e API são imagens — sem `up -d --build front api` a home nova e a
+  migração de aparência (schema dentro da imagem da API) não entram;
+  (2) o CSS do tema não removia o `background-image` do tema pai;
+  (3) marca duplicada no login (header do realm + card) e bloco
+  social vazio. Correções: `background-image: none !important` em
+  html/body, header padrão oculto, bloco social vazio oculto,
+  `Cache-Control: no-store` no preview do front (index velho em cache
+  apontava para assets antigos), título da aba FarolML e marcador
+  visível "Identidade leve e clean" no rodapé da home para conferir
+  o build servido.
+
+- Investigação "home antiga depois do rebuild" (2026-12-17): código da
+  branch conferido (LandingPage nova roteada, título FarolML, sem
+  service worker, .dockerignore sem excluir fontes). Bug real achado:
+  a imagem final do front não copiava o `vite.config.ts`, então o
+  `vite preview` rodava sem o `Cache-Control: no-store` — o header
+  anti-cache existia no repo mas nunca chegava ao container, e o
+  navegador podia servir index/assets antigos. Dockerfile corrigido
+  (config copiada + `dist/build-stamp.txt` para conferir a imagem no
+  ar em `/build-stamp.txt`).
+
+- Correção de pacotes (2026-12-17): o build da API quebrava no restore
+  (NU1605) porque o Npgsql 11.0.0, mesmo no grupo net10.0, exige
+  Microsoft.Extensions.* >= 11.0.0, conflitante com o conjunto
+  Microsoft.Extensions 10.0.16 do .NET 10 LTS. Npgsql voltou para
+  10.0.4 (última servicing da linha 10; só exige Extensions >= 10.0.0)
+  e o Dependabot passou a ignorar major do Npgsql até a troca de LTS.
+  Swashbuckle 11.0.1 fica: tem grupo net10.0 próprio dependendo só de
+  Microsoft.Extensions.ApiDescription.Server >= 10.0.0. Também entrou
+  referência direta a Microsoft.Bcl.Cryptography 10.0.16 no Service
+  para levantar a transitiva vulnerável (GHSA-jhxf-6qff-p2jg, NU1903;
+  corrigida na 10.0.16) que vinha via IdentityModel. Correção aplicada
+  nas branches upgrade e refazendo-identidade-visual.
+
+- Botão de tema claro/escuro (2026-12-17): pedido do Jordao —
+  "botaozinho igual o muse.. para modo escuro do lado do site..
+  tire isso de configuracao.. simples.. facil para o site e para
+  celular". Entrou o botão sol/lua no topo da home pública (ao lado
+  de Assinar + Acessar o sistema, sem menu) e do painel logado,
+  alvo de 44px, foco visível. A seção "Aparência do painel" saiu
+  das Configurações: a preferência é da pessoa no aparelho
+  (localStorage `farolml-appearance`, escuro por padrão), aplicada
+  em `data-appearance` no <html> antes da primeira pintura
+  (script no index.html, sem flash) e refletida na hora em home e
+  painel com os mesmos tokens. Login do Keycloak segue o padrão
+  escuro da identidade. O campo `appearance` das settings no
+  backend ficou dormente (front não lê mais).
+- Gráfico em movimento e amarelo do tema claro (2026-12-17): pedido
+  do Jordao — melhorar o gráfico da home principalmente no escuro,
+  com movimento, e tirar o amarelo gritante da versão branca. O
+  gráfico de vendas virou curva suave com grade, área em gradiente,
+  linha que se desenha, pontos em sequência e pulso no ponto final
+  (timeline encenada em CSS/SVG, sem dependência; o HyperFrames que
+  ele apontou é framework de vídeo HTML→MP4, então o princípio de
+  timeline determinística foi aplicado à mão, sem instalar o
+  framework); barras antes/depois crescem ao entrar na tela;
+  tudo respeita prefers-reduced-motion. No tema claro o amarelo de
+  preenchimento desce de #ffe600 para #eab308 e linhas/texto/bordas
+  usam o novo token --accent-strong #a16207 (contraste no branco);
+  o escuro mantém o amarelo vivo da marca, com brilho suave na linha.
+- Banner da loja segue o tema (2026-12-17): pedido do Jordao —
+  remover a escolha de cor do banner (Preto/Amarelo/Branco) das
+  configurações da loja, manter nome, frase e logo. A cor do
+  banner agora acompanha o botão sol/lua: tokens --banner-bg/
+  --banner-text/--banner-border nos dois temas (escuro #111a2e
+  sobre o header azul-noite; claro #f8fafc sobre o branco), no
+  painel e na pré-visualização das configurações. O campo
+  companies.theme ficou dormente no backend (front ignora e
+  devolve o valor guardado ao salvar, sem tocar em procedures).
+- Tema claro gelo (2026-12-17): o Jordao achou o claro logado
+  ardendo o olho e pediu um gelo, um cinza. O claro saiu do
+  branco puro: fundo cinza-gelo #e8edf3, cards #f4f7fa, header
+  #eef2f7, banner #dde5ee, bordas um tom mais firmes — contraste
+  do texto mantido. O escuro aprovado não mudou; login do
+  Keycloak segue no escuro da identidade. Fotos de produto
+  continuam sobre branco (é fundo de foto, não da tela).
+
+- Amarelo único da marca definido pelo Jordao ao vivo no F12: `#ffcc00` em tudo — logo refeita nesse tom, botões, gráfico, CTA, login e favicon, igual no claro e no escuro.
+- Logo nova do FarolML (2026-12-17): pedido do Jordao — usar como
+  base o logo do AltaVista como farol. Símbolo original inspirado no
+  conceito clássico (pico + amarelo assinatura), redesenhado como
+  farol de verdade: torre listrada com lâmpada acesa, feixes de luz
+  laterais e base em crista de montanha, preto sobre o amarelo
+  único #ffcc00, igual no claro e no escuro, legível em tamanho
+  pequeno. Aplicado na home, painel, CTA, login do Keycloak (SVG),
+  favicon e asset base64 do front. Sai o megafone.
+
+- Sentry vinculado (2026-12-17): backend e frontend reportam erros e
+  tracing para a organizacao jordaopelissari no Sentry, projetos
+  farolml-backend (Sentry.AspNetCore 7.1.0, grupo net10.0) e
+  farolml-frontend (@sentry/react 11.28.0, browser tracing + replay
+  so em erro com texto mascarado). DSN do backend na secao Sentry do
+  appsettings, trocavel pela variavel Sentry__Dsn (vazia desliga);
+  DSN do front no campo sentryDsn do config.json ou VITE_SENTRY_DSN
+  no build. Sem PII padrao; sample rate dev 1.0, producao 0.1.
+  Token de autenticacao nunca versionado. Teste manual: backend
+  GET /debug-sentry (so Development); front, no console do
+  navegador, window.__farolmlSentryTest().
+
+- Toda logo FarolML gira (2026-12-17): pedido do Jordao — header,
+  rodape, painel logado, hero, CTA, login do Keycloak e favicon
+  (site e Keycloak) com o feixe varrendo como farol real (9s por
+  volta). Favicon animado via canvas desenhando o farol e trocando
+  o link do icone a cada 120ms, pausando com a aba oculta; reduced
+  motion mantem a marca estatica. Logo da loja do cliente nao gira.

@@ -1,8 +1,7 @@
 import { useState } from "react";
-import { ArrowLeft, ClipboardList, FileCode2, ListChecks, LogOut, Palette, ShieldCheck, SlidersHorizontal, Store, Users } from "lucide-react";
+import { ArrowLeft, ClipboardList, FileCode2, ListChecks, LogOut, ShieldCheck, SlidersHorizontal, Store, Users } from "lucide-react";
 import { type PaginationConfig } from "../../components/shared";
 import { AdTemplateSettings } from "./AdTemplateSettings";
-import { AppearanceSettings } from "./AppearanceSettings";
 import { BannerSettings } from "./BannerSettings";
 import { CadastroSettings } from "./CadastroSettings";
 import { LimitesSettings } from "./LimitesSettings";
@@ -11,13 +10,12 @@ import { MyPermissionsCard } from "./MyPermissionsCard";
 import { SettingsSection } from "./SettingsSection";
 import { UsersSettings } from "./UsersSettings";
 import { PaginationSettings } from "./PaginacaoSettings";
-import { permissionsFor, type AdTemplate, type Appearance, type Banner, type Page, type SessionUser, type StartField, type UserPermissions } from "../../lib/app-helpers";
+import { permissionsFor, type AdTemplate, type Banner, type Page, type SessionUser, type StartField, type UserPermissions } from "../../lib/app-helpers";
 
 export function SettingsPage(props: {
   banner: Banner;
   storeId: string;
   startField: StartField;
-  appearance: Appearance;
   adTemplate: AdTemplate;
   pagination: PaginationConfig;
   photoLimit: number;
@@ -52,11 +50,15 @@ export function SettingsPage(props: {
     (myPerms?.validate_price ?? false) || (myPerms?.change_price ?? false);
   const showReportsPagination = myPerms?.view_reports ?? false;
   const showRepublishPagination = myPerms?.edit_identity ?? false;
+  // Searching catalog sheets comes with registering ads, which every
+  // user of the company does — always visible, like the cards.
+  const showCatalogPagination = true;
   const showPaginacoes =
     showCardsPagination ||
     showPricePagination ||
     showReportsPagination ||
-    showRepublishPagination;
+    showRepublishPagination ||
+    showCatalogPagination;
   // Which function is open — none when the page arrives, one at a time.
   const [openSection, setOpenSection] = useState<string | null>(null);
   const toggle = (id: string) =>
@@ -72,7 +74,7 @@ export function SettingsPage(props: {
               type="button"
               onClick={props.onBack}
               aria-label="Voltar à página inicial do painel"
-              className="group flex shrink-0 items-center gap-1.5 rounded-full border border-white/25 px-3 py-2 text-sm font-bold"
+              className="group flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--header-border)] px-3 py-2 text-sm font-bold"
             >
               <ArrowLeft
                 size={16}
@@ -88,14 +90,14 @@ export function SettingsPage(props: {
               <p className="truncate text-xs opacity-70">
                 {props.isStoreManager
                   ? "Você é o administrador desta conta · Toque numa função para abrir — uma de cada vez."
-                  : "Toque numa função para abrir — aparência e suas liberações."}
+                  : "Toque numa função para abrir — suas liberações."}
               </p>
             </div>
             <button
               type="button"
               onClick={props.onLogout}
               aria-label="Sair da área do admin"
-              className="flex shrink-0 items-center gap-1.5 rounded-full border border-white/25 px-3 py-2 text-sm font-bold"
+              className="flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--header-border)] px-3 py-2 text-sm font-bold"
             >
               <LogOut size={16} aria-hidden />
               Sair
@@ -111,7 +113,7 @@ export function SettingsPage(props: {
               <ShieldCheck
                 size={17}
                 aria-hidden
-                className="mt-0.5 shrink-0 text-emerald-600"
+                className="mt-0.5 shrink-0 text-[var(--success)]"
               />
               <span>
                 <strong>Você é o administrador desta conta</strong> — o super
@@ -127,7 +129,7 @@ export function SettingsPage(props: {
             title="Loja e banner"
             summary={
               props.canEditBanner
-                ? "Nome, frase, cor e logo do banner da loja."
+                ? "Nome, frase e logo do banner da loja."
                 : "Só com a liberação do banner — quem libera é o super usuário da conta."
             }
             locked={!props.canEditBanner}
@@ -136,26 +138,17 @@ export function SettingsPage(props: {
           >
             {props.canEditBanner ? (
               <BannerSettings
-                key={`${props.banner.store_name}|${props.banner.theme}|${props.banner.logo}|${props.banner.custom_logo_url ?? ""}`}
+                key={`${props.banner.store_name}|${props.banner.logo}|${props.banner.custom_logo_url ?? ""}`}
                 banner={props.banner}
               />
             ) : (
               <LockedSettingsCard
                 title="Loja e banner"
-                text="O nome da loja, o logo e o tema do banner mudam com a liberação “Mudar o banner da loja”. Quem libera é o super usuário de controle desta conta, na função de usuários e liberações."
+                text="O nome da loja, a frase e o logo do banner mudam com a liberação “Mudar o banner da loja”. Quem libera é o super usuário de controle desta conta, na função de usuários e liberações."
               />
             )}
           </SettingsSection>
 
-          <SettingsSection
-            icon={<Palette size={17} aria-hidden />}
-            title="Aparência do painel"
-            summary="Branco (clean) ou preto (dark) — liberado para todos."
-            open={openSection === "aparencia"}
-            onToggle={() => toggle("aparencia")}
-          >
-            <AppearanceSettings appearance={props.appearance} />
-          </SettingsSection>
 
           <SettingsSection
             icon={<ClipboardList size={17} aria-hidden />}
@@ -185,7 +178,7 @@ export function SettingsPage(props: {
               title="Paginações"
               summary={
                 props.isStoreManager
-                  ? "Itens por página das listas: os cards do painel, a análise de preços, os relatórios e a fila de republicação."
+                  ? "Itens por página das listas: os cards do painel, a análise de preços, os relatórios, a fila de republicação e a busca de fichas do catálogo."
                   : "Itens por página das listas que você pode ver — quem define é o super usuário da conta."
               }
               locked={!props.isStoreManager}
@@ -193,16 +186,18 @@ export function SettingsPage(props: {
               onToggle={() => toggle("paginacao")}
             >
               <PaginationSettings
-                key={`${props.pagination.page_size}|${props.pagination.price_page_size}|${props.pagination.report_page_size}|${props.pagination.republish_page_size}`}
+                key={`${props.pagination.page_size}|${props.pagination.price_page_size}|${props.pagination.report_page_size}|${props.pagination.republish_page_size}|${props.pagination.catalog_page_size}`}
                 pageSize={props.pagination.page_size}
                 pricePageSize={props.pagination.price_page_size}
                 reportPageSize={props.pagination.report_page_size}
                 republishPageSize={props.pagination.republish_page_size}
+                catalogPageSize={props.pagination.catalog_page_size ?? 5}
                 editable={props.isStoreManager}
                 showCards={showCardsPagination}
                 showPrice={showPricePagination}
                 showReports={showReportsPagination}
                 showRepublish={showRepublishPagination}
+                showCatalog={showCatalogPagination}
                 managerUsername={props.managerUsername}
               />
             </SettingsSection>
@@ -228,6 +223,7 @@ export function SettingsPage(props: {
                 photoLimitMax={props.photoLimitMax}
                 aiThreshold={props.aiThreshold}
                 mode="conta"
+                intro=""
                 canEditPhotos={myPerms?.edit_photo_limit ?? false}
                 canEditAi={myPerms?.edit_ai_threshold ?? false}
               />
@@ -279,6 +275,8 @@ export function SettingsPage(props: {
                 totalUsers={props.totalUsers}
                 canManage
                 canRegister
+                editableUsername=""
+                lockedNote=""
                 managerUsername={props.managerUsername}
                 currentUsername={props.session?.username ?? ""}
               />

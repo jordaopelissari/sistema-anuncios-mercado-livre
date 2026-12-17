@@ -56,6 +56,9 @@ services:
       Keycloak__Provisioning__Enabled: "true"
       Keycloak__Provisioning__AdminUsername: admin
       Keycloak__Provisioning__AdminPassword: <redacted>
+      # Sentry backend (farolml-backend). DSN nao e segredo; para
+      # desligar, exporte SENTRY_DSN_BACKEND vazio no ambiente.
+      Sentry__Dsn: ${SENTRY_DSN_BACKEND:-https://6d835bdb8485a2340bf7ac3d1032c3f2@o4512619084840960.ingest.us.sentry.io/4512619108040704}
       Cache__Provider: Redis
       Cache__Redis: redis:6379
       # Log detalhado de autenticação (etapa 33): o /api/auth/me dá 401 e
@@ -102,6 +105,9 @@ services:
       args:
         VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:5080}
         VITE_KEYCLOAK_URL: ${VITE_KEYCLOAK_URL:-http://localhost:8080}
+        # Sentry frontend (farolml-frontend): padrao de build; o
+        # config.json (sentryDsn) vale em tempo de execucao.
+        VITE_SENTRY_DSN: ${VITE_SENTRY_DSN:-https://e8e63575684c2d173daf653a78173c71@o4512619084840960.ingest.us.sentry.io/4512619108237312}
     environment:
       VITE_API_BASE_URL: http://localhost:5080
     volumes:

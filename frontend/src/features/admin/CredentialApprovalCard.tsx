@@ -60,26 +60,26 @@ export function CredentialApprovalCard(props: { username: string }) {
   return (
     <section
       aria-label="Solicitações do administrador da ferramenta"
-      className="mb-4 rounded-[var(--radius)] border border-amber-300 bg-amber-50 px-4 py-3.5 dark:border-amber-800 dark:bg-amber-950"
+      className="mb-4 rounded-[var(--radius)] border border-[var(--warning-border)] bg-[var(--warning-soft)] px-4 py-3.5 "
     >
-      <p className="flex items-center gap-2 text-sm font-extrabold text-amber-900 dark:text-amber-100">
+      <p className="flex items-center gap-2 text-sm font-extrabold text-[var(--warning)] ">
         <AlertTriangle size={16} aria-hidden />
         Solicitação do administrador da ferramenta
       </p>
       {done ? (
-        <p className="mt-1.5 text-sm text-amber-900 dark:text-amber-100">
+        <p className="mt-1.5 text-sm text-[var(--warning)] ">
           {done}
         </p>
       ) : null}
       {error ? (
-        <p className="mt-1.5 text-sm text-red-700 dark:text-red-300" role="alert">
+        <p className="mt-1.5 text-sm text-[var(--danger)] " role="alert">
           {error}
         </p>
       ) : null}
       <div className="mt-2 flex flex-col gap-3">
         {pending.map((req) => (
           <div key={req.id}>
-            <p className="text-sm leading-relaxed text-amber-900 dark:text-amber-100">
+            <p className="text-sm leading-relaxed text-[var(--warning)] ">
               {req.kind === "senha" ? (
                 <>
                   O administrador pediu para <strong>gerar uma nova senha</strong>{" "}
@@ -113,7 +113,7 @@ export function CredentialApprovalCard(props: { username: string }) {
                 type="button"
                 disabled={mutation.isPending}
                 onClick={() => mutation.mutate({ id: req.id, approve: false })}
-                className="rounded-[var(--radius)] border border-amber-400 px-3.5 py-2 text-sm font-bold text-amber-900 disabled:opacity-60 dark:text-amber-100"
+                className="rounded-[var(--radius)] border border-[var(--warning-border)] px-3.5 py-2 text-sm font-bold text-[var(--warning)] disabled:opacity-60 "
               >
                 Recusar
               </button>

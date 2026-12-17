@@ -155,7 +155,7 @@ function crc32(bytes: Uint8Array): number {
 
 function zipStored(
   files: Array<{ name: string; data: Uint8Array }>,
-): Uint8Array {
+): Uint8Array<ArrayBuffer> {
   const encoder = new TextEncoder();
   const u16 = (v: number) =>
     new Uint8Array([v & 0xff, (v >>> 8) & 0xff]);
@@ -713,7 +713,7 @@ export function ReportsPage(props: {
               type="button"
               onClick={props.onBack}
               aria-label="Voltar à página inicial do painel"
-              className="group flex shrink-0 items-center gap-1.5 rounded-full border border-white/25 px-3 py-2 text-sm font-bold"
+              className="group flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--header-border)] px-3 py-2 text-sm font-bold"
             >
               <ArrowLeft
                 size={16}
@@ -735,7 +735,7 @@ export function ReportsPage(props: {
               type="button"
               onClick={props.onLogout}
               aria-label="Sair da área do admin"
-              className="flex shrink-0 items-center gap-1.5 rounded-full border border-white/25 px-3 py-2 text-sm font-bold"
+              className="flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--header-border)] px-3 py-2 text-sm font-bold"
             >
               <LogOut size={16} aria-hidden />
               Sair
@@ -777,7 +777,7 @@ export function ReportsPage(props: {
                 na tela.
               </p>
               {exportError ? (
-                <p className="mt-1.5 text-sm text-red-600" role="alert">
+                <p className="mt-1.5 text-sm text-[var(--danger)]" role="alert">
                   {exportError}
                 </p>
               ) : null}
@@ -840,13 +840,13 @@ export function ReportsPage(props: {
                       </button>
                     ) : null}
                     {feeSaved ? (
-                      <p className="pb-2.5 text-sm font-semibold text-emerald-600 dark:text-emerald-400">
+                      <p className="pb-2.5 text-sm font-semibold text-[var(--success)] ">
                         Porcentagem salva.
                       </p>
                     ) : null}
                   </div>
                   {feeError ? (
-                    <p className="mt-1.5 text-sm text-red-600">{feeError}</p>
+                    <p className="mt-1.5 text-sm text-[var(--danger)]">{feeError}</p>
                   ) : null}
                 </section>
 
@@ -881,7 +881,7 @@ export function ReportsPage(props: {
                     <p className="text-xs font-bold tracking-wide uppercase text-[var(--dim)]">
                       Ganho real
                     </p>
-                    <p className="mt-1 text-2xl font-extrabold text-emerald-600 dark:text-emerald-400">
+                    <p className="mt-1 text-2xl font-extrabold text-[var(--success)] ">
                       {formatPrice(totalGain)}
                     </p>
                     <p className="mt-0.5 text-xs text-[var(--dim)]">
@@ -1033,7 +1033,7 @@ export function ReportsPage(props: {
                         {report === "vendas" && gainValue != null ? (
                           <p className="mt-0.5 text-xs text-[var(--dim)]">
                             taxa {formatPrice(feeValue)} · ganho{" "}
-                            <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                            <span className="font-bold text-[var(--success)] ">
                               {formatPrice(gainValue)}
                             </span>
                           </p>

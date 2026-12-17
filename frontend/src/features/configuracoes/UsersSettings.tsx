@@ -31,11 +31,11 @@ export function UsersSettings(props: {
   // When set, ONLY this user's releases can be changed by the viewer —
   // the platform admin's case: he releases functions only to the store's
   // super user of control, never to the common users (their releases are
-  // the super user's job, inside the account).
-  editableUsername?: string;
+  // the super user's job, inside the account). "" means no restriction.
+  editableUsername: string;
   // Explanation shown in the overlay when the user on screen is not the
   // editable one (see editableUsername).
-  lockedNote?: string;
+  lockedNote: string;
   managerUsername: string;
   currentUsername: string;
 }) {
@@ -117,7 +117,7 @@ export function UsersSettings(props: {
   const selectedEditable =
     selectedUser != null &&
     props.canManage &&
-    (props.editableUsername === undefined ||
+    (props.editableUsername === "" ||
       selectedUser.username === props.editableUsername);
 
   function openUser(username: string) {
@@ -275,7 +275,7 @@ export function UsersSettings(props: {
                   role="option"
                   aria-selected={selected === user.username}
                   onClick={() => openUser(user.username)}
-                  className="flex w-full touch-manipulation items-center justify-between gap-3 px-3 py-2.5 text-left hover:bg-[var(--bg)]"
+                  className="menu-item flex w-full touch-manipulation items-center justify-between gap-3 px-3 py-2.5 text-left"
                 >
                   <span className="min-w-0">
                     <span className="block truncate text-sm font-bold">
@@ -305,7 +305,7 @@ export function UsersSettings(props: {
           account's user limit. */}
       {props.canRegister ? (
         atLimit ? (
-          <p className="mt-4 flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2.5 text-sm leading-relaxed text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+          <p className="mt-4 flex items-start gap-2 rounded-lg bg-[var(--warning-soft)] px-3 py-2.5 text-sm leading-relaxed text-[var(--warning)] ">
             <AlertTriangle size={16} aria-hidden className="mt-0.5 shrink-0" />
             <span>
               <strong>
@@ -362,12 +362,12 @@ export function UsersSettings(props: {
               de controle desta conta.
             </p>
             {createdNote ? (
-              <p className="mt-1.5 text-sm font-semibold text-emerald-600 dark:text-emerald-400">
+              <p className="mt-1.5 text-sm font-semibold text-[var(--success)] ">
                 {createdNote}
               </p>
             ) : null}
             {createError ? (
-              <p className="mt-1.5 text-sm text-red-600" role="alert">
+              <p className="mt-1.5 text-sm text-[var(--danger)]" role="alert">
                 {createError}
               </p>
             ) : null}
@@ -379,7 +379,7 @@ export function UsersSettings(props: {
         <UserPermissionsOverlay
           user={selectedUser}
           canManage={selectedEditable}
-          readOnlyNote={selectedEditable ? undefined : props.lockedNote}
+          readOnlyNote={selectedEditable ? "" : props.lockedNote}
           pending={mutation.isPending}
           hasError={mutation.error != null}
           onToggle={toggle}

@@ -1,18 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { AlertTriangle, ArrowLeft, ArrowRight, BadgeCheck, Barcode, Camera, Check, ExternalLink, FileCode2, Hash, Images, ListChecks, Loader2, Lock, LogOut, PackageCheck, ScanSearch, Search, Sparkles, TrendingUp, X } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, BadgeCheck, Barcode, Camera, Check, FileCode2, Hash, Images, ListChecks, Loader2, Lock, LogOut, PackageCheck, ScanSearch, Sparkles, TrendingUp, X } from "lucide-react";
 import { api } from "../../api/client";
 import { brl, type Ad, type Stage } from "../../components/shared";
 import { AdHtmlPreview } from "../anuncios/AdHtmlPreview";
-import { parsePriceInput } from "../anuncios/ad-helpers";
+import { parsePriceInput, priceStockErrors } from "../anuncios/ad-helpers";
 import { FIELDS, buildAdHtml, suggestedAdText, type AdTemplate, type Page, type StartField } from "../../lib/app-helpers";
 import { PHOTOS } from "../../lib/photos";
+import { CatalogSheetPicker } from "./CatalogSheetPicker";
+import type { CatalogSheet } from "../../api/types";
 
 export function CadastroPage(props: {
   ad: Ad | null;
   storeId: string;
   photoLimit: number;
   aiThreshold: number;
+  catalogPageSize: number;
   startField: StartField;
   adTemplate: AdTemplate;
   canPublish: boolean;
@@ -56,7 +59,6 @@ export function CadastroPage(props: {
   const [title, setTitle] = useState(editing?.title ?? "");
 
   // Etapa 3 — Preço.
-  const [priceSearched, setPriceSearched] = useState(false);
   const [finalPrice, setFinalPrice] = useState(
     editing?.price != null ? String(editing.price).replace(".", ",") : "",
   );
@@ -71,6 +73,8 @@ export function CadastroPage(props: {
     editing?.stock != null ? String(editing.stock) : "",
   );
   const [notes, setNotes] = useState(editing?.notes ?? "");
+  // Catalog sheet for a NEW part (buy-box dispute); null = standalone.
+  const [catalogSheet, setCatalogSheet] = useState<CatalogSheet | null>(null);
 
   // Etapa 6 — MLB gerado no mock ao confirmar a publicação.
   const [mlb, setMlb] = useState<string | null>(editing?.ml_id ?? null);
@@ -96,38 +100,26 @@ export function CadastroPage(props: {
     oem: "OEM Fiat 51866513",
   };
 
-  const COMPARABLES = [
-    { title: "Farol Uno Vivace 2011 A 2016 Máscara Negra Lado Esquerdo", price: 289.9 },
-    { title: "Farol Fiat Uno 2012 2013 2014 Máscara Negra LE Usado", price: 319.9 },
-    { title: "Farol Uno Way 2011/2016 Máscara Negra Esquerdo Original", price: 349.0 },
-    { title: "Farol Fiat Uno Vivace Máscara Negra Lado Esquerdo", price: 365.5 },
-    { title: "Farol Uno 2015 Máscara Negra LE Com Lâmpada", price: 399.9 },
-  ];
 
-  const priceStats = useMemo(() => {
-    const sorted = [...COMPARABLES].map((c) => c.price).sort((a, b) => a - b);
-    const mid = sorted[Math.floor(sorted.length / 2)] ?? 0;
-    return {
-      median: mid,
-      min: sorted[0] ?? 0,
-      max: sorted[sorted.length - 1] ?? 0,
-      count: sorted.length,
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const finalPriceValue = parsePriceInput(finalPrice);
   const premiumFee =
     finalPriceValue != null ? finalPriceValue * 0.17 : null;
-  const priceStatus = useMemo(() => {
-    if (finalPriceValue == null || !priceSearched) return null;
-    const ratio = finalPriceValue / priceStats.median;
-    if (ratio >= 0.9 && ratio <= 1.1)
-      return { label: "Preço de acordo com a mediana do Mercado Livre", tone: "ok" as const };
-    if (ratio > 1.1)
-      return { label: "Preço acima da mediana — confira os comparáveis", tone: "warn" as const };
-    return { label: "Preço abaixo da mediana — pode vender mais rápido", tone: "warn" as const };
-  }, [finalPriceValue, priceSearched, priceStats.median]);
+  // Price and stock are required to publish (Mercado Livre rule): the
+  // errors show next to the fields after the first blocked attempt.
+  const fieldErrors = priceStockErrors(finalPriceValue, stock);
+  const [showFieldErrors, setShowFieldErrors] = useState(false);
+
+  function handleContinue() {
+    if (
+      (step === 3 && fieldErrors.price) ||
+      (step === 4 && fieldErrors.stock)
+    ) {
+      setShowFieldErrors(true);
+      return;
+    }
+    setStep(step + 1);
+  }
 
   const baseDescription = useMemo(() => {
     const lines = [
@@ -217,7 +209,6 @@ export function CadastroPage(props: {
     window.setTimeout(() => {
       setIdentifying(false);
       setIdentified(true);
-      setPriceSearched(true);
       setPeca(MOCK_ID.peca);
       setVeiculo(MOCK_ID.veiculo);
       setAnos(MOCK_ID.anos);
@@ -230,9 +221,6 @@ export function CadastroPage(props: {
       setPartNumber(MOCK_ID.partNumber);
       setOem(MOCK_ID.oem);
       setPartConfirmed(true);
-      if (!finalPrice) {
-        setFinalPrice(String(priceStats.median).replace(".", ","));
-      }
     }, 1400);
   }
 
@@ -252,6 +240,9 @@ export function CadastroPage(props: {
         mlId: mlbValue,
         stage: "publicado" as Stage,
         notes: notes.trim() === "" ? null : notes.trim(),
+        condition: condicao.toLowerCase(),
+        catalogProductId: catalogSheet?.catalog_product_id ?? "",
+        catalogListing: catalogSheet != null,
       };
       return editing
         ? await api.updateAd({ id: editing.id, ...payload })
@@ -265,6 +256,14 @@ export function CadastroPage(props: {
   function handleConfirmPublish() {
     if (!title.trim()) {
       setSaveError("Dê um título ao anúncio antes de publicar (Etapa 2).");
+      return;
+    }
+    if (fieldErrors.price || fieldErrors.stock) {
+      setShowFieldErrors(true);
+      setSaveError(
+        "Preço e estoque são obrigatórios para publicar — confira as Etapas 3 e 4.",
+      );
+      setStep(fieldErrors.price ? 3 : 4);
       return;
     }
     setSaveError(null);
@@ -298,7 +297,7 @@ export function CadastroPage(props: {
               type="button"
               onClick={props.onBack}
               aria-label="Voltar à página inicial do painel"
-              className="group flex shrink-0 items-center gap-1.5 rounded-full border border-white/25 px-3 py-2 text-sm font-bold"
+              className="group flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--header-border)] px-3 py-2 text-sm font-bold"
             >
               <ArrowLeft
                 size={16}
@@ -319,7 +318,7 @@ export function CadastroPage(props: {
               type="button"
               onClick={props.onLogout}
               aria-label="Sair da área do admin"
-              className="flex shrink-0 items-center gap-1.5 rounded-full border border-white/25 px-3 py-2 text-sm font-bold"
+              className="flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--header-border)] px-3 py-2 text-sm font-bold"
             >
               <LogOut size={16} aria-hidden />
               Sair
@@ -333,7 +332,7 @@ export function CadastroPage(props: {
                 <span
                   key={s.n}
                   className={`h-1.5 flex-1 rounded-full ${
-                    s.n <= step ? "bg-[var(--accent)]" : "bg-white/25"
+                    s.n <= step ? "bg-[var(--accent)]" : "bg-[var(--header-border)]"
                   }`}
                 />
               ))}
@@ -351,7 +350,7 @@ export function CadastroPage(props: {
                       aria-current={s.n === step ? "step" : undefined}
                       className={`flex items-center gap-1 text-xs font-bold ${
                         state === "atual"
-                          ? "text-[var(--accent)]"
+                          ? "text-[var(--accent-strong)]"
                           : state === "feita"
                             ? "opacity-90"
                             : "opacity-50"
@@ -457,7 +456,7 @@ export function CadastroPage(props: {
                         className="aspect-square w-full rounded-lg border border-[var(--border)] bg-white object-contain"
                       />
                       {i === 0 ? (
-                        <span className="absolute top-1.5 left-1.5 rounded-full bg-[var(--text)] px-2 py-0.5 text-[11px] font-bold text-[var(--bg)]">
+                        <span className="absolute top-1.5 left-1.5 rounded-full bg-[var(--text)] px-2 py-0.5 text-xs font-bold text-[var(--bg)]">
                           Capa
                         </span>
                       ) : null}
@@ -465,6 +464,7 @@ export function CadastroPage(props: {
                         type="button"
                         onClick={() => removeStaged(photo.id)}
                         aria-label={`Tirar a foto ${i + 1} da seleção`}
+                        data-tooltip={`Tirar a foto ${i + 1} da seleção`}
                         className="absolute top-1.5 right-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-black/70 text-white"
                       >
                         <X size={15} aria-hidden />
@@ -530,12 +530,29 @@ export function CadastroPage(props: {
                     : "Puxar informações da foto"}
               </button>
               {staged.length === 0 ? (
-                <p className="mt-2 flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-400">
+                <p className="mt-2 flex items-start gap-1.5 text-xs text-[var(--warning)] ">
                   <AlertTriangle size={14} aria-hidden className="mt-0.5 shrink-0" />
                   Sem fotos na Etapa 1 — a identificação abaixo é só uma
                   demonstração de como os campos chegam preenchidos.
                 </p>
               ) : null}
+
+              <div className="mt-4">
+                <CatalogSheetPicker
+                  storeId={props.storeId}
+                  pageSize={props.catalogPageSize}
+                  initialQuery={title}
+                  selected={catalogSheet}
+                  onSelect={(sheet) => {
+                    setCatalogSheet(sheet);
+                    if (sheet) {
+                      setTitle(sheet.title);
+                      setCondicao("Novo");
+                      if (sheet.part_number) setPartNumber(sheet.part_number);
+                    }
+                  }}
+                />
+              </div>
 
               {identified ? (
                 <div className="mt-4 flex flex-col gap-3.5">
@@ -559,7 +576,7 @@ export function CadastroPage(props: {
                       aria-label="Confiança da identificação"
                     >
                       <div
-                        className="h-full rounded-full bg-emerald-500"
+                        className="h-full rounded-full bg-[var(--success)]"
                         style={{ width: `${MOCK_ID.confidence * 100}%` }}
                       />
                     </div>
@@ -644,119 +661,67 @@ export function CadastroPage(props: {
             <section aria-label="Etapa 3: Preço">
               <h2 className="flex items-center gap-2 text-base font-extrabold">
                 <TrendingUp size={19} aria-hidden />
-                Etapa 3 — Preço pela pesquisa no Mercado Livre
+                Etapa 3 — Preço do anúncio
               </h2>
               <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
-                Junto com a identificação, o sistema pesquisa anúncios reais
-                da mesma peça, veículo, lado e condição no Mercado Livre
-                Brasil e calcula o preço pela <strong>mediana</strong> dos
-                comparáveis, descartando valores muito fora da faixa. Você
-                não digita o preço no escuro: confere e ajusta no final.
+                A API do Mercado Livre não entrega preço de concorrente
+                nem mediana — então quem define o preço é você, e o
+                sistema acompanha o resultado depois de publicar.
               </p>
 
-              {!priceSearched ? (
-                <div className="mt-4">
-                  <button
-                    type="button"
-                    onClick={() => setPriceSearched(true)}
-                    className="flex w-full items-center justify-center gap-2 rounded-[var(--radius)] bg-[var(--accent)] px-4 py-3.5 text-base font-bold text-[var(--accent-ink)]"
-                  >
-                    <Search size={20} aria-hidden />
-                    Pesquisar preço no Mercado Livre
-                  </button>
-                  <p className="mt-2 text-xs leading-relaxed text-[var(--dim)]">
-                    Se nenhum comparável for da mesma peça — como o difusor
-                    central do Peugeot 207 — o preço fica em branco com
-                    aviso, sem inventar valor.
-                  </p>
-                </div>
-              ) : (
-                <div className="mt-4 flex flex-col gap-3.5">
-                  <div className="grid grid-cols-2 gap-2" aria-label="Resumo da pesquisa de preço">
-                    <div className="rounded-lg bg-[var(--bg)] px-3 py-2.5">
-                      <p className="text-xs font-bold tracking-wide text-[var(--dim)] uppercase">Preço sugerido (mediana)</p>
-                      <p className="mt-0.5 text-xl font-extrabold">{brl.format(priceStats.median)}</p>
-                    </div>
-                    <div className="rounded-lg bg-[var(--bg)] px-3 py-2.5">
-                      <p className="text-xs font-bold tracking-wide text-[var(--dim)] uppercase">Anúncios na média</p>
-                      <p className="mt-0.5 text-xl font-extrabold">{priceStats.count}</p>
-                    </div>
-                    <div className="rounded-lg bg-[var(--bg)] px-3 py-2.5">
-                      <p className="text-xs font-bold tracking-wide text-[var(--dim)] uppercase">Mínimo</p>
-                      <p className="mt-0.5 text-base font-extrabold">{brl.format(priceStats.min)}</p>
-                    </div>
-                    <div className="rounded-lg bg-[var(--bg)] px-3 py-2.5">
-                      <p className="text-xs font-bold tracking-wide text-[var(--dim)] uppercase">Máximo</p>
-                      <p className="mt-0.5 text-base font-extrabold">{brl.format(priceStats.max)}</p>
-                    </div>
+              <div className="mt-4 flex flex-col gap-3.5">
+                {catalogSheet ? (
+                  <div className="rounded-lg border border-[var(--success-border)] bg-[var(--success-soft)] px-3 py-3 ">
+                    <p className="text-sm font-bold">
+                      Ligado à ficha: {catalogSheet.title}
+                    </p>
+                    <p className="mt-1 text-sm text-[var(--dim)]">
+                      Ao publicar, o anúncio entra na disputa do destaque
+                      da página. Na Análise de preços você vê se está
+                      ganhando, qual é o preço pra ganhar e o que falta
+                      (frete grátis, Full, reputação). Defina preço,
+                      estoque e frete pensando nessa disputa.
+                    </p>
                   </div>
-                  <p className="text-xs text-[var(--dim)]">
-                    Confiança do preço: <strong>alta</strong> — {priceStats.count} comparáveis
-                    da mesma peça, veículo, lado e condição (lista de
-                    demonstração).
-                  </p>
-
-                  <ul className="flex flex-col gap-1.5" aria-label="Anúncios comparados">
-                    {COMPARABLES.map((comp) => (
-                      <li
-                        key={comp.title}
-                        className="flex items-center justify-between gap-3 rounded-lg border border-[var(--border)] px-3 py-2"
-                      >
-                        <span className="min-w-0 flex-1 truncate text-sm">{comp.title}</span>
-                        <span className="shrink-0 text-sm font-extrabold">{brl.format(comp.price)}</span>
-                        <span className="flex shrink-0 items-center gap-1 text-xs font-semibold text-[var(--dim)]">
-                          <ExternalLink size={12} aria-hidden />
-                          ML
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-
-                  <div>
-                    <label htmlFor="price-final" className={labelClass}>Preço final (R$)</label>
-                    <input
-                      id="price-final"
-                      inputMode="decimal"
-                      value={finalPrice}
-                      onChange={(e) => setFinalPrice(e.target.value)}
-                      placeholder="349,00"
-                      className={`${inputClass} mt-1`}
-                    />
-                    <div className="mt-1.5 flex flex-wrap gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setFinalPrice(String(priceStats.median).replace(".", ","))}
-                        className="rounded-full border border-[var(--border)] px-3 py-1.5 text-xs font-bold"
-                      >
-                        Aceitar o sugerido ({brl.format(priceStats.median)})
-                      </button>
-                      {premiumFee != null ? (
-                        <span className="rounded-full bg-[var(--bg)] px-3 py-1.5 text-xs font-semibold text-[var(--dim)]">
-                          Tarifa Premium 17%: {brl.format(premiumFee)} · você recebe{" "}
-                          {brl.format((finalPriceValue ?? 0) - premiumFee)}
-                        </span>
-                      ) : null}
-                    </div>
-                    {priceStatus ? (
-                      <p
-                        className={`mt-2 flex items-center gap-1.5 text-sm font-semibold ${
-                          priceStatus.tone === "ok"
-                            ? "text-emerald-600 dark:text-emerald-400"
-                            : "text-amber-700 dark:text-amber-400"
-                        }`}
-                        role="status"
-                      >
-                        {priceStatus.tone === "ok" ? (
-                          <BadgeCheck size={16} aria-hidden />
-                        ) : (
-                          <AlertTriangle size={16} aria-hidden />
-                        )}
-                        {priceStatus.label}
-                      </p>
-                    ) : null}
+                ) : (
+                  <div className="rounded-lg bg-[var(--bg)] px-3 py-3">
+                    <p className="text-sm font-bold">
+                      Anúncio avulso{condicao === "Usado" ? " (usado)" : ""}
+                    </p>
+                    <p className="mt-1 text-sm text-[var(--dim)]">
+                      Sem ficha de catálogo não há disputa de destaque:
+                      a peça compete na busca por título, foto e
+                      reputação. Depois de publicar, o sistema observa
+                      dias, visitas, perguntas e vendas e avisa na
+                      Análise de preços se o preço parecer alto — por
+                      exemplo, muita visita e pergunta sem nenhuma venda.
+                    </p>
                   </div>
+                )}
+
+                <div>
+                  <label htmlFor="price-final" className={labelClass}>Preço final (R$)</label>
+                  <input
+                    id="price-final"
+                    inputMode="decimal"
+                    value={finalPrice}
+                    onChange={(e) => setFinalPrice(e.target.value)}
+                    placeholder="349,00"
+                    className={`${inputClass} mt-1`}
+                  />
+                  {premiumFee != null ? (
+                    <p className="mt-1.5 text-xs font-semibold text-[var(--dim)]">
+                      Tarifa Premium 17%: {brl.format(premiumFee)} · você recebe{" "}
+                      {brl.format((finalPriceValue ?? 0) - premiumFee)}
+                    </p>
+                  ) : null}
+                  {showFieldErrors && fieldErrors.price ? (
+                    <p className="mt-1.5 text-xs font-semibold text-[var(--danger)]">
+                      {fieldErrors.price}
+                    </p>
+                  ) : null}
                 </div>
-              )}
+              </div>
             </section>
           ) : null}
 
@@ -793,15 +758,15 @@ export function CadastroPage(props: {
                     <p className="mt-1.5 flex items-center gap-1.5 text-sm font-semibold">
                       {partConfirmed ? (
                         <>
-                          <BadgeCheck size={16} aria-hidden className="text-emerald-600 dark:text-emerald-400" />
-                          <span className="text-emerald-600 dark:text-emerald-400">
+                          <BadgeCheck size={16} aria-hidden className="text-[var(--success)] " />
+                          <span className="text-[var(--success)] ">
                             Confirmado na pesquisa · {oem || MOCK_ID.oem}
                           </span>
                         </>
                       ) : (
                         <>
-                          <AlertTriangle size={16} aria-hidden className="text-amber-700 dark:text-amber-400" />
-                          <span className="text-amber-700 dark:text-amber-400">
+                          <AlertTriangle size={16} aria-hidden className="text-[var(--warning)] " />
+                          <span className="text-[var(--warning)] ">
                             Digitado/corrigido por você — confira na peça antes de publicar.
                           </span>
                         </>
@@ -851,11 +816,17 @@ export function CadastroPage(props: {
                       id="ad-stock"
                       {...FIELDS.createAd.stock}
                       type="number"
+                      min="1"
                       value={stock}
                       onChange={(e) => setStock(e.target.value)}
                       placeholder="0"
                       className={`${inputClass} mt-1`}
                     />
+                    {showFieldErrors && fieldErrors.stock ? (
+                      <p className="mt-1.5 text-xs font-semibold text-[var(--danger)]">
+                        {fieldErrors.stock}
+                      </p>
+                    ) : null}
                   </div>
                 </div>
 
@@ -897,7 +868,7 @@ export function CadastroPage(props: {
                         className="aspect-square w-full rounded-lg border border-[var(--border)] bg-white object-contain"
                       />
                       {i === 0 ? (
-                        <span className="absolute top-1 left-1 rounded-full bg-[var(--text)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--bg)]">
+                        <span className="absolute top-1 left-1 rounded-full bg-[var(--text)] px-1.5 py-0.5 text-xs font-bold text-[var(--bg)]">
                           Capa
                         </span>
                       ) : null}
@@ -940,7 +911,9 @@ export function CadastroPage(props: {
                 <div className="flex gap-2">
                   <dt className="w-28 shrink-0 font-bold text-[var(--dim)]">Preço</dt>
                   <dd className="flex-1">
-                    Sugerido {brl.format(priceStats.median)} · Final{" "}
+                    {catalogSheet
+                      ? "Ligado à ficha do catálogo · Final "
+                      : "Anúncio avulso · Final "}
                     <strong>{finalPriceValue != null ? brl.format(finalPriceValue) : "—"}</strong>
                     {premiumFee != null ? (
                       <span className="block text-xs text-[var(--dim)]">
@@ -1028,7 +1001,7 @@ export function CadastroPage(props: {
                     "Imagens de catálogo removidas",
                   ].map((item) => (
                     <li key={item} className="flex items-center gap-2">
-                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--success-soft)] text-[var(--success)] ">
                         <Check size={13} aria-hidden />
                       </span>
                       {item}
@@ -1038,7 +1011,7 @@ export function CadastroPage(props: {
               </div>
 
               {saveError ? (
-                <p className="mt-3 text-sm text-red-600">{saveError}</p>
+                <p className="mt-3 text-sm text-[var(--danger)]">{saveError}</p>
               ) : null}
             </section>
           ) : null}
@@ -1046,7 +1019,7 @@ export function CadastroPage(props: {
           {/* ================= ETAPA 6 — PUBLICADO ================= */}
           {step === 6 ? (
             <section aria-label="Etapa 6: Publicado" className="text-center">
-              <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+              <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[var(--success-soft)] text-[var(--success)] ">
                 <PackageCheck size={28} aria-hidden />
               </span>
               <h2 className="mt-3 text-lg font-extrabold">
@@ -1066,7 +1039,7 @@ export function CadastroPage(props: {
                 </p>
                 <p className="flex items-center justify-between gap-2 text-sm">
                   <span className="font-bold text-[var(--dim)]">Status</span>
-                  <span className="rounded-full bg-sky-500 px-2.5 py-0.5 text-xs font-extrabold text-white shadow-[0_0_10px_rgba(56,189,248,0.8)]">
+                  <span className="rounded-full bg-[var(--info)] px-2.5 py-0.5 text-xs font-extrabold text-white">
                     Ativo
                   </span>
                 </p>
@@ -1109,7 +1082,7 @@ export function CadastroPage(props: {
               {step < 5 ? (
                 <button
                   type="button"
-                  onClick={() => setStep(step + 1)}
+                  onClick={handleContinue}
                   className="flex flex-1 items-center justify-center gap-1.5 rounded-[var(--radius)] bg-[var(--accent)] px-4 py-2.5 font-bold text-[var(--accent-ink)]"
                 >
                   Continuar para {FLOW_STEPS[step]?.label ?? "a próxima etapa"}

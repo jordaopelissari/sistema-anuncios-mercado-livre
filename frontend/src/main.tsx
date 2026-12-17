@@ -1,7 +1,10 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import * as Sentry from "@sentry/react";
 import { App } from "./App";
+import { startAnimatedFavicon } from "./lib/animatedFavicon";
+import { initSentry } from "./lib/sentry";
 import { spaceQueryClient } from "./lib/space-sdk/client";
 import "./theme.css";
 
@@ -10,10 +13,24 @@ if (!rootEl) {
   throw new Error("missing #root element in index.html");
 }
 
+void initSentry();
+startAnimatedFavicon();
+
 createRoot(rootEl).render(
   <StrictMode>
     <QueryClientProvider client={spaceQueryClient}>
-      <App />
+      <Sentry.ErrorBoundary
+        fallback={
+          <div style={{ padding: 24, fontFamily: "system-ui, sans-serif" }}>
+            <h1>Algo deu errado.</h1>
+            <p>
+              O erro foi registrado. Recarregue a página para continuar.
+            </p>
+          </div>
+        }
+      >
+        <App />
+      </Sentry.ErrorBoundary>
     </QueryClientProvider>
   </StrictMode>,
 );
