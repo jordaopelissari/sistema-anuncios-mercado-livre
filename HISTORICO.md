@@ -1674,3 +1674,17 @@ API real:
   para levantar a transitiva vulnerável (GHSA-jhxf-6qff-p2jg, NU1903;
   corrigida na 10.0.16) que vinha via IdentityModel. Correção aplicada
   nas branches upgrade e refazendo-identidade-visual.
+
+- Botão de tema claro/escuro (2026-12-17): pedido do Jordao —
+  "botaozinho igual o muse.. para modo escuro do lado do site..
+  tire isso de configuracao.. simples.. facil para o site e para
+  celular". Entrou o botão sol/lua no topo da home pública (ao lado
+  de Assinar + Acessar o sistema, sem menu) e do painel logado,
+  alvo de 44px, foco visível. A seção "Aparência do painel" saiu
+  das Configurações: a preferência é da pessoa no aparelho
+  (localStorage `farolml-appearance`, escuro por padrão), aplicada
+  em `data-appearance` no <html> antes da primeira pintura
+  (script no index.html, sem flash) e refletida na hora em home e
+  painel com os mesmos tokens. Login do Keycloak segue o padrão
+  escuro da identidade. O campo `appearance` das settings no
+  backend ficou dormente (front não lê mais).

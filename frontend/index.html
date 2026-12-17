@@ -6,6 +6,18 @@
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>FarolML — Preço certo, buy box sob controle</title>
+    <script>
+      // Saved theme (sun/moon toggle) before first paint — dark by
+      // default, no flash of the wrong identity.
+      try {
+        document.documentElement.dataset.appearance =
+          localStorage.getItem("farolml-appearance") === "branco"
+            ? "branco"
+            : "preto";
+      } catch (e) {
+        document.documentElement.dataset.appearance = "preto";
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

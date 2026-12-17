@@ -1,8 +1,7 @@
 import { useState } from "react";
-import { ArrowLeft, ClipboardList, FileCode2, ListChecks, LogOut, Palette, ShieldCheck, SlidersHorizontal, Store, Users } from "lucide-react";
+import { ArrowLeft, ClipboardList, FileCode2, ListChecks, LogOut, ShieldCheck, SlidersHorizontal, Store, Users } from "lucide-react";
 import { type PaginationConfig } from "../../components/shared";
 import { AdTemplateSettings } from "./AdTemplateSettings";
-import { AppearanceSettings } from "./AppearanceSettings";
 import { BannerSettings } from "./BannerSettings";
 import { CadastroSettings } from "./CadastroSettings";
 import { LimitesSettings } from "./LimitesSettings";
@@ -11,13 +10,12 @@ import { MyPermissionsCard } from "./MyPermissionsCard";
 import { SettingsSection } from "./SettingsSection";
 import { UsersSettings } from "./UsersSettings";
 import { PaginationSettings } from "./PaginacaoSettings";
-import { permissionsFor, type AdTemplate, type Appearance, type Banner, type Page, type SessionUser, type StartField, type UserPermissions } from "../../lib/app-helpers";
+import { permissionsFor, type AdTemplate, type Banner, type Page, type SessionUser, type StartField, type UserPermissions } from "../../lib/app-helpers";
 
 export function SettingsPage(props: {
   banner: Banner;
   storeId: string;
   startField: StartField;
-  appearance: Appearance;
   adTemplate: AdTemplate;
   pagination: PaginationConfig;
   photoLimit: number;
@@ -92,7 +90,7 @@ export function SettingsPage(props: {
               <p className="truncate text-xs opacity-70">
                 {props.isStoreManager
                   ? "Você é o administrador desta conta · Toque numa função para abrir — uma de cada vez."
-                  : "Toque numa função para abrir — aparência e suas liberações."}
+                  : "Toque numa função para abrir — suas liberações."}
               </p>
             </div>
             <button
@@ -151,15 +149,6 @@ export function SettingsPage(props: {
             )}
           </SettingsSection>
 
-          <SettingsSection
-            icon={<Palette size={17} aria-hidden />}
-            title="Aparência do painel"
-            summary="Escuro (padrão FarolML) ou claro — liberado para todos."
-            open={openSection === "aparencia"}
-            onToggle={() => toggle("aparencia")}
-          >
-            <AppearanceSettings appearance={props.appearance} />
-          </SettingsSection>
 
           <SettingsSection
             icon={<ClipboardList size={17} aria-hidden />}

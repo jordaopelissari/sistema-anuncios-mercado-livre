@@ -9,7 +9,8 @@ import {
   Trophy,
 } from "lucide-react";
 import { Reveal, type Stage } from "../../components/shared";
-import { type Banner } from "../../lib/app-helpers";
+import { type Appearance, type Banner } from "../../lib/app-helpers";
+import { ThemeToggle } from "../../components/ThemeToggle";
 import logoFarolml from "../../assets-base64/logo-farolml";
 
 export const STAGE_DESCRIPTIONS: Record<Stage, string> = {
@@ -90,14 +91,18 @@ function BeforeAfterBars() {
   );
 }
 
-export function LandingPage(props: { banner: Banner; onAdminClick: () => void }) {
+export function LandingPage(props: {
+  banner: Banner;
+  appearance: Appearance;
+  onToggleAppearance: () => void;
+  onAdminClick: () => void;
+}) {
   // The landing is the product's public face, not any one seller's: the
   // store that uses the panel is just one user of the system, so its
-  // name and logo stay inside the admin area only. Public palette: the
-  // landing always renders inside .public-theme — the dark
+  // name and logo stay inside the admin area only. Palette: the
   // FarolML identity shared with the Keycloak login and the panel
-  // (UI/UX Pro Max design system, 2026-12-17) — never under the admin
-  // appearance setting.
+  // (UI/UX Pro Max design system, 2026-12-17), dark by default with
+  // the sun/moon toggle in the header for the light theme.
   void props.banner;
 
   return (
@@ -122,6 +127,10 @@ export function LandingPage(props: { banner: Banner; onAdminClick: () => void })
             </span>
           </a>
           <nav className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3" aria-label="Ações">
+            <ThemeToggle
+              appearance={props.appearance}
+              onToggle={props.onToggleAppearance}
+            />
             <a
               href="#assinar"
               className="rounded-[var(--radius)] bg-[var(--accent)] px-4 py-2.5 text-sm font-extrabold text-[var(--accent-ink)] sm:px-5"

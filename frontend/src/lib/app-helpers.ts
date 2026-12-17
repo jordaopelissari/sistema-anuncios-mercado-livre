@@ -122,25 +122,6 @@ export function permissionsFor(
   );
 }
 
-export const APPEARANCES: Array<{
-  key: Appearance;
-  label: string;
-  hint: string;
-  swatchClass: string;
-}> = [
-  {
-    key: "preto",
-    label: "Escuro (padrão)",
-    hint: "A identidade FarolML: mesmo visual escuro, leve e limpo da página inicial e do login, com o amarelo de destaque.",
-    swatchClass: "bg-[#0b1120]",
-  },
-  {
-    key: "branco",
-    label: "Claro",
-    hint: "Painel claro, para quem prefere trabalhar no branco.",
-    swatchClass: "bg-white",
-  },
-];
 
 export const START_FIELDS: Array<{
   key: StartField;

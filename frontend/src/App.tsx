@@ -13,6 +13,7 @@ import { CadastroPage } from "./features/cadastro/CadastroPage";
 import { CadastroRapidoPage } from "./features/cadastro/CadastroRapidoPage";
 import { SettingsPage } from "./features/configuracoes/SettingsPage";
 import { LandingPage } from "./features/inicio/LandingPage";
+import { ThemeToggle, useAppearance } from "./components/ThemeToggle";
 import logoFarolml from "./assets-base64/logo-farolml";
 import { IntegrationBadge, preloadSessionImage } from "./features/integracao/IntegrationPage";
 import { PriceAnalysisPage } from "./features/precos/PriceAnalysisPage";
@@ -198,8 +199,10 @@ export function App() {
   });
   const startField: StartField =
     settingsQuery.data?.settings.cadastro_start_field ?? "fotos";
-  const appearance: Appearance =
-    settingsQuery.data?.settings.appearance ?? "preto";
+  // Appearance is the person's own choice on this device (the
+  // sun/moon toggle in the top bar), dark by default — no longer a
+  // Configurações/admin setting.
+  const [appearance, toggleAppearance] = useAppearance();
   const adTemplate: AdTemplate =
     settingsQuery.data?.settings.ad_template ?? DEFAULT_AD_TEMPLATE;
   const salesFeePercent: number =
@@ -439,18 +442,9 @@ export function App() {
   }, [page, storeId]);
 
 
-  // Applies the appearance picked in Configurações to the logged-in
-  // system only: theme.css keys every color token (and the `dark:`
-  // variant) off this attribute. Logged-out the attribute is removed
-  // and the public home renders in .public-theme — the same dark
-  // identity as the Keycloak login and the panel.
-  useEffect(() => {
-    if (!session) {
-      delete document.documentElement.dataset.appearance;
-      return;
-    }
-    document.documentElement.dataset.appearance = appearance;
-  }, [appearance, session]);
+  // The appearance toggle applies data-appearance on <html> itself
+  // (see useAppearance): home and panel share the same tokens, and
+  // the choice survives logout — it belongs to the device.
 
   // Route guard: the public home only when logged out, the logged-in
   // area only with an active session (any registered user). There is
@@ -736,18 +730,19 @@ export function App() {
   }
 
   // Public initial page — presents the MVP, no admin data. The system
-  // entry lives in a discreet menu on this page and goes straight to
-  // Keycloak SSO. The public-theme wrapper fixes the dark
-  // identity shared with the login and the panel: the admin
-  // appearance setting never reaches this screen.
+  // entry goes straight to Keycloak SSO. The home wears the same
+  // identity as the login and the panel, in the theme the visitor
+  // picked with the sun/moon toggle (dark by default).
   if (page === "inicio") {
     return (
       <div
         key={pageAnim.key}
-        className={`public-theme min-h-screen bg-[var(--bg)] text-[var(--text)] ${pageAnimClass}`}
+        className={`min-h-screen bg-[var(--bg)] text-[var(--text)] ${pageAnimClass}`}
       >
         <LandingPage
           banner={banner}
+          appearance={appearance}
+          onToggleAppearance={toggleAppearance}
           onAdminClick={handleEnterSystem}
         />
       </div>
@@ -957,7 +952,6 @@ export function App() {
           banner={banner}
           storeId={effectiveStoreId}
           startField={startField}
-          appearance={appearance}
           adTemplate={adTemplate}
           pagination={paginationConfig}
           photoLimit={photoLimit}
@@ -1075,6 +1069,12 @@ export function App() {
               <p className="text-xs opacity-70">
                 Preço certo, buy box sob controle · Mercado Livre
               </p>
+            </div>
+            <div className="ml-auto">
+              <ThemeToggle
+                appearance={appearance}
+                onToggle={toggleAppearance}
+              />
             </div>
           </div>
           {/* Store banner — small on purpose so it never covers the list.

@@ -24,7 +24,7 @@
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
-/* The `dark:` variant follows the admin appearance chosen in Configurações
+/* The `dark:` variant follows the sun/moon toggle in the top bar
    (data-appearance on <html>), not the operating system. */
 @custom-variant dark (&:where([data-appearance="preto"], [data-appearance="preto"] *));
 
@@ -34,11 +34,10 @@
    (uupm.cc/demo/investment-platform), tuned with the UI/UX Pro Max
    skill. The public home, the Keycloak login
    (keycloak/themes/mpia, same hex values in mpia.css) and the
-   logged-in panel wear EXACTLY these tokens. "Branco" (light)
-   remains selectable in Configurações for the panel. */
+   logged-in panel wear EXACTLY these tokens. "Branco" (light) is
+   one tap away on the sun/moon toggle in the top bar. */
 :root,
-:root[data-appearance="preto"],
-.public-theme {
+:root[data-appearance="preto"] {
   color-scheme: dark;
   --bg: #0b1120;
   --surface: #111a2e;
@@ -75,10 +74,9 @@
   --space-accent: var(--accent);
 }
 
-/* "Branco" (light) appearance, picked on the Configurações page
-   and applied as data-appearance="branco" on <html> — panel only;
-   the public home and the Keycloak login always wear the dark
-   identity above. */
+/* "Branco" (light) appearance, picked on the sun/moon toggle and
+   applied as data-appearance="branco" on <html> — home and panel;
+   the Keycloak login always wears the dark identity above. */
 :root[data-appearance="branco"] {
   color-scheme: light;
   --bg: #f8fafc;
