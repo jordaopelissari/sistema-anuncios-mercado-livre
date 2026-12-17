@@ -20,6 +20,13 @@ public static class DatabaseBootstrap
 {
     public static async Task ExecuteAsync(IServiceProvider services, ILogger log)
     {
+        // snake_case columns (catalog_items) must match PascalCase
+        // properties (CatalogItems) for Dapper materialization. The flag
+        // also lives in RepositoryBase's static constructor, but that has
+        // not run yet at bootstrap time — without this, sp_counts fails
+        // to materialize SystemCounts and the API crash-loops on startup.
+        DefaultTypeMap.MatchNamesWithUnderscores = true;
+
         using var scope = services.CreateScope();
         var factory = scope.ServiceProvider.GetRequiredService<IDbConnectionFactory>();
         var config = scope.ServiceProvider.GetRequiredService<IConfiguration>();
