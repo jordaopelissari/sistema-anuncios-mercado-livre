@@ -1,5 +1,5 @@
 <#-- MPIA login page (Keycloak 26, parent "keycloak").
-     Same brand as the public home: fixed light-gray palette, no black.
+     Same brand as the site: the system's black identity.
      Labels are hardcoded in Portuguese — the realm has no i18n enabled
      and the product speaks Portuguese. The form itself is the stock
      Keycloak login form (username/password, remember-me, reset link,

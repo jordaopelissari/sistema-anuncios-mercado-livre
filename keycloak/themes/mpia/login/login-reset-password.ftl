@@ -1,6 +1,5 @@
 <#-- MPIA reset-password page (Keycloak 26, parent "keycloak").
-     Same brand as the login page and the public home: fixed light-gray
-     palette, no black. Labels hardcoded in Portuguese (see login.ftl). -->
+     Same brand as the login page: the system's black identity. Labels hardcoded in Portuguese (see login.ftl). -->
 <#import "template.ftl" as layout>
 <@layout.registrationLayout displayMessage=!messagesPerField.existsError('username') displayInfo=true; section>
     <#if section = "header">

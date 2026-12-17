@@ -1579,3 +1579,16 @@ API real:
   package-lock e bun.lock atualizados. `.github/dependabot.yml`
   semanal (NuGet + npm + GitHub Actions, PRs mirando a `upgrade`
   até o merge na main) mantém tudo atualizado sem versão flutuante.
+- **Login do Keycloak em preto + logout direto (2026-12-17)**: tema
+  `mpia` refeito na identidade preta do site (mesmos tokens da
+  aparência "preto" do painel) e `styles` do tema agora inclui o
+  `css/login.css` do tema pai antes do `mpia.css` — definir `styles`
+  no tema filho substituía a lista do pai e a página renderizava sem
+  o layout PatternFly. Logout: `handleLogout` apagava a sessão do
+  localStorage antes de `keycloakLogout()` ler o `idToken`, então o
+  `id_token_hint` nunca era enviado e o Keycloak mostrava a página de
+  confirmação; agora o token é capturado antes e passado explicitamente.
+  Realm: `post.logout.redirect.uris` registrado no client `mpia-front`
+  (vale em import novo; realm já existente precisa de reimport/volume
+  limpo ou ajuste no console — o tema em si é arquivo montado e vale
+  no restart do container).

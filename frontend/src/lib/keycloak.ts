@@ -164,8 +164,13 @@ export async function keycloakAccountUrl(): Promise<string> {
  *  confirmation page, then returns to the public home. Without a saved
  *  id_token (e.g. a session from before it was stored) the call falls
  *  back to client_id only, which may show the confirmation page. */
-export async function logout(): Promise<void> {
-  const session = readStoredSession();
+export async function logout(idToken?: string | null): Promise<void> {
+  // The caller may pass the id_token explicitly: App.handleLogout
+  // clears the stored session before calling this, so reading it back
+  // from localStorage here would find nothing and the id_token_hint
+  // would never be sent (Keycloak then shows its logout confirmation
+  // page instead of logging out directly).
+  const hint = idToken ?? readStoredSession()?.idToken ?? null;
   try {
     window.localStorage.removeItem(SESSION_KEY);
   } catch {
@@ -177,7 +182,7 @@ export async function logout(): Promise<void> {
     client_id: cfg.keycloakClientId,
     post_logout_redirect_uri: window.location.origin + "/",
   });
-  if (session?.idToken) params.set("id_token_hint", session.idToken);
+  if (hint) params.set("id_token_hint", hint);
   window.location.assign(
     `${cfg.keycloakUrl}/realms/${cfg.keycloakRealm}/protocol/openid-connect/logout?${params}`,
   );

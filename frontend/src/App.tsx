@@ -556,6 +556,10 @@ export function App() {
   }
 
   function handleLogout() {
+    // Capture the id_token BEFORE clearing the stored session: the
+    // Keycloak logout needs it as id_token_hint to end the SSO
+    // session directly, without its confirmation page.
+    const idToken = session?.idToken ?? null;
     try {
       window.localStorage.removeItem(SESSION_KEY);
     } catch {
@@ -569,7 +573,7 @@ export function App() {
     setDescriptionAd(null);
     setPage("inicio");
     // Encerra também a sessão SSO no Keycloak (redireciona para lá).
-    void keycloakLogout();
+    void keycloakLogout(idToken);
   }
 
   function openCadastro(ad: Ad | null) {
