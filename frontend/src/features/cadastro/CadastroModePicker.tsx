@@ -32,7 +32,7 @@ export function CadastroModePicker(props: {
               type="button"
               onClick={props.onBack}
               aria-label="Voltar à página inicial do painel"
-              className="group flex shrink-0 items-center gap-1.5 rounded-full border border-white/25 px-3 py-2 text-sm font-bold"
+              className="group flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--header-border)] px-3 py-2 text-sm font-bold"
             >
               <ArrowLeft
                 size={16}
@@ -53,7 +53,7 @@ export function CadastroModePicker(props: {
               type="button"
               onClick={props.onLogout}
               aria-label="Sair da área do admin"
-              className="flex shrink-0 items-center gap-1.5 rounded-full border border-white/25 px-3 py-2 text-sm font-bold"
+              className="flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--header-border)] px-3 py-2 text-sm font-bold"
             >
               <LogOut size={16} aria-hidden />
               Sair
@@ -92,7 +92,7 @@ export function CadastroModePicker(props: {
                     className={`flex shrink-0 items-center justify-center rounded-full p-2.5 ${
                       isDefault
                         ? "bg-[var(--accent)] text-[var(--accent-ink)]"
-                        : "bg-white/10 text-[var(--accent)]"
+                        : "bg-[var(--accent-soft)] text-[var(--text)]"
                     }`}
                   >
                     <ModeIcon size={22} aria-hidden />
@@ -123,7 +123,7 @@ export function CadastroModePicker(props: {
               onClick={() => props.onChoose("catalogo")}
               className="group flex w-full items-start gap-3 rounded-[var(--radius)] border border-[var(--border)] p-4 text-left transition duration-200 hover:-translate-y-0.5 hover:border-[var(--accent)] hover:shadow-lg"
             >
-              <span className="flex shrink-0 items-center justify-center rounded-full bg-white/10 p-2.5 text-[var(--accent)]">
+              <span className="flex shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] p-2.5 text-[var(--text)]">
                 <Trophy size={22} aria-hidden />
               </span>
               <span className="min-w-0 flex-1">

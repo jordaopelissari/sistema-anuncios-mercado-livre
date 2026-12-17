@@ -45,7 +45,7 @@ export function AdminStoresPage(props: { stores: Store[]; onLogout: () => void }
             <button
               type="button"
               onClick={() => setShowIntegration(true)}
-              className="flex shrink-0 items-center gap-1.5 rounded-full border border-white/25 px-3 py-2 text-sm font-bold"
+              className="flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--header-border)] px-3 py-2 text-sm font-bold"
             >
               <Server size={16} aria-hidden />
               Integração
@@ -54,7 +54,7 @@ export function AdminStoresPage(props: { stores: Store[]; onLogout: () => void }
               type="button"
               onClick={props.onLogout}
               aria-label="Sair da área do admin"
-              className="flex shrink-0 items-center gap-1.5 rounded-full border border-white/25 px-3 py-2 text-sm font-bold"
+              className="flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--header-border)] px-3 py-2 text-sm font-bold"
             >
               <LogOut size={16} aria-hidden />
               Sair

@@ -1,42 +1,45 @@
 /* MPIA login theme (Keycloak 26, parent "keycloak").
-   The site's black identity — the same tokens as the logged-in
-   system's "preto" appearance in frontend/src/theme.css
-   (--bg #131315, --surface #1e1e21, --header-bg #0c0c0e,
-   --accent #ffe600, radius 12px, Archivo type). The login page
-   is the front door of the system, so it wears the system's
-   black/white/yellow, not a palette of its own.
+   The FarolML light/clean identity (2026-12-17, branch
+   refazendo-identidade-visual) — the same tokens as the public
+   home and the logged-in panel in frontend/src/theme.css
+   (--bg #f8fafc, --surface #ffffff, --text #1e293b, --dim #475569,
+   --border #e2e8f0, --accent #ffe600, radius 14px, Plus Jakarta
+   Sans). Generated with the UI/UX Pro Max skill; the login page is
+   the front door of the system, so it wears the system's identity,
+   not a palette of its own.
    Loaded AFTER the parent theme's css/login.css (see
    theme.properties): the parent provides the PatternFly layout,
    this file only recolors it. */
 
-@import url('https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
 :root {
-  --mpia-bg: #131315;
-  --mpia-surface: #1e1e21;
-  --mpia-text: #f2f1ec;
-  --mpia-dim: #a39e92;
-  --mpia-border: #33322e;
+  --mpia-bg: #f8fafc;
+  --mpia-surface: #ffffff;
+  --mpia-text: #1e293b;
+  --mpia-dim: #475569;
+  --mpia-border: #e2e8f0;
   --mpia-accent: #ffe600;
   --mpia-accent-ink: #1a1a1e;
-  --mpia-header-bg: #0c0c0e;
-  --mpia-header-text: #f5f4f0;
-  --mpia-radius: 12px;
+  --mpia-header-bg: #ffffff;
+  --mpia-header-text: #1e293b;
+  --mpia-radius: 14px;
 }
 
-/* Page background: the system's black, no image. */
+/* Page background: the system's light slate, no image. */
 body.login-pf,
 body {
   background: var(--mpia-bg);
-  font-family: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   color: var(--mpia-text);
 }
 
-/* Header bar: near-black with the brand block, like the panel top bar. */
+/* Header bar: white with the brand block, like the panel top bar. */
 #kc-header,
 .login-pf #kc-header {
   background: var(--mpia-header-bg);
   color: var(--mpia-header-text);
+  border-bottom: 1px solid var(--mpia-border);
 }
 
 #kc-header-wrapper {
@@ -71,7 +74,7 @@ body {
   color: var(--mpia-header-text);
 }
 
-/* Card: dark surface on black, app radius. */
+/* Card: white surface on light slate, app radius, soft shadow. */
 .card-pf,
 #kc-content,
 #kc-content-wrapper {
@@ -82,7 +85,7 @@ body {
 }
 
 .login-pf .card-pf {
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.45);
+  box-shadow: 0 12px 32px rgb(30 41 59 / 0.08);
 }
 
 /* Form labels, inputs and errors. */
@@ -95,9 +98,9 @@ label {
 .form-control,
 input[type="text"],
 input[type="password"] {
-  background: var(--mpia-bg);
+  background: var(--mpia-surface);
   border: 1px solid var(--mpia-border);
-  border-radius: 8px;
+  border-radius: 10px;
   color: var(--mpia-text);
 }
 
@@ -111,7 +114,7 @@ input[type="password"]:focus {
 
 .help-block,
 .kc-input-error-message {
-  color: #ff8a80;
+  color: #b91c1c;
 }
 
 /* Primary button: the app's yellow with black text. */
@@ -136,7 +139,7 @@ input[type="submit"].btn-primary {
   border-color: transparent;
 }
 
-/* Links: soft light gray, underlined — no new color introduced. */
+/* Links: slate dim, underlined — no new color introduced. */
 a,
 a:hover,
 a:focus {
@@ -149,11 +152,11 @@ a:focus {
   color: var(--mpia-dim);
 }
 
-/* Error / info alerts stay readable on the dark card. */
+/* Error / info alerts stay readable on the white card. */
 .alert-error {
-  background: #3a1714;
-  border-color: #7a2d24;
-  color: #ffb4ab;
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #b91c1c;
 }
 
 .alert-info {

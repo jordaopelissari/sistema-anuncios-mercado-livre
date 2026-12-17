@@ -1,7 +1,18 @@
 import { useState } from "react";
-import { Barcode, FileCode2, ImagePlus, Lock, Menu, Search, ShieldCheck, TrendingUp, X } from "lucide-react";
-import { Reveal, STAGES, type Stage } from "../../components/shared";
-import { LOGO_SIZE_PX, type Banner } from "../../lib/app-helpers";
+import {
+  Barcode,
+  CheckCircle2,
+  Lock,
+  Menu,
+  MessageCircleQuestion,
+  Search,
+  Sparkles,
+  TrendingUp,
+  Trophy,
+  X,
+} from "lucide-react";
+import { Reveal, type Stage } from "../../components/shared";
+import { type Banner } from "../../lib/app-helpers";
 import logoFarolml from "../../assets-base64/logo-farolml";
 
 export const STAGE_DESCRIPTIONS: Record<Stage, string> = {
@@ -13,377 +24,362 @@ export const STAGE_DESCRIPTIONS: Record<Stage, string> = {
   finalizado: "Venda concluída ou anúncio encerrado — etapa final do funil.",
 };
 
+/* Marketing charts (Jordao, 2026-12-17): invented demo numbers that
+   show the RESULT the product sells — sales climbing after price
+   corrections, buy box wins before/after. Line/area for trend over
+   time and bars for before/after, per the UI/UX Pro Max chart
+   guidance; every chart is labeled as illustrative and carries a
+   text summary for screen readers. */
+const SALES_POINTS = [18, 22, 21, 27, 31, 30, 38, 44, 43, 52, 58, 67];
+
+function SalesChart() {
+  const width = 320;
+  const height = 120;
+  const max = Math.max(...SALES_POINTS);
+  const stepX = width / (SALES_POINTS.length - 1);
+  const coords = SALES_POINTS.map(
+    (value, i) => [i * stepX, height - (value / max) * (height - 16) - 4] as const,
+  );
+  const line = coords.map(([x, y]) => `${x},${y}`).join(" ");
+  const area = `0,${height} ${line} ${width},${height}`;
+  const last = coords[coords.length - 1] ?? [width, height];
+  return (
+    <svg
+      viewBox={`0 0 ${width} ${height}`}
+      className="h-28 w-full"
+      role="img"
+      aria-label="Gráfico ilustrativo: vendas semanais subindo de 18 para 67 em 12 semanas após as correções de preço"
+    >
+      <polygon points={area} fill="var(--accent)" opacity="0.35" />
+      <polyline
+        points={line}
+        fill="none"
+        stroke="#b45309"
+        strokeWidth="2.5"
+        strokeLinejoin="round"
+        strokeLinecap="round"
+      />
+      <circle cx={last[0]} cy={last[1]} r="4" fill="#b45309" />
+    </svg>
+  );
+}
+
+function BeforeAfterBars() {
+  const rows = [
+    { label: "Antes", value: 23, className: "bg-[var(--border)]" },
+    { label: "Com o FarolML", value: 71, className: "bg-[var(--accent)]" },
+  ];
+  return (
+    <div
+      className="flex flex-col gap-3"
+      role="img"
+      aria-label="Gráfico ilustrativo: anúncios ganhando a buy box sobem de 23% para 71% com o FarolML"
+    >
+      {rows.map((row) => (
+        <div key={row.label}>
+          <div className="flex items-baseline justify-between text-sm">
+            <span className="font-semibold">{row.label}</span>
+            <span className="font-extrabold">{row.value}%</span>
+          </div>
+          <div className="mt-1 h-3 overflow-hidden rounded-full bg-[var(--bg)]">
+            <div
+              className={`h-full rounded-full ${row.className}`}
+              style={{ width: `${row.value}%` }}
+            />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function LandingPage(props: { banner: Banner; onAdminClick: () => void }) {
   const [menuOpen, setMenuOpen] = useState(false);
   // The landing is the product's public face, not any one seller's: the
-  // store that uses the panel (União Auto Peças) is just one user of the
-  // system, so its name and logo stay inside the admin area only.
-  // Public palette: the landing always renders inside .public-theme
-  // (the near-black identity shared with the Keycloak login and the
-  // panel), never under the admin appearance setting.
+  // store that uses the panel is just one user of the system, so its
+  // name and logo stay inside the admin area only. Public palette: the
+  // landing always renders inside .public-theme — the light/clean
+  // FarolML identity shared with the Keycloak login and the panel
+  // (UI/UX Pro Max design system, 2026-12-17) — never under the admin
+  // appearance setting.
   void props.banner;
 
   return (
     <>
-      {/* Public header — scrolls with the page, like everywhere else.
-          The admin entry stays discreet: inside the menu in the corner
-          (and repeated, small, in the footer). */}
-      <header className="bg-[var(--header-bg)] text-[var(--header-text)]">
-        <div className="mx-auto w-full max-w-5xl px-4 pt-safe pb-8">
-          <div className="relative mt-4 flex items-center gap-3">
-            <img
-              src={logoFarolml}
-              alt="FarolML"
-              width={44}
-              height={44}
-              className="h-11 w-11 shrink-0 rounded-[var(--radius)] object-cover"
-            />
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-base leading-tight font-extrabold tracking-tight uppercase">
-                FarolML
-              </p>
-              <p className="truncate text-xs opacity-70">
-                Preço certo, buy box sob controle
-              </p>
-            </div>
-            <div className="relative shrink-0">
-              <button
-                type="button"
-                onClick={() => setMenuOpen((open) => !open)}
-                aria-expanded={menuOpen}
-                aria-label={menuOpen ? "Fechar menu" : "Abrir menu"}
-                className="flex items-center gap-2 rounded-full border border-white/25 px-3 py-2 text-sm font-bold"
-              >
-                {menuOpen ? (
-                  <X size={18} aria-hidden />
-                ) : (
-                  <Menu size={18} aria-hidden />
-                )}
-                Menu
-              </button>
-              {menuOpen ? (
-                <div className="absolute top-full right-0 z-20 mt-2 w-60 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-2 text-[var(--text)] shadow-lg">
-                  <button
-                    type="button"
-                    onClick={props.onAdminClick}
-                    className="menu-item flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-bold"
-                  >
-                    <Lock size={16} aria-hidden />
-                    <span>
-                      Acessar o sistema
-                      <span className="block text-xs font-medium text-[var(--dim)]">
-                        Painel, cadastro e configurações — precisa entrar.
-                      </span>
-                    </span>
-                  </button>
-                </div>
-              ) : null}
-            </div>
-          </div>
-
-          {/* Hero — the FarolML pitch: price and buy box first. */}
-          <div className="mt-8 flex flex-col gap-6 sm:flex-row sm:items-center">
-            <div className="max-w-2xl flex-1">
-            <p className="text-xs font-bold tracking-widest text-[var(--accent)] uppercase">
-              FarolML · Mercado Livre
+      <header className="border-b border-[var(--border)] bg-[var(--header-bg)] text-[var(--header-text)]">
+        <div className="mx-auto flex w-full max-w-6xl items-center gap-3 px-4 pt-safe py-4">
+          <img
+            src={logoFarolml}
+            alt="FarolML"
+            width={44}
+            height={44}
+            className="h-11 w-11 shrink-0 rounded-[var(--radius)] object-cover"
+          />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-base leading-tight font-extrabold tracking-tight">
+              FarolML
             </p>
-            <h1 className="mt-2 text-3xl leading-tight font-extrabold tracking-tight sm:text-4xl">
+            <p className="truncate text-xs text-[var(--dim)]">
+              Preço certo, buy box sob controle
+            </p>
+          </div>
+          <a
+            href="#assinar"
+            className="hidden shrink-0 rounded-[var(--radius)] bg-[var(--accent)] px-4 py-2.5 text-sm font-extrabold text-[var(--accent-ink)] sm:block"
+          >
+            Assinar
+          </a>
+          <div className="relative shrink-0">
+            <button
+              type="button"
+              onClick={() => setMenuOpen((open) => !open)}
+              aria-expanded={menuOpen}
+              aria-label={menuOpen ? "Fechar menu" : "Abrir menu"}
+              className="flex items-center gap-2 rounded-full border border-[var(--header-border)] px-3 py-2 text-sm font-bold"
+            >
+              {menuOpen ? <X size={18} aria-hidden /> : <Menu size={18} aria-hidden />}
+              Menu
+            </button>
+            {menuOpen ? (
+              <div className="absolute top-full right-0 z-20 mt-2 w-60 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-2 text-[var(--text)] shadow-lg">
+                <button
+                  type="button"
+                  onClick={props.onAdminClick}
+                  className="menu-item flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-bold"
+                >
+                  <Lock size={16} aria-hidden />
+                  <span>
+                    Acessar o sistema
+                    <span className="block text-xs font-medium text-[var(--dim)]">
+                      Painel, cadastro e configurações — precisa entrar.
+                    </span>
+                  </span>
+                </button>
+                <a
+                  href="#assinar"
+                  className="menu-item flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-bold"
+                >
+                  <Sparkles size={16} aria-hidden />
+                  <span>
+                    Assinar o FarolML
+                    <span className="block text-xs font-medium text-[var(--dim)]">
+                      Comece a vender com o preço certo.
+                    </span>
+                  </span>
+                </a>
+              </div>
+            ) : null}
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto w-full max-w-6xl px-4">
+        {/* Hero: pitch on the left, result dashboard on the right. */}
+        <section className="grid items-center gap-10 py-12 lg:grid-cols-2 lg:py-16">
+          <div>
+            <p className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-3 py-1 text-xs font-extrabold tracking-wide uppercase">
+              <Sparkles size={13} aria-hidden />
+              Para vendedores do Mercado Livre
+            </p>
+            <h1 className="mt-4 text-4xl leading-[1.08] font-extrabold tracking-tight sm:text-5xl">
               O farol dos seus preços no Mercado Livre.
             </h1>
-            <p className="mt-3 text-base leading-relaxed opacity-80">
-              O FarolML mostra onde você está perdendo a buy box, quanto
-              falta para ganhar o destaque e quais anúncios parados estão
-              caros — e ainda centraliza as perguntas dos compradores e
-              acelera o cadastro, da foto até a publicação. Preço certo,
-              anúncio sob controle, sem planilha.
+            <p className="mt-4 max-w-xl text-lg leading-relaxed text-[var(--dim)]">
+              Veja onde você está perdendo a buy box, quanto falta para
+              ganhar o destaque e quais anúncios parados estão caros — com
+              as perguntas dos compradores respondidas e o cadastro rápido,
+              da foto à publicação. Sem planilha.
             </p>
-            <div className="mt-5 flex flex-wrap gap-2">
+            <div className="mt-7 flex flex-wrap gap-3">
               <a
-                href="#funil"
-                className="rounded-[var(--radius)] bg-[var(--accent)] px-4 py-3 text-base font-bold text-[var(--accent-ink)]"
+                href="#assinar"
+                className="rounded-[var(--radius)] bg-[var(--accent)] px-6 py-3.5 text-base font-extrabold text-[var(--accent-ink)] shadow-sm"
               >
-                Ver como funciona
+                Assinar agora
               </a>
               <button
                 type="button"
                 onClick={props.onAdminClick}
-                className="flex items-center gap-2 rounded-[var(--radius)] border border-white/25 px-4 py-3 text-base font-bold"
+                className="flex items-center gap-2 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-6 py-3.5 text-base font-bold"
               >
                 <Lock size={18} aria-hidden />
                 Acessar o sistema
               </button>
             </div>
+            <ul className="mt-7 flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold text-[var(--dim)]">
+              {["Disputa de buy box", "Perguntas com IA aprovada por você", "Cadastro por foto, SKU ou catálogo"].map(
+                (item) => (
+                  <li key={item} className="flex items-center gap-1.5">
+                    <CheckCircle2 size={16} aria-hidden className="text-emerald-600" />
+                    {item}
+                  </li>
+                ),
+              )}
+            </ul>
+          </div>
+
+          <div className="rounded-[calc(var(--radius)*1.5)] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-[0_16px_40px_rgb(30_41_59/0.08)]">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-sm font-bold">Vendas da loja</p>
+                <p className="text-xs text-[var(--dim)]">Últimas 12 semanas · dados ilustrativos</p>
+              </div>
+              <span className="flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-extrabold text-emerald-700">
+                <TrendingUp size={13} aria-hidden />
+                +272%
+              </span>
             </div>
+            <div className="mt-3">
+              <SalesChart />
+            </div>
+            <div className="mt-4 grid grid-cols-3 gap-3 border-t border-[var(--border)] pt-4 text-center">
+              {[
+                { value: "71%", label: "buy box ganha" },
+                { value: "1.284", label: "perguntas respondidas" },
+                { value: "38", label: "preços corrigidos" },
+              ].map((kpi) => (
+                <div key={kpi.label}>
+                  <p className="text-xl font-extrabold tracking-tight">{kpi.value}</p>
+                  <p className="text-xs leading-snug text-[var(--dim)]">{kpi.label}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Before / after + why it works. */}
+        <Reveal>
+          <section className="grid gap-6 pb-14 lg:grid-cols-2" aria-label="Resultado">
+            <div className="rounded-[calc(var(--radius)*1.5)] border border-[var(--border)] bg-[var(--surface)] p-6">
+              <h2 className="flex items-center gap-2 text-xl font-extrabold tracking-tight">
+                <Trophy size={20} aria-hidden />
+                Mais anúncios ganhando a buy box
+              </h2>
+              <p className="mt-2 text-sm leading-relaxed text-[var(--dim)]">
+                Quem ganha o destaque vende. O FarolML mostra o preço para
+                vencer a disputa de cada produto de catálogo — e avisa quando
+                um concorrente passa na frente.
+              </p>
+              <div className="mt-5">
+                <BeforeAfterBars />
+              </div>
+              <p className="mt-4 text-xs text-[var(--dim)]">
+                Percentual de anúncios de catálogo no destaque · dados ilustrativos de demonstração.
+              </p>
+            </div>
+            <div className="grid gap-6">
+              {[
+                {
+                  icon: TrendingUp,
+                  title: "Preço certo, sem chute",
+                  text: "Produto de catálogo: o preço exato para ganhar a buy box. Usado ou avulso: diagnóstico do próprio anúncio — dias no ar, visitas, perguntas e vendas — com o motivo escrito quando o preço está travando.",
+                },
+                {
+                  icon: MessageCircleQuestion,
+                  title: "Perguntas respondidas em minutos",
+                  text: "Todas as perguntas dos compradores numa caixa só, com sugestão de resposta da IA a partir dos dados do anúncio. Nada sai sem a sua aprovação.",
+                },
+                {
+                  icon: Barcode,
+                  title: "Cadastro em minutos",
+                  text: "Por foto com identificação por IA, por SKU, por código de barras ou clonando a ficha do catálogo para entrar direto na disputa da buy box.",
+                },
+              ].map((feature) => (
+                <div
+                  key={feature.title}
+                  className="rounded-[calc(var(--radius)*1.5)] border border-[var(--border)] bg-[var(--surface)] p-6"
+                >
+                  <h3 className="flex items-center gap-2 text-base font-extrabold">
+                    <span className="flex items-center justify-center rounded-full bg-[var(--accent-soft)] p-2">
+                      <feature.icon size={17} aria-hidden />
+                    </span>
+                    {feature.title}
+                  </h3>
+                  <p className="mt-2 text-sm leading-relaxed text-[var(--dim)]">{feature.text}</p>
+                </div>
+              ))}
+            </div>
+          </section>
+        </Reveal>
+
+        {/* How it works, three steps. */}
+        <Reveal>
+          <section className="pb-14" aria-label="Como funciona">
+            <h2 className="text-2xl font-extrabold tracking-tight">Como funciona no dia a dia</h2>
+            <ol className="mt-5 grid gap-4 sm:grid-cols-3">
+              {[
+                {
+                  title: "1. Conecte sua loja",
+                  text: "Autorize sua conta do Mercado Livre uma vez. O FarolML passa a acompanhar seus anúncios, preços e perguntas.",
+                },
+                {
+                  title: "2. Corrija o que trava a venda",
+                  text: "A fila de revisão mostra o que ajustar e por quê: preço para ganhar a buy box, anúncio parado caro, pergunta esperando resposta.",
+                },
+                {
+                  title: "3. Venda com o preço certo",
+                  text: "Anúncio no destaque, pergunta respondida e cadastro rápido para o próximo produto entrar vendendo.",
+                },
+              ].map((step) => (
+                <li
+                  key={step.title}
+                  className="rounded-[calc(var(--radius)*1.5)] border border-[var(--border)] bg-[var(--surface)] p-6"
+                >
+                  <h3 className="text-base font-extrabold">{step.title}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-[var(--dim)]">{step.text}</p>
+                </li>
+              ))}
+            </ol>
+            <p className="mt-5 flex items-center gap-2 text-sm font-semibold text-[var(--dim)]">
+              <Search size={16} aria-hidden />
+              E ache qualquer anúncio por título, SKU, código de barras ou código do Mercado Livre.
+            </p>
+          </section>
+        </Reveal>
+
+        {/* Subscribe CTA — placeholder link for now (no checkout yet). */}
+        <Reveal>
+          <section
+            id="assinar"
+            aria-label="Assinar o FarolML"
+            className="mb-14 rounded-[calc(var(--radius)*1.5)] bg-[var(--accent)] px-6 py-10 text-center text-[var(--accent-ink)]"
+          >
             <img
               src={logoFarolml}
-              alt="FarolML — megafone preto em fundo amarelo"
-              width={220}
-              height={220}
-              className="h-44 w-44 shrink-0 self-center rounded-[calc(var(--radius)*2)] object-cover shadow-2xl sm:h-56 sm:w-56"
+              alt=""
+              width={64}
+              height={64}
+              className="mx-auto h-16 w-16 rounded-[var(--radius)] object-cover"
             />
-          </div>
-        </div>
-      </header>
-
-      <main className="mx-auto w-full max-w-5xl px-4 pt-8 pb-10">
-        {/* The funnel, explained stage by stage. */}
-        <Reveal>
-        <section id="funil" aria-label="Etapas do funil de anúncios">
-          <h2 className="text-xl font-extrabold tracking-tight">
-            Um funil simples, do clique à venda
-          </h2>
-          <p className="mt-1 max-w-2xl text-sm leading-relaxed text-[var(--dim)]">
-            Todo anúncio anda pelas mesmas seis etapas. No painel do admin
-            você move o anúncio de etapa com um toque e enxerga quantos estão
-            parados em cada ponto do funil.
-          </p>
-          <ol className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {STAGES.map((stage, i) => {
-              const StageIcon = stage.icon;
-              return (
-                <li
-                  key={stage.key}
-                  className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4"
-                >
-                  <p className="flex items-center gap-2">
-                    <span
-                      className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold ${stage.badgeClass}`}
-                    >
-                      <StageIcon size={13} aria-hidden />
-                      {i + 1}. {stage.label}
-                    </span>
-                  </p>
-                  <p className="mt-2 text-sm leading-relaxed text-[var(--dim)]">
-                    {STAGE_DESCRIPTIONS[stage.key]}
-                  </p>
-                </li>
-              );
-            })}
-          </ol>
-        </section>
-        </Reveal>
-
-        {/* How creating an ad will work — the 6-step flow, step by step. */}
-        <Reveal>
-        <section className="mt-10" aria-label="Como vai funcionar a criação do anúncio">
-          <h2 className="text-xl font-extrabold tracking-tight">
-            Como vai funcionar: da foto ao anúncio publicado
-          </h2>
-          <p className="mt-1 max-w-2xl text-sm leading-relaxed text-[var(--dim)]">
-            Criar um anúncio segue sempre a mesma sequência de seis etapas,
-            pensada para o celular. É uma demonstração visual do fluxo — no
-            admin, a página de cadastro já anda por essas etapas.
-          </p>
-          <ol className="mt-4 flex flex-col gap-3">
-            {[
-              {
-                title: "Etapa 1 — Fotos",
-                text: "“Tirar foto” abre direto a câmera traseira do celular; “Escolher da galeria” pega fotos já salvas (no computador, os dois abrem o seletor de arquivos). Dá para enviar várias de uma vez: até 6 entram na pesquisa por imagem e até 50 por anúncio. Cada foto aparece em pré-visualização na hora e a primeira vira a capa. Antes de salvar, dá para tirar uma foto da seleção; depois de salva, a foto não tem botão de excluir. O sistema conta sozinho e mostra o “Nº de fotos do Allef”.",
-              },
-              {
-                title: "Etapa 2 — Identificação",
-                text: "No botão “Puxar informações da foto”, a IA de visão lê as fotos em resolução maior (até 1600px) e identifica a peça, o veículo, os anos, o lado, a condição e os detalhes visíveis — cor, desgaste, se tem lâmpada. A tela mostra a confiança, os avisos e os textos lidos nas etiquetas. Abaixo de 0,65 de confiança, uma segunda opinião compara os veículos candidatos antes de preencher qualquer coisa. Tudo fica editável.",
-              },
-              {
-                title: "Etapa 3 — Preço pesquisado de verdade",
-                text: "Junto com a identificação, o sistema pesquisa anúncios da mesma peça, veículo, lado e condição no Mercado Livre Brasil e calcula preço sugerido, mínimo e máximo a partir dos comparáveis reais (título, preço e link), descartando valores fora da faixa. A referência é a mediana: o painel diz se o seu preço está de acordo com ela. Sem comparável da mesma peça — como o difusor central do Peugeot 207 — o preço fica em branco com aviso, sem inventar valor.",
-              },
-              {
-                title: "Etapa 4 — Nº da peça",
-                text: "O número da peça e o código OEM são pesquisados junto e o campo mostra se o número foi confirmado. Não confirmou, fica em branco com aviso. E dá para digitar ou corrigir conferindo na peça — como o farol do Uno, que foi de 52188590 para 51866513 depois da conferência.",
-              },
-              {
-                title: "Etapa 5 — Revisão",
-                text: "Antes de concluir, tudo aparece junto: fotos com a capa marcada, título, veículo e anos, lado, condição, número da peça, preço sugerido e final, e a descrição pronta terminando em “Vendedor Allef”. O checklist fixo confere: sempre Premium, opções em “Não”, “Vendedor Allef” no final, fotos mantidas e imagens de catálogo removidas. A tarifa Premium de 17% é calculada na tela.",
-              },
-              {
-                title: "Etapa 6 — Publicado",
-                text: "Confirmou, o anúncio entra na etapa Publicado com o número do anúncio (MLB) registrado e o status Ativo. A publicação no Mercado Livre em si continua manual, feita na conversa com a conta da loja — o sistema organiza o fluxo e guarda o registro, sem publicar sozinho pela API.",
-              },
-            ].map((step) => (
-              <li
-                key={step.title}
-                className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4"
-              >
-                <h3 className="text-base font-bold">{step.title}</h3>
-                <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
-                  {step.text}
-                </p>
-              </li>
-            ))}
-          </ol>
-        </section>
-        </Reveal>
-
-        {/* The short flow: cadastro by code (SKU / barcode). */}
-        <Reveal>
-        <section className="mt-10" aria-label="Cadastro por código de barras ou SKU">
-          <h2 className="text-xl font-extrabold tracking-tight">
-            E quando o cadastro é por código? O fluxo é mais curto
-          </h2>
-          <p className="mt-1 max-w-2xl text-sm leading-relaxed text-[var(--dim)]">
-            Configurando o cadastro por SKU ou por código de barras nas
-            configurações do admin, a página de cadastro muda o jeito de
-            receber a peça — são cinco passos, sem análise da foto:
-          </p>
-          <ol className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {[
-              {
-                title: "1. Consulta pelo código",
-                text: "Você digita o SKU ou lê o código de barras e a consulta simples na base traz a peça: título, aplicação, nº da peça e OEM, preço de referência e estoque. Não achou? Dá para continuar e preencher à mão.",
-              },
-              {
-                title: "2. Dados conferidos",
-                text: "Os dados chegam preenchidos e editáveis — título, veículo, anos, lado, condição, preço e estoque. Nada de foto analisada: por código, a informação já é simples e direta.",
-              },
-              {
-                title: "3. Fotos só para preencher",
-                text: "As fotos entram no anúncio como estão, só para ilustrar a peça — a primeira vira a capa. A consulta já traz a foto cadastrada da peça, e dá para tirar ou escolher outras.",
-              },
-              {
-                title: "4. Revisão e publicação",
-                text: "A revisão monta a descrição e, com o uso avançado ligado, coloca o texto da peça no meio do HTML único da identidade visual, pronto para copiar. Confirmou, o anúncio entra em Publicado com o MLB registrado.",
-              },
-            ].map((step) => (
-              <li
-                key={step.title}
-                className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4"
-              >
-                <h3 className="text-base font-bold">{step.title}</h3>
-                <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
-                  {step.text}
-                </p>
-              </li>
-            ))}
-          </ol>
-        </section>
-        </Reveal>
-
-        {/* What the admin panel does. */}
-        <Reveal>
-        <section className="mt-10" aria-label="Recursos do painel">
-          <h2 className="text-xl font-extrabold tracking-tight">
-            O que o painel faz por você
-          </h2>
-          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4">
-              <h3 className="flex items-center gap-2 text-base font-bold">
-                <Barcode size={18} aria-hidden />
-                Cadastro rápido, do seu jeito
-              </h3>
-              <p className="mt-1.5 text-sm leading-relaxed text-[var(--dim)]">
-                O cadastro muda conforme o modo escolhido no admin. Por
-                fotos, o fluxo completo analisa a foto para identificar a
-                peça. Por SKU ou código de barras, as informações são mais
-                simples e já estão na base: a consulta pelo código preenche
-                os dados direto, sem analisar a foto — a foto entra só para
-                preencher o anúncio.
-              </p>
-            </div>
-            <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4">
-              <h3 className="flex items-center gap-2 text-base font-bold">
-                <FileCode2 size={18} aria-hidden />
-                Identidade visual padrão em HTML
-              </h3>
-              <p className="mt-1.5 text-sm leading-relaxed text-[var(--dim)]">
-                Um HTML só mantém todos os anúncios no mesmo padrão, sem
-                partes separadas: cabeçalho da loja, a descrição da peça no
-                meio e frete, envio, garantia, pagamento e devoluções
-                escritos dentro do próprio código. Mexeu nele, já aparece
-                nos anúncios. É um uso avançado, que pode ser ligado ou
-                desligado nas configurações — desligado, ele some e o
-                anúncio vai só com a descrição.
-              </p>
-            </div>
-            <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4">
-              <h3 className="flex items-center gap-2 text-base font-bold">
-                <TrendingUp size={18} aria-hidden />
-                Análise de preços pela mediana
-              </h3>
-              <p className="mt-1.5 text-sm leading-relaxed text-[var(--dim)]">
-                A página de análise compara o preço de cada anúncio com a
-                mediana de mercado e aponta quem está acima ou abaixo da
-                faixa — a correção vai para o painel e para a publicação.
-              </p>
-            </div>
-            <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4">
-              <h3 className="flex items-center gap-2 text-base font-bold">
-                <Search size={18} aria-hidden />
-                Busca que acha a peça
-              </h3>
-              <p className="mt-1.5 text-sm leading-relaxed text-[var(--dim)]">
-                Encontre qualquer anúncio por título, SKU, código de barras
-                ou código do Mercado Livre, e filtre por etapa do funil.
-              </p>
-            </div>
-            <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4">
-              <h3 className="flex items-center gap-2 text-base font-bold">
-                <ImagePlus size={18} aria-hidden />
-                Banner da loja trocável
-              </h3>
-              <p className="mt-1.5 text-sm leading-relaxed text-[var(--dim)]">
-                Nome, frase, cor e logo do banner são ajustáveis nas
-                configurações do admin — o logo entra sempre no tamanho
-                padrão de {LOGO_SIZE_PX} × {LOGO_SIZE_PX} px, sem distorcer
-                o topo do painel.
-              </p>
-            </div>
-            <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4">
-              <h3 className="flex items-center gap-2 text-base font-bold">
-                <ShieldCheck size={18} aria-hidden />
-                Admin separado do público
-              </h3>
-              <p className="mt-1.5 text-sm leading-relaxed text-[var(--dim)]">
-                Esta página inicial é pública e só apresenta o produto. O
-                painel, o cadastro e as configurações ficam na área do
-                admin, atrás de login — e dá para sair (logoff) a qualquer
-                momento.
-              </p>
-            </div>
-          </div>
-        </section>
-        </Reveal>
-
-        {/* Three steps. */}
-        <Reveal>
-        <section className="mt-10" aria-label="Como funciona">
-          <h2 className="text-xl font-extrabold tracking-tight">
-            Como funciona no dia a dia
-          </h2>
-          <ol className="mt-4 flex flex-col gap-3">
-            {[
-              {
-                title: "1. Fotografe e cadastre",
-                text: "Chegou uma peça? Abra um anúncio novo, escolha a foto e preencha título, preço, estoque, SKU e código de barras.",
-              },
-              {
-                title: "2. Revise e publique",
-                text: "Confira aplicação e descrição na etapa de revisão e, quando estiver tudo certo, mova para Publicado com o código do Mercado Livre.",
-              },
-              {
-                title: "3. Acompanhe pelo funil",
-                text: "Pause quando faltar reposição, finalize quando vender — o painel mostra sempre quantos anúncios estão em cada etapa.",
-              },
-            ].map((step) => (
-              <li
-                key={step.title}
-                className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4"
-              >
-                <h3 className="text-base font-bold">{step.title}</h3>
-                <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
-                  {step.text}
-                </p>
-              </li>
-            ))}
-          </ol>
-        </section>
+            <h2 className="mt-4 text-3xl font-extrabold tracking-tight">
+              Pronto para ganhar a buy box?
+            </h2>
+            <p className="mx-auto mt-2 max-w-xl text-base leading-relaxed opacity-80">
+              Assine o FarolML e coloque o preço certo nos seus anúncios —
+              com a buy box sob controle, todos os dias.
+            </p>
+            <a
+              href="#"
+              onClick={(event) => event.preventDefault()}
+              className="mt-6 inline-block rounded-[var(--radius)] bg-[var(--accent-ink)] px-8 py-4 text-base font-extrabold text-[var(--accent)]"
+            >
+              Comprar agora
+            </a>
+          </section>
         </Reveal>
       </main>
 
-      <footer className="border-t border-[var(--border)]">
-        <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center gap-3 px-4 py-5">
+      <footer className="border-t border-[var(--border)] bg-[var(--surface)]">
+        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-3 px-4 py-6">
+          <img
+            src={logoFarolml}
+            alt=""
+            width={32}
+            height={32}
+            className="h-8 w-8 rounded-lg object-cover"
+          />
           <p className="min-w-0 flex-1 text-sm text-[var(--dim)]">
-            Painel de anúncios do Mercado Livre — MVP em evolução.
+            FarolML — preço certo, buy box sob controle.
           </p>
           <button
             type="button"

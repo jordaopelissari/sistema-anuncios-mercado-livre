@@ -127,9 +127,12 @@ o código pelo token e a API valida o JWT (`mpia-api` como audience).
   a resposta avisa (`keycloak_provisioned: false`) e o admin cria no
   console do Keycloak com a senha mostrada na tela.
 - **Identidade visual única**: home pública, login do Keycloak e
-  painel logado usam a mesma paleta próxima ao preto (fundo
-  `#131315`, superfícies `#1e1e21`, amarelo `#ffe600`, fonte Archivo,
-  raio 12px). O login usa o tema `mpia`
+  painel logado usam a mesma identidade leve e clean (branch
+  `refazendo-identidade-visual`, design system da skill UI/UX Pro
+  Max: fundo `#f8fafc`, superfícies brancas, texto `#1e293b`,
+  amarelo `#ffe600` de destaque, fonte Plus Jakarta Sans, raio
+  14px). O painel pode trocar para "preto" em Configurações; home
+  e login são sempre claros. O login usa o tema `mpia`
   (`keycloak/themes/mpia`, montado em `/opt/keycloak/themes`). O
   import do realm só roda com o banco do Keycloak vazio, então o
   serviço one-shot `keycloak-realm-theme` do compose da infra

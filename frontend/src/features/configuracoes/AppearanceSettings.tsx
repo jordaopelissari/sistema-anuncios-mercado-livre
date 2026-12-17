@@ -19,7 +19,7 @@ export function AppearanceSettings(props: { appearance: Appearance }) {
   return (
     <div aria-label="Configurações de aparência do painel">
       <p className="text-sm text-[var(--dim)]">
-        Escolha o visual do admin: branco (clean) ou preto (dark). A troca
+        Escolha o visual do admin: claro (padrão FarolML) ou preto. A troca
         vale para todas as páginas e fica salva.
       </p>
       <div

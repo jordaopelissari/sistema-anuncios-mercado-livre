@@ -308,3 +308,12 @@ CREATE TABLE IF NOT EXISTS user_preferences (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS ix_user_preferences_company_username_key
     ON user_preferences (company_id, username, preference_key);
+
+-- ── FarolML light identity (2026-12-17, refactor2) ────────────────────────
+-- One-time flip of existing volumes to the new light/clean default
+-- appearance. The marker column makes it run exactly once: after this,
+-- the admin can pick "preto" again in Configurações and it stays.
+ALTER TABLE settings
+    ADD COLUMN IF NOT EXISTS identity_version integer NOT NULL DEFAULT 0;
+UPDATE settings SET appearance = 'branco', identity_version = 1
+    WHERE identity_version = 0;

@@ -198,7 +198,7 @@ export function App() {
   const startField: StartField =
     settingsQuery.data?.settings.cadastro_start_field ?? "fotos";
   const appearance: Appearance =
-    settingsQuery.data?.settings.appearance ?? "preto";
+    settingsQuery.data?.settings.appearance ?? "branco";
   const adTemplate: AdTemplate =
     settingsQuery.data?.settings.ad_template ?? DEFAULT_AD_TEMPLATE;
   const salesFeePercent: number =
@@ -794,7 +794,7 @@ export function App() {
                 type="button"
                 onClick={handleLogout}
                 aria-label="Sair da área logada"
-                className="flex shrink-0 items-center gap-1.5 rounded-full border border-white/25 px-3 py-2 text-sm font-bold"
+                className="flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--header-border)] px-3 py-2 text-sm font-bold"
               >
                 <LogOut size={16} aria-hidden />
                 Sair
@@ -850,7 +850,7 @@ export function App() {
                 type="button"
                 onClick={handleLogout}
                 aria-label="Sair da área logada"
-                className="flex shrink-0 items-center gap-1.5 rounded-full border border-white/25 px-3 py-2 text-sm font-bold"
+                className="flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--header-border)] px-3 py-2 text-sm font-bold"
               >
                 <LogOut size={16} aria-hidden />
                 Sair
@@ -1138,7 +1138,7 @@ export function App() {
               <button
                 type="button"
                 onClick={() => setPage("precos")}
-                className="flex w-full items-center justify-center gap-2 rounded-[var(--radius)] border border-white/25 px-4 py-3 text-base font-bold sm:w-auto"
+                className="flex w-full items-center justify-center gap-2 rounded-[var(--radius)] border border-[var(--header-border)] px-4 py-3 text-base font-bold sm:w-auto"
               >
                 <TrendingUp size={19} aria-hidden />
                 Análise de preços
@@ -1148,7 +1148,7 @@ export function App() {
               <button
                 type="button"
                 onClick={() => setPage("perguntas")}
-                className="flex w-full items-center justify-center gap-2 rounded-[var(--radius)] border border-white/25 px-4 py-3 text-base font-bold sm:w-auto"
+                className="flex w-full items-center justify-center gap-2 rounded-[var(--radius)] border border-[var(--header-border)] px-4 py-3 text-base font-bold sm:w-auto"
               >
                 <MessageCircleQuestion size={19} aria-hidden />
                 Perguntas
@@ -1163,7 +1163,7 @@ export function App() {
               <button
                 type="button"
                 onClick={() => setPage("relatorios")}
-                className="flex w-full items-center justify-center gap-2 rounded-[var(--radius)] border border-white/25 px-4 py-3 text-base font-bold sm:w-auto"
+                className="flex w-full items-center justify-center gap-2 rounded-[var(--radius)] border border-[var(--header-border)] px-4 py-3 text-base font-bold sm:w-auto"
               >
                 <ListChecks size={19} aria-hidden />
                 Relatórios
@@ -1185,7 +1185,7 @@ export function App() {
             <button
               type="button"
               onClick={() => setPage("configuracoes")}
-              className="flex w-full items-center justify-center gap-2 rounded-[var(--radius)] border border-white/25 px-4 py-3 text-base font-bold sm:w-auto"
+              className="flex w-full items-center justify-center gap-2 rounded-[var(--radius)] border border-[var(--header-border)] px-4 py-3 text-base font-bold sm:w-auto"
             >
               <Settings size={19} aria-hidden />
               Configurações
@@ -1194,7 +1194,7 @@ export function App() {
               type="button"
               onClick={handleLogout}
               aria-label="Sair da área do admin"
-              className="flex w-full items-center justify-center gap-2 rounded-[var(--radius)] border border-white/25 px-4 py-3 text-base font-bold sm:w-auto"
+              className="flex w-full items-center justify-center gap-2 rounded-[var(--radius)] border border-[var(--header-border)] px-4 py-3 text-base font-bold sm:w-auto"
             >
               <LogOut size={19} aria-hidden />
               Sair

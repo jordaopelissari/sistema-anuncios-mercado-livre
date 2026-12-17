@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 @import "tailwindcss";
 @import "tailwindcss-safe-area";
 
@@ -21,24 +21,48 @@
   --text-4xl--line-height: 40px;
   --text-5xl: 48px;
   --text-5xl--line-height: 52px;
-  --font-sans: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
 /* The `dark:` variant follows the admin appearance chosen in Configurações
    (data-appearance on <html>), not the operating system. */
 @custom-variant dark (&:where([data-appearance="preto"], [data-appearance="preto"] *));
 
-/* ONE identity everywhere (Jordao, 2026-12-17): the public home,
+/* ONE identity everywhere (Jordao, 2026-12-17, refactor2): light and
+   clean, generated with the UI/UX Pro Max skill (SaaS B2B design
+   system: slate neutrals on #f8fafc, white cards, Plus Jakarta Sans)
+   with the FarolML yellow kept as the brand accent. The public home,
    the Keycloak login (keycloak/themes/mpia, same hex values in
-   mpia.css) and the logged-in panel wear EXACTLY the same tokens —
-   same near-black background, surface, header, text, dim, border
-   and yellow accent. This block is the single source of truth;
-   .public-theme (home) and the panel default both read from here.
-   "Branco (clean)" remains selectable in Configurações for the
-   panel only; the default appearance is this black. */
+   mpia.css) and the logged-in panel wear EXACTLY these tokens.
+   "Preto" remains selectable in Configurações for the panel only;
+   the default appearance is this light identity. */
 :root,
-:root[data-appearance="preto"],
+:root[data-appearance="branco"],
 .public-theme {
+  color-scheme: light;
+  --bg: #f8fafc;
+  --surface: #ffffff;
+  --text: #1e293b;
+  --dim: #475569;
+  --border: #e2e8f0;
+  --accent: #ffe600;
+  --accent-ink: #1a1a1e;
+  --accent-soft: #fff7cc;
+  --header-bg: #ffffff;
+  --header-text: #1e293b;
+  --header-border: #e2e8f0;
+  --radius: 14px;
+  --space-surface: var(--surface);
+  --space-surface-alt: var(--surface);
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--accent);
+}
+
+/* "Preto" appearance, picked on the Configurações page and applied
+   as data-appearance="preto" on <html> — panel only; the public
+   home and the Keycloak login always wear the light identity. */
+:root[data-appearance="preto"] {
   color-scheme: dark;
   --bg: #131315;
   --surface: #1e1e21;
@@ -47,30 +71,10 @@
   --border: #33322e;
   --accent: #ffe600;
   --accent-ink: #1a1a1e;
+  --accent-soft: #33300a;
   --header-bg: #0c0c0e;
   --header-text: #f5f4f0;
-  --radius: 12px;
-  --space-surface: var(--surface);
-  --space-surface-alt: var(--surface);
-  --space-muted: var(--dim);
-  --space-border: var(--border);
-  --space-accent: var(--accent);
-}
-
-/* "Branco (clean)" appearance, picked on the Configurações page and
-   applied as data-appearance="branco" on <html> — panel only; the
-   public home and the Keycloak login never wear it. */
-:root[data-appearance="branco"] {
-  color-scheme: light;
-  --bg: #f5f4f0;
-  --surface: #ffffff;
-  --text: #1a1a1e;
-  --dim: #6f6a5e;
-  --border: #e4e1d8;
-  --accent: #ffe600;
-  --accent-ink: #1a1a1e;
-  --header-bg: #1a1a1e;
-  --header-text: #f5f4f0;
+  --header-border: rgb(255 255 255 / 0.25);
 }
 
 body {
@@ -366,11 +370,11 @@ a:active {
     transform: scale(1.02);
   }
 
-  /* SECONDARY button — bordered, on the dark header: lighten the
-     fill and brighten the border. */
-  button[class*="border-white/25"]:not(:disabled):hover {
-    background-color: rgb(255 255 255 / 0.12);
-    border-color: rgb(255 255 255 / 0.55);
+  /* SECONDARY button — bordered, on the header: soft fill and a
+     stronger border, readable on the light and dark headers. */
+  button[class*="border-[var(--header-border)]"]:not(:disabled):hover {
+    background-color: var(--bg);
+    border-color: var(--dim);
   }
 
   /* SECONDARY button — bordered, on a surface: fill with the page

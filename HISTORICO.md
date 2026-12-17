@@ -1619,3 +1619,21 @@ API real:
   recebe, e sem redirect de logout registrado o Keycloak mostra a
   confirmação mesmo com id_token_hint válido. O job one-shot agora
   registra o atributo no client a cada subida também.
+- **Identidade leve e clean com UI/UX Pro Max (2026-12-17, branch
+  `refazendo-identidade-visual`)**: Jordao pediu redesenho
+  profissional ("vc fazendo o frontend esta parecendo eu") usando a
+  skill UI/UX Pro Max, leve e clean, mesma identidade em home,
+  login do Keycloak e painel. Design system gerado pela skill para
+  SaaS B2B: fundo `#f8fafc`, superfícies brancas, texto `#1e293b`,
+  secundário `#475569`, borda `#e2e8f0`, fonte Plus Jakarta Sans,
+  raio 14px, sombras suaves; amarelo `#ffe600` do megafone mantido
+  como acento/CTA. Aparência padrão do painel vira "claro"
+  ("preto" continua selecionável só no painel); migração única no
+  schema (`identity_version`) vira volumes existentes para o claro
+  uma vez, sem travar a escolha do admin depois. Home refeita como
+  página de marketing: hero com gráfico de vendas subindo e KPIs,
+  antes/depois de buy box ganha, recursos atuais (disputa de
+  catálogo, perguntas com IA aprovada, cadastro por
+  foto/SKU/código/catálogo — sai o texto antigo de mediana),
+  botão "Assinar"/"Comprar agora" placeholder sem checkout.
+  Gráficos com dados ilustrativos rotulados.

@@ -173,7 +173,7 @@ public class Settings
 {
     public int Id { get; set; } = 1;
     public string InitialRegistrationField { get; set; } = "fotos"; // fotos | codigo_barras | sku
-    public string Appearance { get; set; } = "preto";           // branco | preto
+    public string Appearance { get; set; } = "branco";           // branco | preto
 
     // Visual identity: ONE HTML template with {{descricao}} in the middle.
     public bool TemplateActive { get; set; } = true;
