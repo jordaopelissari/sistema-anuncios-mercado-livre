@@ -75,7 +75,7 @@ services:
     command: start-dev --import-realm --health-enabled=true
     environment:
       KEYCLOAK_ADMIN: admin
-      KEYCLOAK_ADMIN_PASSWORD: <redacted>
+      KEYCLOAK_ADMIN_PASSWORD: &kc-admin-password <redacted>
       # Do NOT set KC_HOSTNAME here: with KC_HOSTNAME=localhost the
       # discovery document starts advertising jwks_uri as
       # http://localhost:8080/…, and inside the API container
@@ -132,19 +132,36 @@ services:
   keycloak-realm-theme:
     image: quay.io/keycloak/keycloak:26.0
     environment:
-      # Same dev-only admin credentials as the keycloak service above.
+      # Same dev-only admin credentials as the keycloak service above
+      # (YAML anchor: the password MUST stay identical in both services,
+      # otherwise kcadm authentication fails forever).
       KEYCLOAK_ADMIN: admin
-      KEYCLOAK_ADMIN_PASSWORD: admin
+      KEYCLOAK_ADMIN_PASSWORD: *kc-admin-password
     entrypoint: ["/bin/bash", "-c"]
     command:
       - |
+        set -e
+        # Wait for Keycloak to accept admin authentication. Capped:
+        # if it never authenticates (wrong credentials, realm not up),
+        # fail loudly with the last kcadm error instead of looping
+        # forever printing "waiting for keycloak...".
+        attempt=0
         until /opt/keycloak/bin/kcadm.sh config credentials \
+            --config /tmp/kcadm.config \
             --server http://keycloak:8080 --realm master \
-            --user "$$KEYCLOAK_ADMIN" --password "$$KEYCLOAK_ADMIN_PASSWORD" >/dev/null 2>&1; do
-          echo "waiting for keycloak..."
+            --user "$$KEYCLOAK_ADMIN" --password "$$KEYCLOAK_ADMIN_PASSWORD" \
+            >/tmp/kcadm-login.log 2>&1; do
+          attempt=$$((attempt + 1))
+          if [ "$$attempt" -ge 40 ]; then
+            echo "keycloak-realm-theme: could not authenticate to Keycloak after $$attempt attempts; last kcadm error:"
+            cat /tmp/kcadm-login.log
+            exit 1
+          fi
+          echo "waiting for keycloak... (attempt $$attempt/40)"
           sleep 3
         done
         /opt/keycloak/bin/kcadm.sh update realms/MP-IA \
+          --config /tmp/kcadm.config \
           -s loginTheme=mpia \
           -s displayName=FarolML \
           -s internationalizationEnabled=true \
@@ -157,8 +174,14 @@ services:
         # without it Keycloak falls back to "Do you want to log out?"
         # even with a valid hint. Register it here, every start.
         CLIENT_UUID=$$(/opt/keycloak/bin/kcadm.sh get clients -r MP-IA \
+          --config /tmp/kcadm.config \
           -q clientId=mpia-front --fields id --format csv --noquotes)
+        if [ -z "$$CLIENT_UUID" ]; then
+          echo "keycloak-realm-theme: client mpia-front not found in realm MP-IA"
+          exit 1
+        fi
         /opt/keycloak/bin/kcadm.sh update "clients/$$CLIENT_UUID" -r MP-IA \
+          --config /tmp/kcadm.config \
           -s 'attributes."post.logout.redirect.uris"="http://localhost:5173/*##http://localhost:4173/*"'
         echo "MP-IA realm: loginTheme=mpia, displayName=FarolML, locale pt-BR, post-logout redirect registered"
     networks:
