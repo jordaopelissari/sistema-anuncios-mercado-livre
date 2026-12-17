@@ -8,15 +8,14 @@
 # chega como Pull Request, passa pelo CI e so entra com merge — inclusive
 # major nova, sem medo, porque o CI acusa se quebrar.
 #
-# target-branch "upgrade": enquanto a branch upgrade nao mergear na main,
-# os PRs precisam mirar nela (senao miram a main, que esta atrasada).
-# Depois do merge upgrade -> main, remover as linhas target-branch.
+# target-branch "main": os PRs de atualizacao miram a main e so entram
+# via Pull Request com CI verde.
 version: 2
 updates:
   # Backend .NET (NuGet): escaneia os .csproj abaixo de /backend.
   - package-ecosystem: "nuget"
     directory: "/backend"
-    target-branch: "upgrade"
+    target-branch: "main"
     schedule:
       interval: "weekly"
       day: "monday"
@@ -53,7 +52,7 @@ updates:
   # Frontend (npm): package.json + package-lock.json em /frontend.
   - package-ecosystem: "npm"
     directory: "/frontend"
-    target-branch: "upgrade"
+    target-branch: "main"
     schedule:
       interval: "weekly"
       day: "monday"
@@ -94,7 +93,7 @@ updates:
   # GitHub Actions usadas no CI.
   - package-ecosystem: "github-actions"
     directory: "/"
-    target-branch: "upgrade"
+    target-branch: "main"
     schedule:
       interval: "weekly"
       day: "monday"
