@@ -29,10 +29,30 @@
   --mpia-focus: #93c5fd;
   --mpia-focus-ring: rgb(147 197 253 / 0.35);
   --mpia-card-shadow: 0 24px 64px rgb(0 0 0 / 0.45);
-  --mpia-error-text: #fca5a5;
-  --mpia-error-bg: #3f0d0d;
-  --mpia-error-border: #f87171;
-  --mpia-error-ring: rgb(248 113 113 / 0.22);
+  /* Error on navy (Jordao, 2026-12-17): rose 300 text / rose 400
+     border — the stock PatternFly danger red (#c9190b) is muddy
+     and unreadable on the dark card. Contrast on #111a2e:
+     text 9.17:1, border 6.44:1, alert text 7.82:1. */
+  --mpia-error-text: #fda4af;
+  --mpia-error-bg: rgb(251 113 133 / 0.12);
+  --mpia-error-border: #fb7185;
+  --mpia-error-ring: rgb(251 113 133 / 0.28);
+  --mpia-success-text: #6ee7b7;
+  --mpia-success-bg: rgb(110 231 183 / 0.12);
+  --mpia-success-border: #34d399;
+  --mpia-info-text: #93c5fd;
+  --mpia-info-bg: rgb(147 197 253 / 0.12);
+  --mpia-info-border: #60a5fa;
+  --mpia-warning-text: #fcd34d;
+  --mpia-warning-bg: rgb(252 211 77 / 0.12);
+  --mpia-warning-border: #fbbf24;
+  /* PatternFly v5 danger tokens, so parent components that read
+     the variables (alert, helper text) follow the same system. */
+  --pf-v5-global--danger-color--100: var(--mpia-error-text);
+  --pf-v5-global--danger-color--200: var(--mpia-error-border);
+  --pf-v5-c-form__helper-text--m-error--Color: var(--mpia-error-text);
+  --pf-v5-c-alert--m-danger--BackgroundColor: var(--mpia-error-bg);
+  --pf-v5-c-alert--m-danger__title--Color: var(--mpia-error-text);
 }
 
 /* Light: the site's ice-gray "branco" tokens, exact same hex. */
@@ -47,10 +67,20 @@
   --mpia-focus: #1d4ed8;
   --mpia-focus-ring: rgb(29 78 216 / 0.25);
   --mpia-card-shadow: 0 24px 64px rgb(30 41 59 / 0.14);
+  /* Contrast on the ice card #f4f7fa: text 6.02:1, alert 5.32:1. */
   --mpia-error-text: #b91c1c;
-  --mpia-error-bg: #fef2f2;
+  --mpia-error-bg: rgb(220 38 38 / 0.08);
   --mpia-error-border: #dc2626;
-  --mpia-error-ring: rgb(220 38 38 / 0.16);
+  --mpia-error-ring: rgb(220 38 38 / 0.18);
+  --mpia-success-text: #047857;
+  --mpia-success-bg: rgb(4 120 87 / 0.08);
+  --mpia-success-border: #059669;
+  --mpia-info-text: #1d4ed8;
+  --mpia-info-bg: rgb(29 78 216 / 0.08);
+  --mpia-info-border: #2563eb;
+  --mpia-warning-text: #b45309;
+  --mpia-warning-bg: rgb(180 83 9 / 0.08);
+  --mpia-warning-border: #d97706;
 }
 
 *,
@@ -299,25 +329,74 @@ a:focus {
   color: var(--mpia-dim);
 }
 
-.alert {
+/* Alerts (top banner: "Você demorou muito para entrar..." etc.).
+   The parent template renders PatternFly v5 classes
+   (pf-v5-c-alert pf-m-danger/success/warning/info), NOT the old
+   .alert-error — styling only the old names let the stock dark
+   red fill + dark red text leak through on the navy card
+   (Jordao, 2026-12-17). One token system for every variant:
+   translucent tint, contained border, readable text. */
+.alert,
+.pf-c-alert,
+.pf-v5-c-alert {
   margin: 0 0 20px;
   padding: 12px 14px;
   border: 1px solid var(--mpia-border);
   border-radius: var(--mpia-radius);
+  background: var(--mpia-info-bg);
+  background-image: none !important;
+  color: var(--mpia-info-text);
   font-size: 14px;
+  font-weight: 600;
   line-height: 1.5;
+  box-shadow: none;
 }
 
-.alert-error {
-  background: var(--mpia-error-bg);
+.alert-error,
+.pf-c-alert.pf-m-danger,
+.pf-v5-c-alert.pf-m-danger {
+  background: var(--mpia-error-bg) !important;
   border-color: var(--mpia-error-border);
   color: var(--mpia-error-text);
 }
 
-.alert-info {
-  background: var(--mpia-bg);
-  border-color: var(--mpia-border);
-  color: var(--mpia-text);
+.alert-success,
+.pf-c-alert.pf-m-success,
+.pf-v5-c-alert.pf-m-success {
+  background: var(--mpia-success-bg) !important;
+  border-color: var(--mpia-success-border);
+  color: var(--mpia-success-text);
+}
+
+.alert-warning,
+.pf-c-alert.pf-m-warning,
+.pf-v5-c-alert.pf-m-warning {
+  background: var(--mpia-warning-bg) !important;
+  border-color: var(--mpia-warning-border);
+  color: var(--mpia-warning-text);
+}
+
+.alert-info,
+.pf-c-alert.pf-m-info,
+.pf-v5-c-alert.pf-m-info {
+  background: var(--mpia-info-bg) !important;
+  border-color: var(--mpia-info-border);
+  color: var(--mpia-info-text);
+}
+
+/* Alert inner title/text/icon inherit the variant color. */
+.pf-v5-c-alert__title,
+.pf-c-alert__title,
+.pf-v5-c-alert__description,
+.pf-c-alert__description,
+.kc-feedback-text {
+  color: inherit !important;
+  font-weight: 600;
+}
+
+.pf-v5-c-alert__icon,
+.pf-c-alert__icon {
+  color: inherit;
 }
 
 .mpia-logout-question {
@@ -357,18 +436,20 @@ input:focus-visible {
 input[aria-invalid="true"],
 .has-error .form-control,
 .has-error input,
-.pf-c-form-control[aria-invalid="true"] {
+.pf-c-form-control[aria-invalid="true"],
+.pf-v5-c-form-control[aria-invalid="true"] {
   background-color: var(--mpia-input-bg) !important;
   background-image: none !important;
-  border-color: var(--mpia-error-border);
-  box-shadow: 0 0 0 3px var(--mpia-error-ring);
+  border: 1px solid var(--mpia-error-border) !important;
+  box-shadow: 0 0 0 3px var(--mpia-error-ring) !important;
   color: var(--mpia-text);
 }
 
 .form-control[aria-invalid="true"]:focus,
-input[aria-invalid="true"]:focus {
-  border-color: var(--mpia-error-border);
-  box-shadow: 0 0 0 3px var(--mpia-error-ring);
+input[aria-invalid="true"]:focus,
+.pf-v5-c-form-control[aria-invalid="true"]:focus {
+  border-color: var(--mpia-error-border) !important;
+  box-shadow: 0 0 0 3px var(--mpia-error-ring) !important;
   outline: none;
 }
 
@@ -377,22 +458,18 @@ input[aria-invalid="true"]:focus {
   color: var(--mpia-text);
 }
 
+/* Field error message. kcInputErrorMessageClass resolves to the
+   PatternFly v5 helper text (pf-v5-c-form__helper-text pf-m-error),
+   whose stock color is the muddy danger red — name every variant
+   and force the token color, or the dark theme stays unreadable. */
 .kc-input-error-message,
 #input-error,
-[id^="input-error"] {
+[id^="input-error"],
+.pf-c-form__helper-text.pf-m-error,
+.pf-v5-c-form__helper-text.pf-m-error,
+.pf-v5-c-helper-text__item.pf-m-error {
   background: none !important;
+  color: var(--mpia-error-text) !important;
   font-weight: 600;
   line-height: 1.45;
-}
-
-/* Alert box: soft tint, one calm line, no repeated PF icon. */
-.alert-error .pficon,
-.alert-error .fa,
-.alert .pficon-error-circle-o {
-  display: none !important;
-}
-
-.alert-error {
-  background-image: none !important;
-  font-weight: 600;
 }
