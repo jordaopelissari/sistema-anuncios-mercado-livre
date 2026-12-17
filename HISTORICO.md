@@ -1710,3 +1710,10 @@ API real:
   painel e na pré-visualização das configurações. O campo
   companies.theme ficou dormente no backend (front ignora e
   devolve o valor guardado ao salvar, sem tocar em procedures).
+- Tema claro gelo (2026-12-17): o Jordao achou o claro logado
+  ardendo o olho e pediu um gelo, um cinza. O claro saiu do
+  branco puro: fundo cinza-gelo #e8edf3, cards #f4f7fa, header
+  #eef2f7, banner #dde5ee, bordas um tom mais firmes — contraste
+  do texto mantido. O escuro aprovado não mudou; login do
+  Keycloak segue no escuro da identidade. Fotos de produto
+  continuam sobre branco (é fundo de foto, não da tela).

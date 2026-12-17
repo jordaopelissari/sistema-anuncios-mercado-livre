@@ -90,14 +90,18 @@
 
 /* "Branco" (light) appearance, picked on the sun/moon toggle and
    applied as data-appearance="branco" on <html> — home and panel;
-   the Keycloak login always wears the dark identity above. */
+   the Keycloak login always wears the dark identity above.
+   Ice-gray, not pure white (Jordao, 2026-12-17: the logged-in
+   light mode was hurting his eyes): the page sits on a cool
+   gray-ice ground, cards a step lighter with room to breathe,
+   text contrast stays >= 4.5:1 everywhere. */
 :root[data-appearance="branco"] {
   color-scheme: light;
-  --bg: #f8fafc;
-  --surface: #ffffff;
+  --bg: #e8edf3;
+  --surface: #f4f7fa;
   --text: #1e293b;
   --dim: #475569;
-  --border: #e2e8f0;
+  --border: #d3dce6;
   /* Light theme: the neon brand yellow (#ffe600) screams on white
      (Jordao, 2026-12-17), so fills step down to a deeper gold and
      lines/text/borders use --accent-strong, which keeps >= 4.5:1
@@ -105,13 +109,13 @@
   --accent: #eab308;
   --accent-strong: #a16207;
   --accent-ink: #1a1a1e;
-  --accent-soft: #fef9c3;
-  --header-bg: #ffffff;
+  --accent-soft: #f7ecc0;
+  --header-bg: #eef2f7;
   --header-text: #1e293b;
-  --header-border: #e2e8f0;
-  --banner-bg: #f8fafc;
+  --header-border: #d3dce6;
+  --banner-bg: #dde5ee;
   --banner-text: #1e293b;
-  --banner-border: #e2e8f0;
+  --banner-border: #c3d0df;
   /* Final CTA panel stays deep navy on the light theme too: a
      contained dark closing block, yellow reserved for the logo
      tile and the button, where it has contrast. */
@@ -132,7 +136,7 @@
   --info: #1d4ed8;
   --info-soft: #eff6ff;
   --info-border: #bfdbfe;
-  --neutral-soft: #e2e8f0;
+  --neutral-soft: #dde5ee;
   --focus-ring: #1d4ed8;
 }
 
