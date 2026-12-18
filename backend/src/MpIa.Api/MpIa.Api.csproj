@@ -6,12 +6,12 @@
 
   <!-- TEMPORARY TEST CHANGE: legacy Api/ folder files still exist on the refactor branch pending batch deletion; excluded from compilation until they are deleted, then remove this group. -->
   <ItemGroup>
-    <Compile Remove="Api/**/*.*.cs" />
-    <Compile Remove="Contracts/**/*.*.cs" />
-    <Content Remove="Api/**/*.*" />
-    <Content Remove="Contracts/**/*.*" />
-    <None Remove="Api/**/*.*" />
-    <None Remove="Contracts/**/*.*" />
+    <Compile Remove="Api/**/*.cs" />
+    <Compile Remove="Contracts/**/*.cs" />
+    <Content Remove="Api/**/*" />
+    <Content Remove="Contracts/**/*" />
+    <None Remove="Api/**/*" />
+    <None Remove="Contracts/**/*" />
   </ItemGroup>
 
   <ItemGroup>

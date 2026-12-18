@@ -18,9 +18,9 @@
 
   <!-- TEMPORARY TEST CHANGE: legacy Extensions/ files still exist on the refactor branch pending batch deletion; excluded from compilation until they are deleted, then remove this group. -->
   <ItemGroup>
-    <Compile Remove="Extensions/**/*.*.cs" />
-    <Content Remove="Extensions/**/*.*" />
-    <None Remove="Extensions/**/*.*" />
+    <Compile Remove="Extensions/**/*.cs" />
+    <Content Remove="Extensions/**/*" />
+    <None Remove="Extensions/**/*" />
   </ItemGroup>
 
 </Project>
