@@ -13,6 +13,9 @@ import { CadastroPage } from "./features/cadastro/CadastroPage";
 import { CadastroRapidoPage } from "./features/cadastro/CadastroRapidoPage";
 import { SettingsPage } from "./features/configuracoes/SettingsPage";
 import { LandingPage } from "./features/inicio/LandingPage";
+import { SignupPage } from "./features/planos/SignupPage";
+import { LockedPlanCard } from "./features/planos/LockedPlanCard";
+import type { PlanId } from "./features/planos/plans";
 import { ThemeToggle, useAppearance } from "./components/ThemeToggle";
 import { FarolAnimated } from "./components/FarolAnimated";
 import { preloadSessionImage } from "./features/integracao/IntegrationPage";
@@ -49,6 +52,8 @@ export function App() {
   // pre-selected default there.
   const [cadastroMode, setCadastroMode] = useState<CadastroMode | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<Ad | null>(null);
+  // Plan picked on the home, carried into the public signup.
+  const [signupPlan, setSignupPlan] = useState<PlanId>("medium");
   // The ad whose description is open in the "Ver descrição" modal.
   const [descriptionAd, setDescriptionAd] = useState<Ad | null>(null);
 
@@ -401,6 +406,15 @@ export function App() {
   const canUseAnswerSuggestion =
     isAdmin || (myPermissions?.use_answer_suggestion ?? false);
   const canSeeQuestions = canAnswerQuestions || canUseAnswerSuggestion;
+  // Plan doors (basic/medium/complete): barcode/EAN and the catalog
+  // dispute enter at medium, photo-with-AI only at complete. Above
+  // the plan the function shows LOCKED with the upgrade invite —
+  // it never just disappears.
+  const currentPlan = currentStore?.plan ?? "complete";
+  const canUseBarcode = isAdmin || (myPermissions?.use_barcode_lookup ?? false);
+  const canUseCatalogDispute =
+    isAdmin || (myPermissions?.use_catalog_dispute ?? false);
+  const canUseAiPhoto = isAdmin || (myPermissions?.use_ai_photo ?? false);
   const pendingQuestionsQuery = useQuery({
     queryKey: ["questions-pending", storeId],
     queryFn: () =>
@@ -452,10 +466,10 @@ export function App() {
   // area only with an active session (any registered user). There is
   // no login page anymore — entering goes straight to Keycloak SSO.
   useEffect(() => {
-    if (!session && page !== "inicio") {
+    if (!session && page !== "inicio" && page !== "assinar") {
       setPage("inicio");
     }
-    if (session && page === "inicio") {
+    if (session && (page === "inicio" || page === "assinar")) {
       setPage("painel");
     }
   }, [session, page]);
@@ -765,6 +779,23 @@ export function App() {
   // entry goes straight to Keycloak SSO. The home wears the same
   // identity as the login and the panel, in the theme the visitor
   // picked with the sun/moon toggle (dark by default).
+  if (page === "assinar" && !session) {
+    return (
+      <div
+        key={pageAnim.key}
+        className={`min-h-screen bg-[var(--bg)] text-[var(--text)] ${pageAnimClass}`}
+      >
+        <SignupPage
+          initialPlan={signupPlan}
+          appearance={appearance}
+          onToggleAppearance={toggleAppearance}
+          onBack={() => setPage("inicio")}
+          onEnterSystem={handleEnterSystem}
+        />
+      </div>
+    );
+  }
+
   if (page === "inicio") {
     return (
       <div
@@ -776,6 +807,11 @@ export function App() {
           appearance={appearance}
           onToggleAppearance={toggleAppearance}
           onAdminClick={handleEnterSystem}
+          onSubscribe={(plan) => {
+            setSignupPlan(plan);
+            setPage("assinar");
+            window.scrollTo({ top: 0 });
+          }}
         />
       </div>
     );
@@ -932,6 +968,10 @@ export function App() {
           <CadastroModePicker
             storeId={effectiveStoreId}
             defaultMode={startField}
+            plan={currentPlan}
+            canUseAiPhoto={canUseAiPhoto}
+            canUseBarcode={canUseBarcode}
+            canUseCatalogDispute={canUseCatalogDispute}
             onChoose={setCadastroMode}
             onBack={() => setPage("painel")}
             onLogout={handleLogout}
@@ -996,6 +1036,7 @@ export function App() {
           totalUsers={totalUsers}
           canEditIdentity={canEditIdentity}
           canEditBanner={canEditBanner}
+          plan={currentPlan}
           isStoreManager={isStoreManager}
           managerUsername={currentStore?.manager_username ?? ""}
           onBack={() => setPage("painel")}
@@ -1032,6 +1073,7 @@ export function App() {
           storeId={effectiveStoreId}
           canAnswer={canAnswerQuestions}
           canUseSuggestion={canUseAnswerSuggestion}
+          plan={currentPlan}
           onBack={() => setPage("painel")}
           onLogout={handleLogout}
         />
@@ -1175,6 +1217,17 @@ export function App() {
                 <Plus size={20} strokeWidth={2.5} aria-hidden />
                 Novo anúncio
               </button>
+            ) : null}
+            {!canValidatePrice && currentPlan === "basic" ? (
+              <div className="w-full sm:w-auto sm:flex-1">
+                <LockedPlanCard
+                  compact
+                  title="Análise de preços e disputa de buy box"
+                  text="Acompanhe a disputa de catálogo e o preço para ganhar."
+                  plan={currentPlan}
+                  requiredPlan="medium"
+                />
+              </div>
             ) : null}
             {canValidatePrice ? (
               <button

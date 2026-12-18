@@ -5,6 +5,7 @@ import { api } from "../../api/client";
 import { LimitesSettings } from "../configuracoes/LimitesSettings";
 import { RateLimitSettings } from "../integracao/RateLimitSettings";
 import { PERMISSION_DEFS } from "../configuracoes/permission-defs";
+import { PLANS, planName } from "../planos/plans";
 import { FIELDS, LOGO_CLASS, LOGO_SIZE_PX, storeLogoSrc, type PermissionPatch, type Store, type UserPermissions } from "../../lib/app-helpers";
 
 // One account on the platform admin's screen. NO SEARCHING here: the
@@ -74,6 +75,17 @@ export function AdminStoreDetail(props: { store: Store; onBack: () => void }) {
   }, [permsQuery.data, store.manager_username]);
   const [showInactivate, setShowInactivate] = useState(false);
   const [inactiveReason, setInactiveReason] = useState("");
+  // Plano da loja (basico/medio/completo): trocar reaplica as
+  // liberacoes do plano no super usuario e a cascata existente.
+  const planMutation = useMutation({
+    mutationFn: (plan: string) => api.setStorePlan({ storeId: store.id, plan }),
+    onSuccess: (_data, plan) => {
+      queryClient.invalidateQueries({ queryKey: ["stores"] });
+      queryClient.invalidateQueries({ queryKey: ["user-permissions", store.id] });
+      setNotice(`Plano da loja agora é ${planName(plan)}.`);
+    },
+    onError: () => setNotice("Não foi possível trocar o plano agora."),
+  });
 
   const invalidateAll = () => {
     queryClient.invalidateQueries({ queryKey: ["stores"] });
@@ -451,6 +463,42 @@ export function AdminStoreDetail(props: { store: Store; onBack: () => void }) {
             </form>
           </div>
         )}
+      </section>
+
+      {/* Plano da conta: o admin ve e troca manualmente; a troca
+          reaplica o conjunto de liberacoes do plano no super. */}
+      <section
+        aria-label="Plano da conta"
+        className="mt-4 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4"
+      >
+        <h3 className="flex items-center gap-2 text-base font-extrabold">
+          <ShieldCheck size={17} aria-hidden />
+          Plano da conta: {planName(store.plan)}
+        </h3>
+        <p className="mt-1.5 text-sm leading-relaxed text-[var(--dim)]">
+          Básico cadastra e puxa anúncios; Médio soma disputa de
+          buy box e código de barras/EAN; Completo soma tudo de IA.
+          Trocar reaplica as liberações do plano no super usuário —
+          quem tinha função fora do novo plano perde na cascata.
+        </p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {PLANS.map((plan) => (
+            <button
+              key={plan.id}
+              type="button"
+              disabled={planMutation.isPending || store.plan === plan.id}
+              onClick={() => planMutation.mutate(plan.id)}
+              className={`rounded-[var(--radius)] px-4 py-2.5 text-sm font-extrabold disabled:opacity-60 ${
+                store.plan === plan.id
+                  ? "bg-[var(--accent)] text-[var(--accent-ink)]"
+                  : "border border-[var(--border)]"
+              }`}
+            >
+              {plan.name}
+              {store.plan === plan.id ? " (atual)" : ""}
+            </button>
+          ))}
+        </div>
       </section>
 
       {/* Administrative switch of the whole account. */}

@@ -42,9 +42,17 @@ public sealed class KeycloakProvisioningService(
 
     private string Realm => config["Keycloak:Realm"] ?? "MP-IA";
 
+    /// <summary>Creates the user in Keycloak. Empty password = Google
+    /// SSO account: no password credential is set, the first Google
+    /// login links to this user by the same e-mail (trustEmail on the
+    /// identity provider) instead of creating a duplicate.
+    /// requiredActions carries the chosen second factor
+    /// (CONFIGURE_TOTP / webauthn-register) so Keycloak asks for it on
+    /// the first login — chosen by the user, never forced.</summary>
     public async Task<bool> CreateUserAsync(
         string username, string email, string password, string role,
-        string companyId, CancellationToken ct = default)
+        string companyId, CancellationToken ct = default,
+        string displayName = "", string[]? requiredActions = null)
     {
         if (!Enabled) return false;
         try
@@ -55,19 +63,26 @@ public sealed class KeycloakProvisioningService(
             http.DefaultRequestHeaders.Authorization =
                 new AuthenticationHeaderValue("Bearer", admin);
 
+            var nameParts = displayName.Trim()
+                .Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
             var body = new
             {
                 username,
                 email,
                 enabled = true,
                 emailVerified = true,
+                firstName = nameParts.Length > 0 ? nameParts[0] : "",
+                lastName = nameParts.Length > 1 ? nameParts[1] : "",
                 attributes = companyId.Length == 0
                     ? new Dictionary<string, string[]>()
                     : new Dictionary<string, string[]> { ["loja"] = [companyId] },
-                credentials = new[]
-                {
-                    new { type = "password", value = password, temporary = false },
-                },
+                requiredActions = requiredActions ?? [],
+                credentials = password.Length == 0
+                    ? Array.Empty<object>()
+                    : new object[]
+                    {
+                        new { type = "password", value = password, temporary = false },
+                    },
             };
             var resp = await http.PostAsJsonAsync(
                 $"{BaseUrl}/admin/realms/{Realm}/users", body, ct);

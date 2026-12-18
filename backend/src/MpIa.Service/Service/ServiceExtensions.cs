@@ -74,6 +74,11 @@ public static class ServiceExtensions
         services.AddScoped<KeycloakProvisioningService>();
         services.AddScoped<IAdService, AdService>();
         services.AddScoped<ICompanyService, CompanyService>();
+        // Public signup + payment hook: AlwaysPaid today, the real
+        // checkout swaps IPaymentVerificationService only.
+        services.AddScoped<IPaymentVerificationService,
+            AlwaysPaidPaymentVerificationService>();
+        services.AddScoped<ISignupService, SignupService>();
         services.AddScoped<IUserService, UserService>();
         services.AddScoped<ISettingsService, SettingsService>();
         services.AddScoped<IPriceService, PriceService>();

@@ -331,7 +331,7 @@ RETURNS TABLE (
     ai_confidence_index double precision, updated_at timestamptz,
     members text[],
     ml_requests_per_second_override double precision,
-    ml_max_concurrent_override integer)
+    ml_max_concurrent_override integer, plan text)
 LANGUAGE sql STABLE AS $$
     SELECT l.id, l.name, l.tagline, l.theme, l.logo,
            COALESCE(l.custom_logo_key, ''), l.super_user_username,
@@ -342,7 +342,7 @@ LANGUAGE sql STABLE AS $$
                      FROM user_permissions u WHERE u.company_id = l.id),
                     ARRAY[]::text[]) AS members,
            l.ml_requests_per_second_override,
-           l.ml_max_concurrent_override
+           l.ml_max_concurrent_override, l.plan
     FROM companies l
     ORDER BY l.id;
 $$;
@@ -355,7 +355,7 @@ LANGUAGE sql STABLE AS $$
            super_user_disabled, active, COALESCE(inactive_reason, ''),
            photos_per_ad_limit, max_photos_limit, ai_confidence_index,
            updated_at, ml_requests_per_second_override,
-           ml_max_concurrent_override
+           ml_max_concurrent_override, plan
     FROM companies WHERE id = p_id;
 $$;
 
@@ -371,7 +371,9 @@ LANGUAGE sql STABLE AS $$
            can_edit_photo_limit, can_edit_ai_index, can_validate_price,
            can_view_reports, updated_at,
            can_answer_questions, can_use_answer_suggestion,
-           can_connect_mercado_livre
+           can_connect_mercado_livre,
+           can_use_barcode_lookup, can_use_catalog_dispute,
+           can_use_ai_photo, connection_method, second_factor
     FROM user_permissions WHERE company_id = p_company ORDER BY username;
 $$;
 
@@ -554,7 +556,7 @@ CREATE OR REPLACE PROCEDURE sp_company_update(
     p_photos_per_ad_limit integer, p_max_photos_limit integer, p_ai_confidence_index double precision,
     p_updated_at timestamptz,
     p_ml_requests_per_second_override double precision,
-    p_ml_max_concurrent_override integer)
+    p_ml_max_concurrent_override integer, p_plan text)
 LANGUAGE plpgsql AS $$
 BEGIN
     UPDATE companies SET
@@ -570,6 +572,7 @@ BEGIN
         ml_requests_per_second_override =
             p_ml_requests_per_second_override,
         ml_max_concurrent_override = p_ml_max_concurrent_override,
+        plan = COALESCE(NULLIF(p_plan, ''), plan),
         updated_at = p_updated_at
     WHERE id = p_id;
 END;
@@ -594,7 +597,9 @@ CREATE OR REPLACE PROCEDURE sp_permission_save(
     p_edit_ai_index boolean, p_validate_price boolean,
     p_view_reports boolean, p_answer_questions boolean,
     p_use_answer_suggestion boolean, p_connect_mercado_livre boolean,
-    p_updated_at timestamptz)
+    p_use_barcode_lookup boolean, p_use_catalog_dispute boolean,
+    p_use_ai_photo boolean, p_connection_method text,
+    p_second_factor text, p_updated_at timestamptz)
 LANGUAGE plpgsql AS $$
 BEGIN
     INSERT INTO user_permissions (
@@ -602,13 +607,18 @@ BEGIN
         can_change_price, can_edit_identity, can_edit_banner, can_edit_margin,
         can_edit_photo_limit, can_edit_ai_index, can_validate_price,
         can_view_reports, can_answer_questions,
-        can_use_answer_suggestion, can_connect_mercado_livre, updated_at)
+        can_use_answer_suggestion, can_connect_mercado_livre,
+        can_use_barcode_lookup, can_use_catalog_dispute,
+        can_use_ai_photo, connection_method, second_factor, updated_at)
     VALUES (
         p_company, p_username, p_email, p_create_ads, p_publish_ads,
         p_change_price, p_edit_identity, p_edit_banner,
         p_edit_margin, p_edit_photo_limit, p_edit_ai_index,
         p_validate_price, p_view_reports, p_answer_questions,
-        p_use_answer_suggestion, p_connect_mercado_livre, p_updated_at)
+        p_use_answer_suggestion, p_connect_mercado_livre,
+        p_use_barcode_lookup, p_use_catalog_dispute, p_use_ai_photo,
+        COALESCE(NULLIF(p_connection_method, ''), 'password'),
+        COALESCE(NULLIF(p_second_factor, ''), 'none'), p_updated_at)
     ON CONFLICT (company_id, username) DO UPDATE SET
         email = EXCLUDED.email,
         can_create_ads = EXCLUDED.can_create_ads,
@@ -624,6 +634,11 @@ BEGIN
         can_answer_questions = EXCLUDED.can_answer_questions,
         can_use_answer_suggestion = EXCLUDED.can_use_answer_suggestion,
         can_connect_mercado_livre = EXCLUDED.can_connect_mercado_livre,
+        can_use_barcode_lookup = EXCLUDED.can_use_barcode_lookup,
+        can_use_catalog_dispute = EXCLUDED.can_use_catalog_dispute,
+        can_use_ai_photo = EXCLUDED.can_use_ai_photo,
+        connection_method = EXCLUDED.connection_method,
+        second_factor = EXCLUDED.second_factor,
         updated_at = EXCLUDED.updated_at;
 END;
 $$;
@@ -654,7 +669,12 @@ BEGIN
         can_use_answer_suggestion =
             can_use_answer_suggestion AND v.can_use_answer_suggestion,
         can_connect_mercado_livre =
-            can_connect_mercado_livre AND v.can_connect_mercado_livre
+            can_connect_mercado_livre AND v.can_connect_mercado_livre,
+        can_use_barcode_lookup =
+            can_use_barcode_lookup AND v.can_use_barcode_lookup,
+        can_use_catalog_dispute =
+            can_use_catalog_dispute AND v.can_use_catalog_dispute,
+        can_use_ai_photo = can_use_ai_photo AND v.can_use_ai_photo
     WHERE company_id = p_company AND username <> p_username;
 END;
 $$;
@@ -1444,4 +1464,64 @@ LANGUAGE sql STABLE AS $$
         SELECT id FROM ads
         WHERE company_id = p_company AND ml_id = p_ml_id
         ORDER BY id LIMIT 1), 0);
+$$;
+
+
+-- ── Cadastro público e planos (2026-12-17) ─────────────────────────────────
+-- O cadastro público cria a company e o usuário principal; a
+-- verificação de pagamento (hoje sempre "pago", ver
+-- IPaymentVerificationService) acontece ANTES, no serviço — aqui só
+-- grava. sp_signup_email_taken é a trava de e-mail único entre lojas:
+-- username é global e o cadastro usa o próprio e-mail como username.
+
+CREATE OR REPLACE FUNCTION sp_signup_email_taken(p_email text)
+RETURNS boolean
+LANGUAGE sql STABLE AS $$
+    SELECT EXISTS (SELECT 1 FROM credentials
+                   WHERE lower(username) = lower(p_email))
+        OR EXISTS (SELECT 1 FROM user_permissions
+                   WHERE lower(COALESCE(email, '')) = lower(p_email))
+        OR EXISTS (SELECT 1 FROM companies
+                   WHERE lower(COALESCE(super_user_email, '')) = lower(p_email));
+$$;
+
+CREATE OR REPLACE PROCEDURE sp_company_create(
+    p_id text, p_name text, p_tagline text,
+    p_super_user_username text, p_super_user_email text,
+    p_plan text, p_updated_at timestamptz)
+LANGUAGE sql AS $$
+    INSERT INTO companies (
+        id, name, tagline, theme, logo, custom_logo_key,
+        super_user_username, super_user_email, super_user_disabled,
+        active, inactive_reason, photos_per_ad_limit, max_photos_limit,
+        ai_confidence_index, updated_at, plan)
+    VALUES (
+        p_id, p_name, p_tagline, 'preto', 'sem-logo', NULL,
+        p_super_user_username, p_super_user_email, false,
+        true, NULL, 50, 50, 0.65, p_updated_at,
+        COALESCE(NULLIF(p_plan, ''), 'basic'));
+$$;
+
+-- Troca de plano pelo admin da plataforma. As liberações do super
+-- usuário são reaplicadas pelo serviço (conjunto do plano) e a
+-- cascata derruba o que os demais usuários tinham acima do plano.
+CREATE OR REPLACE PROCEDURE sp_company_set_plan(
+    p_id text, p_plan text, p_updated_at timestamptz)
+LANGUAGE sql AS $$
+    UPDATE companies SET plan = p_plan, updated_at = p_updated_at
+    WHERE id = p_id;
+$$;
+
+-- Forma de conexão do próprio usuário (Configurações): google ou
+-- e-mail e senha, e o duplo fator escolhido (none | totp | passkey).
+CREATE OR REPLACE PROCEDURE sp_user_connection_save(
+    p_company text, p_username text,
+    p_connection_method text, p_second_factor text,
+    p_updated_at timestamptz)
+LANGUAGE sql AS $$
+    UPDATE user_permissions SET
+        connection_method = p_connection_method,
+        second_factor = p_second_factor,
+        updated_at = p_updated_at
+    WHERE company_id = p_company AND username = p_username;
 $$;

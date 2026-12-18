@@ -48,6 +48,9 @@ services:
       # estando em outro arquivo compose.
       Auth__Keycloak__Authority: http://keycloak:8080/realms/MP-IA
       Auth__Keycloak__Audience: mpia-api
+      # Entrada com Google: a API so precisa saber que esta ligada
+      # (botao no cadastro). O segredo fica so no Keycloak (infra).
+      Auth__Google__ClientId: ${GOOGLE_CLIENT_ID:-}
       Keycloak__Url: http://keycloak:8080
       Keycloak__Realm: MP-IA
       # Provisionamento de usuários no Keycloak (criar usuário + senha

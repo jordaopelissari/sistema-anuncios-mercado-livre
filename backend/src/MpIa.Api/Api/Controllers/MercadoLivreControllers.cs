@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using MpIa.Api.Api.Controllers;
 using MpIa.Domain;
 
 namespace MpIa.Api.Controllers;
@@ -12,7 +13,8 @@ namespace MpIa.Api.Controllers;
 [ApiController]
 [Route("api/catalog")]
 public sealed class CatalogController(
-    IMercadoLivreIntegrationService integration) : ControllerBase
+    IMercadoLivreIntegrationService integration,
+    IUserRepository users) : ControllerBase
 {
     [HttpGet("sheets")]
     public async Task<IActionResult> Sheets(
@@ -22,6 +24,20 @@ public sealed class CatalogController(
         [FromQuery] int limit = 5,
         CancellationToken ct = default)
     {
+        // Catalog dispute is a medium-plan function: the server
+        // refuses above the plan, the screen only shows the lock.
+        var username = ControllerUtil.Username(User);
+        if (storeId.Length > 0 && username.Length > 0
+            && !ControllerUtil.IsPlatformAdmin(User))
+        {
+            var caller = (await users.ListPermissionsAsync(storeId, ct))
+                .FirstOrDefault(u => u.Username == username);
+            if (caller is null || !caller.CanUseCatalogDispute)
+                return StatusCode(403, new
+                {
+                    error = "A disputa de catálogo entra no plano Médio — suba de plano para usar.",
+                });
+        }
         // storeId scopes the per-company API rate limit: one store's
         // searches never flood the shared application quota.
         var result = await integration.SearchCatalogSheetsAsync(

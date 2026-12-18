@@ -161,6 +161,12 @@ services:
       EMAIL_FROM_NAME: ${EMAIL_FROM_NAME:-FarolML}
       SMTP_HOST: ${SMTP_HOST:-smtp.resend.com}
       SMTP_PORT: ${SMTP_PORT:-465}
+      # Entrada com Google (SSO): so quando GOOGLE_CLIENT_ID e
+      # GOOGLE_CLIENT_SECRET estiverem no ambiente o job cria/atualiza
+      # o identity provider no realm. Sem as variaveis, o botao nao
+      # aparece e nada quebra. Segredo nunca no git nem no chat.
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
     entrypoint: ["/bin/bash", "-c"]
     command:
       - |
@@ -230,6 +236,61 @@ services:
           echo "MP-IA realm: SMTP Resend aplicado ($$SMTP_HOST:$$SMTP_PORT, from $$EMAIL_FROM)"
         else
           echo "MP-IA realm: RESEND_API_KEY/EMAIL_FROM não definidos — SMTP de dev (MailHog) mantido"
+        fi
+        # Duplo fator como OPÇÃO do usuário (ninguém obrigado para
+        # assinar): TOTP (Google Authenticator) e WebAuthn/passkey
+        # (biometria) habilitados no realm, com as required actions
+        # ligadas mas nunca como padrão — elas só rodam quando o
+        # cadastro/usuário escolhe. Idempotente, toda subida.
+        /opt/keycloak/bin/kcadm.sh update realms/MP-IA \
+          --config /tmp/kcadm.config \
+          -s otpPolicyType=totp \
+          -s otpPolicyAlgorithm=HmacSHA1 \
+          -s otpPolicyDigits=6 \
+          -s otpPolicyPeriod=30 \
+          -s webAuthnPolicyRpEntityName=FarolML \
+          -s 'webAuthnPolicySignatureAlgorithms=["ES256","RS256"]' \
+          -s webAuthnPolicyUserVerificationRequirement=preferred
+        for action in CONFIGURE_TOTP webauthn-register; do
+          /opt/keycloak/bin/kcadm.sh update \
+            "authentication/required-actions/$$action" -r MP-IA \
+            --config /tmp/kcadm.config -s enabled=true \
+            || echo "MP-IA realm: required action $$action não aplicada (segue sem ela)"
+        done
+        echo "MP-IA realm: TOTP e WebAuthn/passkey habilitados como opção"
+        # Entrada com Google: só com as credenciais no ambiente.
+        # trustEmail + fluxo de vínculo automático: o primeiro login
+        # Google com o mesmo e-mail do cadastro entra na conta já
+        # criada, sem duplicar usuário. Sem as variáveis, nenhum
+        # provider é criado e o botão não aparece.
+        if [ -n "$$GOOGLE_CLIENT_ID" ] && [ -n "$$GOOGLE_CLIENT_SECRET" ]; then
+          if /opt/keycloak/bin/kcadm.sh get identity-provider/instances/google \
+              -r MP-IA --config /tmp/kcadm.config >/dev/null 2>&1; then
+            /opt/keycloak/bin/kcadm.sh update identity-provider/instances/google \
+              -r MP-IA --config /tmp/kcadm.config \
+              -s enabled=true \
+              -s trustEmail=true \
+              -s 'firstBrokerLoginFlowAlias=first broker login auto link' \
+              -s "config.clientId=$$GOOGLE_CLIENT_ID" \
+              -s "config.clientSecret=$$GOOGLE_CLIENT_SECRET" \
+              -s 'config.defaultScope=openid email profile' \
+              -s 'config.syncMode=IMPORT'
+          else
+            /opt/keycloak/bin/kcadm.sh create identity-provider/instances \
+              -r MP-IA --config /tmp/kcadm.config \
+              -s alias=google \
+              -s providerId=google \
+              -s enabled=true \
+              -s trustEmail=true \
+              -s 'firstBrokerLoginFlowAlias=first broker login auto link' \
+              -s "config.clientId=$$GOOGLE_CLIENT_ID" \
+              -s "config.clientSecret=$$GOOGLE_CLIENT_SECRET" \
+              -s 'config.defaultScope=openid email profile' \
+              -s 'config.syncMode=IMPORT'
+          fi
+          echo "MP-IA realm: entrada com Google ligada"
+        else
+          echo "MP-IA realm: GOOGLE_CLIENT_ID/SECRET não definidos — entrada com Google desligada"
         fi
     networks:
       - mpia-net

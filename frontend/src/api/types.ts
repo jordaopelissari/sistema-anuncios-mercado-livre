@@ -97,6 +97,7 @@ export interface Store {
   user_limit: number;
   ml_requests_per_second_override: number | null;
   ml_max_concurrent_override: number | null;
+  plan: "basic" | "medium" | "complete";
 }
 
 export interface Banner {
@@ -124,6 +125,34 @@ export interface UserPermissions {
   answer_questions: boolean;
   use_answer_suggestion: boolean;
   connect_mercado_livre: boolean;
+  use_barcode_lookup: boolean;
+  use_catalog_dispute: boolean;
+  use_ai_photo: boolean;
+  connection_method: "google" | "password";
+  second_factor: "none" | "totp" | "passkey";
+}
+
+export interface SignupOptions {
+  google_sso_available: boolean;
+}
+
+export interface PaymentVerification {
+  paid: boolean;
+  email: string;
+  plan: string;
+}
+
+export interface SignupResponse {
+  ok: boolean;
+  company_id: string;
+  company_name: string;
+  username: string;
+  email: string;
+  plan: string;
+  connection_method: string;
+  second_factor: string;
+  keycloak_provisioned: boolean;
+  google_sso_available: boolean;
 }
 
 export interface UserPermissionsResponse {

@@ -403,3 +403,23 @@ CREATE INDEX IF NOT EXISTS ix_ml_import_jobs_company_started
 CREATE INDEX IF NOT EXISTS ix_ads_company_ml_id
     ON ads (company_id, ml_id)
     WHERE ml_id IS NOT NULL AND ml_id <> '';
+
+-- ── Cadastro público, planos e forma de conexão (2026-12-17) ──────────────
+-- companies.plan: basic | medium | complete. Lojas que já existiam ficam
+-- em 'complete' (default) para não perder função nenhuma; o cadastro
+-- público grava o plano escolhido e o admin da plataforma pode trocar.
+-- As três liberações novas são as portas dos planos: código de
+-- barras/EAN e disputa de catálogo entram no médio; cadastro por foto
+-- com IA só no completo (sugestão de resposta com IA já tinha a dela).
+-- connection_method/second_factor guardam a forma de conexão escolhida
+-- pelo usuário principal no cadastro (google | password;
+-- none | totp | passkey) — trocável depois nas Configurações. Ninguém
+-- é obrigado a duplo fator para assinar.
+ALTER TABLE companies
+    ADD COLUMN IF NOT EXISTS plan text NOT NULL DEFAULT 'complete';
+ALTER TABLE user_permissions
+    ADD COLUMN IF NOT EXISTS can_use_barcode_lookup boolean NOT NULL DEFAULT false,
+    ADD COLUMN IF NOT EXISTS can_use_catalog_dispute boolean NOT NULL DEFAULT false,
+    ADD COLUMN IF NOT EXISTS can_use_ai_photo boolean NOT NULL DEFAULT false,
+    ADD COLUMN IF NOT EXISTS connection_method text NOT NULL DEFAULT 'password',
+    ADD COLUMN IF NOT EXISTS second_factor text NOT NULL DEFAULT 'none';

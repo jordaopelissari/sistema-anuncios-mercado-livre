@@ -38,7 +38,9 @@ public class MappingProfile : Profile
                 s.CanEditMargin, s.CanEditPhotoLimit, s.CanEditAiIndex,
                 s.CanValidatePrice, s.CanViewReports,
                 s.CanAnswerQuestions, s.CanUseAnswerSuggestion,
-                s.CanConnectMercadoLivre));
+                s.CanConnectMercadoLivre, s.CanUseBarcodeLookup,
+                s.CanUseCatalogDispute, s.CanUseAiPhoto,
+                s.ConnectionMethod, s.SecondFactor));
 
         CreateMap<CredentialRequest, CredentialRequestDto>()
             .ConstructUsing(s => new CredentialRequestDto(
@@ -67,7 +69,7 @@ public class MappingProfile : Profile
                 s.SuperUserDisabled, s.Active, s.InactiveReason,
                 s.Members, s.Members.Length, 10,
                 s.MlRequestsPerSecondOverride,
-                s.MlMaxConcurrentOverride))
+                s.MlMaxConcurrentOverride, s.Plan))
             .ForMember(d => d.CustomLogoUrl, o => o.MapFrom(s =>
                 s.CustomLogoKey.Length == 0
                     ? "" : "/api/files/" + s.CustomLogoKey))

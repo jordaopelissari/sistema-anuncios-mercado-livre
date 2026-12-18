@@ -21,6 +21,7 @@ import {
 } from "../../components/shared";
 import { photoSrc } from "../../lib/photos";
 import { ScreenTutorial } from "../tutorial/ScreenTutorial";
+import { LockedPlanCard } from "../planos/LockedPlanCard";
 
 // Central de Perguntas (MVP 2026-12-17): caixa de entrada das
 // perguntas de compradores, pendentes em destaque, histórico por
@@ -35,6 +36,7 @@ export function QuestionsPage(props: {
   storeId: string;
   canAnswer: boolean;
   canUseSuggestion: boolean;
+  plan: string;
   onBack: () => void;
   onLogout: () => void;
 }) {
@@ -213,6 +215,7 @@ export function QuestionsPage(props: {
                       question={question}
                       canAnswer={props.canAnswer}
                       canUseSuggestion={props.canUseSuggestion}
+                      plan={props.plan}
                       draft={drafts[question.id] ?? ""}
                       suggestion={suggestions[question.id]}
                       historyOpen={historyFor === question.id}
@@ -272,6 +275,7 @@ function QuestionCard(props: {
   question: BuyerQuestion;
   canAnswer: boolean;
   canUseSuggestion: boolean;
+  plan: string;
   draft: string;
   suggestion?: AnswerSuggestion;
   historyOpen: boolean;
@@ -396,6 +400,14 @@ function QuestionCard(props: {
                 )}
                 Sugerir resposta (IA)
               </button>
+            ) : props.plan !== "complete" ? (
+              <LockedPlanCard
+                compact
+                title="Sugerir resposta (IA)"
+                text="A IA monta a resposta e você aprova."
+                plan={props.plan}
+                requiredPlan="complete"
+              />
             ) : null}
             {props.canAnswer ? (
               <button

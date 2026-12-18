@@ -70,13 +70,43 @@ public sealed class UserService(
             user.CanUseAnswerSuggestion = dto.UseAnswerSuggestion.Value;
         if (dto.ConnectMercadoLivre is not null)
             user.CanConnectMercadoLivre = dto.ConnectMercadoLivre.Value;
+        if (dto.UseBarcodeLookup is not null)
+            user.CanUseBarcodeLookup = dto.UseBarcodeLookup.Value;
+        if (dto.UseCatalogDispute is not null)
+            user.CanUseCatalogDispute = dto.UseCatalogDispute.Value;
+        if (dto.UseAiPhoto is not null)
+            user.CanUseAiPhoto = dto.UseAiPhoto.Value;
+        // Plan ceiling: the super user only grants inside the store's
+        // plan — a function above the plan is refused here on the
+        // server, not just locked on the screen.
+        var company = await companies.GetAsync(companyId, ct)
+            ?? throw new AppException($"Loja '{companyId}' não encontrada.");
+        var ceiling = new UserPermission();
+        DomainRules.GrantPlanPermissions(ceiling, company.Plan);
+        bool AbovePlan(bool granted, bool allowed) => granted && !allowed;
+        if (AbovePlan(user.CanCreateAds, ceiling.CanCreateAds)
+            || AbovePlan(user.CanPublishAds, ceiling.CanPublishAds)
+            || AbovePlan(user.CanChangePrice, ceiling.CanChangePrice)
+            || AbovePlan(user.CanEditIdentity, ceiling.CanEditIdentity)
+            || AbovePlan(user.CanEditBanner, ceiling.CanEditBanner)
+            || AbovePlan(user.CanEditMargin, ceiling.CanEditMargin)
+            || AbovePlan(user.CanEditPhotoLimit, ceiling.CanEditPhotoLimit)
+            || AbovePlan(user.CanEditAiIndex, ceiling.CanEditAiIndex)
+            || AbovePlan(user.CanValidatePrice, ceiling.CanValidatePrice)
+            || AbovePlan(user.CanViewReports, ceiling.CanViewReports)
+            || AbovePlan(user.CanAnswerQuestions, ceiling.CanAnswerQuestions)
+            || AbovePlan(user.CanUseAnswerSuggestion, ceiling.CanUseAnswerSuggestion)
+            || AbovePlan(user.CanConnectMercadoLivre, ceiling.CanConnectMercadoLivre)
+            || AbovePlan(user.CanUseBarcodeLookup, ceiling.CanUseBarcodeLookup)
+            || AbovePlan(user.CanUseCatalogDispute, ceiling.CanUseCatalogDispute)
+            || AbovePlan(user.CanUseAiPhoto, ceiling.CanUseAiPhoto))
+            throw new AppException(
+                "Esta função não entra no plano atual da loja — suba de plano para liberar.");
         user.UpdatedAt = DateTime.UtcNow;
         await users.SavePermissionAsync(user, ct);
 
         // Cascade: if the SUPER USER lost a function, whoever they granted
         // loses it too (nobody keeps a permission the granter does not have).
-        var company = await companies.GetAsync(companyId, ct)
-            ?? throw new AppException($"Loja '{companyId}' não encontrada.");
         if (username == company.SuperUserUsername)
             await users.CascadeSuperUserAsync(companyId, username, ct);
     }

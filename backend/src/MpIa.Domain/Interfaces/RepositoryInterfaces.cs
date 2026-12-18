@@ -44,7 +44,13 @@ public interface ICompanyRepository
 {
     Task<IReadOnlyList<Company>> ListAsync(CancellationToken ct = default);
     Task<Company?> GetAsync(string id, CancellationToken ct = default);
+    Task CreateAsync(Company company, CancellationToken ct = default);
     Task UpdateAsync(Company company, CancellationToken ct = default);
+    Task SetPlanAsync(string companyId, string plan, DateTime now,
+        CancellationToken ct = default);
+    /// <summary>Signup guard: the e-mail already belongs to a store.</summary>
+    Task<bool> IsSignupEmailTakenAsync(string email,
+        CancellationToken ct = default);
     Task DeletePermissionsAsync(string companyId, CancellationToken ct = default);
 }
 
@@ -54,6 +60,9 @@ public interface IUserRepository
         string companyId, CancellationToken ct = default);
     Task SavePermissionAsync(UserPermission permission, CancellationToken ct = default);
     Task CascadeSuperUserAsync(string companyId, string username, CancellationToken ct = default);
+    Task SaveConnectionAsync(string companyId, string username,
+        string connectionMethod, string secondFactor,
+        CancellationToken ct = default);
     Task<Credential?> GetCredentialAsync(string username, CancellationToken ct = default);
     Task SaveCredentialAsync(Credential credential, CancellationToken ct = default);
     Task RenameCredentialAsync(string oldUsername, string newUsername, CancellationToken ct = default);

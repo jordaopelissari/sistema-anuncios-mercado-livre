@@ -16,7 +16,7 @@ public sealed class UserRepository(IDbConnectionFactory factory)
 
     public Task SavePermissionAsync(UserPermission permission, CancellationToken ct = default) =>
         ExecuteProcedureAsync(
-            "CALL sp_permission_save(@p_company, @p_username, @p_email, @p_create_ads, @p_publish_ads, @p_change_price, @p_edit_identity, @p_edit_banner, @p_edit_margin, @p_edit_photo_limit, @p_edit_ai_index, @p_validate_price, @p_view_reports, @p_answer_questions, @p_use_answer_suggestion, @p_connect_mercado_livre, @p_updated_at)",
+            "CALL sp_permission_save(@p_company, @p_username, @p_email, @p_create_ads, @p_publish_ads, @p_change_price, @p_edit_identity, @p_edit_banner, @p_edit_margin, @p_edit_photo_limit, @p_edit_ai_index, @p_validate_price, @p_view_reports, @p_answer_questions, @p_use_answer_suggestion, @p_connect_mercado_livre, @p_use_barcode_lookup, @p_use_catalog_dispute, @p_use_ai_photo, @p_connection_method, @p_second_factor, @p_updated_at)",
             new
             {
                 p_company = permission.CompanyId, p_username = permission.Username, p_email = permission.Email,
@@ -32,6 +32,11 @@ public sealed class UserRepository(IDbConnectionFactory factory)
                 p_answer_questions = permission.CanAnswerQuestions,
                 p_use_answer_suggestion = permission.CanUseAnswerSuggestion,
                 p_connect_mercado_livre = permission.CanConnectMercadoLivre,
+                p_use_barcode_lookup = permission.CanUseBarcodeLookup,
+                p_use_catalog_dispute = permission.CanUseCatalogDispute,
+                p_use_ai_photo = permission.CanUseAiPhoto,
+                p_connection_method = permission.ConnectionMethod,
+                p_second_factor = permission.SecondFactor,
                 p_updated_at = permission.UpdatedAt ?? DateTime.UtcNow,
             }, ct);
 
@@ -39,6 +44,19 @@ public sealed class UserRepository(IDbConnectionFactory factory)
         ExecuteProcedureAsync(
             "CALL sp_permission_cascade_super_user(@p_company, @p_username)",
             new { p_company = companyId, p_username = username }, ct);
+
+    public Task SaveConnectionAsync(string companyId, string username,
+        string connectionMethod, string secondFactor,
+        CancellationToken ct = default) =>
+        ExecuteProcedureAsync(
+            "CALL sp_user_connection_save(@p_company, @p_username, @p_connection_method, @p_second_factor, @p_updated_at)",
+            new
+            {
+                p_company = companyId, p_username = username,
+                p_connection_method = connectionMethod,
+                p_second_factor = secondFactor,
+                p_updated_at = DateTime.UtcNow,
+            }, ct);
 
     public Task<Credential?> GetCredentialAsync(string username, CancellationToken ct = default) =>
         QueryFunctionSingleOrDefaultAsync<Credential>(

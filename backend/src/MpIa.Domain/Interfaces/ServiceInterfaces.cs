@@ -199,6 +199,10 @@ public interface ICompanyService
     Task<(int WipedUsers, string GeneratedPassword, bool KeycloakProvisioned)> ReplaceManagerAsync(
         string companyId, string newUsername, CancellationToken ct = default);
     Task SetActiveAsync(string companyId, bool active, string reason, CancellationToken ct = default);
+    /// <summary>Platform admin changes a store's plan: the super
+    /// user's permission set is reapplied and the cascade drops
+    /// whatever the other users held above the new plan.</summary>
+    Task SetPlanAsync(string companyId, string plan, CancellationToken ct = default);
     Task SetManagerDisabledAsync(string companyId, bool disabled, CancellationToken ct = default);
     Task<string> GenerateNewPasswordAsync(
         string username, string companyId, string role, CancellationToken ct = default);
@@ -258,4 +262,31 @@ public interface ISystemService
     Task<StatusResponseDto> GetStatusAsync(CancellationToken ct = default);
     Task<CountsDto> GetCountsAsync(CancellationToken ct = default);
     Task<(int Companies, int Users, int Ads)> SeedPlatformAsync(CancellationToken ct = default);
+}
+
+
+/// <summary>
+/// Payment verification for the public signup — THE hook where the
+/// real checkout plugs in later. Contract: given the e-mail and the
+/// chosen plan, answer whether it is paid and which e-mail the payment
+/// is registered to; the signup creates the store only for that
+/// e-mail, so the flow does not change when payment becomes real.
+/// Today's implementation always answers paid (Jordao, 2026-12-17:
+/// "sempre vamos entender como que já foi pago por enquanto").
+/// </summary>
+public interface IPaymentVerificationService
+{
+    Task<PaymentVerificationDto> VerifyAsync(
+        string email, string plan, CancellationToken ct = default);
+}
+
+/// <summary>Public signup: payment check, then store + main user with
+/// the plan's permission set and the chosen connection method.</summary>
+public interface ISignupService
+{
+    SignupOptionsDto GetOptions();
+    Task<PaymentVerificationDto> VerifyPaymentAsync(
+        string email, string plan, CancellationToken ct = default);
+    Task<SignupResponseDto> SignupAsync(
+        SignupRequestDto dto, CancellationToken ct = default);
 }
