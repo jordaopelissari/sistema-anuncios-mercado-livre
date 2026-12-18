@@ -87,7 +87,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
-          file: backend/src/MpIa.Api/Dockerfile
+          file: backend/src/FarolMl.Api/Dockerfile
           push: true
           tags: |
             ${{ env.IMAGE }}:${{ env.DEPLOY_SHA }}

@@ -4,8 +4,8 @@ COPY backend/ ./backend/
 COPY database/ ./database/
 WORKDIR /src/backend
 RUN rm -rf src/*/obj src/*/bin \
- && dotnet publish src/MpIa.Api/MpIa.Api.csproj -c Release -o /app \
- && dotnet publish src/MpIa.Worker/MpIa.Worker.csproj -c Release -o /app/worker
+ && dotnet publish src/FarolMl.Api/FarolMl.Api.csproj -c Release -o /app \
+ && dotnet publish src/FarolMl.Worker/FarolMl.Worker.csproj -c Release -o /app/worker
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
@@ -15,4 +15,4 @@ RUN mkdir -p /app/data-protection-keys \
  && chmod 700 /app/data-protection-keys
 ENV ASPNETCORE_URLS=http://+:8080
 EXPOSE 8080
-ENTRYPOINT ["dotnet", "MpIa.Api.dll"]
+ENTRYPOINT ["dotnet", "FarolMl.Api.dll"]

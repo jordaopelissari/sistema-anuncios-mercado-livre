@@ -1,0 +1,113 @@
+using System.Collections.Concurrent;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using FarolMl.Domain;
+using StackExchange.Redis;
+
+using FarolMl.Domain.Interfaces;
+
+namespace FarolMl.Service.ExternalServices.MercadoLivre;
+
+public sealed class RateLimitedMercadoLivreIntegrationService(
+    IMercadoLivreIntegrationService inner,
+    IMercadoLivreRateLimiter limiter) : IMercadoLivreIntegrationService
+{
+    public bool IsLocal => inner.IsLocal;
+
+    public Task<CatalogSheetSearchResultDto> SearchCatalogSheetsAsync(
+        string companyId, string query, int offset, int limit,
+        CancellationToken ct = default) =>
+        limiter.ExecuteAsync(
+            companyId,
+            token => inner.SearchCatalogSheetsAsync(
+                companyId, query, offset, limit, token),
+            ct);
+
+    public Task<CompetitionDto> GetCompetitionAsync(
+        SyncAdRow ad, CancellationToken ct = default) =>
+        limiter.ExecuteAsync(
+            ad.CompanyId,
+            token => inner.GetCompetitionAsync(ad, token),
+            ct);
+
+    public Task<(int Visits, int SalesCount)> GetAdMetricsAsync(
+        SyncAdRow ad, CancellationToken ct = default) =>
+        limiter.ExecuteAsync(
+            ad.CompanyId,
+            token => inner.GetAdMetricsAsync(ad, token),
+            ct);
+
+    public Task<IReadOnlyList<QuestionRow>> FetchQuestionsAsync(
+        string companyId, IReadOnlyList<SyncAdRow> ads,
+        CancellationToken ct = default) =>
+        limiter.ExecuteAsync(
+            companyId,
+            token => inner.FetchQuestionsAsync(companyId, ads, token),
+            ct);
+
+    public Task AnswerQuestionAsync(
+        string companyId, string mlQuestionId, string answerText,
+        CancellationToken ct = default) =>
+        limiter.ExecuteAsync(
+            companyId,
+            token => inner.AnswerQuestionAsync(
+                companyId, mlQuestionId, answerText, token),
+            ct);
+
+    public Task<decimal?> GetPriceSuggestionAsync(
+        SyncAdRow ad, CancellationToken ct = default) =>
+        limiter.ExecuteAsync(
+            ad.CompanyId,
+            token => inner.GetPriceSuggestionAsync(ad, token),
+            ct);
+
+    public Task<PublishResult> PublishAdAsync(
+        AdDto ad, CancellationToken ct = default) =>
+        limiter.ExecuteAsync(
+            ad.CompanyId,
+            token => inner.PublishAdAsync(ad, token),
+            ct);
+
+    public Task<(decimal Market, int Comparables)> ComparePriceAsync(
+        int adId, decimal currentPrice, decimal? savedMarketPrice,
+        CancellationToken ct = default) =>
+        inner.ComparePriceAsync(adId, currentPrice, savedMarketPrice, ct);
+
+    public Task<PublishResult> PauseAdAsync(
+        string companyId, string mlId, CancellationToken ct = default) =>
+        limiter.ExecuteAsync(
+            companyId,
+            token => inner.PauseAdAsync(companyId, mlId, token),
+            ct);
+
+    public Task<IReadOnlyList<string>> ListSellerItemIdsAsync(
+        string companyId, CancellationToken ct = default) =>
+        limiter.ExecuteAsync(
+            companyId,
+            token => inner.ListSellerItemIdsAsync(companyId, token),
+            ct);
+
+    public Task<IReadOnlyList<MlItemSnapshot>> GetItemsAsync(
+        string companyId, IReadOnlyList<string> mlIds,
+        CancellationToken ct = default) =>
+        limiter.ExecuteAsync(
+            companyId,
+            token => inner.GetItemsAsync(companyId, mlIds, token),
+            ct);
+
+    public Task<MlItemSnapshot?> GetItemAsync(
+        string companyId, string mlId, CancellationToken ct = default) =>
+        limiter.ExecuteAsync(
+            companyId,
+            token => inner.GetItemAsync(companyId, mlId, token),
+            ct);
+
+    public Task<MlQuestionSnapshot?> GetQuestionAsync(
+        string companyId, string mlQuestionId,
+        CancellationToken ct = default) =>
+        limiter.ExecuteAsync(
+            companyId,
+            token => inner.GetQuestionAsync(companyId, mlQuestionId, token),
+            ct);
+}

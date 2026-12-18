@@ -106,7 +106,7 @@ services:
 
   worker:
     image: ghcr.io/jordaopelissari/farolml-api:${FAROLML_IMAGE_TAG:-latest}
-    entrypoint: ["dotnet", "/app/worker/MpIa.Worker.dll"]
+    entrypoint: ["dotnet", "/app/worker/FarolMl.Worker.dll"]
     environment:
       DOTNET_ENVIRONMENT: Production
       ConnectionStrings__Postgres: "Host=postgres;Port=5432;Database=mpia;Username=mpia;Password=${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env da VPS}"

@@ -35,7 +35,7 @@ services:
   api:
     build:
       context: .
-      dockerfile: backend/src/MpIa.Api/Dockerfile
+      dockerfile: backend/src/FarolMl.Api/Dockerfile
     environment:
       ASPNETCORE_URLS: http://+:8080
       ASPNETCORE_ENVIRONMENT: Development
@@ -99,8 +99,8 @@ services:
   worker:
     build:
       context: .
-      dockerfile: backend/src/MpIa.Api/Dockerfile
-    entrypoint: ["dotnet", "/app/worker/MpIa.Worker.dll"]
+      dockerfile: backend/src/FarolMl.Api/Dockerfile
+    entrypoint: ["dotnet", "/app/worker/FarolMl.Worker.dll"]
     environment:
       DOTNET_ENVIRONMENT: Development
       ConnectionStrings__Postgres: "Host=postgres;Port=5432;Database=mpia;Username=mpia;Password=mpia"

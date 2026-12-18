@@ -1,0 +1,12 @@
+using System.Text.Json.Serialization;
+
+namespace FarolMl.Domain;
+
+public record MlImportStatusDto(
+    int Id,
+    string Status,
+    int TotalItems,
+    int ImportedItems,
+    string Message,
+    DateTime StartedAt,
+    DateTime? FinishedAt);

@@ -1,13 +1,13 @@
 <Solution>
 
   <Folder Name="/src/">
-    <Project Path="src/MpIa.Domain/MpIa.Domain.csproj" />
-    <Project Path="src/MpIa.Repository/MpIa.Repository.csproj" />
-    <Project Path="src/MpIa.Service/MpIa.Service.csproj" />
-    <Project Path="src/MpIa.Api/MpIa.Api.csproj" />
-    <Project Path="src/MpIa.Worker/MpIa.Worker.csproj" />
+    <Project Path="src/FarolMl.Domain/FarolMl.Domain.csproj" />
+    <Project Path="src/FarolMl.Repository/FarolMl.Repository.csproj" />
+    <Project Path="src/FarolMl.Service/FarolMl.Service.csproj" />
+    <Project Path="src/FarolMl.Api/FarolMl.Api.csproj" />
+    <Project Path="src/FarolMl.Worker/FarolMl.Worker.csproj" />
   </Folder>
-  <Folder Name="/Banco e Keycloak/">
+  <Folder Name="/Database and Keycloak/">
     <File Path="../database/schema.sql" />
     <File Path="../database/procedures.sql" />
     <File Path="../database/seed.sql" />
