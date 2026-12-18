@@ -22,7 +22,7 @@ public sealed class QuestionsController(
 
     [HttpGet]
     public async Task<IActionResult> List(
-        [FromQuery] string storeId,
+        [FromQuery(Name = "store_id")] string storeId,
         [FromQuery] string status = "all",
         [FromQuery] int offset = 0,
         [FromQuery] int limit = 20,
@@ -36,7 +36,7 @@ public sealed class QuestionsController(
 
     [HttpGet("history")]
     public async Task<IActionResult> History(
-        [FromQuery] string storeId,
+        [FromQuery(Name = "store_id")] string storeId,
         [FromQuery] int adId,
         [FromQuery] string buyer = "",
         CancellationToken ct = default)
@@ -66,7 +66,7 @@ public sealed class QuestionsController(
 
     [HttpPost("{id:int}/suggestion")]
     public async Task<IActionResult> Suggestion(
-        int id, [FromQuery] string storeId, CancellationToken ct)
+        int id, [FromQuery(Name = "store_id")] string storeId, CancellationToken ct)
     {
         var caller = await CallerPermissionAsync(storeId, ct);
         if (caller is null || !caller.CanUseAnswerSuggestion)

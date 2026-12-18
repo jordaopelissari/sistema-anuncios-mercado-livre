@@ -14,7 +14,7 @@ public sealed class PricesController(
 {
     [HttpGet("api/v1/prices/analysis")]
     public async Task<PriceAnalysisResponseDto> Analyze(
-        [FromQuery] string storeId, CancellationToken ct) =>
+        [FromQuery(Name = "store_id")] string storeId, CancellationToken ct) =>
         await service.GetPriceAnalysisAsync(storeId, ct);
 
     [HttpPost("api/v1/prices/corrections")]
@@ -40,7 +40,7 @@ public sealed class PricesController(
             return ControllerUtil.PlatformAdminOnly(this);
         var companyId = ControllerUtil.Str(body, "store_id");
         if (string.IsNullOrWhiteSpace(companyId))
-            throw new AppException("Campo 'storeId' é obrigatório.");
+            throw new AppException("Campo 'store_id' é obrigatório.");
         var (added, assigned, total) = await service.SeedPriceCatalogAsync(companyId, ct);
         return Ok(new { added, assigned, total });
     }
@@ -48,7 +48,7 @@ public sealed class PricesController(
     [HttpGet("api/v1/catalog/lookup")]
     public async Task<ActionResult<LookupResponseDto>> Lookup(
         [FromQuery] string mode, [FromQuery] string code,
-        [FromQuery] string storeId = "", CancellationToken ct = default)
+        [FromQuery(Name = "store_id")] string storeId = "", CancellationToken ct = default)
     {
         var username = ControllerUtil.Username(User);
         if (mode != "sku" && storeId.Length > 0 && username.Length > 0

@@ -101,7 +101,7 @@ export const api = {
   }) =>
     rest<ListAdsResponse>("GET", "/api/v1/ads", {
       query: {
-        storeId: args.storeId,
+        store_id: args.storeId,
         offset: args.offset,
         limit: args.limit,
         stage: args.stage,
@@ -112,7 +112,9 @@ export const api = {
   getAd: (args: { id: number }) =>
     rest<import("./types").Ad>("GET", `/api/v1/ads/${args.id}`),
   createAd: (args: AdUpsertArgs & { storeId: string }) =>
-    rest<{ id: number }>("POST", "/api/v1/ads", { body: args }),
+    rest<{ id: number }>("POST", "/api/v1/ads", {
+      body: { ...args, store_id: args.storeId },
+    }),
   updateAd: (args: AdUpsertArgs & { id: number }) => {
     const { id, ...body } = args;
     return rest<{ ok: boolean }>("PUT", `/api/v1/ads/${id}`, { body });
@@ -125,7 +127,7 @@ export const api = {
     rest<{ ok: boolean }>("DELETE", `/api/v1/ads/${args.id}`),
   seedExampleAds: (args: { storeId: string }) =>
     rest<{ seeded: number }>("POST", "/api/v1/ads/seed-example", {
-      body: { storeId: args.storeId },
+      body: { store_id: args.storeId },
     }),
   seedPlatform: () =>
     rest<{ stores: number; users: number; ads: number }>(
@@ -148,7 +150,7 @@ export const api = {
   }) =>
     rest<ReportResponse>("GET", "/api/v1/reports", {
       query: {
-        storeId: args.storeId,
+        store_id: args.storeId,
         report: args.report,
         offset: args.offset,
         limit: args.limit,
@@ -163,7 +165,7 @@ export const api = {
   }) =>
     rest<ReportResponse>("GET", "/api/v1/republish/queue", {
       query: {
-        storeId: args.storeId,
+        store_id: args.storeId,
         offset: args.offset,
         limit: args.limit,
         sort: args.sort,
@@ -171,10 +173,12 @@ export const api = {
     }),
   getRepublishCount: (args: { storeId: string }) =>
     rest<{ count: number }>("GET", "/api/v1/republish/count", {
-      query: { storeId: args.storeId },
+      query: { store_id: args.storeId },
     }),
   republishAdsWithNewIdentity: (args: { storeId: string; ids: number[] }) =>
-    rest<RepublishResponse>("POST", "/api/v1/republish", { body: args }),
+    rest<RepublishResponse>("POST", "/api/v1/republish", {
+      body: { ...args, store_id: args.storeId },
+    }),
 
   getStores: () => rest<{ stores: Store[] }>("GET", "/api/v1/companies"),
   getBanner: (args: { storeId: string }) =>
@@ -293,7 +297,7 @@ export const api = {
     newUsername?: string | null;
   }) =>
     rest<{ ok: boolean; id: number }>("POST", "/api/v1/credentials/requests", {
-      body: args,
+      body: { ...args, store_id: args.storeId },
     }),
   listCredentialRequests: () =>
     rest<{ requests: CredentialRequest[] }>(
@@ -309,7 +313,7 @@ export const api = {
 
   getSettings: (args: { storeId?: string }) =>
     rest<{ settings: AppSettings }>("GET", "/api/v1/settings", {
-      query: { storeId: args.storeId },
+      query: { store_id: args.storeId },
     }),
   updateSettings: (args: {
     registrationStartField?: string;
@@ -336,7 +340,9 @@ export const api = {
       ok: boolean;
       template_changed: boolean;
       template_version: number;
-    }>("PUT", "/api/v1/settings", { body: args }),
+    }>("PUT", "/api/v1/settings", {
+      body: { ...args, store_id: args.storeId },
+    }),
 
   getIntegration: () => rest<Integration>("GET", "/api/v1/system/integration"),
   getSystemStatus: () => rest<SystemStatus>("GET", "/api/v1/system/status"),
@@ -345,21 +351,21 @@ export const api = {
     rest<{ found: boolean; product: LookupProduct | null }>(
       "GET",
       "/api/v1/catalog/lookup",
-      { query: { mode: args.mode, code: args.code, storeId: args.storeId } },
+      { query: { mode: args.mode, code: args.code, store_id: args.storeId } },
     ),
   seedPriceCatalog: (args: { storeId: string }) =>
     rest<{ added: number; assigned: number; total: number }>(
       "POST",
       "/api/v1/prices/catalog/seed",
-      { body: { storeId: args.storeId } },
+      { body: { store_id: args.storeId } },
     ),
   getPriceAnalysis: (args: { storeId: string }) =>
     rest<PriceAnalysisResponse>("GET", "/api/v1/prices/analysis", {
-      query: { storeId: args.storeId },
+      query: { store_id: args.storeId },
     }),
   getPriceQueues: (args: { storeId: string }) =>
     rest<PriceQueuesResponse>("GET", "/api/v1/prices/queues", {
-      query: { storeId: args.storeId },
+      query: { store_id: args.storeId },
     }),
   searchCatalogSheets: (args: {
     storeId: string;
@@ -369,7 +375,7 @@ export const api = {
   }) =>
     rest<CatalogSheetSearchResponse>("GET", "/api/v1/catalog/sheets", {
       query: {
-        storeId: args.storeId,
+        store_id: args.storeId,
         q: args.q,
         offset: args.offset,
         limit: args.limit,
@@ -383,7 +389,7 @@ export const api = {
   }) =>
     rest<QuestionsResponse>("GET", "/api/v1/questions", {
       query: {
-        storeId: args.storeId,
+        store_id: args.storeId,
         status: args.status,
         offset: args.offset,
         limit: args.limit,
@@ -391,7 +397,7 @@ export const api = {
     }),
   questionHistory: (args: { storeId: string; adId: number; buyer: string }) =>
     rest<{ questions: BuyerQuestion[] }>("GET", "/api/v1/questions/history", {
-      query: { storeId: args.storeId, adId: args.adId, buyer: args.buyer },
+      query: { store_id: args.storeId, adId: args.adId, buyer: args.buyer },
     }),
   answerQuestion: (args: {
     id: number;
@@ -406,20 +412,20 @@ export const api = {
   },
   suggestAnswer: (args: { id: number; storeId: string }) =>
     rest<AnswerSuggestion>("POST", `/api/v1/questions/${args.id}/suggestion`, {
-      query: { storeId: args.storeId },
+      query: { store_id: args.storeId },
       body: {},
     }),
   getPreference: (args: { storeId: string; key: string }) =>
     rest<{ key: string; value: string }>(
       "GET",
       `/api/v1/preferences/${encodeURIComponent(args.key)}`,
-      { query: { storeId: args.storeId } },
+      { query: { store_id: args.storeId } },
     ),
   setPreference: (args: { storeId: string; key: string; value: string }) =>
     rest<{ key: string; value: string }>(
       "PUT",
       `/api/v1/preferences/${encodeURIComponent(args.key)}`,
-      { query: { storeId: args.storeId }, body: { key: args.key, value: args.value } },
+      { query: { store_id: args.storeId }, body: { key: args.key, value: args.value } },
     ),
   applyPriceCorrections: (args: {
     corrections: Array<{ id: number; price: number }>;
@@ -430,21 +436,21 @@ export const api = {
 
   getMlConnection: (args: { storeId: string }) =>
     rest<MlConnectionStatus>("GET", "/api/v1/ml/connection", {
-      query: { storeId: args.storeId },
+      query: { store_id: args.storeId },
     }),
   startMlConnection: (args: { storeId: string }) =>
     rest<{ authorization_url: string }>("POST", "/api/v1/ml/connection/start", {
-      query: { storeId: args.storeId },
+      query: { store_id: args.storeId },
       body: {},
     }),
   disconnectMl: (args: { storeId: string }) =>
     rest<MlConnectionStatus>("POST", "/api/v1/ml/connection/disconnect", {
-      query: { storeId: args.storeId },
+      query: { store_id: args.storeId },
       body: {},
     }),
   importMlAds: (args: { storeId: string }) =>
     rest<MlImportStatus>("POST", "/api/v1/ml/connection/import", {
-      query: { storeId: args.storeId },
+      query: { store_id: args.storeId },
       body: {},
     }),
 
@@ -460,5 +466,7 @@ export const api = {
       part_number: string | null;
       oem: string | null;
       observacao: string;
-    }>("POST", "/api/v1/ai/identify", { body: args }),
+    }>("POST", "/api/v1/ai/identify", {
+      body: { ...args, store_id: args.storeId },
+    }),
 };

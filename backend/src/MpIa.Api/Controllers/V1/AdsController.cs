@@ -14,7 +14,7 @@ public sealed class AdsController(IAdService service) : ControllerBase
 
     [HttpGet]
     public async Task<ListAdsResponseDto> List(
-        [FromQuery] string storeId,
+        [FromQuery(Name = "store_id")] string storeId,
         [FromQuery] string stage = "",
         [FromQuery] string search = "",
         [FromQuery] string sort = "",

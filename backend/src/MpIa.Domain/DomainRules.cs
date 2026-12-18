@@ -12,6 +12,12 @@ public static class DomainRules
             || (ad.TemplateActive ?? true) != currentSettings.TemplateActive;
     }
 
+    public static readonly string[] ExampleUsernames =
+        ["otavio", "jordao", "douglas", "joao"];
+
+    public static bool IsExampleUser(string username) =>
+        ExampleUsernames.Contains(username, StringComparer.OrdinalIgnoreCase);
+
     public const string PlanBasic = "basic";
     public const string PlanMedium = "medium";
     public const string PlanComplete = "complete";

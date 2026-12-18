@@ -4,10 +4,13 @@
 # sincronizada na etapa 2 do refactor (branch refactor): contexto env
 # corrigido (sem env.DEPLOY_SHA dentro de jobs.<id>.env), sincronização
 # sem rsync (tar via SSH) e criação da rede mpia-net antes do compose.
-# MUDANÇA DE TESTE / PENDENTE DE ATIVAÇÃO: esta cópia inclui `worker`
-# na lista de serviços do `up -d`; o workflow ativo ainda NÃO sobe o
-# worker. Ativar = copiar esta versão para .github/workflows/deploy.yml
-# (mudança de workflow marcada, fora do refactor, com CI verde).
+# MUDANÇA DE TESTE / PENDENTE DE ATIVAÇÃO: esta cópia sobe `worker`
+# junto no `up -d` e builda/publica a imagem do Keycloak com o
+# provider Turnstile (keycloak/Dockerfile), exportando KEYCLOAK_IMAGE
+# só no comando de deploy, sem tocar no .env da VPS. O workflow ativo
+# ainda não faz isso. Ativar = copiar esta versão para
+# .github/workflows/deploy.yml pela interface web (o conector retorna
+# 403 em workflows), com CI verde.
 #
 # Fluxo: merge na main → CI (ci.yml) verde → este workflow builda a
 # imagem da API, publica no GHCR e atualiza a VPS via SSH através do
@@ -90,6 +93,16 @@ jobs:
             ${{ env.IMAGE }}:${{ env.DEPLOY_SHA }}
             ${{ env.IMAGE }}:latest
 
+      - name: Build e push da imagem do Keycloak (provider Turnstile)
+        uses: docker/build-push-action@v6
+        with:
+          context: keycloak
+          file: keycloak/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/jordaopelissari/farolml-keycloak:${{ env.DEPLOY_SHA }}
+            ghcr.io/jordaopelissari/farolml-keycloak:latest
+
   deploy:
     name: Deploy na VPS via SSH pelo túnel
     needs: build-push
@@ -166,9 +179,10 @@ jobs:
           fi
           echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
           export FAROLML_IMAGE_TAG="$IMAGE_TAG"
+          export KEYCLOAK_IMAGE="ghcr.io/jordaopelissari/farolml-keycloak:$IMAGE_TAG"
           docker network create mpia-net 2>/dev/null || true
           COMPOSE="docker compose -f docker-compose.infra.yml -f docker-compose.app.yml -f docker-compose.prod.yml"
-          $COMPOSE pull api
+          $COMPOSE pull api worker keycloak
           $COMPOSE up -d postgres keycloak keycloak-realm-theme api redis worker
           echo "Deploy da imagem $IMAGE:$IMAGE_TAG concluido; aguardando health..."
           REMOTE

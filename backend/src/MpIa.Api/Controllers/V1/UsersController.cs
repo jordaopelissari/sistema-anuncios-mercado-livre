@@ -134,7 +134,7 @@ public sealed class UsersController(
             return ControllerUtil.PlatformAdminOnly(this);
         var companyId = ControllerUtil.Str(body, "store_id");
         if (string.IsNullOrWhiteSpace(companyId))
-            throw new AppException("Campo 'storeId' é obrigatório.");
+            throw new AppException("Campo 'store_id' é obrigatório.");
         var username = User.FindFirst("preferred_username")?.Value
             ?? User.Identity?.Name
             ?? ControllerUtil.Str(body, "username");

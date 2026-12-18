@@ -25,6 +25,7 @@ public static class PipelineExtensions
             });
         }
         app.UseAuthentication();
+        app.UseMiddleware<ExampleUserGuardMiddleware>();
         app.UseAuthorization();
         app.UseMiddleware<AntiforgeryFailureMiddleware>();
         app.UseAntiforgery();

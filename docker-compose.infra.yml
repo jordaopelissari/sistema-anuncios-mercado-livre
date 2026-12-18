@@ -75,7 +75,7 @@ services:
     env_file:
       - path: .env
         required: false
-    image: quay.io/keycloak/keycloak:26.0
+    image: ${KEYCLOAK_IMAGE:-quay.io/keycloak/keycloak:26.0}
     # --import-realm imports the MP-IA realm from /opt/keycloak/data/import
     # on first boot (empty Keycloak database). No helper container needed.
     # TODO: o import nativo só vale na primeira subida (banco do Keycloak
@@ -109,6 +109,7 @@ services:
       KC_SMTP_PORT: ${SMTP_PORT:-1025}
       KC_SMTP_FROM: ${EMAIL_FROM:-noreply@mpia.local}
       KC_SMTP_FROM_DISPLAY_NAME: ${EMAIL_FROM_NAME:-FarolML}
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
     ports:
       - "127.0.0.1:8080:8080"
       # Keycloak management interface (health): without it /health/ready
@@ -181,6 +182,8 @@ services:
       # secret definida, o job libera challenges.cloudflare.com na CSP
       # do realm para o widget carregar. Sem secret, nada muda.
       TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+      MERCADOLIVRE_USE_LOCAL: ${MERCADOLIVRE_USE_LOCAL:-true}
+      EXAMPLE_USERS_PASSWORD: ${EXAMPLE_USERS_PASSWORD:-user}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
     entrypoint: ["/bin/bash", "-c"]
     command:
@@ -334,6 +337,44 @@ services:
           echo "MP-IA realm: usuario generico 'admin' removido"
         fi
         echo "MP-IA realm: admins da plataforma otavio.admin e jordao.admin garantidos"
+        if [ "$$MERCADOLIVRE_USE_LOCAL" = "false" ]; then
+          for username in otavio jordao douglas joao; do
+            existing=$$(/opt/keycloak/bin/kcadm.sh get users -r MP-IA \
+              --config /tmp/kcadm.config -q "username=$$username" -q exact=true \
+              --fields id,username --format csv --noquotes \
+              | awk -F, -v u="$$username" '$$2 == u {print $$1}')
+            if [ -n "$$existing" ]; then
+              /opt/keycloak/bin/kcadm.sh delete "users/$$existing" -r MP-IA \
+                --config /tmp/kcadm.config
+              echo "MP-IA realm: usuario de exemplo $$username removido (mock desligado)"
+            fi
+          done
+        else
+          ensure_example_user() {
+            username="$$1"; email="$$2"; role="$$3"
+            existing=$$(/opt/keycloak/bin/kcadm.sh get users -r MP-IA \
+              --config /tmp/kcadm.config -q "username=$$username" -q exact=true \
+              --fields id,username --format csv --noquotes \
+              | awk -F, -v u="$$username" '$$2 == u {print $$1}')
+            if [ -z "$$existing" ]; then
+              /opt/keycloak/bin/kcadm.sh create users -r MP-IA \
+                --config /tmp/kcadm.config \
+                -s "username=$$username" -s "email=$$email" \
+                -s enabled=true -s emailVerified=true
+              /opt/keycloak/bin/kcadm.sh set-password -r MP-IA \
+                --config /tmp/kcadm.config --username "$$username" \
+                --new-password "$$EXAMPLE_USERS_PASSWORD"
+              echo "MP-IA realm: usuario de exemplo $$username criado (mock ligado)"
+            fi
+            /opt/keycloak/bin/kcadm.sh add-roles -r MP-IA \
+              --config /tmp/kcadm.config --uusername "$$username" \
+              --rolename "$$role"
+          }
+          ensure_example_user otavio otavio@asd.com super_usuario
+          ensure_example_user jordao jordao@asd.com comum
+          ensure_example_user douglas douglas@istranhu.com super_usuario
+          ensure_example_user joao joao@istranhu.com comum
+        fi
         # Entrada com Google: só com as credenciais no ambiente.
         # trustEmail + fluxo de vínculo automático: o primeiro login
         # Google com o mesmo e-mail do cadastro entra na conta já
@@ -388,6 +429,39 @@ services:
           echo "MP-IA realm: Turnstile liberado na CSP (login/cadastro/reset)"
         else
           echo "MP-IA realm: TURNSTILE_SECRET_KEY nao definida — CSP do Turnstile nao aplicada"
+        fi
+        if [ -n "$$TURNSTILE_SECRET_KEY" ]; then
+          if /opt/keycloak/bin/kcadm.sh get authentication/authenticator-providers/farolml-turnstile \
+              -r MP-IA --config /tmp/kcadm.config >/dev/null 2>&1; then
+            if ! /opt/keycloak/bin/kcadm.sh get authentication/flows \
+                -r MP-IA --config /tmp/kcadm.config --fields alias --format csv --noquotes \
+                | grep -qx 'browser-turnstile'; then
+              /opt/keycloak/bin/kcadm.sh create authentication/flows/browser/copy \
+                -r MP-IA --config /tmp/kcadm.config -s newName=browser-turnstile \
+                && /opt/keycloak/bin/kcadm.sh create \
+                     "authentication/flows/browser-turnstile%20forms/executions/execution" \
+                     -r MP-IA --config /tmp/kcadm.config -s provider=farolml-turnstile \
+                || echo "MP-IA realm: fluxo browser-turnstile nao criado (login segue no fluxo browser)"
+            fi
+            execution_id=$$(/opt/keycloak/bin/kcadm.sh get \
+              "authentication/flows/browser-turnstile/executions" \
+              -r MP-IA --config /tmp/kcadm.config \
+              --fields id,providerId --format csv --noquotes 2>/dev/null \
+              | awk -F, '$$2 == "farolml-turnstile" {print $$1}')
+            if [ -n "$$execution_id" ]; then
+              /opt/keycloak/bin/kcadm.sh update \
+                "authentication/flows/browser-turnstile/executions" \
+                -r MP-IA --config /tmp/kcadm.config \
+                -s "id=$$execution_id" -s requirement=REQUIRED || true
+              /opt/keycloak/bin/kcadm.sh update realms/MP-IA \
+                --config /tmp/kcadm.config -s browserFlow=browser-turnstile
+              echo "MP-IA realm: Turnstile server-side ativo no login (browser-turnstile)"
+            else
+              echo "MP-IA realm: execucao Turnstile ausente — login segue sem validacao server-side"
+            fi
+          else
+            echo "MP-IA realm: provider farolml-turnstile ausente na imagem — use KEYCLOAK_IMAGE com keycloak/Dockerfile"
+          fi
         fi
     networks:
       - mpia-net

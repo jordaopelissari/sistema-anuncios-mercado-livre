@@ -13,7 +13,7 @@ public sealed class SettingsController(ISettingsService service) : ControllerBas
 {
     [HttpGet]
     public async Task<ActionResult<object>> Get(
-        [FromQuery] string storeId = "", CancellationToken ct = default)
+        [FromQuery(Name = "store_id")] string storeId = "", CancellationToken ct = default)
     {
         var settings = await service.GetAsync(storeId, ct);
 

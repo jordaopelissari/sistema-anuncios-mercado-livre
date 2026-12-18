@@ -14,7 +14,7 @@ public sealed class CatalogController(
 {
     [HttpGet("sheets")]
     public async Task<IActionResult> Sheets(
-        [FromQuery] string storeId = "",
+        [FromQuery(Name = "store_id")] string storeId = "",
         [FromQuery] string q = "",
         [FromQuery] int offset = 0,
         [FromQuery] int limit = 5,
