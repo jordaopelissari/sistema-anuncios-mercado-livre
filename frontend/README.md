@@ -30,6 +30,13 @@ O mesmo vale para o Keycloak (`keycloakUrl` no `config.json` /
 `VITE_KEYCLOAK_URL`). Para apontar para outra API, basta trocar a base URL
 — não é preciso rebuildar o front nem mexer no código.
 
+O `config.json` versionado não traz `apiBaseUrl`/`keycloakUrl` de propósito:
+em produção (Cloudflare Pages) valem as variáveis de build
+`VITE_API_BASE_URL=https://api.farolml.com.br` e
+`VITE_KEYCLOAK_URL=https://auth.farolml.com.br`; no dev local valem o
+`.env`/Docker ou o padrão localhost. Adicionar as chaves ao `config.json`
+continua sendo o override em tempo de execução.
+
 ## Como fala com o backend
 
 - **REST**: cada tela chama a sua rota (`/api/anuncios`, `/api/lojas`,
