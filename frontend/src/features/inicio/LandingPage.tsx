@@ -237,23 +237,23 @@ export function LandingPage(props: {
   return (
     <>
       <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--header-bg)]/95 text-[var(--header-text)] backdrop-blur">
-        <div className="mx-auto flex h-[72px] w-full max-w-6xl items-center gap-4 px-4 pt-safe sm:px-6">
-          <a href="#" className="flex min-w-0 items-center gap-3" aria-label="FarolML — página inicial">
+        <div className="mx-auto flex h-16 w-full max-w-6xl items-center gap-2 px-3 pt-safe sm:h-[72px] sm:gap-4 sm:px-6">
+          <a href="#" className="flex shrink-0 items-center gap-2 sm:gap-3" aria-label="FarolML — página inicial">
             <FarolAnimated
               size={44}
               decorative
-              className="h-11 w-11 shrink-0 rounded-[var(--radius)]"
+              className="h-10 w-10 shrink-0 rounded-[var(--radius)] sm:h-11 sm:w-11"
             />
-            <span className="min-w-0">
-              <span className="block truncate text-lg leading-tight font-extrabold tracking-tight">
+            <span>
+              <span className="block text-base leading-tight font-extrabold tracking-tight whitespace-nowrap sm:text-lg">
                 FarolML
               </span>
-              <span className="block truncate text-xs leading-tight text-[var(--dim)]">
+              <span className="hidden text-xs leading-tight whitespace-nowrap text-[var(--dim)] sm:block">
                 Preço certo, buy box sob controle
               </span>
             </span>
           </a>
-          <nav className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3" aria-label="Ações">
+          <nav className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-3" aria-label="Ações">
             <ThemeToggle
               appearance={props.appearance}
               onToggle={props.onToggleAppearance}
@@ -261,16 +261,16 @@ export function LandingPage(props: {
             <button
               type="button"
               onClick={() => props.onSubscribe("medium")}
-              className="rounded-[var(--radius)] bg-[var(--accent)] px-4 py-2.5 text-sm font-extrabold text-[var(--accent-ink)] sm:px-5"
+              className="flex min-h-11 items-center rounded-[var(--radius)] bg-[var(--accent)] px-3 text-sm font-extrabold whitespace-nowrap text-[var(--accent-ink)] sm:px-5"
             >
               Assinar
             </button>
             <button
               type="button"
               onClick={props.onAdminClick}
-              className="flex items-center gap-2 rounded-[var(--radius)] border border-[var(--header-border)] bg-[var(--surface)] px-4 py-2.5 text-sm font-bold sm:px-5"
+              className="flex min-h-11 items-center gap-2 rounded-[var(--radius)] border border-[var(--header-border)] bg-[var(--surface)] px-3 text-sm font-bold whitespace-nowrap sm:px-5"
             >
-              <Lock size={16} aria-hidden />
+              <Lock size={16} aria-hidden className="hidden sm:block" />
               <span className="hidden sm:inline">Acessar o sistema</span>
               <span className="sm:hidden">Acessar</span>
             </button>
@@ -282,7 +282,7 @@ export function LandingPage(props: {
         {/* Hero: pitch on the left, result dashboard on the right. */}
         <section className="grid items-center gap-10 py-12 lg:grid-cols-2 lg:py-16">
           <div>
-            <FarolAnimated size={88} className="mb-6 rounded-[calc(var(--radius)*1.25)] shadow-[0_16px_40px_rgb(255_204_0/0.28)] ring-1 ring-black/10" />
+            <FarolAnimated size={88} className="mb-6 block h-[88px] w-[88px] shrink-0 rounded-[calc(var(--radius)*1.25)] shadow-[0_16px_40px_rgb(255_204_0/0.28)] ring-1 ring-black/10" />
             <p className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-3 py-1 text-xs font-extrabold tracking-wide uppercase">
               <Sparkles size={13} aria-hidden />
               Para vendedores do Mercado Livre
@@ -296,18 +296,18 @@ export function LandingPage(props: {
               as perguntas dos compradores respondidas e o cadastro rápido,
               da foto à publicação. Sem planilha.
             </p>
-            <div className="mt-7 flex flex-wrap gap-3">
+            <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
               <button
                 type="button"
                 onClick={() => props.onSubscribe("medium")}
-                className="rounded-[var(--radius)] bg-[var(--accent)] px-6 py-3.5 text-base font-extrabold text-[var(--accent-ink)] shadow-sm"
+                className="flex min-h-12 items-center justify-center rounded-[var(--radius)] bg-[var(--accent)] px-6 py-3.5 text-base font-extrabold text-[var(--accent-ink)] shadow-sm"
               >
                 Assinar agora
               </button>
               <button
                 type="button"
                 onClick={props.onAdminClick}
-                className="flex items-center gap-2 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-6 py-3.5 text-base font-bold"
+                className="flex min-h-12 items-center justify-center gap-2 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-6 py-3.5 text-base font-bold"
               >
                 <Lock size={18} aria-hidden />
                 Acessar o sistema
@@ -456,7 +456,7 @@ export function LandingPage(props: {
             <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[var(--dim)]">
               Comece no Básico e suba de plano quando a loja crescer — a disputa de buy box entra no Médio, a IA no Completo. Sem fidelidade.
             </p>
-            <div className="mt-6 grid items-stretch gap-4 sm:grid-cols-3">
+            <div className="mt-6 grid items-stretch gap-4 md:grid-cols-3">
               {PLANS.map((plan) => (
                 <article
                   key={plan.name}
@@ -488,7 +488,7 @@ export function LandingPage(props: {
                     type="button"
                     onClick={() => props.onSubscribe(plan.id)}
                     aria-label={`Assinar o plano ${plan.name}`}
-                    className={`mt-6 rounded-[var(--radius)] px-5 py-3 text-center text-sm font-extrabold ${
+                    className={`mt-6 flex min-h-11 items-center justify-center rounded-[var(--radius)] px-5 py-3 text-center text-sm font-extrabold ${
                       plan.popular
                         ? "bg-[var(--accent)] text-[var(--accent-ink)]"
                         : "border border-[var(--border)] bg-[var(--surface)]"
@@ -510,7 +510,7 @@ export function LandingPage(props: {
           <section
             id="assinar"
             aria-label="Assinar o FarolML"
-            className="relative mb-14 overflow-hidden rounded-[calc(var(--radius)*1.5)] border border-[var(--cta-border)] bg-[var(--cta-bg)] px-6 py-12 text-center text-[var(--cta-text)] shadow-[0_24px_64px_rgb(0_0_0/0.35)] sm:px-10 sm:py-14"
+            className="relative mb-14 overflow-hidden rounded-[calc(var(--radius)*1.5)] border border-[var(--cta-border)] bg-[var(--cta-bg)] px-5 py-10 text-center text-[var(--cta-text)] shadow-[0_24px_64px_rgb(0_0_0/0.35)] sm:px-10 sm:py-14"
           >
             {/* Contained brand glow behind the logo, not a flat fill. */}
             <div
@@ -518,7 +518,7 @@ export function LandingPage(props: {
               className="pointer-events-none absolute inset-x-0 top-0 h-56 bg-[radial-gradient(420px_180px_at_50%_0%,rgb(255_230_0/0.16),transparent_70%)]"
             />
             <div className="relative">
-              <FarolAnimated size={84} className="mx-auto rounded-[calc(var(--radius)*1.25)] shadow-[0_12px_32px_rgb(255_204_0/0.35)] ring-1 ring-white/20" />
+              <FarolAnimated size={84} className="mx-auto block h-[84px] w-[84px] shrink-0 rounded-[calc(var(--radius)*1.25)] shadow-[0_12px_32px_rgb(255_204_0/0.35)] ring-1 ring-white/20" />
               <p className="mt-6 text-xs font-extrabold tracking-[0.18em] text-[var(--cta-accent)] uppercase">
                 FarolML
               </p>
@@ -529,18 +529,18 @@ export function LandingPage(props: {
                 Assine o FarolML e coloque o preço certo nos seus anúncios —
                 com a buy box sob controle, todos os dias.
               </p>
-              <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+              <div className="mt-8 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:flex-wrap sm:items-center">
                 <button
                   type="button"
                   onClick={() => props.onSubscribe("medium")}
-                  className="rounded-[var(--radius)] bg-[var(--cta-accent)] px-8 py-4 text-base font-extrabold text-[var(--accent-ink)] shadow-[0_12px_32px_rgb(255_230_0/0.22)]"
+                  className="flex min-h-12 items-center justify-center rounded-[var(--radius)] bg-[var(--cta-accent)] px-8 py-4 text-base font-extrabold text-[var(--accent-ink)] shadow-[0_12px_32px_rgb(255_230_0/0.22)]"
                 >
                   Comprar agora
                 </button>
                 <button
                   type="button"
                   onClick={props.onAdminClick}
-                  className="flex items-center gap-2 rounded-[var(--radius)] border border-white/25 px-6 py-4 text-base font-bold text-[var(--cta-text)]"
+                  className="flex min-h-12 items-center justify-center gap-2 rounded-[var(--radius)] border border-white/25 px-6 py-4 text-base font-bold text-[var(--cta-text)]"
                 >
                   <Lock size={17} aria-hidden />
                   Acessar o sistema
@@ -555,16 +555,16 @@ export function LandingPage(props: {
       </main>
 
       <footer className="border-t border-[var(--border)] bg-[var(--surface)]">
-        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-3 px-4 py-6">
+        <div className="mx-auto flex w-full max-w-6xl flex-col items-start gap-4 px-4 py-6 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3 sm:px-6">
           <FarolAnimated size={32} decorative className="h-8 w-8 rounded-lg" />
-          <p className="min-w-0 flex-1 text-sm text-[var(--dim)]">
+          <p className="w-full min-w-0 text-sm leading-relaxed text-[var(--dim)] sm:w-auto sm:flex-1">
             FarolML — inteligência de preço para quem vende no Mercado Livre: disputa de buy box monitorada em tempo real, perguntas respondidas com aprovação humana e cadastro da foto à publicação.
           </p>
           <button
             type="button"
             onClick={props.onAdminClick}
             aria-label="Acessar o sistema"
-            className="flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm font-bold"
+            className="flex min-h-11 shrink-0 items-center gap-1.5 self-start rounded-full border border-[var(--border)] bg-[var(--surface)] px-4 text-sm font-bold"
           >
             <Lock size={14} aria-hidden />
             Acessar o sistema
