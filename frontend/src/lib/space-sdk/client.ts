@@ -335,12 +335,35 @@ export async function rest<T>(
 
   let res = await doFetch();
   // 401: o access token expirou — renova uma vez e repete a chamada.
+  // O antiforgery em cache nasceu com o Bearer antigo (o refresh já
+  // zerou o cache): busca um token novo antes de repetir, senão a
+  // repetição morre em 400 de antiforgery.
   if (res.status === 401 && bearer && (await refreshSessionToken())) {
     const fresh = sessionToken();
     if (fresh) headers["authorization"] = `Bearer ${fresh}`;
+    if (isWrite) {
+      const xsrf = await fetchAntiforgeryToken();
+      if (xsrf) headers["x-xsrf-token"] = xsrf;
+    }
     res = await doFetch();
   }
-  const body: unknown = await res.json().catch(() => null);
+  let body: unknown = await res.clone().json().catch(() => null);
+  // 400 de antiforgery: o token em cache ficou velho — deploy novo
+  // trocou as chaves que assinam o token, ou a sessão mudou sem passar
+  // pelos resets. Descarta, busca um token novo (o cookie é refeito
+  // junto) e repete a escrita uma única vez.
+  const antiforgeryFailed =
+    res.status === 400 &&
+    body !== null &&
+    typeof body === "object" &&
+    (body as { code?: unknown }).code === "antiforgery_failed";
+  if (isWrite && antiforgeryFailed) {
+    resetAntiforgeryToken();
+    const xsrf = await fetchAntiforgeryToken();
+    if (xsrf) headers["x-xsrf-token"] = xsrf;
+    res = await doFetch();
+    body = await res.clone().json().catch(() => null);
+  }
   if (res.status === 401 && bearer) {
     // 401 mesmo após tentar o refresh: sessão expirada de verdade.
     // Avisa o App uma vez para limpar a sessão e voltar à home —

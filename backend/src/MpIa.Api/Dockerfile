@@ -19,6 +19,13 @@ RUN rm -rf src/*/obj src/*/bin && dotnet publish src/MpIa.Api/MpIa.Api.csproj -c
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
 COPY --from=build /app ./
+# Pasta das chaves de Data Protection: em produção um volume nomeado é
+# montado aqui (docker-compose.prod.yml) e herda dono/permissão desta
+# pasta da imagem — precisa nascer gravável pelo usuário app (1654),
+# senão a API não consegue persistir o anel de chaves.
+RUN mkdir -p /app/data-protection-keys \
+ && chown 1654:1654 /app/data-protection-keys \
+ && chmod 700 /app/data-protection-keys
 # Os SQL do banco viajam na imagem: o bootstrap da subida executa
 # schema.sql + procedures.sql e semeia o banco vazio com o seed.sql.
 ENV ASPNETCORE_URLS=http://+:8080

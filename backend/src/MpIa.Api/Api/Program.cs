@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
@@ -62,6 +63,21 @@ builder.Services.AddControllersWithViews(o =>
         o.JsonSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower;
         o.JsonSerializerOptions.DictionaryKeyPolicy = JsonNamingPolicy.SnakeCaseLower;
     });
+
+// ── Data Protection keys: they sign/encrypt the antiforgery tokens ────────
+// Without a persisted key ring, every new container generates fresh keys
+// and every antiforgery cookie/token issued before the deploy becomes
+// undecryptable — writes from an already-open SPA then fail with a mute
+// 400 until a full reload (seen in production on 2026-12-18, right after
+// a sequence of deploys). Production sets DataProtection:KeysPath to a
+// Docker volume (docker-compose.prod.yml) so the ring survives deploys;
+// dev keeps the default per-user folder. The application name is pinned
+// so the ring identity does not depend on the content-root path.
+var dataProtection = builder.Services.AddDataProtection()
+    .SetApplicationName("FarolML");
+var keysPath = builder.Configuration["DataProtection:KeysPath"];
+if (!string.IsNullOrWhiteSpace(keysPath))
+    dataProtection.PersistKeysToFileSystem(new DirectoryInfo(keysPath));
 
 // ── Real antiforgery (no fixed token) ───────────────────────────────────────
 // The front asks GET /antiforgery/token (the revalidator cookie comes
@@ -259,6 +275,47 @@ else
 
 app.UseAuthentication();
 app.UseAuthorization();
+
+// Antiforgery failure must not be a mute 400: the framework middleware
+// answers a bare problem+json ("Bad Request", no detail), which cost a
+// production diagnosis on 2026-12-18. This pre-validation runs the same
+// check first and, on failure, logs the reason (never the token) and
+// answers with a stable code the front recognizes to refetch the token
+// and retry the write once. Endpoints marked [IgnoreAntiforgeryToken]
+// (legacy login, ML webhook) are skipped exactly as the framework does.
+app.Use(async (ctx, next) =>
+{
+    var isWrite = !HttpMethods.IsGet(ctx.Request.Method)
+        && !HttpMethods.IsHead(ctx.Request.Method)
+        && !HttpMethods.IsOptions(ctx.Request.Method)
+        && !HttpMethods.IsTrace(ctx.Request.Method);
+    var endpoint = ctx.GetEndpoint();
+    var ignored = endpoint?.Metadata
+        .GetMetadata<IgnoreAntiforgeryTokenAttribute>() is not null;
+    if (isWrite && !ignored && endpoint is not null)
+    {
+        try
+        {
+            await ctx.RequestServices.GetRequiredService<IAntiforgery>()
+                .ValidateRequestAsync(ctx);
+        }
+        catch (AntiforgeryValidationException ex)
+        {
+            app.Logger.LogWarning(
+                "Antiforgery recusado em {Method} {Path}: {Reason}",
+                ctx.Request.Method, ctx.Request.Path, ex.Message);
+            ctx.Response.StatusCode = StatusCodes.Status400BadRequest;
+            await ctx.Response.WriteAsJsonAsync(new
+            {
+                error = "Token de segurança expirado ou inválido. " +
+                        "Atualize a página e tente de novo.",
+                code = "antiforgery_failed",
+            });
+            return;
+        }
+    }
+    await next();
+});
 app.UseAntiforgery();
 
 // ── Startup: schema + procedures + seed (idempotent) ────────────────────────
