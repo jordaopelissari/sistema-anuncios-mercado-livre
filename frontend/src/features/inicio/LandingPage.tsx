@@ -244,7 +244,7 @@ export function LandingPage(props: {
               decorative
               className="h-10 w-10 shrink-0 rounded-[var(--radius)] sm:h-11 sm:w-11"
             />
-            <span>
+            <span className="max-[359px]:hidden">
               <span className="block text-base leading-tight font-extrabold tracking-tight whitespace-nowrap sm:text-lg">
                 FarolML
               </span>
@@ -253,7 +253,7 @@ export function LandingPage(props: {
               </span>
             </span>
           </a>
-          <nav className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-3" aria-label="Ações">
+          <nav className="ml-auto flex shrink-0 items-center gap-1 sm:gap-3" aria-label="Ações">
             <ThemeToggle
               appearance={props.appearance}
               onToggle={props.onToggleAppearance}
