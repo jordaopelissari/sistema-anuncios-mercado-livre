@@ -208,12 +208,16 @@ services:
           -s internationalizationEnabled=true \
           -s 'supportedLocales=["pt-BR"]' \
           -s defaultLocale=pt-BR
-        # Direct logout (no Keycloak confirmation page) needs BOTH the
-        # id_token_hint from the front AND post.logout.redirect.uris
-        # registered on the client. The attribute only exists in the
-        # realm export, which an already-created realm never re-reads —
-        # without it Keycloak falls back to "Do you want to log out?"
-        # even with a valid hint. Register it here, every start.
+        # Client mpia-front URLs: the realm export only runs on an
+        # empty Keycloak database, so a realm created before production
+        # existed only knows the localhost dev URLs and production
+        # login dies with "Parâmetro inválido: redirect_uri" (seen
+        # 2026-12-18 on www.farolml.com.br). Reconcile redirect URIs,
+        # web origins and post-logout redirect URIs here, every start,
+        # idempotent — dev localhost plus farolml.com.br and www.
+        # Direct logout (no confirmation page) also needs
+        # post.logout.redirect.uris registered, or Keycloak falls back
+        # to "Do you want to log out?" even with a valid id_token_hint.
         CLIENT_UUID=$$(/opt/keycloak/bin/kcadm.sh get clients -r MP-IA \
           --config /tmp/kcadm.config \
           -q clientId=mpia-front --fields id --format csv --noquotes)
@@ -223,8 +227,10 @@ services:
         fi
         /opt/keycloak/bin/kcadm.sh update "clients/$$CLIENT_UUID" -r MP-IA \
           --config /tmp/kcadm.config \
-          -s 'attributes."post.logout.redirect.uris"="http://localhost:5173/*##http://localhost:4173/*"'
-        echo "MP-IA realm: loginTheme=mpia, displayName=FarolML, locale pt-BR, post-logout redirect registered"
+          -s 'redirectUris=["http://localhost:5173/*","http://localhost:4173/*","https://farolml.com.br/*","https://www.farolml.com.br/*"]' \
+          -s 'webOrigins=["http://localhost:5173","http://localhost:4173","https://farolml.com.br","https://www.farolml.com.br"]' \
+          -s 'attributes."post.logout.redirect.uris"="http://localhost:5173/*##http://localhost:4173/*##https://farolml.com.br/*##https://www.farolml.com.br/*"'
+        echo "MP-IA realm: loginTheme=mpia, displayName=FarolML, locale pt-BR, mpia-front redirect/web/post-logout URLs reconciled (dev + farolml.com.br + www)"
         # Production email via Resend (docs/email-resend.md): only when
         # RESEND_API_KEY and EMAIL_FROM are set in the environment.
         # Idempotent — reapplying the same SMTP every start is a no-op,
