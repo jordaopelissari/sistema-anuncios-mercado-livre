@@ -1,0 +1,70 @@
+# E-mail do sistema (reset de senha) — Resend
+
+O "Esqueci minha senha" e os e-mails de conta saem pelo Keycloak
+(realm `MP-IA`, tema de e-mail `mpia`, identidade FarolML).
+
+- **Desenvolvimento local:** MailHog, como sempre — nada muda. O
+  e-mail aparece em http://localhost:8025.
+- **Produção:** Resend (plano free: 3.000 e-mails/mês, 100/dia —
+  sobra para reset de senha). O SMTP é aplicado ao realm pelo job
+  `keycloak-realm-theme` a cada subida da infra, só quando as
+  variáveis abaixo existem. Sem variáveis, dev continua no MailHog.
+
+## Variáveis de ambiente (produção)
+
+Definir na VPS (arquivo `.env` ao lado do compose, fora do git) ou
+no ambiente do serviço. **A API key nunca vai para o git nem para
+chat.**
+
+| Variável | Valor | Obrigatória |
+|---|---|---|
+| `RESEND_API_KEY` | API key do Resend (começa com `re_`) | sim |
+| `EMAIL_FROM` | remetente no domínio verificado, ex. `nao-responda@seudominio.com.br` | sim |
+| `EMAIL_FROM_NAME` | nome exibido (padrão `FarolML`) | não |
+| `SMTP_HOST` | padrão `smtp.resend.com` | não |
+| `SMTP_PORT` | padrão `465` (SSL) | não |
+
+O usuário SMTP do Resend é sempre `resend` e a senha é a API key —
+isso já está fixo no job, não precisa configurar.
+
+## Passo a passo (uma vez)
+
+1. Criar a conta no Resend (resend.com) e gerar uma API key com
+   permissão de envio.
+2. Adicionar o domínio próprio no Resend (Domains → Add Domain). O
+   domínio ainda será comprado; sem domínio verificado, o Resend só
+   envia para o e-mail da própria conta.
+3. Criar os registros DNS que o Resend mostrar, no DNS da
+   Cloudflare:
+   - **DKIM:** registro TXT (ou CNAME, conforme o Resend indicar)
+     com o valor exato da tela.
+   - **SPF:** TXT no subdomínio de envio indicado, valor do Resend.
+   - **DMARC:** TXT em `_dmarc` — começar com
+     `v=DMARC1; p=none; rua=mailto:seu-email@seudominio.com.br` e
+     apertar para `p=quarantine`/`p=reject` depois de validar.
+4. Aguardar o domínio ficar "Verified" no Resend.
+5. Definir `RESEND_API_KEY` e `EMAIL_FROM` no ambiente da VPS e
+   reiniciar a infra:
+
+   ```bash
+   docker compose -f docker-compose.infra.yml up -d
+   docker compose -f docker-compose.infra.yml logs keycloak-realm-theme
+   # esperado: "MP-IA realm: SMTP Resend aplicado (...)"
+   ```
+
+## Testar o reset de ponta a ponta
+
+1. Abrir o sistema, clicar em "Esqueci minha senha" e informar um
+   e-mail real de uma conta de teste.
+2. O e-mail chega com assunto "FarolML — redefinir sua senha",
+   identidade azul-noite/amarelo e botão "Criar nova senha".
+3. Clicar no botão, definir a nova senha e entrar com ela.
+4. Se não chegar: conferir no painel do Resend (Logs) se o envio
+   foi aceito; erro de domínio não verificado aparece lá. No
+   Keycloak, Realm settings → Email → "Test connection" valida o
+   SMTP sem disparar reset.
+
+## Rotacionar a chave
+
+Gerar nova API key no Resend, trocar `RESEND_API_KEY` no ambiente,
+reiniciar a infra (o job reaplica) e revogar a antiga.
