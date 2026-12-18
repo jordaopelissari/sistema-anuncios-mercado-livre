@@ -473,3 +473,57 @@ input[aria-invalid="true"]:focus,
   font-weight: 600;
   line-height: 1.45;
 }
+
+/* Entrar com Google: secondary button under the main one, same
+   tokens/radius in both themes, 48px target. Only rendered when a
+   provider exists (see login.ftl). */
+.mpia-social {
+  margin-top: 20px;
+}
+.mpia-social-divider {
+  align-items: center;
+  color: var(--mpia-dim);
+  display: flex;
+  font-size: 13px;
+  font-weight: 600;
+  gap: 12px;
+  margin: 0 0 16px;
+}
+.mpia-social-divider::before,
+.mpia-social-divider::after {
+  background: var(--mpia-border);
+  content: "";
+  flex: 1;
+  height: 1px;
+}
+.mpia-social-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.mpia-social-button {
+  align-items: center;
+  background: var(--mpia-surface);
+  border: 1px solid var(--mpia-border);
+  border-radius: var(--mpia-radius);
+  color: var(--mpia-text);
+  display: flex;
+  font-size: 15px;
+  font-weight: 700;
+  justify-content: center;
+  min-height: 48px;
+  padding: 12px 16px;
+  text-decoration: none;
+  transition: border-color 160ms ease, transform 160ms ease;
+}
+.mpia-social-button:hover {
+  border-color: var(--mpia-accent);
+  color: var(--mpia-text);
+  text-decoration: none;
+  transform: translateY(-1px);
+}
+.mpia-social-button:focus-visible {
+  box-shadow: 0 0 0 3px var(--mpia-focus-ring);
+  outline: 2px solid var(--mpia-focus);
+  outline-offset: 2px;
+}

@@ -12,6 +12,8 @@ import { UsersSettings } from "./UsersSettings";
 import { PaginationSettings } from "./PaginacaoSettings";
 import { MercadoLivreConnectionCard } from "../integracao/MercadoLivreConnectionCard";
 import { TutorialSettings } from "./TutorialSettings";
+import { ConnectionSettings } from "./ConnectionSettings";
+import { planName } from "../planos/plans";
 import { ScreenTutorial } from "../tutorial/ScreenTutorial";
 import { permissionsFor, type AdTemplate, type Banner, type Page, type SessionUser, type StartField, type UserPermissions } from "../../lib/app-helpers";
 
@@ -30,6 +32,7 @@ export function SettingsPage(props: {
   totalUsers: number;
   canEditIdentity: boolean;
   canEditBanner: boolean;
+  plan: string;
   isStoreManager: boolean;
   managerUsername: string;
   onBack: () => void;
@@ -315,6 +318,22 @@ export function SettingsPage(props: {
               <MyPermissionsCard permissions={myPerms} />
             </SettingsSection>
           ) : null}
+
+          <SettingsSection
+            icon={<ShieldCheck size={17} aria-hidden />}
+            title="Plano e forma de conexão"
+            summary={`Plano ${planName(props.plan)} · como você entra e o duplo fator.`}
+            open={openSection === "conexao"}
+            onToggle={() => toggle("conexao")}
+          >
+            <ConnectionSettings
+              key={`${props.session?.username ?? ""}|${myPerms?.connection_method ?? ""}|${myPerms?.second_factor ?? ""}`}
+              storeId={props.storeId}
+              username={props.session?.username ?? ""}
+              plan={props.plan}
+              permissions={myPerms}
+            />
+          </SettingsSection>
 
           <SettingsSection
             icon={<GraduationCap size={17} aria-hidden />}

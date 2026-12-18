@@ -69,7 +69,11 @@ function randomString(bytes = 32): string {
 }
 
 /** Redireciona para a página de login do Keycloak. */
-export async function startKeycloakLogin(): Promise<void> {
+export async function startKeycloakLogin(options?: {
+  /** "google" pula a tela do Keycloak e vai direto ao Google. */
+  identityProvider?: string;
+  loginHint?: string;
+}): Promise<void> {
   const cfg = await getRuntimeConfig();
   const state = randomString();
   const verifier = randomString(48);
@@ -90,6 +94,9 @@ export async function startKeycloakLogin(): Promise<void> {
     code_challenge_method: "S256",
     farolml_theme: themeParam(),
   });
+  if (options?.identityProvider)
+    params.set("kc_idp_hint", options.identityProvider);
+  if (options?.loginHint) params.set("login_hint", options.loginHint);
   window.location.assign(
     `${cfg.keycloakUrl}/realms/${cfg.keycloakRealm}/protocol/openid-connect/auth?${params}`,
   );

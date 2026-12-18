@@ -145,7 +145,7 @@ export function CadastroRapidoPage(props: {
   // ----- Consulta (mock simples, sem análise de foto) ------------------------
   const lookupMutation = useMutation({
     mutationFn: async (value: string) =>
-      await api.lookupByCode({ mode: props.mode, code: value }),
+      await api.lookupByCode({ mode: props.mode, code: value, storeId: props.storeId }),
     onSuccess: (data) => {
       if (data.found && data.product) {
         const p = data.product;

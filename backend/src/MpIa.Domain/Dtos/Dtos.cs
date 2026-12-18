@@ -99,7 +99,8 @@ public record CompanyDto(
     int UserCount,
     int UserLimit,
     double? MlRequestsPerSecondOverride,
-    int? MlMaxConcurrentOverride);
+    int? MlMaxConcurrentOverride,
+    string Plan);
 
 public record BannerDto(
     [property: JsonPropertyName("store_id")] string CompanyId,
@@ -147,7 +148,12 @@ public record UserPermissionsDto(
     bool ViewReports,
     bool AnswerQuestions,
     bool UseAnswerSuggestion,
-    bool ConnectMercadoLivre);
+    bool ConnectMercadoLivre,
+    bool UseBarcodeLookup,
+    bool UseCatalogDispute,
+    bool UseAiPhoto,
+    string ConnectionMethod,
+    string SecondFactor);
 
 public record UserPermissionsResponseDto(
     IReadOnlyList<UserPermissionsDto> Users,
@@ -169,7 +175,51 @@ public class UpdatePermissionsDto
     public bool? AnswerQuestions { get; set; }
     public bool? UseAnswerSuggestion { get; set; }
     public bool? ConnectMercadoLivre { get; set; }
+    public bool? UseBarcodeLookup { get; set; }
+    public bool? UseCatalogDispute { get; set; }
+    public bool? UseAiPhoto { get; set; }
 }
+
+/// <summary>Public signup (Assinar on the home): creates the store and
+/// its main user with the chosen plan's permission set. The payment
+/// check runs before creation (IPaymentVerificationService — today it
+/// always answers paid; the real checkout plugs in there).</summary>
+public class SignupRequestDto
+{
+    public string CompanyName { get; set; } = "";
+    public string OwnerName { get; set; } = "";
+    public string Email { get; set; } = "";
+    /// <summary>Chosen password (password connection). Empty when the
+    /// connection is Google SSO — no password is asked then.</summary>
+    public string Password { get; set; } = "";
+    /// <summary>basic | medium | complete</summary>
+    public string Plan { get; set; } = "basic";
+    /// <summary>google | password</summary>
+    public string ConnectionMethod { get; set; } = "password";
+    /// <summary>none | totp | passkey — never forced.</summary>
+    public string SecondFactor { get; set; } = "none";
+}
+
+public record SignupResponseDto(
+    bool Ok,
+    string CompanyId,
+    string CompanyName,
+    string Username,
+    string Email,
+    string Plan,
+    string ConnectionMethod,
+    string SecondFactor,
+    bool KeycloakProvisioned,
+    bool GoogleSsoAvailable);
+
+/// <summary>What the signup screen needs before rendering: whether the
+/// Google SSO button can appear (credentials configured by environment).</summary>
+public record SignupOptionsDto(bool GoogleSsoAvailable);
+
+/// <summary>Payment verification answer: paid or not, and the e-mail
+/// the payment was registered to — the signup only creates the store
+/// for that e-mail. Today always paid (see the service).</summary>
+public record PaymentVerificationDto(bool Paid, string Email, string Plan);
 
 public record CredentialRequestDto(
     int Id,

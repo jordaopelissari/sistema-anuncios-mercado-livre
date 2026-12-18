@@ -17,7 +17,7 @@ public sealed class CompanyRepository(IDbConnectionFactory factory)
 
     public Task UpdateAsync(Company company, CancellationToken ct = default) =>
         ExecuteProcedureAsync(
-            "CALL sp_company_update(@p_id, @p_name, @p_tagline, @p_theme, @p_logo, @p_custom_logo_key, @p_super_user_username, @p_super_user_email, @p_super_user_disabled, @p_active, @p_inactive_reason, @p_photos_per_ad_limit, @p_max_photos_limit, @p_ai_confidence_index, @p_updated_at, @p_ml_requests_per_second_override, @p_ml_max_concurrent_override)",
+            "CALL sp_company_update(@p_id, @p_name, @p_tagline, @p_theme, @p_logo, @p_custom_logo_key, @p_super_user_username, @p_super_user_email, @p_super_user_disabled, @p_active, @p_inactive_reason, @p_photos_per_ad_limit, @p_max_photos_limit, @p_ai_confidence_index, @p_updated_at, @p_ml_requests_per_second_override, @p_ml_max_concurrent_override, @p_plan)",
             new
             {
                 p_id = company.Id, p_name = company.Name, p_tagline = company.Tagline,
@@ -35,7 +35,34 @@ public sealed class CompanyRepository(IDbConnectionFactory factory)
                     company.MlRequestsPerSecondOverride,
                 p_ml_max_concurrent_override =
                     company.MlMaxConcurrentOverride,
+                p_plan = company.Plan,
             }, ct);
+
+    public Task CreateAsync(Company company, CancellationToken ct = default) =>
+        ExecuteProcedureAsync(
+            "CALL sp_company_create(@p_id, @p_name, @p_tagline, @p_super_user_username, @p_super_user_email, @p_plan, @p_updated_at)",
+            new
+            {
+                p_id = company.Id, p_name = company.Name,
+                p_tagline = company.Tagline,
+                p_super_user_username = company.SuperUserUsername,
+                p_super_user_email = company.SuperUserEmail,
+                p_plan = company.Plan, p_updated_at = company.UpdatedAt,
+            }, ct);
+
+    public Task SetPlanAsync(string companyId, string plan, DateTime now,
+        CancellationToken ct = default) =>
+        ExecuteProcedureAsync(
+            "CALL sp_company_set_plan(@p_id, @p_plan, @p_updated_at)",
+            new { p_id = companyId, p_plan = plan, p_updated_at = now }, ct);
+
+    public async Task<bool> IsSignupEmailTakenAsync(string email,
+        CancellationToken ct = default)
+    {
+        return await QueryFunctionScalarAsync<bool>(
+            "SELECT sp_signup_email_taken(@p_email)",
+            new { p_email = email }, ct);
+    }
 
     public Task DeletePermissionsAsync(string companyId, CancellationToken ct = default) =>
         ExecuteProcedureAsync(

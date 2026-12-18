@@ -75,11 +75,24 @@
                 </div>
             </div>
         </#if>
-    <#-- No socialProviders section on purpose: the product has no
-         social/identity-provider login. Rendering the stock block
-         with an empty provider list left a stray divider and the
-         "Ou entre com" heading on the card (Jordao, 2026-12-17).
-         If social login ever ships, re-add the section guarded by
-         social.providers?has_content. -->
+    <#elseif section = "socialProviders">
+        <#-- Entrar com Google (Jordao, 2026-12-17): the section only
+             renders when a provider actually exists (the infra job
+             creates it only with GOOGLE_CLIENT_ID/SECRET set) — with
+             none, no stray divider or heading, as before. -->
+        <#if social.providers?? && social.providers?has_content>
+            <div id="kc-social-providers" class="mpia-social">
+                <p class="mpia-social-divider"><span>ou</span></p>
+                <ul class="mpia-social-list">
+                    <#list social.providers as p>
+                        <li>
+                            <a id="social-${p.alias}" class="mpia-social-button" type="button" href="${p.loginUrl}">
+                                <#if p.alias = "google">Entrar com Google<#else>Entrar com ${p.displayName!p.alias}</#if>
+                            </a>
+                        </li>
+                    </#list>
+                </ul>
+            </div>
+        </#if>
     </#if>
 </@layout.registrationLayout>

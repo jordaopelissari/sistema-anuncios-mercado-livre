@@ -96,7 +96,7 @@ public sealed class CompanyService(
         var permission = permissions.FirstOrDefault(u => u.Username == username)
             ?? new UserPermission { CompanyId = company.Id, Username = username };
         permission.Email = email;
-        DomainRules.GrantAllPermissions(permission);
+        DomainRules.GrantPlanPermissions(permission, company.Plan);
         await users.SavePermissionAsync(permission, ct);
 
         var generatedPassword = "";
@@ -130,7 +130,7 @@ public sealed class CompanyService(
 
         var permission = new UserPermission
             { CompanyId = company.Id, Username = newUsername, Email = oldEmail };
-        DomainRules.GrantAllPermissions(permission);
+        DomainRules.GrantPlanPermissions(permission, company.Plan);
         await users.SavePermissionAsync(permission, ct);
         var password = await GenerateNewPasswordAsync(newUsername, company.Id, "comum", ct);
         var provisioned = await keycloak.CreateUserAsync(
@@ -146,6 +146,31 @@ public sealed class CompanyService(
         company.InactiveReason = active ? "" : reason;
         company.UpdatedAt = DateTime.UtcNow;
         await companies.UpdateAsync(company, ct);
+        await InvalidateCompanyAsync(companyId, ct);
+    }
+
+    /// <summary>Platform admin changes the store's plan by hand (while
+    /// payment is not wired, this is how a client is released/upgraded):
+    /// the super user's set is reapplied to the new plan and the
+    /// cascade drops whatever the other users held above it.</summary>
+    public async Task SetPlanAsync(
+        string companyId, string plan, CancellationToken ct = default)
+    {
+        plan = plan.Trim().ToLowerInvariant();
+        if (!DomainRules.IsValidPlan(plan))
+            throw new AppException("Plano inválido: basic, medium ou complete.");
+        var company = await GetCompanyAsync(companyId, ct);
+        await companies.SetPlanAsync(companyId, plan, DateTime.UtcNow, ct);
+        var permissions = await users.ListPermissionsAsync(companyId, ct);
+        var manager = permissions.FirstOrDefault(
+            u => u.Username == company.SuperUserUsername);
+        if (manager is not null)
+        {
+            DomainRules.GrantPlanPermissions(manager, plan);
+            await users.SavePermissionAsync(manager, ct);
+            await users.CascadeSuperUserAsync(
+                companyId, company.SuperUserUsername, ct);
+        }
         await InvalidateCompanyAsync(companyId, ct);
     }
 

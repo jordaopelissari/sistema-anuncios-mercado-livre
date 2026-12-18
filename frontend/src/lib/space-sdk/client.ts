@@ -283,7 +283,12 @@ export function setUnauthorizedHandler(
 export async function rest<T>(
   method: HttpMethod,
   path: string,
-  opts: { query?: Record<string, string | number | boolean | undefined | null>; body?: unknown } = {},
+  opts: {
+    query?: Record<string, string | number | boolean | undefined | null>;
+    body?: unknown;
+    /** Rota pública (cadastro): sai sem Bearer, antiforgery anônimo. */
+    public?: boolean;
+  } = {},
 ): Promise<T> {
   const base = await getApiBaseUrl();
   const query = new URLSearchParams();
@@ -296,7 +301,7 @@ export async function rest<T>(
   // Toda rota /api/* exige Bearer. Sem token (home pública, pós-logout)
   // a chamada nem sai do navegador: era isso que gerava 401 repetido no
   // console/network deslogado. Quem chama trata como sessão ausente.
-  if (path.startsWith("/api/") && !bearer) {
+  if (path.startsWith("/api/") && !bearer && !opts.public) {
     throw new ActionCallError(
       "Sessão não iniciada: faça login para continuar.",
       401,

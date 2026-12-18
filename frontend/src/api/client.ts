@@ -32,6 +32,9 @@ import type {
   QuestionsResponse,
   ReportResponse,
   RepublishResponse,
+  PaymentVerification,
+  SignupOptions,
+  SignupResponse,
   Store,
   SystemStatus,
   UserPermissionsResponse,
@@ -68,6 +71,44 @@ type AdUpsertArgs = {
 export const api = {
   // ── Auth ────────────────────────────────────────────────────────────────
   getMe: () => rest<Me>("GET", "/api/auth/me"),
+
+  // ── Cadastro público (Assinar) ──────────────────────────────────────────
+  // Rotas públicas: sem Bearer. A verificação de pagamento é consultada
+  // antes de criar a loja; hoje o backend sempre entende como pago e
+  // devolve o e-mail cadastrado (o checkout real entra nesse gancho).
+  getSignupOptions: () =>
+    rest<SignupOptions>("GET", "/api/signup/options", { public: true }),
+  verifySignupPayment: (args: { email: string; plan: string }) =>
+    rest<PaymentVerification>("POST", "/api/signup/payment-verification", {
+      body: args,
+      public: true,
+    }),
+  signup: (args: {
+    companyName: string;
+    ownerName: string;
+    email: string;
+    password: string;
+    plan: string;
+    connectionMethod: string;
+    secondFactor: string;
+  }) => rest<SignupResponse>("POST", "/api/signup", { body: args, public: true }),
+  setStorePlan: (args: { storeId: string; plan: string }) =>
+    rest<{ ok: boolean }>("PATCH", `/api/companies/${args.storeId}/plan`, {
+      body: { plan: args.plan },
+    }),
+  saveConnection: (args: {
+    storeId: string;
+    username: string;
+    connectionMethod: string;
+    secondFactor: string;
+  }) => {
+    const { storeId, username, ...body } = args;
+    return rest<{ ok: boolean }>(
+      "PATCH",
+      `/api/companies/${storeId}/users/${encodeURIComponent(username)}/connection`,
+      { body },
+    );
+  },
 
   // ── Anúncios ────────────────────────────────────────────────────────────
   listAds: (args: {
@@ -258,6 +299,9 @@ export const api = {
     answerQuestions?: boolean;
     useAnswerSuggestion?: boolean;
     connectMercadoLivre?: boolean;
+    useBarcodeLookup?: boolean;
+    useCatalogDispute?: boolean;
+    useAiPhoto?: boolean;
   }) => {
     const { storeId, username, ...body } = args;
     return rest<{ ok: boolean }>(
@@ -323,11 +367,11 @@ export const api = {
   getSystemStatus: () => rest<SystemStatus>("GET", "/api/system/status"),
 
   // ── Preços e catálogo ───────────────────────────────────────────────────
-  lookupByCode: (args: { mode: string; code: string }) =>
+  lookupByCode: (args: { mode: string; code: string; storeId?: string }) =>
     rest<{ found: boolean; product: LookupProduct | null }>(
       "GET",
       "/api/catalog/lookup",
-      { query: { mode: args.mode, code: args.code } },
+      { query: { mode: args.mode, code: args.code, storeId: args.storeId } },
     ),
   seedPriceCatalog: (args: { storeId: string }) =>
     rest<{ added: number; assigned: number; total: number }>(
@@ -432,7 +476,11 @@ export const api = {
     }),
 
   // ── IA de catalogação ───────────────────────────────────────────────────
-  identify: (args: { fotoKey?: string | null; sku?: string | null }) =>
+  identify: (args: {
+    fotoKey?: string | null;
+    sku?: string | null;
+    storeId?: string;
+  }) =>
     rest<{
       titulo: string;
       confianca: number;

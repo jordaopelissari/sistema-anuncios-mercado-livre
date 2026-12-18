@@ -80,7 +80,8 @@ public sealed class SettingsController(ISettingsService service) : ControllerBas
 
 /// <summary>Prices: analysis, corrections and lookup by code.</summary>
 [ApiController]
-public sealed class PricesController(IPriceService service) : ControllerBase
+public sealed class PricesController(
+    IPriceService service, IUserRepository users) : ControllerBase
 {
     [HttpGet("api/prices/analysis")]
     public async Task<PriceAnalysisResponseDto> Analyze(
@@ -114,10 +115,27 @@ public sealed class PricesController(IPriceService service) : ControllerBase
         return Ok(new { added, assigned, total });
     }
 
+    /// <summary>Lookup by code. SKU is basic; barcode/EAN is a
+    /// medium-plan function, refused here above the plan.</summary>
     [HttpGet("api/catalog/lookup")]
-    public async Task<LookupResponseDto> Lookup(
-        [FromQuery] string mode, [FromQuery] string code, CancellationToken ct) =>
-        await service.LookupByCodeAsync(mode, code, ct);
+    public async Task<ActionResult<LookupResponseDto>> Lookup(
+        [FromQuery] string mode, [FromQuery] string code,
+        [FromQuery] string storeId = "", CancellationToken ct = default)
+    {
+        var username = ControllerUtil.Username(User);
+        if (mode != "sku" && storeId.Length > 0 && username.Length > 0
+            && !ControllerUtil.IsPlatformAdmin(User))
+        {
+            var caller = (await users.ListPermissionsAsync(storeId, ct))
+                .FirstOrDefault(u => u.Username == username);
+            if (caller is null || !caller.CanUseBarcodeLookup)
+                return StatusCode(403, new
+                {
+                    error = "O cadastro por código de barras/EAN entra no plano Médio — suba de plano para usar.",
+                });
+        }
+        return await service.LookupByCodeAsync(mode, code, ct);
+    }
 }
 
 /// <summary>Paginated reports and bulk republish.</summary>
@@ -241,14 +259,31 @@ public sealed class FilesController(IFileRepository files) : ControllerBase
 /// <summary>Cataloging AI (identification by photo/SKU).</summary>
 [ApiController]
 [Route("api/ai")]
-public sealed class AiController(ICatalogAiService ai) : ControllerBase
+public sealed class AiController(
+    ICatalogAiService ai, IUserRepository users) : ControllerBase
 {
+    /// <summary>Photo identification is AI — complete plan only,
+    /// refused here above the plan (SKU identification stays basic).</summary>
     [HttpPost("identify")]
-    public async Task<IdentifyResponseDto> Identify(
+    public async Task<ActionResult<IdentifyResponseDto>> Identify(
         [FromBody] JsonElement body, CancellationToken ct)
     {
         var photoKey = ControllerUtil.Str(body, "foto_key");
         var sku = ControllerUtil.Str(body, "sku");
+        var storeId = ControllerUtil.Str(body, "store_id");
+        var username = ControllerUtil.Username(User);
+        if (photoKey.Length > 0 && storeId.Length > 0
+            && username.Length > 0
+            && !ControllerUtil.IsPlatformAdmin(User))
+        {
+            var caller = (await users.ListPermissionsAsync(storeId, ct))
+                .FirstOrDefault(u => u.Username == username);
+            if (caller is null || !caller.CanUseAiPhoto)
+                return StatusCode(403, new
+                {
+                    error = "O cadastro por foto com IA entra no plano Completo — suba de plano para usar.",
+                });
+        }
         var result = await ai.IdentifyAsync(photoKey, sku);
         return new IdentifyResponseDto(
             result.Title, result.Confidence, result.NeedsSecondOpinion,

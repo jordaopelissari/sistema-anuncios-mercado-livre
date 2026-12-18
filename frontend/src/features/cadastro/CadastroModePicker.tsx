@@ -1,6 +1,7 @@
 import { ArrowLeft, ArrowRight, Barcode, Camera, Hash, LogOut, Trophy } from "lucide-react";
 import { START_FIELDS, type StartField } from "../../lib/app-helpers";
 import { ScreenTutorial } from "../tutorial/ScreenTutorial";
+import { LockedPlanCard } from "../planos/LockedPlanCard";
 
 // Opening step of a NEW ad: the user picks how the part enters the
 // cadastro right here, instead of depending only on the configured
@@ -21,6 +22,11 @@ const MODE_ICONS: Record<StartField, typeof Camera> = {
 export function CadastroModePicker(props: {
   storeId: string;
   defaultMode: StartField;
+  /** Plan doors: above the plan the door shows locked, never gone. */
+  plan: string;
+  canUseAiPhoto: boolean;
+  canUseBarcode: boolean;
+  canUseCatalogDispute: boolean;
   onChoose: (mode: CadastroMode) => void;
   onBack: () => void;
   onLogout: () => void;
@@ -79,6 +85,21 @@ export function CadastroModePicker(props: {
             {START_FIELDS.map((field) => {
               const ModeIcon = MODE_ICONS[field.key];
               const isDefault = field.key === props.defaultMode;
+              const locked =
+                (field.key === "fotos" && !props.canUseAiPhoto) ||
+                (field.key === "codigo_barras" && !props.canUseBarcode);
+              if (locked)
+                return (
+                  <LockedPlanCard
+                    key={field.key}
+                    title={field.label}
+                    text={field.hint}
+                    plan={props.plan}
+                    requiredPlan={
+                      field.key === "fotos" ? "complete" : "medium"
+                    }
+                  />
+                );
               return (
                 <button
                   key={field.key}
@@ -120,6 +141,14 @@ export function CadastroModePicker(props: {
                 </button>
               );
             })}
+            {!props.canUseCatalogDispute ? (
+              <LockedPlanCard
+                title="Buscar no catálogo (buy box)"
+                text="Produto novo que já tem página no Mercado Livre: publique ligado à ficha e dispute o destaque da página."
+                plan={props.plan}
+                requiredPlan="medium"
+              />
+            ) : (
             <button
               type="button"
               onClick={() => props.onChoose("catalogo")}
@@ -145,6 +174,7 @@ export function CadastroModePicker(props: {
                 className="mt-1 shrink-0 opacity-50 transition duration-200 group-hover:translate-x-1 group-hover:opacity-100"
               />
             </button>
+            )}
           </div>
         </div>
       </main>

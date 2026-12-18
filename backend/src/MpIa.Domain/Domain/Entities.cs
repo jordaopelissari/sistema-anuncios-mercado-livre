@@ -26,6 +26,10 @@ public class Company
     public string SuperUserEmail { get; set; } = "";
     public bool SuperUserDisabled { get; set; }
 
+    /// <summary>Subscription plan: basic | medium | complete. The plan
+    /// is the ceiling of the super user's permission set (DomainRules).</summary>
+    public string Plan { get; set; } = "complete";
+
     public bool Active { get; set; } = true;
     public string InactiveReason { get; set; } = "";
 
@@ -137,6 +141,19 @@ public class UserPermission
     /// (OAuth). Only the company's super user uses it in practice, and
     /// only when the platform admin released it to them.</summary>
     public bool CanConnectMercadoLivre { get; set; }
+    /// <summary>Register by barcode/EAN lookup (medium plan and up).</summary>
+    public bool CanUseBarcodeLookup { get; set; }
+    /// <summary>Catalog dispute / buy box: catalog-sheet registration
+    /// and the dispute queue (medium plan and up).</summary>
+    public bool CanUseCatalogDispute { get; set; }
+    /// <summary>Register by photo with AI identification (complete
+    /// plan only — every AI function is born in the complete plan).</summary>
+    public bool CanUseAiPhoto { get; set; }
+    /// <summary>How this user connects: google (SSO) | password.</summary>
+    public string ConnectionMethod { get; set; } = "password";
+    /// <summary>Chosen second factor: none | totp | passkey. Nobody is
+    /// forced into one to subscribe.</summary>
+    public string SecondFactor { get; set; } = "none";
 
     public DateTime? UpdatedAt { get; set; }
 }
@@ -263,15 +280,54 @@ public static class DomainRules
             || (ad.TemplateActive ?? true) != currentSettings.TemplateActive;
     }
 
+    // ── Subscription plans (Jordao, 2026-12-17) ──────────────────────────
+    // The plan is a permission SET: the super user is born with exactly
+    // the plan's set and only grants inside it (cascade). Basic:
+    // register ads and pull/import them simply. Medium adds the
+    // catalog dispute (buy box) and barcode/EAN registration. Complete
+    // adds everything AI: photo registration, answer suggestion — a
+    // future AI function is born in the complete plan only.
+    public const string PlanBasic = "basic";
+    public const string PlanMedium = "medium";
+    public const string PlanComplete = "complete";
+
+    public static bool IsValidPlan(string plan) =>
+        plan is PlanBasic or PlanMedium or PlanComplete;
+
     /// <summary>Ready-made permission sets (single source — no loose flag in code).</summary>
-    public static void GrantAllPermissions(UserPermission user)
+    public static void GrantAllPermissions(UserPermission user) =>
+        GrantPlanPermissions(user, PlanComplete);
+
+    /// <summary>Applies exactly the plan's permission set (true inside
+    /// the plan, false above it) — used at signup, when the platform
+    /// admin changes a store's plan, and as the ceiling check.</summary>
+    public static void GrantPlanPermissions(UserPermission user, string plan)
     {
+        var medium = plan is PlanMedium or PlanComplete;
+        var complete = plan is PlanComplete;
+        // Basic: register + publish + import/pull, prices, banner,
+        // reports and answering buyers by hand.
         user.CanCreateAds = user.CanPublishAds = user.CanChangePrice =
-        user.CanEditIdentity = user.CanEditBanner = user.CanEditMargin = user.CanEditPhotoLimit =
-        user.CanEditAiIndex = user.CanValidatePrice = user.CanViewReports =
-        user.CanAnswerQuestions = user.CanUseAnswerSuggestion =
-        user.CanConnectMercadoLivre = true;
+        user.CanEditBanner = user.CanViewReports =
+        user.CanAnswerQuestions = user.CanConnectMercadoLivre = true;
+        // Medium: catalog dispute/buy box, barcode/EAN, identity, margin.
+        user.CanValidatePrice = user.CanUseBarcodeLookup =
+        user.CanUseCatalogDispute = user.CanEditIdentity =
+        user.CanEditMargin = medium;
+        // Complete: everything AI (photo, answer suggestion, AI index)
+        // and the photo limit.
+        user.CanUseAiPhoto = user.CanUseAnswerSuggestion =
+        user.CanEditAiIndex = user.CanEditPhotoLimit = complete;
         user.UpdatedAt = DateTime.UtcNow;
+    }
+
+    /// <summary>True when the permission is inside the plan's set —
+    /// the ceiling nobody grants above.</summary>
+    public static bool PlanAllows(string plan, Func<UserPermission, bool> flag)
+    {
+        var probe = new UserPermission();
+        GrantPlanPermissions(probe, plan);
+        return flag(probe);
     }
 
     /// <summary>New users start with no EDIT permission — seeing the
@@ -283,7 +339,8 @@ public static class DomainRules
         user.CanEditBanner = user.CanEditMargin = user.CanEditPhotoLimit = user.CanEditAiIndex =
         user.CanValidatePrice = user.CanViewReports =
         user.CanAnswerQuestions = user.CanUseAnswerSuggestion =
-        user.CanConnectMercadoLivre = false;
+        user.CanConnectMercadoLivre = user.CanUseBarcodeLookup =
+        user.CanUseCatalogDispute = user.CanUseAiPhoto = false;
         user.UpdatedAt = DateTime.UtcNow;
     }
 }

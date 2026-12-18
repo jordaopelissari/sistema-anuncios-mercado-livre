@@ -3,6 +3,7 @@ import { ArrowRight, LogOut, Server } from "lucide-react";
 import { AdminStoreDetail } from "./AdminStoreDetail";
 import { AdminIntegrationPage } from "../integracao/IntegrationPage";
 import { LOGO_CLASS, LOGO_SIZE_PX, storeLogoSrc, type Store } from "../../lib/app-helpers";
+import { planName } from "../planos/plans";
 
 // The platform admin's home: the accounts of the publishing tool. He
 // administers each account's people and releases — registering users,
@@ -137,6 +138,8 @@ export function AdminStoresPage(props: { stores: Store[]; onLogout: () => void }
                             para cadastrar o super usuário dela
                           </>
                         )}
+                        {" "}
+                        · Plano {planName(store.plan)}
                         {!store.active ? (
                           <strong className="text-[var(--danger)]">
                             {" "}

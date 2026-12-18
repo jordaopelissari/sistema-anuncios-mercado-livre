@@ -13,6 +13,7 @@ import { Reveal, type Stage } from "../../components/shared";
 import { type Appearance, type Banner } from "../../lib/app-helpers";
 import { ThemeToggle } from "../../components/ThemeToggle";
 import { FarolAnimated } from "../../components/FarolAnimated";
+import { PLANS, type PlanId } from "../planos/plans";
 
 export const STAGE_DESCRIPTIONS: Record<Stage, string> = {
   fotos: "A foto do produto é registrada e escolhida para o anúncio.",
@@ -223,6 +224,7 @@ export function LandingPage(props: {
   appearance: Appearance;
   onToggleAppearance: () => void;
   onAdminClick: () => void;
+  onSubscribe: (plan: PlanId) => void;
 }) {
   // The landing is the product's public face, not any one seller's: the
   // store that uses the panel is just one user of the system, so its
@@ -256,12 +258,13 @@ export function LandingPage(props: {
               appearance={props.appearance}
               onToggle={props.onToggleAppearance}
             />
-            <a
-              href="#assinar"
+            <button
+              type="button"
+              onClick={() => props.onSubscribe("medium")}
               className="rounded-[var(--radius)] bg-[var(--accent)] px-4 py-2.5 text-sm font-extrabold text-[var(--accent-ink)] sm:px-5"
             >
               Assinar
-            </a>
+            </button>
             <button
               type="button"
               onClick={props.onAdminClick}
@@ -294,12 +297,13 @@ export function LandingPage(props: {
               da foto à publicação. Sem planilha.
             </p>
             <div className="mt-7 flex flex-wrap gap-3">
-              <a
-                href="#assinar"
+              <button
+                type="button"
+                onClick={() => props.onSubscribe("medium")}
                 className="rounded-[var(--radius)] bg-[var(--accent)] px-6 py-3.5 text-base font-extrabold text-[var(--accent-ink)] shadow-sm"
               >
                 Assinar agora
-              </a>
+              </button>
               <button
                 type="button"
                 onClick={props.onAdminClick}
@@ -337,99 +341,101 @@ export function LandingPage(props: {
             </div>
             <div className="mt-4 grid grid-cols-3 gap-3 border-t border-[var(--border)] pt-4 text-center">
               {[
-                { value: "71%", label: "buy box ganha" },
-                { value: "1.284", label: "perguntas respondidas" },
-                { value: "38", label: "preços corrigidos" },
-              ].map((kpi) => (
-                <div key={kpi.label}>
-                  <p className="text-xl font-extrabold tracking-tight">{kpi.value}</p>
-                  <p className="text-xs leading-snug text-[var(--dim)]">{kpi.label}</p>
+                { value: "71%", label: "da buy box" },
+                { value: "12 sem.", label: "de acompanhamento" },
+                { value: "24h", label: "de olho no preço" },
+              ].map((stat) => (
+                <div key={stat.label}>
+                  <p className="text-lg leading-none font-extrabold">
+                    {stat.value}
+                  </p>
+                  <p className="mt-1 text-xs text-[var(--dim)]">{stat.label}</p>
                 </div>
               ))}
             </div>
           </div>
         </section>
 
-        {/* Before / after + why it works. */}
+        {/* What the product does, in the seller's words. */}
         <Reveal>
-          <section className="grid gap-6 pb-14 lg:grid-cols-2" aria-label="Resultado">
-            <div className="rounded-[calc(var(--radius)*1.5)] border border-[var(--border)] bg-[var(--surface)] p-6">
-              <h2 className="flex items-center gap-2 text-xl font-extrabold tracking-tight">
-                <Trophy size={20} aria-hidden />
-                Mais anúncios ganhando a buy box
-              </h2>
-              <p className="mt-2 text-sm leading-relaxed text-[var(--dim)]">
-                Quem ganha o destaque vende. O FarolML mostra o preço para
-                vencer a disputa de cada produto de catálogo — e avisa quando
-                um concorrente passa na frente.
-              </p>
-              <div className="mt-5">
-                <BeforeAfterBars />
-              </div>
-              <p className="mt-4 text-xs text-[var(--dim)]">
-                Percentual de anúncios de catálogo no destaque · dados ilustrativos de demonstração.
-              </p>
-            </div>
-            <div className="grid gap-6">
+          <section className="pb-14" aria-label="O que o FarolML faz">
+            <h2 className="text-2xl font-extrabold tracking-tight">
+              Preço certo, sem ficar vigiando a página
+            </h2>
+            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[var(--dim)]">
+              O FarolML acompanha seus anúncios no Mercado Livre e mostra
+              onde o preço está segurando a venda — e o que fazer.
+            </p>
+            <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {[
                 {
+                  icon: Trophy,
+                  title: "Disputa de buy box",
+                  text: "Produto de catálogo: veja se você está ganhando o destaque, dividindo ou perdendo — e o preço para ganhar.",
+                },
+                {
                   icon: TrendingUp,
-                  title: "Preço certo, sem chute",
-                  text: "Produto de catálogo: o preço exato para ganhar a buy box. Usado ou avulso: diagnóstico do próprio anúncio — dias no ar, visitas, perguntas e vendas — com o motivo escrito quando o preço está travando.",
+                  title: "Anúncio parado tem motivo",
+                  text: "Usado ou avulso sem vender: dias no ar, visitas e perguntas viram um diagnóstico escrito, sem achismo.",
                 },
                 {
                   icon: MessageCircleQuestion,
-                  title: "Perguntas respondidas em minutos",
-                  text: "Todas as perguntas dos compradores numa caixa só, com sugestão de resposta da IA a partir dos dados do anúncio. Nada sai sem a sua aprovação.",
+                  title: "Perguntas respondidas",
+                  text: "Central de perguntas com sugestão de resposta — você lê, edita e aprova. Nada envia sozinho.",
                 },
                 {
                   icon: Barcode,
-                  title: "Cadastro em minutos",
-                  text: "Por foto com identificação por IA, por SKU, por código de barras ou clonando a ficha do catálogo para entrar direto na disputa da buy box.",
+                  title: "Cadastro do seu jeito",
+                  text: "Por foto com IA, código de barras, EAN, SKU ou direto na ficha do catálogo, disputando a buy box.",
                 },
               ].map((feature) => (
-                <div
+                <article
                   key={feature.title}
-                  className="rounded-[calc(var(--radius)*1.5)] border border-[var(--border)] bg-[var(--surface)] p-6"
+                  className="rounded-[calc(var(--radius)*1.5)] border border-[var(--border)] bg-[var(--surface)] p-5"
                 >
-                  <h3 className="flex items-center gap-2 text-base font-extrabold">
-                    <span className="flex items-center justify-center rounded-full bg-[var(--accent-soft)] p-2">
-                      <feature.icon size={17} aria-hidden />
-                    </span>
+                  <span className="flex w-fit items-center justify-center rounded-full bg-[var(--accent-soft)] p-2.5">
+                    <feature.icon size={20} aria-hidden />
+                  </span>
+                  <h3 className="mt-3 text-base font-extrabold">
                     {feature.title}
                   </h3>
-                  <p className="mt-2 text-sm leading-relaxed text-[var(--dim)]">{feature.text}</p>
-                </div>
+                  <p className="mt-1.5 text-sm leading-relaxed text-[var(--dim)]">
+                    {feature.text}
+                  </p>
+                </article>
               ))}
             </div>
           </section>
         </Reveal>
 
-        {/* How it works, three steps. */}
         <Reveal>
           <section className="pb-14" aria-label="Como funciona">
-            <h2 className="text-2xl font-extrabold tracking-tight">Como funciona no dia a dia</h2>
-            <ol className="mt-5 grid gap-4 sm:grid-cols-3">
+            <h2 className="text-2xl font-extrabold tracking-tight">
+              Como funciona
+            </h2>
+            <ol className="mt-6 grid gap-4 sm:grid-cols-3">
               {[
                 {
-                  title: "1. Conecte sua loja",
-                  text: "Autorize sua conta do Mercado Livre uma vez. O FarolML passa a acompanhar seus anúncios, preços e perguntas.",
+                  title: "1. Conecte a sua loja",
+                  text: "Você autoriza a conta do Mercado Livre uma vez; seus anúncios são importados e acompanhados.",
                 },
                 {
-                  title: "2. Corrija o que trava a venda",
-                  text: "A fila de revisão mostra o que ajustar e por quê: preço para ganhar a buy box, anúncio parado caro, pergunta esperando resposta.",
+                  title: "2. Veja onde perde",
+                  text: "Disputa de catálogo e revisão de preço mostram, anúncio a anúncio, onde o preço trava a venda.",
                 },
                 {
-                  title: "3. Venda com o preço certo",
-                  text: "Anúncio no destaque, pergunta respondida e cadastro rápido para o próximo produto entrar vendendo.",
+                  title: "3. Corrija e acompanhe",
+                  text: "Ajuste o preço com o número na mão e veja a buy box e as vendas responderem semana a semana.",
                 },
               ].map((step) => (
                 <li
                   key={step.title}
-                  className="rounded-[calc(var(--radius)*1.5)] border border-[var(--border)] bg-[var(--surface)] p-6"
+                  className="rounded-[calc(var(--radius)*1.5)] border border-[var(--border)] bg-[var(--surface)] p-5"
                 >
                   <h3 className="text-base font-extrabold">{step.title}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-[var(--dim)]">{step.text}</p>
+                  <p className="mt-2 text-sm leading-relaxed text-[var(--dim)]">
+                    {step.text}
+                  </p>
                 </li>
               ))}
             </ol>
@@ -440,36 +446,18 @@ export function LandingPage(props: {
           </section>
         </Reveal>
 
-
-        {/* Plans — placeholder pricing, same pattern as the skill demo
-            (three tiers, popular highlighted); checkout not wired yet. */}
+        {/* Plans (Jordao, 2026-12-17): Basico cadastra e puxa anuncios;
+            Medio soma disputa de catalogo/buy box e codigo de
+            barras/EAN; Completo soma tudo de IA. Assinar abre o
+            cadastro publico ja com o plano escolhido. */}
         <Reveal>
           <section className="pb-14" aria-label="Planos do FarolML">
             <h2 className="text-2xl font-extrabold tracking-tight">Planos para cada tamanho de loja</h2>
             <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[var(--dim)]">
-              Comece acompanhando seus preços e suba de plano quando a loja crescer. Sem fidelidade.
+              Comece no Básico e suba de plano quando a loja crescer — a disputa de buy box entra no Médio, a IA no Completo. Sem fidelidade.
             </p>
             <div className="mt-6 grid items-stretch gap-4 sm:grid-cols-3">
-              {[
-                {
-                  name: "Essencial",
-                  price: "R$ 49",
-                  popular: false,
-                  items: ["Até 200 anúncios acompanhados", "Disputa de buy box e preço para ganhar", "Fila de revisão de preço"],
-                },
-                {
-                  name: "Profissional",
-                  price: "R$ 99",
-                  popular: true,
-                  items: ["Até 1.000 anúncios acompanhados", "Central de perguntas com sugestão de IA", "Cadastro por foto, SKU e catálogo", "Relatórios de vendas e margem"],
-                },
-                {
-                  name: "Loja grande",
-                  price: "R$ 199",
-                  popular: false,
-                  items: ["Anúncios sem limite prático", "Vários usuários com liberações", "Suporte prioritário"],
-                },
-              ].map((plan) => (
+              {PLANS.map((plan) => (
                 <article
                   key={plan.name}
                   className={`flex flex-col rounded-[calc(var(--radius)*1.5)] border bg-[var(--surface)] p-6 ${
@@ -496,8 +484,9 @@ export function LandingPage(props: {
                       </li>
                     ))}
                   </ul>
-                  <a
-                    href="#assinar"
+                  <button
+                    type="button"
+                    onClick={() => props.onSubscribe(plan.id)}
                     aria-label={`Assinar o plano ${plan.name}`}
                     className={`mt-6 rounded-[var(--radius)] px-5 py-3 text-center text-sm font-extrabold ${
                       plan.popular
@@ -506,14 +495,14 @@ export function LandingPage(props: {
                     }`}
                   >
                     Assinar
-                  </a>
+                  </button>
                 </article>
               ))}
             </div>
           </section>
         </Reveal>
 
-        {/* Subscribe CTA — placeholder link for now (no checkout yet).
+        {/* Subscribe CTA — opens the public signup.
             Deep-navy closing panel in both themes: the yellow logo
             tile and button get contrast, yellow stops being a flat
             wall (Jordao, 2026-12-17). */}
@@ -541,13 +530,13 @@ export function LandingPage(props: {
                 com a buy box sob controle, todos os dias.
               </p>
               <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-                <a
-                  href="#"
-                  onClick={(event) => event.preventDefault()}
+                <button
+                  type="button"
+                  onClick={() => props.onSubscribe("medium")}
                   className="rounded-[var(--radius)] bg-[var(--cta-accent)] px-8 py-4 text-base font-extrabold text-[var(--accent-ink)] shadow-[0_12px_32px_rgb(255_230_0/0.22)]"
                 >
                   Comprar agora
-                </a>
+                </button>
                 <button
                   type="button"
                   onClick={props.onAdminClick}

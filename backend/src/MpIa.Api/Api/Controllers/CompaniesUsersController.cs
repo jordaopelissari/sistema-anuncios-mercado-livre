@@ -104,6 +104,19 @@ public sealed class CompaniesController(ICompanyService service) : ControllerBas
         });
     }
 
+    /// <summary>Platform admin changes the store's plan by hand:
+    /// basic | medium | complete. The super user's permission set is
+    /// reapplied and the cascade drops what is above the new plan.</summary>
+    [HttpPatch("{id}/plan")]
+    public async Task<ActionResult<object>> SetPlan(
+        string id, [FromBody] JsonElement body, CancellationToken ct)
+    {
+        if (!ControllerUtil.IsPlatformAdmin(User))
+            return ControllerUtil.PlatformAdminOnly(this);
+        await service.SetPlanAsync(id, ControllerUtil.Str(body, "plan"), ct);
+        return Ok(new { ok = true });
+    }
+
     [HttpPatch("{id}/active")]
     public async Task<ActionResult<object>> SetActive(
         string id, [FromBody] JsonElement body, CancellationToken ct)
@@ -131,7 +144,8 @@ public sealed class CompaniesController(ICompanyService service) : ControllerBas
 /// <summary>Users/permissions of a company and credential requests.</summary>
 [ApiController]
 public sealed class UsersController(
-    IUserService service, ICompanyRepository companies) : ControllerBase
+    IUserService service, ICompanyRepository companies,
+    IUserRepository users) : ControllerBase
 {
     // Who may manage a store's people: the platform admin, or that
     // store's own super user of control (and only while enabled).
@@ -212,8 +226,39 @@ public sealed class UsersController(
             AnswerQuestions = ControllerUtil.Bool(body, "answer_questions"),
             UseAnswerSuggestion = ControllerUtil.Bool(body, "use_answer_suggestion"),
             ConnectMercadoLivre = ControllerUtil.Bool(body, "connect_mercado_livre"),
+            UseBarcodeLookup = ControllerUtil.Bool(body, "use_barcode_lookup"),
+            UseCatalogDispute = ControllerUtil.Bool(body, "use_catalog_dispute"),
+            UseAiPhoto = ControllerUtil.Bool(body, "use_ai_photo"),
         };
         await service.UpdatePermissionsAsync(companyId, username, dto, ct);
+        return Ok(new { ok = true });
+    }
+
+    /// <summary>The user's own connection choice (Configurações):
+    /// google SSO or e-mail+password, and the second factor
+    /// (none | totp | passkey). Only the user himself — or the
+    /// platform admin — changes it. The actual TOTP/passkey enrolment
+    /// happens in Keycloak (required action on next login / account
+    /// console); here the choice is recorded.</summary>
+    [HttpPatch("api/companies/{companyId}/users/{username}/connection")]
+    public async Task<ActionResult<object>> SaveConnection(
+        string companyId, string username,
+        [FromBody] JsonElement body, CancellationToken ct)
+    {
+        if (!ControllerUtil.IsPlatformAdmin(User)
+            && ControllerUtil.Username(User) != username)
+            return StatusCode(403, new
+            {
+                error = "A forma de conexão é do próprio usuário.",
+            });
+        var method = ControllerUtil.Str(body, "connection_method");
+        var second = ControllerUtil.Str(body, "second_factor");
+        if (method is not ("google" or "password")
+            || second is not ("none" or "totp" or "passkey"))
+            throw new AppException("Forma de conexão inválida.");
+        await users.SaveConnectionAsync(
+            companyId, username, method,
+            method == "google" ? "none" : second, ct);
         return Ok(new { ok = true });
     }
 

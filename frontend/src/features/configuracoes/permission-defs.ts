@@ -16,7 +16,10 @@ export const PERMISSION_DEFS: Array<{
     | "view_reports"
     | "answer_questions"
     | "use_answer_suggestion"
-    | "connect_mercado_livre";
+    | "connect_mercado_livre"
+    | "use_barcode_lookup"
+    | "use_catalog_dispute"
+    | "use_ai_photo";
   field:
     | "createAds"
     | "publishAds"
@@ -30,7 +33,10 @@ export const PERMISSION_DEFS: Array<{
     | "viewReports"
     | "answerQuestions"
     | "useAnswerSuggestion"
-    | "connectMercadoLivre";
+    | "connectMercadoLivre"
+    | "useBarcodeLookup"
+    | "useCatalogDispute"
+    | "useAiPhoto";
   label: string;
   hint: string;
 }> = [
@@ -107,6 +113,24 @@ export const PERMISSION_DEFS: Array<{
     hint: "Pode conectar e desconectar a conta do Mercado Livre da loja e importar os anúncios existentes. Na prática, quem usa é o super usuário da loja, com a liberação dada pelo admin da ferramenta.",
   },
   {
+    key: "use_barcode_lookup",
+    field: "useBarcodeLookup",
+    label: "Cadastrar por código de barras/EAN",
+    hint: "Pode cadastrar anúncio consultando pelo código de barras ou EAN da peça. Entra no plano Médio; no Básico, o cadastro é manual ou por SKU.",
+  },
+  {
+    key: "use_catalog_dispute",
+    field: "useCatalogDispute",
+    label: "Disputa de catálogo (buy box)",
+    hint: "Pode publicar ligado à ficha do catálogo e acompanhar a disputa do destaque da página. Entra no plano Médio.",
+  },
+  {
+    key: "use_ai_photo",
+    field: "useAiPhoto",
+    label: "Cadastrar por foto com IA",
+    hint: "Pode cadastrar fotografando a peça, com a identificação feita pela IA. É função de IA: entra só no plano Completo.",
+  },
+  {
     key: "view_reports",
     field: "viewReports",
     label: "Ver relatórios",
@@ -130,6 +154,9 @@ export function permissionSummary(user: UserPermissions): string {
   if (user.answer_questions) parts.push("responder perguntas");
   if (user.use_answer_suggestion) parts.push("sugestão IA");
   if (user.connect_mercado_livre) parts.push("conectar ML");
+  if (user.use_barcode_lookup) parts.push("código de barras");
+  if (user.use_catalog_dispute) parts.push("disputa de catálogo");
+  if (user.use_ai_photo) parts.push("foto com IA");
   if (user.view_reports) parts.push("relatórios");
   if (parts.length === 0) return "só vê os anúncios (nada de edição liberado)";
   return `pode: ${parts.join(", ")}`;
