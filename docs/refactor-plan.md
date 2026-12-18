@@ -63,6 +63,19 @@ Keycloak remains the identity provider, hardened as part of the refactor:
 - Same visual identity across public home, Keycloak theme and logged panel,
   in both themes.
 
+## CI/CD — do not break it
+
+The pipeline is production infrastructure, not refactor surface:
+
+- Workflow, deploy and Cloudflare Pages changes are minimal, isolated and
+  validated end to end before they land. No drive-by edits, no bundling
+  pipeline changes into refactor commits.
+- Keep `docs/github-workflows/deploy.yml` in sync with the active workflow,
+  without reintroducing known breakage: no invalid `env` context usage, no
+  `rsync`, and never drop creation of the `mpia-net` network.
+- If a refactor step needs a pipeline change, it gets its own commit and a
+  verified green run before anything else builds on it.
+
 ## Validation
 
 - CI green on the branch at every step; a commit is not done on red CI.
