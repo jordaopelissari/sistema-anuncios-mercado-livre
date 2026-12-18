@@ -1,1 +1,1 @@
-{"turnstileSiteKey":"","apiBaseUrl":"http://localhost:5080","keycloakClientId":"mpia-front","keycloakRealm":"MP-IA","keycloakUrl":"http://localhost:8080","sentryDsn":"https://e8e63575684c2d173daf653a78173c71@o4512619084840960.ingest.us.sentry.io/4512619108237312"}
+{"keycloakClientId":"mpia-front","keycloakRealm":"MP-IA","sentryDsn":"https://e8e63575684c2d173daf653a78173c71@o4512619084840960.ingest.us.sentry.io/4512619108237312"}
