@@ -38,7 +38,7 @@ public sealed class UserService(
         if ((await users.ListPermissionsAsync(companyId, ct)).Count >= UsersPerCompanyLimit)
             throw new AppException("Limite de usuários da loja atingido.");
 
-        var permission = new UserPermission { CompanyId = companyId, Username = username, Email = email };
+        var permission = new UserPermissionDto { CompanyId = companyId, Username = username, Email = email };
         DomainRules.GrantDefaultPermissionsForNewUser(permission);
         await users.SavePermissionAsync(permission, ct);
 
@@ -80,7 +80,7 @@ public sealed class UserService(
 
         var company = await companies.GetAsync(companyId, ct)
             ?? throw new AppException($"Loja '{companyId}' não encontrada.");
-        var ceiling = new UserPermission();
+        var ceiling = new UserPermissionDto();
         DomainRules.GrantPlanPermissions(ceiling, company.Plan);
         bool AbovePlan(bool granted, bool allowed) => granted && !allowed;
         if (AbovePlan(user.CanCreateAds, ceiling.CanCreateAds)
@@ -112,7 +112,7 @@ public sealed class UserService(
         string companyId, string username, string kind, string newUsername,
         CancellationToken ct = default)
     {
-        var request = new CredentialRequest
+        var request = new CredentialRequestDto
         {
             CompanyId = companyId,
             Username = username,
@@ -122,11 +122,11 @@ public sealed class UserService(
         return await users.CreateRequestAsync(request, ct);
     }
 
-    public async Task<IReadOnlyList<CredentialRequestDto>> ListRequestsAsync(
+    public async Task<IReadOnlyList<CredentialRequestResponseDto>> ListRequestsAsync(
         CancellationToken ct = default)
     {
         var rows = await users.ListRequestsAsync(ct);
-        return mapper.Map<IReadOnlyList<CredentialRequestDto>>(rows);
+        return mapper.Map<IReadOnlyList<CredentialRequestResponseDto>>(rows);
     }
 
     public async Task<string> ResolveRequestAsync(

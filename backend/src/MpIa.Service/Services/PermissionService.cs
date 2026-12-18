@@ -7,7 +7,7 @@ public sealed class PermissionService(
     IUserRepository users,
     ICompanyRepository companies) : IPermissionService
 {
-    public async Task<UserPermission?> GetPermissionAsync(
+    public async Task<UserPermissionDto?> GetPermissionAsync(
         string companyId, string username, CancellationToken ct = default)
     {
         var permissions = await users.ListPermissionsAsync(companyId, ct);

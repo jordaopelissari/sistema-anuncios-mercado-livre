@@ -4,7 +4,6 @@
     <RootNamespace>MpIa.Service</RootNamespace>
   </PropertyGroup>
 
-  <!-- TEMPORARY TEST CHANGE: legacy Service/ folder files still exist on the refactor branch pending batch deletion; excluded from compilation until they are deleted, then remove this group. -->
   <ItemGroup>
     <Compile Remove="Service/**/*.cs" />
     <Compile Remove="Extensions/**/*.cs" />

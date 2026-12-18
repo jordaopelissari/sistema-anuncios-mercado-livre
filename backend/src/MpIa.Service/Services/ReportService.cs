@@ -17,14 +17,14 @@ public sealed class ReportService(
         int offset, int limit, CancellationToken ct = default)
     {
         var (rows, total) = await ads.GetReportAsync(companyId, report, sort, offset, limit, ct);
-        return new ReportResponseDto(mapper.Map<IReadOnlyList<AdDto>>(rows), total);
+        return new ReportResponseDto(mapper.Map<IReadOnlyList<AdResponseDto>>(rows), total);
     }
 
     public async Task<ReportResponseDto> GetRepublishQueueAsync(
         string companyId, string sort, int offset, int limit, CancellationToken ct = default)
     {
         var (rows, total) = await ads.GetRepublishQueueAsync(companyId, sort, offset, limit, ct);
-        return new ReportResponseDto(mapper.Map<IReadOnlyList<AdDto>>(rows), total);
+        return new ReportResponseDto(mapper.Map<IReadOnlyList<AdResponseDto>>(rows), total);
     }
 
     public Task<long> GetRepublishCountAsync(string companyId, CancellationToken ct = default) =>
@@ -38,7 +38,7 @@ public sealed class ReportService(
     {
         if (ids.Count is < 1 or > 500)
             throw new AppException("Envie de 1 a 500 anúncios por vez.");
-        var cfg = await settings.GetAsync(ct) ?? new Settings { Id = 1 };
+        var cfg = await settings.GetAsync(ct) ?? new SettingsDto { Id = 1 };
         var results = await ads.RepublishBatchAsync(
             companyId, ids, cfg.TemplateVersion, cfg.TemplateActive, DateTime.UtcNow, ct);
         await cache.InvalidateAsync(CacheService.RepublishCountKey(companyId), ct);

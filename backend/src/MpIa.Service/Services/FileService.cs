@@ -5,7 +5,7 @@ namespace MpIa.Service.Services;
 
 public sealed class FileService(IFileRepository files) : IFileService
 {
-    public Task<StoredFile?> GetAsync(
+    public Task<StoredFileDto?> GetAsync(
         string key, CancellationToken ct = default) =>
         files.GetAsync(key, ct);
 }

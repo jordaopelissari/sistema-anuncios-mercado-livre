@@ -52,7 +52,7 @@ public sealed class QuestionService(
 
         await integration.AnswerQuestionAsync(
             question.CompanyId, question.MlQuestionId, text, ct);
-        await ml.CreateAnswerAsync(new AdQuestionAnswer
+        await ml.CreateAnswerAsync(new AdQuestionAnswerDto
         {
             QuestionId = questionId,
             AnswerText = text,

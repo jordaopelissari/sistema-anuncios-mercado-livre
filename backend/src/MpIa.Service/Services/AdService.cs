@@ -20,7 +20,7 @@ public sealed class AdService(
         var (rows, counts) = await ads.ListAsync(
             companyId, stage, search, sort, offset, limit, ct);
         return new ListAdsResponseDto(
-            mapper.Map<IReadOnlyList<AdDto>>(rows),
+            mapper.Map<IReadOnlyList<AdResponseDto>>(rows),
             new Dictionary<string, long>
             {
                 ["fotos"] = counts.Photos,
@@ -36,11 +36,11 @@ public sealed class AdService(
             limit ?? counts.Filtered);
     }
 
-    public async Task<AdDto> GetAsync(int id, CancellationToken ct = default)
+    public async Task<AdResponseDto> GetAsync(int id, CancellationToken ct = default)
     {
         var ad = await ads.GetAsync(id, ct)
             ?? throw new AppException("Anúncio não encontrado.");
-        return mapper.Map<AdDto>(ad);
+        return mapper.Map<AdResponseDto>(ad);
     }
 
     public async Task<int> CreateAsync(AdUpsertDto dto, CancellationToken ct = default)
@@ -50,7 +50,7 @@ public sealed class AdService(
         if (string.IsNullOrWhiteSpace(dto.CompanyId))
             throw new AppException("A loja do anúncio é obrigatória.");
         var now = DateTime.UtcNow;
-        var ad = new Ad
+        var ad = new AdDto
         {
             CompanyId = dto.CompanyId,
             CreatedAt = now,
@@ -73,7 +73,7 @@ public sealed class AdService(
         await cache.InvalidateAsync(CacheService.RepublishCountKey(ad.CompanyId), ct);
     }
 
-    private static void ValidatePriceAndStock(Ad ad, bool publishing = false)
+    private static void ValidatePriceAndStock(AdDto ad, bool publishing = false)
     {
         if (ad.Price is <= 0)
             throw new AppException(
@@ -92,7 +92,7 @@ public sealed class AdService(
         }
     }
 
-    private static void ApplyFields(Ad ad, AdUpsertDto dto)
+    private static void ApplyFields(AdDto ad, AdUpsertDto dto)
     {
         var sent = dto.SentFields;
         if (sent.Contains("title")) ad.Title = dto.Title;
@@ -179,7 +179,7 @@ public sealed class AdService(
             ("Farol Principal com Máscara Negra Fiat Uno — lado esquerdo", "farol", 349.90m, 3, "FAR-MN-LE"),
         };
         foreach (var (title, photo, price, stock, sku) in examples)
-            await ads.CreateAsync(new Ad
+            await ads.CreateAsync(new AdDto
             {
                 CompanyId = companyId, Title = title, PhotoKey = photo, Price = price,
                 Stock = stock, Sku = sku, Stage = "publicado",
@@ -260,7 +260,7 @@ public sealed class AdService(
             var wobble = (i * 37) % 160 - 70;
             var price = Math.Max(29.90m, Math.Floor(part.Base + wobble) + 0.90m);
             var when = now.AddHours(-(i + 40));
-            await ads.CreateAsync(new Ad
+            await ads.CreateAsync(new AdDto
             {
                 CompanyId = "uniao",
                 Title = $"{part.Name} {vehicle}",
@@ -278,13 +278,13 @@ public sealed class AdService(
         return (missing, currentTotal + missing);
     }
 
-    private async Task<Settings> GetSettingsAsync(CancellationToken ct)
+    private async Task<SettingsDto> GetSettingsAsync(CancellationToken ct)
     {
         var cfg = await settings.GetAsync(ct);
         if (cfg is null)
         {
             await settings.EnsureAsync(ct);
-            cfg = await settings.GetAsync(ct) ?? new Settings { Id = 1 };
+            cfg = await settings.GetAsync(ct) ?? new SettingsDto { Id = 1 };
         }
         return cfg;
     }

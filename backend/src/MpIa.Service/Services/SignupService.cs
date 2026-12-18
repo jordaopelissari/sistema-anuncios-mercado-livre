@@ -97,7 +97,7 @@ public sealed class SignupService(
         for (var suffix = 1; suffix <= 20; suffix++)
         {
             var candidate = suffix == 1 ? slug : $"{slug}-{suffix}";
-            var company = new Company
+            var company = new CompanyDto
             {
                 Id = candidate,
                 Name = companyName,
@@ -107,7 +107,7 @@ public sealed class SignupService(
                 Plan = plan,
                 UpdatedAt = now,
             };
-            var permission = new UserPermission
+            var permission = new UserPermissionDto
             {
                 CompanyId = candidate,
                 Username = email,

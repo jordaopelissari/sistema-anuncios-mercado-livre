@@ -4,7 +4,6 @@
     <RootNamespace>MpIa.Api</RootNamespace>
   </PropertyGroup>
 
-  <!-- TEMPORARY TEST CHANGE: legacy Api/ folder files still exist on the refactor branch pending batch deletion; excluded from compilation until they are deleted, then remove this group. -->
   <ItemGroup>
     <Compile Remove="Api/**/*.cs" />
     <Compile Remove="Contracts/**/*.cs" />

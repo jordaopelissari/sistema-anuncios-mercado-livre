@@ -11,7 +11,7 @@ public sealed class SettingsService(
     ICacheService cache,
     IConfiguration config) : ISettingsService
 {
-    public async Task<SettingsDto> GetAsync(string companyId, CancellationToken ct = default)
+    public async Task<SettingsResponseDto> GetAsync(string companyId, CancellationToken ct = default)
     {
         var cfg = await cache.GetOrCreateAsync(CacheService.SettingsKey, async () =>
         {
@@ -19,13 +19,13 @@ public sealed class SettingsService(
             if (current is null)
             {
                 await settings.EnsureAsync(ct);
-                current = await settings.GetAsync(ct) ?? new Settings { Id = 1 };
+                current = await settings.GetAsync(ct) ?? new SettingsDto { Id = 1 };
             }
             return current;
         }, TimeSpan.FromMinutes(10), ct);
 
         var company = companyId.Length == 0 ? null : await companies.GetAsync(companyId, ct);
-        return new SettingsDto(
+        return new SettingsResponseDto(
             cfg.InitialRegistrationField,
             cfg.Appearance,
             new AdTemplateDto(cfg.TemplateActive, cfg.TemplateHtml, cfg.TemplateVersion),
@@ -58,7 +58,7 @@ public sealed class SettingsService(
         if (cfg is null)
         {
             await settings.EnsureAsync(ct);
-            cfg = await settings.GetAsync(ct) ?? new Settings { Id = 1 };
+            cfg = await settings.GetAsync(ct) ?? new SettingsDto { Id = 1 };
         }
         var templateChanged = false;
         var sent = dto.SentFields;

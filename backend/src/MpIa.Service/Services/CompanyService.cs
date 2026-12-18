@@ -17,14 +17,14 @@ public sealed class CompanyService(
 {
     private int GeneratedPasswordLength => config.GetValue("Passwords:GeneratedLength", 3);
 
-    public Task<IReadOnlyList<CompanyDto>> ListAsync(CancellationToken ct = default) =>
+    public Task<IReadOnlyList<CompanyResponseDto>> ListAsync(CancellationToken ct = default) =>
         cache.GetOrCreateAsync(CacheService.CompaniesKey, async () =>
         {
             var rows = await companies.ListAsync(ct);
-            return mapper.Map<IReadOnlyList<CompanyDto>>(rows);
+            return mapper.Map<IReadOnlyList<CompanyResponseDto>>(rows);
         }, TimeSpan.FromMinutes(10), ct);
 
-    private async Task<Company> GetCompanyAsync(string companyId, CancellationToken ct = default) =>
+    private async Task<CompanyDto> GetCompanyAsync(string companyId, CancellationToken ct = default) =>
         await companies.GetAsync(companyId, ct)
         ?? throw new AppException($"Loja '{companyId}' não encontrada.");
 
@@ -59,7 +59,7 @@ public sealed class CompanyService(
             throw new AppException("O logo precisa ser uma imagem.");
         _ = Convert.FromBase64String(dto.DataBase64);
         var key = $"logos/{company.Id}";
-        await files.SaveAsync(new StoredFile
+        await files.SaveAsync(new StoredFileDto
         {
             Key = key,
             MimeType = dto.MimeType,
@@ -90,7 +90,7 @@ public sealed class CompanyService(
 
         var permissions = await users.ListPermissionsAsync(company.Id, ct);
         var permission = permissions.FirstOrDefault(u => u.Username == username)
-            ?? new UserPermission { CompanyId = company.Id, Username = username };
+            ?? new UserPermissionDto { CompanyId = company.Id, Username = username };
         permission.Email = email;
         DomainRules.GrantPlanPermissions(permission, company.Plan);
         await users.SavePermissionAsync(permission, ct);
@@ -121,7 +121,7 @@ public sealed class CompanyService(
         company.UpdatedAt = DateTime.UtcNow;
         await companies.UpdateAsync(company, ct);
 
-        var permission = new UserPermission
+        var permission = new UserPermissionDto
             { CompanyId = company.Id, Username = newUsername, Email = oldEmail };
         DomainRules.GrantPlanPermissions(permission, company.Plan);
         await users.SavePermissionAsync(permission, ct);
@@ -178,7 +178,7 @@ public sealed class CompanyService(
     {
         var password = PasswordService.GeneratePassword(GeneratedPasswordLength);
         var cred = await users.GetCredentialAsync(username, ct)
-            ?? new Credential { Username = username, CompanyId = companyId, Role = role };
+            ?? new CredentialDto { Username = username, CompanyId = companyId, Role = role };
         cred.PasswordHash = PasswordService.Hash(password);
         cred.UpdatedAt = DateTime.UtcNow;
         await users.SaveCredentialAsync(cred, ct);

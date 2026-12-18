@@ -20,7 +20,7 @@ public sealed class UserPreferenceService(IMercadoLivreRepository ml)
     public Task SetAsync(
         string companyId, string username, string key, string value,
         CancellationToken ct = default) =>
-        ml.SetUserPreferenceAsync(new UserPreference
+        ml.SetUserPreferenceAsync(new UserPreferenceDto
         {
             CompanyId = companyId,
             Username = username,

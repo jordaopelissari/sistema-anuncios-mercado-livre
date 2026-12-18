@@ -8,7 +8,6 @@
     <PackageReference Include="AutoMapper" Version="17.0.0" />
   </ItemGroup>
 
-  <!-- TEMPORARY TEST CHANGE: legacy Entities/ files still exist on the refactor branch pending batch deletion; excluded from compilation until they are deleted, then remove this group. -->
   <ItemGroup>
     <Compile Remove="Entities/**/*.cs" />
     <Content Remove="Entities/**/*" />
