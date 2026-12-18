@@ -10,7 +10,9 @@
 #                (the seed includes the example photos in base64, in the
 #                `arquivos` table). On an existing volume nothing runs
 #                again — the API bootstrap seeds when no store exists.
-#   keycloak   → http://localhost:8080 (admin/admin, Keycloak console),
+#   keycloak   → http://localhost:8080 (console master do Keycloak;
+#                em dev, usuario/senha do KEYCLOAK_ADMIN abaixo — nao e
+#                o admin do FarolML, ver docs/admins-plataforma.md),
 #                with the MP-IA realm imported natively on first boot from
 #                keycloak/realm-export/ (see the keycloak service below).
 #   keycloak-realm-theme → one-shot job that (re)applies the "mpia"
@@ -165,6 +167,14 @@ services:
       # GOOGLE_CLIENT_SECRET estiverem no ambiente o job cria/atualiza
       # o identity provider no realm. Sem as variaveis, o botao nao
       # aparece e nada quebra. Segredo nunca no git nem no chat.
+      # Senhas iniciais dos dois admins da plataforma (opcional): so
+      # sao aplicadas quando a conta e CRIADA pelo job abaixo, como
+      # senha temporaria (troca obrigatoria no primeiro login). Conta
+      # que ja existe nunca tem a senha resetada por aqui. Sem as
+      # variaveis, defina a senha temporaria no console do Keycloak.
+      # Ver docs/admins-plataforma.md.
+      PLATFORM_ADMIN_OTAVIO_PASSWORD: ${PLATFORM_ADMIN_OTAVIO_PASSWORD:-}
+      PLATFORM_ADMIN_JORDAO_PASSWORD: ${PLATFORM_ADMIN_JORDAO_PASSWORD:-}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
     entrypoint: ["/bin/bash", "-c"]
@@ -258,6 +268,61 @@ services:
             || echo "MP-IA realm: required action $$action não aplicada (segue sem ela)"
         done
         echo "MP-IA realm: TOTP e WebAuthn/passkey habilitados como opção"
+        # Admins da plataforma (2026-12-18): o admin generico 'admin'
+        # do realm MP-IA foi aposentado. Os dois admins principais sao
+        # contas SEPARADAS dos usuarios de loja: otavio.admin
+        # (otavioafc@gmail.com) e jordao.admin (jorspaum@hotmail.com) —
+        # o 'otavio' super da Uniao e o 'jordao' comum nao mudam. O
+        # import do realm so roda em banco vazio, entao este job
+        # reconcilia em toda subida, idempotente: cria quem falta (sem
+        # senha no git; senha inicial opcional por ambiente, temporaria
+        # e so na criacao), garante e-mail/papel admin e apaga o
+        # usuario generico 'admin' de realms antigos. O usuario master
+        # do console do Keycloak (KEYCLOAK_ADMIN) e outra coisa e nao
+        # e tocado aqui. Ver docs/admins-plataforma.md.
+        ensure_platform_admin() {
+          username="$$1"; email="$$2"; first="$$3"; last="$$4"; initial="$$5"
+          existing=$$(/opt/keycloak/bin/kcadm.sh get users -r MP-IA \
+            --config /tmp/kcadm.config -q "username=$$username" -q exact=true \
+            --fields id,username --format csv --noquotes \
+            | awk -F, -v u="$$username" '$$2 == u {print $$1}')
+          if [ -z "$$existing" ]; then
+            /opt/keycloak/bin/kcadm.sh create users -r MP-IA \
+              --config /tmp/kcadm.config \
+              -s "username=$$username" -s "email=$$email" \
+              -s enabled=true -s emailVerified=true \
+              -s "firstName=$$first" -s "lastName=$$last" \
+              -s 'requiredActions=["UPDATE_PASSWORD"]'
+            if [ -n "$$initial" ]; then
+              /opt/keycloak/bin/kcadm.sh set-password -r MP-IA \
+                --config /tmp/kcadm.config --username "$$username" \
+                --new-password "$$initial" --temporary
+              echo "MP-IA realm: admin $$username criado com senha inicial temporaria (ambiente)"
+            else
+              echo "MP-IA realm: admin $$username criado sem senha — defina a temporaria no console ou por ambiente"
+            fi
+          else
+            /opt/keycloak/bin/kcadm.sh update "users/$$existing" -r MP-IA \
+              --config /tmp/kcadm.config \
+              -s "email=$$email" -s enabled=true \
+              -s "firstName=$$first" -s "lastName=$$last"
+          fi
+          /opt/keycloak/bin/kcadm.sh add-roles -r MP-IA \
+            --config /tmp/kcadm.config --uusername "$$username" \
+            --rolename admin
+        }
+        ensure_platform_admin otavio.admin otavioafc@gmail.com Otavio Coelho "$$PLATFORM_ADMIN_OTAVIO_PASSWORD"
+        ensure_platform_admin jordao.admin jorspaum@hotmail.com Jordao Admin "$$PLATFORM_ADMIN_JORDAO_PASSWORD"
+        generic_admin=$$(/opt/keycloak/bin/kcadm.sh get users -r MP-IA \
+          --config /tmp/kcadm.config -q username=admin -q exact=true \
+          --fields id,username --format csv --noquotes \
+          | awk -F, '$$2 == "admin" {print $$1}')
+        if [ -n "$$generic_admin" ]; then
+          /opt/keycloak/bin/kcadm.sh delete "users/$$generic_admin" -r MP-IA \
+            --config /tmp/kcadm.config
+          echo "MP-IA realm: usuario generico 'admin' removido"
+        fi
+        echo "MP-IA realm: admins da plataforma otavio.admin e jordao.admin garantidos"
         # Entrada com Google: só com as credenciais no ambiente.
         # trustEmail + fluxo de vínculo automático: o primeiro login
         # Google com o mesmo e-mail do cadastro entra na conta já

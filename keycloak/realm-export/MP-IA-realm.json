@@ -93,22 +93,32 @@
   "sslRequired": "external",
   "users": [
     {
-      "credentials": [
-        {
-          "temporary": false,
-          "type": "password",
-          "value": "admin"
-        }
-      ],
-      "email": "admin@mpia.local",
+      "email": "otavioafc@gmail.com",
       "emailVerified": true,
       "enabled": true,
-      "firstName": "Admin",
-      "lastName": "Plataforma",
+      "firstName": "Otavio",
+      "lastName": "Coelho",
       "realmRoles": [
         "admin"
       ],
-      "username": "admin"
+      "requiredActions": [
+        "UPDATE_PASSWORD"
+      ],
+      "username": "otavio.admin"
+    },
+    {
+      "email": "jorspaum@hotmail.com",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Jordao",
+      "lastName": "Admin",
+      "realmRoles": [
+        "admin"
+      ],
+      "requiredActions": [
+        "UPDATE_PASSWORD"
+      ],
+      "username": "jordao.admin"
     },
     {
       "attributes": {

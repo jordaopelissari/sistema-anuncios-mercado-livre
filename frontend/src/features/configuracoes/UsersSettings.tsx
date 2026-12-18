@@ -39,6 +39,9 @@ export function UsersSettings(props: {
   lockedNote: string;
   managerUsername: string;
   currentUsername: string;
+  // Platform admin is a ROLE (realm role "admin"), never a literal
+  // username: the two platform admins are otavio.admin/jordao.admin.
+  isPlatformAdmin: boolean;
 }) {
   const queryClient = useQueryClient();
   const [perms, setPerms] = useState<UserPermissions[]>(props.users);
@@ -111,7 +114,7 @@ export function UsersSettings(props: {
     : null;
   const atLimit = props.totalUsers >= props.userLimit;
   const iAmManager = props.currentUsername === props.managerUsername;
-  const iAmPlatformAdmin = props.currentUsername === "admin";
+  const iAmPlatformAdmin = props.isPlatformAdmin;
   // The viewer may flip the switches of the user on screen only when he
   // manages releases at all AND — in the platform admin's case — the
   // user on screen is the one he releases to: the super user.
@@ -209,7 +212,8 @@ export function UsersSettings(props: {
         <p className="mt-0.5 text-xs leading-relaxed text-[var(--dim)]">
           É o administrador desta conta da ferramenta de publicações: a
           única pessoa que faz as liberações nela.
-          {props.managerUsername === "admin"
+          {props.managerUsername === props.currentUsername &&
+          props.isPlatformAdmin
             ? " Nesta conta, o super usuário é o próprio admin da ferramenta."
             : ""}
         </p>

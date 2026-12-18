@@ -1,9 +1,15 @@
 -- seed.sql — initial data (step 32, no mock; identifiers renamed to
 -- English in step 34 / upgrade — the DATA is unchanged).
 -- Passwords: credentials company ONLY the hash (SHA-256 of 'painel-ml-mvp-v1:senha').
--- Keycloak logins (realm MP-IA): admin/admin · other users with the
+-- Keycloak logins (realm MP-IA): the two platform admins are
+-- otavio.admin (otavioafc@gmail.com) and jordao.admin
+-- (jorspaum@hotmail.com), with NO password in git — the first password
+-- is set by environment/console and changed on first login (see
+-- docs/admins-plataforma.md). The example store users keep the
 -- provisional password 'user' — login is on the Keycloak page; the
 -- credentials table stays as the panel's user base (see docs/ARQUITETURA.md).
+-- The admins' credentials rows carry a locked hash on purpose: the
+-- legacy password login can never authenticate them.
 -- Idempotent (ON CONFLICT DO NOTHING): can run again without duplicating anything.
 -- The infra compose mounts this file at /docker-entrypoint-initdb.d/03-seed.sql
 -- and the API also runs it on startup when the database is empty (no companies).
@@ -41,7 +47,8 @@ INSERT INTO user_permissions (company_id, username, email, can_create_ads, can_p
 INSERT INTO user_permissions (company_id, username, email, can_create_ads, can_publish_ads, can_change_price, can_edit_identity, can_edit_banner, can_edit_margin, can_edit_photo_limit, can_edit_ai_index, can_validate_price, can_view_reports, updated_at) VALUES ('uniao', 'jose', NULL, false, false, false, false, false, false, false, false, false, false, now());
 INSERT INTO user_permissions (company_id, username, email, can_create_ads, can_publish_ads, can_change_price, can_edit_identity, can_edit_banner, can_edit_margin, can_edit_photo_limit, can_edit_ai_index, can_validate_price, can_view_reports, can_answer_questions, can_use_answer_suggestion, can_connect_mercado_livre, can_use_barcode_lookup, can_use_catalog_dispute, can_use_ai_photo, updated_at) VALUES ('istranhu', 'douglas', 'douglas@istranhu.com', false, false, false, false, true, false, false, false, false, true, true, false, true, true, true, false, now());
 INSERT INTO user_permissions (company_id, username, email, can_create_ads, can_publish_ads, can_change_price, can_edit_identity, can_edit_banner, can_edit_margin, can_edit_photo_limit, can_edit_ai_index, can_validate_price, can_view_reports, updated_at) VALUES ('istranhu', 'joao', 'joao@istranhu.com', false, false, false, false, false, false, false, false, false, false, now());
-INSERT INTO credentials (username, company_id, role, password_hash, updated_at) VALUES ('admin', NULL, 'admin', 'af3aa8083b75a2c69910a663dda4fa97fa0dd16f468c9c5368936bdf21fa4cd0', now()) ON CONFLICT (username) DO NOTHING;
+INSERT INTO credentials (username, company_id, role, password_hash, updated_at) VALUES ('otavio.admin', NULL, 'admin', 'locked-keycloak-only', now()) ON CONFLICT (username) DO NOTHING;
+INSERT INTO credentials (username, company_id, role, password_hash, updated_at) VALUES ('jordao.admin', NULL, 'admin', 'locked-keycloak-only', now()) ON CONFLICT (username) DO NOTHING;
 INSERT INTO credentials (username, company_id, role, password_hash, updated_at) VALUES ('jordao', 'uniao', 'comum', 'df497003ce041b632d8e48381569990853707d5bc1291dfc03b2f916dcbad6e5', now()) ON CONFLICT (username) DO NOTHING;
 INSERT INTO credentials (username, company_id, role, password_hash, updated_at) VALUES ('otavio', 'uniao', 'comum', 'df497003ce041b632d8e48381569990853707d5bc1291dfc03b2f916dcbad6e5', now()) ON CONFLICT (username) DO NOTHING;
 INSERT INTO credentials (username, company_id, role, password_hash, updated_at) VALUES ('jose', 'uniao', 'comum', 'df497003ce041b632d8e48381569990853707d5bc1291dfc03b2f916dcbad6e5', now()) ON CONFLICT (username) DO NOTHING;

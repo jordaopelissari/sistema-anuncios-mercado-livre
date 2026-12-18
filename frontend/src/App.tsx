@@ -826,7 +826,11 @@ export function App() {
         key={pageAnim.key}
         className={`min-h-screen bg-[var(--bg)] text-[var(--text)] ${pageAnimClass}`}
       >
-        <AdminStoresPage stores={stores} onLogout={handleLogout} />
+        <AdminStoresPage
+          stores={stores}
+          currentUsername={session?.username ?? ""}
+          onLogout={handleLogout}
+        />
       </div>
     );
   }

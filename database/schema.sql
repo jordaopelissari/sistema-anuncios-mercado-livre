@@ -423,3 +423,21 @@ ALTER TABLE user_permissions
     ADD COLUMN IF NOT EXISTS can_use_ai_photo boolean NOT NULL DEFAULT false,
     ADD COLUMN IF NOT EXISTS connection_method text NOT NULL DEFAULT 'password',
     ADD COLUMN IF NOT EXISTS second_factor text NOT NULL DEFAULT 'none';
+
+-- ── Admins da plataforma (2026-12-18) ────────────────────────────────────
+-- O admin generico 'admin' foi aposentado: os dois admins principais sao
+-- otavio.admin (otavioafc@gmail.com) e jordao.admin
+-- (jorspaum@hotmail.com), contas SEPARADAS dos usuarios de loja (o
+-- 'otavio' super da Uniao e o 'jordao' comum seguem intactos). Roda em
+-- toda subida da API (bootstrap) e no initdb, idempotente: garante as
+-- duas linhas de admin e remove a credencial generica de volumes
+-- antigos. O password_hash 'locked-keycloak-only' nunca autentica no
+-- login legado — a senha dos admins vive so no Keycloak, definida por
+-- ambiente/console e trocada no primeiro acesso
+-- (docs/admins-plataforma.md).
+INSERT INTO credentials (username, company_id, role, password_hash, updated_at)
+VALUES ('otavio.admin', NULL, 'admin', 'locked-keycloak-only', now()),
+       ('jordao.admin', NULL, 'admin', 'locked-keycloak-only', now())
+ON CONFLICT (username) DO UPDATE
+    SET company_id = NULL, role = 'admin', updated_at = now();
+DELETE FROM credentials WHERE username = 'admin' AND role = 'admin';

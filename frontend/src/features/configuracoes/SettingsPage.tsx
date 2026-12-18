@@ -305,6 +305,7 @@ export function SettingsPage(props: {
                 lockedNote=""
                 managerUsername={props.managerUsername}
                 currentUsername={props.session?.username ?? ""}
+                isPlatformAdmin={props.session?.role === "admin"}
               />
             </SettingsSection>
           ) : myPerms ? (
