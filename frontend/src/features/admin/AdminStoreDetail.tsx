@@ -21,7 +21,11 @@ import { FIELDS, LOGO_CLASS, LOGO_SIZE_PX, storeLogoSrc, type PermissionPatch, t
 // user's job, inside the account. What the admin CAN switch off is
 // the whole account's access (Administração da conta). The admin
 // never sees the account's publications.
-export function AdminStoreDetail(props: { store: Store; onBack: () => void }) {
+export function AdminStoreDetail(props: {
+  store: Store;
+  currentUsername: string;
+  onBack: () => void;
+}) {
   const store = props.store;
   const queryClient = useQueryClient();
   const permsQuery = useQuery({
@@ -221,7 +225,7 @@ export function AdminStoreDetail(props: { store: Store; onBack: () => void }) {
     onError: fail,
   });
 
-  const isOwnStore = store.manager_username === "admin";
+  const isOwnStore = store.manager_username === props.currentUsername;
 
   const inputClass =
     "w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 text-sm";

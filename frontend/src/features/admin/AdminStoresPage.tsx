@@ -11,7 +11,11 @@ import { planName } from "../planos/plans";
 // publications, no panel from the inside. Identity (login, registration,
 // disabling) é trabalho do Keycloak, com redirecionamento; o admin só
 // dispara a criação e recebe a senha gerada.
-export function AdminStoresPage(props: { stores: Store[]; onLogout: () => void }) {
+export function AdminStoresPage(props: {
+  stores: Store[];
+  currentUsername: string;
+  onLogout: () => void;
+}) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showIntegration, setShowIntegration] = useState(false);
   const selected =
@@ -70,6 +74,7 @@ export function AdminStoresPage(props: { stores: Store[]; onLogout: () => void }
             <AdminStoreDetail
               key={selected.id}
               store={selected}
+              currentUsername={props.currentUsername}
               onBack={() => setSelectedId(null)}
             />
           ) : (

@@ -122,10 +122,12 @@ o código pelo token e a API valida o JWT (`mpia-api` como audience).
   e-mail de verdade, troque o SMTP no realm
   (`keycloak/realm-export/MP-IA-realm.json`, `smtpServer`) ou as variáveis
   `KC_SMTP_*` do compose da infra.
-- Contas do MVP: `admin` (administra a ferramenta), `otavio` (super usuário
-  da União), `jordao` (União, só vê), `douglas` (super usuário da
-  Istranhu), `joao` (Istranhu, sem liberações). As senhas ficam no
-  Keycloak.
+- Admins da plataforma: `otavio.admin` (otavioafc@gmail.com) e
+  `jordao.admin` (jorspaum@hotmail.com), contas separadas das de loja,
+  sem senha no git — primeiro acesso em `docs/admins-plataforma.md`.
+  Contas de exemplo das lojas: `otavio` (super usuário da União),
+  `jordao` (União, só vê), `douglas` (super usuário da Istranhu),
+  `joao` (Istranhu, sem liberações). As senhas ficam no Keycloak.
 - Quando o admin cadastra um usuário no painel, a API tenta criar o
   usuário no Keycloak (Admin API) com a senha gerada; se não conseguir,
   a resposta avisa (`keycloak_provisioned: false`) e o admin cria no
