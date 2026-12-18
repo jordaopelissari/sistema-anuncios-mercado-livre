@@ -370,7 +370,8 @@ LANGUAGE sql STABLE AS $$
            can_edit_identity, can_edit_banner, can_edit_margin,
            can_edit_photo_limit, can_edit_ai_index, can_validate_price,
            can_view_reports, updated_at,
-           can_answer_questions, can_use_answer_suggestion
+           can_answer_questions, can_use_answer_suggestion,
+           can_connect_mercado_livre
     FROM user_permissions WHERE company_id = p_company ORDER BY username;
 $$;
 
@@ -592,7 +593,8 @@ CREATE OR REPLACE PROCEDURE sp_permission_save(
     p_edit_margin boolean, p_edit_photo_limit boolean,
     p_edit_ai_index boolean, p_validate_price boolean,
     p_view_reports boolean, p_answer_questions boolean,
-    p_use_answer_suggestion boolean, p_updated_at timestamptz)
+    p_use_answer_suggestion boolean, p_connect_mercado_livre boolean,
+    p_updated_at timestamptz)
 LANGUAGE plpgsql AS $$
 BEGIN
     INSERT INTO user_permissions (
@@ -600,13 +602,13 @@ BEGIN
         can_change_price, can_edit_identity, can_edit_banner, can_edit_margin,
         can_edit_photo_limit, can_edit_ai_index, can_validate_price,
         can_view_reports, can_answer_questions,
-        can_use_answer_suggestion, updated_at)
+        can_use_answer_suggestion, can_connect_mercado_livre, updated_at)
     VALUES (
         p_company, p_username, p_email, p_create_ads, p_publish_ads,
         p_change_price, p_edit_identity, p_edit_banner,
         p_edit_margin, p_edit_photo_limit, p_edit_ai_index,
         p_validate_price, p_view_reports, p_answer_questions,
-        p_use_answer_suggestion, p_updated_at)
+        p_use_answer_suggestion, p_connect_mercado_livre, p_updated_at)
     ON CONFLICT (company_id, username) DO UPDATE SET
         email = EXCLUDED.email,
         can_create_ads = EXCLUDED.can_create_ads,
@@ -621,6 +623,7 @@ BEGIN
         can_view_reports = EXCLUDED.can_view_reports,
         can_answer_questions = EXCLUDED.can_answer_questions,
         can_use_answer_suggestion = EXCLUDED.can_use_answer_suggestion,
+        can_connect_mercado_livre = EXCLUDED.can_connect_mercado_livre,
         updated_at = EXCLUDED.updated_at;
 END;
 $$;
@@ -649,7 +652,9 @@ BEGIN
         can_view_reports = can_view_reports AND v.can_view_reports,
         can_answer_questions = can_answer_questions AND v.can_answer_questions,
         can_use_answer_suggestion =
-            can_use_answer_suggestion AND v.can_use_answer_suggestion
+            can_use_answer_suggestion AND v.can_use_answer_suggestion,
+        can_connect_mercado_livre =
+            can_connect_mercado_livre AND v.can_connect_mercado_livre
     WHERE company_id = p_company AND username <> p_username;
 END;
 $$;
@@ -813,6 +818,8 @@ BEGIN
             p_text, p_status, p_created_at, p_updated_at)
     ON CONFLICT (ml_question_id) DO UPDATE SET
         question_text = EXCLUDED.question_text,
+        buyer_username = EXCLUDED.buyer_username,
+        status = EXCLUDED.status,
         updated_at = EXCLUDED.updated_at;
 END;
 $$;
@@ -1161,4 +1168,280 @@ RETURNS TABLE (ad_id integer, total bigint)
 LANGUAGE sql STABLE AS $$
     SELECT ad_id, count(*) FROM ad_questions
     WHERE company_id = p_company GROUP BY ad_id
+$$;
+
+-- ── Integração real: conexão da loja, webhooks, importação ────────────────
+-- O refresh token chega aqui JÁ criptografado (AES-GCM no backend);
+-- o banco nunca vê token em claro e o front nunca vê token nenhum.
+
+CREATE OR REPLACE FUNCTION sp_ml_connection_get(p_company text)
+RETURNS TABLE (
+    id integer, company_id text, ml_user_id bigint, nickname text,
+    scopes text, status text, refresh_token_encrypted text,
+    connected_by text, connected_at timestamptz,
+    last_sync_at timestamptz, last_error text, updated_at timestamptz)
+LANGUAGE sql STABLE AS $$
+    SELECT id, company_id, ml_user_id, nickname, scopes, status,
+           refresh_token_encrypted, connected_by, connected_at,
+           last_sync_at, last_error, updated_at
+    FROM ml_connections WHERE company_id = p_company;
+$$;
+
+CREATE OR REPLACE FUNCTION sp_ml_connection_get_by_ml_user(p_ml_user_id bigint)
+RETURNS TABLE (
+    id integer, company_id text, ml_user_id bigint, nickname text,
+    scopes text, status text, refresh_token_encrypted text,
+    connected_by text, connected_at timestamptz,
+    last_sync_at timestamptz, last_error text, updated_at timestamptz)
+LANGUAGE sql STABLE AS $$
+    SELECT id, company_id, ml_user_id, nickname, scopes, status,
+           refresh_token_encrypted, connected_by, connected_at,
+           last_sync_at, last_error, updated_at
+    FROM ml_connections WHERE ml_user_id = p_ml_user_id;
+$$;
+
+CREATE OR REPLACE FUNCTION sp_ml_connections_list_connected()
+RETURNS TABLE (
+    id integer, company_id text, ml_user_id bigint, nickname text,
+    scopes text, status text, refresh_token_encrypted text,
+    connected_by text, connected_at timestamptz,
+    last_sync_at timestamptz, last_error text, updated_at timestamptz)
+LANGUAGE sql STABLE AS $$
+    SELECT id, company_id, ml_user_id, nickname, scopes, status,
+           refresh_token_encrypted, connected_by, connected_at,
+           last_sync_at, last_error, updated_at
+    FROM ml_connections WHERE status = 'connected' ORDER BY company_id;
+$$;
+
+-- Grava (ou substitui) a conexão da company. Se o mesmo ml_user_id já
+-- estiver ligado a OUTRA company, o índice único barra — um vendedor,
+-- uma loja no FarolML; o backend traduz o erro para mensagem clara.
+CREATE OR REPLACE PROCEDURE sp_ml_connection_upsert(
+    p_company text, p_ml_user_id bigint, p_nickname text, p_scopes text,
+    p_refresh_token_encrypted text, p_connected_by text, p_now timestamptz)
+LANGUAGE plpgsql AS $$
+BEGIN
+    INSERT INTO ml_connections (
+        company_id, ml_user_id, nickname, scopes, status,
+        refresh_token_encrypted, connected_by, connected_at,
+        last_sync_at, last_error, updated_at)
+    VALUES (p_company, p_ml_user_id, p_nickname, p_scopes, 'connected',
+            p_refresh_token_encrypted, p_connected_by, p_now,
+            NULL, '', p_now)
+    ON CONFLICT (company_id) DO UPDATE SET
+        ml_user_id = EXCLUDED.ml_user_id,
+        nickname = EXCLUDED.nickname,
+        scopes = EXCLUDED.scopes,
+        status = 'connected',
+        refresh_token_encrypted = EXCLUDED.refresh_token_encrypted,
+        connected_by = EXCLUDED.connected_by,
+        connected_at = EXCLUDED.connected_at,
+        last_error = '',
+        updated_at = EXCLUDED.updated_at;
+END;
+$$;
+
+-- Renovação do refresh token (o ML gira o refresh a cada uso: gravar o
+-- novo é obrigatório, senão a próxima renovação morre com invalid_grant).
+CREATE OR REPLACE PROCEDURE sp_ml_connection_update_refresh(
+    p_company text, p_refresh_token_encrypted text, p_now timestamptz)
+LANGUAGE sql AS $$
+    UPDATE ml_connections
+    SET refresh_token_encrypted = p_refresh_token_encrypted,
+        updated_at = p_now
+    WHERE company_id = p_company;
+$$;
+
+CREATE OR REPLACE PROCEDURE sp_ml_connection_set_status(
+    p_company text, p_status text, p_last_error text, p_now timestamptz)
+LANGUAGE sql AS $$
+    UPDATE ml_connections
+    SET status = p_status, last_error = p_last_error, updated_at = p_now
+    WHERE company_id = p_company;
+$$;
+
+CREATE OR REPLACE PROCEDURE sp_ml_connection_touch_sync(
+    p_company text, p_now timestamptz)
+LANGUAGE sql AS $$
+    UPDATE ml_connections
+    SET last_sync_at = p_now, last_error = '', updated_at = p_now
+    WHERE company_id = p_company;
+$$;
+
+-- Desconectar apaga a linha inteira: token nenhum fica para trás.
+CREATE OR REPLACE PROCEDURE sp_ml_connection_delete(p_company text)
+LANGUAGE sql AS $$
+    DELETE FROM ml_connections WHERE company_id = p_company;
+$$;
+
+-- Webhook: grava deduplicando pelo id do evento. Retorna true se é novo
+-- (o receiver responde 200 nos dois casos; duplicado não reprocessa).
+CREATE OR REPLACE FUNCTION sp_ml_webhook_event_insert(
+    p_event_id text, p_topic text, p_resource text,
+    p_ml_user_id bigint, p_payload text, p_now timestamptz)
+RETURNS boolean
+LANGUAGE plpgsql AS $$
+DECLARE
+    v_inserted integer;
+BEGIN
+    INSERT INTO ml_webhook_events (
+        event_id, topic, resource, ml_user_id, company_id, payload,
+        status, attempts, last_error, received_at, next_attempt_at,
+        processed_at)
+    VALUES (p_event_id, p_topic, p_resource, p_ml_user_id, '', p_payload,
+            'pending', 0, '', p_now, p_now, NULL)
+    ON CONFLICT (event_id) DO NOTHING;
+    GET DIAGNOSTICS v_inserted = ROW_COUNT;
+    RETURN v_inserted > 0;
+END;
+$$;
+
+-- Reivindica até p_limit eventos vencidos, marcando 'processing' para
+-- duas instâncias não pegarem o mesmo evento (FOR UPDATE SKIP LOCKED).
+CREATE OR REPLACE FUNCTION sp_ml_webhook_events_claim(
+    p_limit integer, p_now timestamptz)
+RETURNS TABLE (
+    id bigint, event_id text, topic text, resource text,
+    ml_user_id bigint, company_id text, payload text, status text,
+    attempts integer, last_error text, received_at timestamptz,
+    next_attempt_at timestamptz, processed_at timestamptz)
+LANGUAGE plpgsql AS $$
+BEGIN
+    RETURN QUERY
+    UPDATE ml_webhook_events e
+    SET status = 'processing'
+    WHERE e.id IN (
+        SELECT w.id FROM ml_webhook_events w
+        WHERE w.status = 'pending' AND w.next_attempt_at <= p_now
+        ORDER BY w.received_at, w.id
+        LIMIT p_limit
+        FOR UPDATE SKIP LOCKED)
+    RETURNING e.id, e.event_id, e.topic, e.resource, e.ml_user_id,
+              e.company_id, e.payload, e.status, e.attempts,
+              e.last_error, e.received_at, e.next_attempt_at,
+              e.processed_at;
+END;
+$$;
+
+CREATE OR REPLACE PROCEDURE sp_ml_webhook_event_complete(
+    p_id bigint, p_company text, p_now timestamptz)
+LANGUAGE sql AS $$
+    UPDATE ml_webhook_events
+    SET status = 'done', company_id = p_company, processed_at = p_now,
+        last_error = ''
+    WHERE id = p_id;
+$$;
+
+-- Falha: volta para 'pending' com backoff, ou 'dead' (dead-letter)
+-- quando as tentativas estouram — uma loja quebrada não trava as outras.
+CREATE OR REPLACE PROCEDURE sp_ml_webhook_event_fail(
+    p_id bigint, p_error text, p_next_attempt_at timestamptz,
+    p_dead boolean)
+LANGUAGE sql AS $$
+    UPDATE ml_webhook_events
+    SET status = CASE WHEN p_dead THEN 'dead' ELSE 'pending' END,
+        attempts = attempts + 1,
+        last_error = p_error,
+        next_attempt_at = p_next_attempt_at
+    WHERE id = p_id;
+$$;
+
+CREATE OR REPLACE PROCEDURE sp_ml_import_job_create(
+    INOUT p_id integer, p_company text, p_now timestamptz)
+LANGUAGE plpgsql AS $$
+BEGIN
+    INSERT INTO ml_import_jobs (
+        company_id, status, total_items, imported_items, message,
+        started_at, finished_at)
+    VALUES (p_company, 'running', 0, 0, '', p_now, NULL)
+    RETURNING id INTO p_id;
+END;
+$$;
+
+CREATE OR REPLACE PROCEDURE sp_ml_import_job_update(
+    p_id integer, p_status text, p_total integer, p_imported integer,
+    p_message text, p_finished_at timestamptz)
+LANGUAGE sql AS $$
+    UPDATE ml_import_jobs
+    SET status = p_status, total_items = p_total,
+        imported_items = p_imported, message = p_message,
+        finished_at = p_finished_at
+    WHERE id = p_id;
+$$;
+
+CREATE OR REPLACE FUNCTION sp_ml_import_job_latest(p_company text)
+RETURNS TABLE (
+    id integer, company_id text, status text, total_items integer,
+    imported_items integer, message text, started_at timestamptz,
+    finished_at timestamptz)
+LANGUAGE sql STABLE AS $$
+    SELECT id, company_id, status, total_items, imported_items,
+           message, started_at, finished_at
+    FROM ml_import_jobs WHERE company_id = p_company
+    ORDER BY started_at DESC, id DESC LIMIT 1;
+$$;
+
+-- Upsert do anúncio importado/sincronizado do ML, idempotente por
+-- (company_id, ml_id). Não apaga campos locais (foto do painel, notas,
+-- identidade visual): atualiza só o que o ML é dono — título, preço,
+-- estoque, condição, catálogo e estágio. Retorna o id local do anúncio.
+CREATE OR REPLACE FUNCTION sp_ml_ad_upsert(
+    p_company text, p_ml_id text, p_title text, p_price numeric,
+    p_stock integer, p_sku text, p_condition text,
+    p_catalog_product_id text, p_catalog_listing boolean,
+    p_stage text, p_published_at timestamptz, p_now timestamptz)
+RETURNS integer
+LANGUAGE plpgsql AS $$
+DECLARE
+    v_id integer;
+BEGIN
+    -- Serializa upserts do mesmo anúncio (importação + webhook ao
+    -- mesmo tempo não duplicam). Sem índice único em ads.ml_id:
+    -- volumes antigos têm ml_id repetido do seed demo.
+    PERFORM pg_advisory_xact_lock(
+        hashtext(p_company || '|' || p_ml_id));
+    SELECT id INTO v_id FROM ads
+    WHERE company_id = p_company AND ml_id = p_ml_id
+    ORDER BY id LIMIT 1;
+    IF v_id IS NOT NULL THEN
+        UPDATE ads SET
+            title = p_title,
+            price = p_price,
+            stock = p_stock,
+            sku = COALESCE(NULLIF(p_sku, ''), sku),
+            stage = p_stage,
+            condition = p_condition,
+            catalog_product_id = NULLIF(p_catalog_product_id, ''),
+            catalog_listing = p_catalog_listing,
+            published_at = COALESCE(published_at, p_published_at),
+            ml_sync_status = 'sincronizado',
+            ml_sync_message = 'Sincronizado com o Mercado Livre.',
+            updated_at = p_now
+        WHERE id = v_id;
+        RETURN v_id;
+    END IF;
+    INSERT INTO ads (
+        company_id, title, photo_key, price, stock, sku, barcode,
+        part_number, oem_code, ml_id, stage, notes, ml_sync_status,
+        ml_sync_message, condition, catalog_product_id, catalog_listing,
+        published_at, created_at, updated_at)
+    VALUES (
+        p_company, p_title, NULL, p_price, p_stock, p_sku, NULL, NULL,
+        NULL, p_ml_id, p_stage, NULL, 'sincronizado',
+        'Importado do Mercado Livre.', p_condition,
+        NULLIF(p_catalog_product_id, ''), p_catalog_listing,
+        p_published_at, p_now, p_now)
+    RETURNING id INTO v_id;
+    RETURN v_id;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION sp_ml_ad_id_by_ml_id(
+    p_company text, p_ml_id text)
+RETURNS integer
+LANGUAGE sql STABLE AS $$
+    SELECT COALESCE((
+        SELECT id FROM ads
+        WHERE company_id = p_company AND ml_id = p_ml_id
+        ORDER BY id LIMIT 1), 0);
 $$;

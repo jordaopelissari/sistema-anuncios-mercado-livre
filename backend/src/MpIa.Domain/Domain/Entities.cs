@@ -133,6 +133,10 @@ public class UserPermission
     public bool CanViewReports { get; set; }
     public bool CanAnswerQuestions { get; set; }
     public bool CanUseAnswerSuggestion { get; set; }
+    /// <summary>Connect/disconnect the store's Mercado Livre account
+    /// (OAuth). Only the company's super user uses it in practice, and
+    /// only when the platform admin released it to them.</summary>
+    public bool CanConnectMercadoLivre { get; set; }
 
     public DateTime? UpdatedAt { get; set; }
 }
@@ -265,7 +269,8 @@ public static class DomainRules
         user.CanCreateAds = user.CanPublishAds = user.CanChangePrice =
         user.CanEditIdentity = user.CanEditBanner = user.CanEditMargin = user.CanEditPhotoLimit =
         user.CanEditAiIndex = user.CanValidatePrice = user.CanViewReports =
-        user.CanAnswerQuestions = user.CanUseAnswerSuggestion = true;
+        user.CanAnswerQuestions = user.CanUseAnswerSuggestion =
+        user.CanConnectMercadoLivre = true;
         user.UpdatedAt = DateTime.UtcNow;
     }
 
@@ -277,7 +282,8 @@ public static class DomainRules
         user.CanCreateAds = user.CanPublishAds = user.CanChangePrice = user.CanEditIdentity =
         user.CanEditBanner = user.CanEditMargin = user.CanEditPhotoLimit = user.CanEditAiIndex =
         user.CanValidatePrice = user.CanViewReports =
-        user.CanAnswerQuestions = user.CanUseAnswerSuggestion = false;
+        user.CanAnswerQuestions = user.CanUseAnswerSuggestion =
+        user.CanConnectMercadoLivre = false;
         user.UpdatedAt = DateTime.UtcNow;
     }
 }
@@ -358,4 +364,63 @@ public class UserPreference
     public string PreferenceKey { get; set; } = "";
     public string PreferenceValue { get; set; } = "";
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+}
+
+/// <summary>
+/// The company's Mercado Livre connection: ONE per company, ONE
+/// ml_user_id per company (both unique in the database). The refresh
+/// token is stored ONLY encrypted (AES-GCM, key from the environment);
+/// the access token is never persisted and no token ever reaches the
+/// front. Status: connected | needs_reconnect (invalid_grant / revoked)
+/// | error.
+/// </summary>
+public class MlConnection
+{
+    public int Id { get; set; }
+    public string CompanyId { get; set; } = "";
+    public long MlUserId { get; set; }
+    public string Nickname { get; set; } = "";
+    public string Scopes { get; set; } = "";
+    public string Status { get; set; } = "connected";
+    public string RefreshTokenEncrypted { get; set; } = "";
+    public string ConnectedBy { get; set; } = "";
+    public DateTime ConnectedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? LastSyncAt { get; set; }
+    public string LastError { get; set; } = "";
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+}
+
+/// <summary>One webhook notification received from Mercado Livre.
+/// The receiver only stores it (deduplicated by EventId) and answers
+/// 200 fast; a worker processes it asynchronously, routed by MlUserId
+/// to the company. Status: pending | processing | done | dead.</summary>
+public class MlWebhookEvent
+{
+    public long Id { get; set; }
+    public string EventId { get; set; } = "";
+    public string Topic { get; set; } = "";
+    public string Resource { get; set; } = "";
+    public long? MlUserId { get; set; }
+    public string CompanyId { get; set; } = "";
+    public string Payload { get; set; } = "";
+    public string Status { get; set; } = "pending";
+    public int Attempts { get; set; }
+    public string LastError { get; set; } = "";
+    public DateTime ReceivedAt { get; set; } = DateTime.UtcNow;
+    public DateTime NextAttemptAt { get; set; } = DateTime.UtcNow;
+    public DateTime? ProcessedAt { get; set; }
+}
+
+/// <summary>One import run of the store's existing ads (initial import
+/// on connect, or a manual "import now"). Status: running | done | error.</summary>
+public class MlImportJob
+{
+    public int Id { get; set; }
+    public string CompanyId { get; set; } = "";
+    public string Status { get; set; } = "running";
+    public int TotalItems { get; set; }
+    public int ImportedItems { get; set; }
+    public string Message { get; set; } = "";
+    public DateTime StartedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? FinishedAt { get; set; }
 }

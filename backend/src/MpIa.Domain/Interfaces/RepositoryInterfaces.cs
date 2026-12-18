@@ -126,3 +126,52 @@ public interface IMercadoLivreRepository
     /// integration calls it.</summary>
     Task SeedLocalDemoAsync(CancellationToken ct = default);
 }
+
+/// <summary>Store connection, webhook queue and import jobs
+/// (integration real). Refresh token arrives/leaves encrypted.</summary>
+public interface IMlConnectionRepository
+{
+    Task<MlConnection?> GetConnectionAsync(
+        string companyId, CancellationToken ct = default);
+    Task<MlConnection?> GetConnectionByMlUserAsync(
+        long mlUserId, CancellationToken ct = default);
+    Task<IReadOnlyList<MlConnection>> ListConnectedAsync(
+        CancellationToken ct = default);
+    Task UpsertConnectionAsync(
+        MlConnection connection, CancellationToken ct = default);
+    Task UpdateRefreshTokenAsync(
+        string companyId, string refreshTokenEncrypted, DateTime now,
+        CancellationToken ct = default);
+    Task SetConnectionStatusAsync(
+        string companyId, string status, string lastError, DateTime now,
+        CancellationToken ct = default);
+    Task TouchSyncAsync(
+        string companyId, DateTime now, CancellationToken ct = default);
+    Task DeleteConnectionAsync(
+        string companyId, CancellationToken ct = default);
+    /// <summary>True when the event is new; false when the same event
+    /// id was already received (ML retries deliveries).</summary>
+    Task<bool> InsertWebhookEventAsync(
+        MlWebhookEvent webhookEvent, CancellationToken ct = default);
+    Task<IReadOnlyList<MlWebhookEvent>> ClaimWebhookEventsAsync(
+        int limit, DateTime now, CancellationToken ct = default);
+    Task CompleteWebhookEventAsync(
+        long id, string companyId, DateTime now,
+        CancellationToken ct = default);
+    Task FailWebhookEventAsync(
+        long id, string error, DateTime nextAttemptAt, bool dead,
+        CancellationToken ct = default);
+    Task<int> CreateImportJobAsync(
+        string companyId, DateTime now, CancellationToken ct = default);
+    Task UpdateImportJobAsync(
+        MlImportJob job, CancellationToken ct = default);
+    Task<MlImportJob?> GetLatestImportJobAsync(
+        string companyId, CancellationToken ct = default);
+    /// <summary>Idempotent upsert of an imported/synced listing;
+    /// returns the local ad id.</summary>
+    Task<int> UpsertImportedAdAsync(
+        string companyId, MlItemSnapshot item, DateTime now,
+        CancellationToken ct = default);
+    Task<int> GetAdIdByMlIdAsync(
+        string companyId, string mlId, CancellationToken ct = default);
+}

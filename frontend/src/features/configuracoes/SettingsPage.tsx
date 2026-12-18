@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowLeft, ClipboardList, FileCode2, ListChecks, LogOut, ShieldCheck, SlidersHorizontal, Store, Users } from "lucide-react";
+import { ArrowLeft, ClipboardList, FileCode2, Link2, ListChecks, LogOut, ShieldCheck, SlidersHorizontal, Store, Users } from "lucide-react";
 import { type PaginationConfig } from "../../components/shared";
 import { AdTemplateSettings } from "./AdTemplateSettings";
 import { BannerSettings } from "./BannerSettings";
@@ -10,6 +10,7 @@ import { MyPermissionsCard } from "./MyPermissionsCard";
 import { SettingsSection } from "./SettingsSection";
 import { UsersSettings } from "./UsersSettings";
 import { PaginationSettings } from "./PaginacaoSettings";
+import { MercadoLivreConnectionCard } from "../integracao/MercadoLivreConnectionCard";
 import { permissionsFor, type AdTemplate, type Banner, type Page, type SessionUser, type StartField, type UserPermissions } from "../../lib/app-helpers";
 
 export function SettingsPage(props: {
@@ -149,6 +150,26 @@ export function SettingsPage(props: {
             )}
           </SettingsSection>
 
+
+          <SettingsSection
+            icon={<Link2 size={17} aria-hidden />}
+            title="Mercado Livre"
+            summary={
+              props.isStoreManager
+                ? "Conexão da conta da loja, importação dos anúncios e última sincronização."
+                : "Status da conexão da loja com o Mercado Livre."
+            }
+            open={openSection === "mercado-livre"}
+            onToggle={() => toggle("mercado-livre")}
+          >
+            <MercadoLivreConnectionCard
+              storeId={props.storeId}
+              canManage={
+                props.isStoreManager &&
+                (myPerms?.connect_mercado_livre ?? false)
+              }
+            />
+          </SettingsSection>
 
           <SettingsSection
             icon={<ClipboardList size={17} aria-hidden />}

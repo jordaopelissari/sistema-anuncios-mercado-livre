@@ -148,6 +148,7 @@ public sealed class UsersController(IUserService service) : ControllerBase
             ViewReports = ControllerUtil.Bool(body, "view_reports"),
             AnswerQuestions = ControllerUtil.Bool(body, "answer_questions"),
             UseAnswerSuggestion = ControllerUtil.Bool(body, "use_answer_suggestion"),
+            ConnectMercadoLivre = ControllerUtil.Bool(body, "connect_mercado_livre"),
         };
         await service.UpdatePermissionsAsync(companyId, username, dto, ct);
         return Ok(new { ok = true });

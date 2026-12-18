@@ -20,6 +20,8 @@ import type {
   CredentialRequest,
   Integration,
   ListAdsResponse,
+  MlConnectionStatus,
+  MlImportStatus,
   LookupProduct,
   Me,
   AnswerSuggestion,
@@ -255,6 +257,7 @@ export const api = {
     viewReports?: boolean;
     answerQuestions?: boolean;
     useAnswerSuggestion?: boolean;
+    connectMercadoLivre?: boolean;
   }) => {
     const { storeId, username, ...body } = args;
     return rest<{ ok: boolean }>(
@@ -406,6 +409,27 @@ export const api = {
     rest<{
       results: Array<{ id: number; ml_updated: boolean; message: string }>;
     }>("POST", "/api/prices/corrections", { body: args }),
+
+  // ── Conexão com o Mercado Livre ─────────────────────────────────────────
+  getMlConnection: (args: { storeId: string }) =>
+    rest<MlConnectionStatus>("GET", "/api/ml/connection", {
+      query: { storeId: args.storeId },
+    }),
+  startMlConnection: (args: { storeId: string }) =>
+    rest<{ authorization_url: string }>("POST", "/api/ml/connection/start", {
+      query: { storeId: args.storeId },
+      body: {},
+    }),
+  disconnectMl: (args: { storeId: string }) =>
+    rest<MlConnectionStatus>("POST", "/api/ml/connection/disconnect", {
+      query: { storeId: args.storeId },
+      body: {},
+    }),
+  importMlAds: (args: { storeId: string }) =>
+    rest<MlImportStatus>("POST", "/api/ml/connection/import", {
+      query: { storeId: args.storeId },
+      body: {},
+    }),
 
   // ── IA de catalogação ───────────────────────────────────────────────────
   identify: (args: { fotoKey?: string | null; sku?: string | null }) =>

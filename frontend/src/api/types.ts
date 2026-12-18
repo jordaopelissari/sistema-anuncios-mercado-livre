@@ -123,6 +123,7 @@ export interface UserPermissions {
   view_reports: boolean;
   answer_questions: boolean;
   use_answer_suggestion: boolean;
+  connect_mercado_livre: boolean;
 }
 
 export interface UserPermissionsResponse {
@@ -322,4 +323,29 @@ export interface AnswerSuggestion {
   kind: string;
   human_only: boolean;
   note: string;
+}
+
+// Conexão da loja com o Mercado Livre (OAuth). Nunca traz token:
+// só status, apelido da conta e datas.
+export interface MlImportStatus {
+  id: number;
+  status: "running" | "done" | "error" | string;
+  total_items: number;
+  imported_items: number;
+  message: string;
+  started_at: string;
+  finished_at: string | null;
+}
+
+export interface MlConnectionStatus {
+  local_integration: boolean;
+  connected: boolean;
+  status: "connected" | "needs_reconnect" | "disconnected" | string;
+  nickname: string;
+  ml_user_id: number;
+  connected_by: string;
+  connected_at: string | null;
+  last_sync_at: string | null;
+  last_error: string;
+  latest_import: MlImportStatus | null;
 }

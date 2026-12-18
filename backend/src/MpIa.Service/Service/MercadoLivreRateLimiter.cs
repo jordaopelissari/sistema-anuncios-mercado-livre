@@ -538,4 +538,48 @@ public sealed class RateLimitedMercadoLivreIntegrationService(
             ad.CompanyId,
             token => inner.GetPriceSuggestionAsync(ad, token),
             ct);
+
+    public Task<PublishResult> PublishAdAsync(
+        Ad ad, CancellationToken ct = default) =>
+        limiter.ExecuteAsync(
+            ad.CompanyId,
+            token => inner.PublishAdAsync(ad, token),
+            ct);
+
+    public Task<PublishResult> PauseAdAsync(
+        string companyId, string mlId, CancellationToken ct = default) =>
+        limiter.ExecuteAsync(
+            companyId,
+            token => inner.PauseAdAsync(companyId, mlId, token),
+            ct);
+
+    public Task<IReadOnlyList<string>> ListSellerItemIdsAsync(
+        string companyId, CancellationToken ct = default) =>
+        limiter.ExecuteAsync(
+            companyId,
+            token => inner.ListSellerItemIdsAsync(companyId, token),
+            ct);
+
+    public Task<IReadOnlyList<MlItemSnapshot>> GetItemsAsync(
+        string companyId, IReadOnlyList<string> mlIds,
+        CancellationToken ct = default) =>
+        limiter.ExecuteAsync(
+            companyId,
+            token => inner.GetItemsAsync(companyId, mlIds, token),
+            ct);
+
+    public Task<MlItemSnapshot?> GetItemAsync(
+        string companyId, string mlId, CancellationToken ct = default) =>
+        limiter.ExecuteAsync(
+            companyId,
+            token => inner.GetItemAsync(companyId, mlId, token),
+            ct);
+
+    public Task<MlQuestionSnapshot?> GetQuestionAsync(
+        string companyId, string mlQuestionId,
+        CancellationToken ct = default) =>
+        limiter.ExecuteAsync(
+            companyId,
+            token => inner.GetQuestionAsync(companyId, mlQuestionId, token),
+            ct);
 }

@@ -341,178 +341,202 @@ public sealed class LocalMercadoLivreIntegrationService
             return Task.FromResult<decimal?>(null);
         return Task.FromResult<decimal?>(Math.Round(ad.Price * 0.9m, 2));
     }
+
+    // Publish/pause/import in local mode stay simulated: the mock is a
+    // development tool, it never pretends a real listing exists.
+    public Task<PublishResult> PublishAdAsync(
+        Ad ad, CancellationToken ct = default) =>
+        Task.FromResult(new PublishResult(true,
+            ad.MlId.Length > 0 ? ad.MlId
+                : "MLB" + (1000000000 + Math.Abs(ad.Title.GetHashCode()) % 899999999),
+            "Mercado Livre: publicação atualizada (integração local — sem chamada real)."));
+
+    public Task<PublishResult> PauseAdAsync(
+        string companyId, string mlId, CancellationToken ct = default) =>
+        Task.FromResult(new PublishResult(true, mlId,
+            "Mercado Livre: anúncio pausado (integração local — sem chamada real)."));
+
+    public Task<IReadOnlyList<string>> ListSellerItemIdsAsync(
+        string companyId, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<string>>([]);
+
+    public Task<IReadOnlyList<MlItemSnapshot>> GetItemsAsync(
+        string companyId, IReadOnlyList<string> mlIds,
+        CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<MlItemSnapshot>>([]);
+
+    public Task<MlItemSnapshot?> GetItemAsync(
+        string companyId, string mlId, CancellationToken ct = default) =>
+        Task.FromResult<MlItemSnapshot?>(null);
+
+    public Task<MlQuestionSnapshot?> GetQuestionAsync(
+        string companyId, string mlQuestionId,
+        CancellationToken ct = default) =>
+        Task.FromResult<MlQuestionSnapshot?>(null);
 }
 
 /// <summary>
-/// Real Mercado Livre API client (skeleton, not exercised while
-/// UseLocalIntegration is true). OAuth client_credentials for catalog
-/// reads; seller operations need the company's authorization_code token,
-/// which arrives with the store-connection flow — until then they fail
-/// with a clear message instead of calling the API half-configured.
+/// Real Mercado Livre API client. Seller operations use the company's
+/// own token (MercadoLivreTokenService); catalog sheet search uses the
+/// application token. Competitor prices/public search are NOT used:
+/// the API answers 403 policy for regular apps — the signals are the
+/// store's own listings, price suggestion and price_to_win.
+/// Every call already passed the per-company rate limiter (decorator);
+/// here, 429 waits Retry-After/backoff a bounded number of times and
+/// 401 refreshes the seller token once before giving up.
 /// </summary>
 public sealed class MercadoLivreApiIntegrationService(
     IHttpClientFactory httpFactory,
     IConfiguration config,
+    MercadoLivreTokenService tokens,
     ILogger<MercadoLivreApiIntegrationService> log)
     : IMercadoLivreIntegrationService
 {
     public bool IsLocal => false;
 
-    private string _accessToken = "";
-    private DateTime _tokenExpiresAt = DateTime.MinValue;
-
-    private string ClientId => config["MercadoLivre:ClientId"] ?? "";
-    private string ClientSecret => config["MercadoLivre:ClientSecret"] ?? "";
-    private string RedirectUri =>
-        config["MercadoLivre:RedirectUri"] ?? "https://httpbin.org/post";
+    private string _appToken = "";
+    private DateTime _appTokenExpiresAt = DateTime.MinValue;
+    private readonly SemaphoreSlim _appTokenGate = new(1, 1);
 
     private int MaxRetriesOnRateLimit => Math.Clamp(
         config.GetValue("MercadoLivre:MaxRetriesOnRateLimit", 3), 0, 5);
 
-    /// <summary>Sends one API request; on 429 it waits what the API asks
-    /// (Retry-After) or backs off exponentially with jitter, a bounded
-    /// number of times — never a retry loop hammering a quota that is
-    /// already exhausted. The pacing limiter keeps 429 rare; this is
-    /// the safety net for when the shared quota still answers 429.</summary>
-    private async Task<HttpResponseMessage> SendWithRetryAsync(
-        Func<HttpRequestMessage> buildRequest, CancellationToken ct)
+    /// <summary>Internal pacing for the few operations that make more
+    /// than one HTTP call inside a single limiter slot (scan pages,
+    /// multiget batches, item+visits): spaces them at the per-company
+    /// rate so import never floods the shared quota.</summary>
+    private Task PaceAsync(CancellationToken ct)
+    {
+        var rps = Math.Clamp(config.GetValue(
+            "MercadoLivre:MaxRequestsPerSecondPerCompany", 2.0), 0.1, 20.0);
+        return Task.Delay(
+            TimeSpan.FromMilliseconds(1000.0 / rps), ct);
+    }
+
+    private async Task<string> GetAppTokenAsync(CancellationToken ct)
+    {
+        if (_appToken.Length > 0 && DateTime.UtcNow < _appTokenExpiresAt)
+            return _appToken;
+        await _appTokenGate.WaitAsync(ct);
+        try
+        {
+            if (_appToken.Length > 0 && DateTime.UtcNow < _appTokenExpiresAt)
+                return _appToken;
+            var token = await tokens.RequestTokenAsync(
+                new Dictionary<string, string>
+                {
+                    ["grant_type"] = "client_credentials",
+                    ["client_id"] = tokens.ClientId,
+                    ["client_secret"] = tokens.ClientSecret,
+                }, ct);
+            _appToken = token.AccessToken;
+            _appTokenExpiresAt = DateTime.UtcNow.AddSeconds(
+                Math.Max(60, token.ExpiresIn - 300));
+            return _appToken;
+        }
+        finally { _appTokenGate.Release(); }
+    }
+
+    /// <summary>One API call with the bounded 429 wait. The pacing
+    /// limiter keeps 429 rare; this is the safety net for the shared
+    /// Client ID quota, never a hammering retry loop.</summary>
+    private async Task<(int Status, string Body)> SendAsync(
+        Func<string, HttpRequestMessage> build, string accessToken,
+        CancellationToken ct)
     {
         for (var attempt = 0; ; attempt++)
         {
             using var http = httpFactory.CreateClient("mercadolivre");
-            using var request = buildRequest();
-            var response = await http.SendAsync(request, ct);
+            using var request = build(accessToken);
+            using var response = await http.SendAsync(request, ct);
+            var body = await response.Content.ReadAsStringAsync(ct);
             if ((int)response.StatusCode != 429
                 || attempt >= MaxRetriesOnRateLimit)
-                return response;
+                return ((int)response.StatusCode, body);
             var retryAfter = response.Headers.RetryAfter?.Delta
                 ?? response.Headers.RetryAfter?.Date - DateTimeOffset.UtcNow;
             var backoff = TimeSpan.FromSeconds(Math.Pow(2, attempt));
             var wait = retryAfter is { } asked && asked > backoff
-                ? asked
-                : backoff;
+                ? asked : backoff;
             wait += TimeSpan.FromMilliseconds(Random.Shared.Next(0, 500));
             log.LogWarning(
                 "Mercado Livre respondeu 429; aguardando {WaitSeconds:0.0}s " +
                 "antes da tentativa {Attempt} de {MaxRetries}.",
                 wait.TotalSeconds, attempt + 2, MaxRetriesOnRateLimit + 1);
-            response.Dispose();
             await Task.Delay(wait, ct);
         }
     }
 
-    private void EnsureConfigured()
+    private static HttpRequestMessage JsonRequest(
+        HttpMethod method, string url, string accessToken,
+        string jsonBody = "")
     {
-        if (string.IsNullOrWhiteSpace(ClientId)
-            || string.IsNullOrWhiteSpace(ClientSecret))
-            throw new AppException(
-                "Integração real do Mercado Livre sem ClientId/ClientSecret: " +
-                "preencha por variável de ambiente ou volte " +
-                "MercadoLivre:UseLocalIntegration para true.");
+        var request = new HttpRequestMessage(method, url);
+        request.Headers.Authorization =
+            new AuthenticationHeaderValue("Bearer", accessToken);
+        if (jsonBody.Length > 0)
+            request.Content = new StringContent(
+                jsonBody, Encoding.UTF8, "application/json");
+        return request;
     }
 
-    private async Task<string> GetAppTokenAsync(CancellationToken ct)
+    /// <summary>Seller call: on 401 the cached token is dropped and the
+    /// call retried ONCE with a refreshed token. 403 is policy/scope —
+    /// retrying does not change it, so it fails with a clear message.</summary>
+    private async Task<(int Status, string Body)> SellerCallAsync(
+        string companyId,
+        Func<string, HttpRequestMessage> build, CancellationToken ct)
     {
-        EnsureConfigured();
-        if (_accessToken.Length > 0 && DateTime.UtcNow < _tokenExpiresAt)
-            return _accessToken;
-        using var response = await SendWithRetryAsync(
-            () => new HttpRequestMessage(
-                HttpMethod.Post, "https://api.mercadolibre.com/oauth/token")
-            {
-                Content = new FormUrlEncodedContent(
-                    new Dictionary<string, string>
-                    {
-                        ["grant_type"] = "client_credentials",
-                        ["client_id"] = ClientId,
-                        ["client_secret"] = ClientSecret,
-                    }),
-            }, ct);
-        var body = await response.Content.ReadAsStringAsync(ct);
-        if (!response.IsSuccessStatusCode)
-            throw new AppException(
-                $"Mercado Livre recusou o token do aplicativo ({(int)response.StatusCode}).");
-        using var json = JsonDocument.Parse(body);
-        _accessToken = json.RootElement.GetProperty("access_token").GetString() ?? "";
-        var expiresIn = json.RootElement.TryGetProperty("expires_in", out var e)
-            ? e.GetInt32() : 21600;
-        _tokenExpiresAt = DateTime.UtcNow.AddSeconds(Math.Max(60, expiresIn - 300));
-        return _accessToken;
+        var token = await tokens.GetSellerTokenAsync(companyId, ct);
+        var result = await SendAsync(build, token, ct);
+        if (result.Status != 401) return result;
+        tokens.Invalidate(companyId);
+        token = await tokens.GetSellerTokenAsync(companyId, ct);
+        return await SendAsync(build, token, ct);
     }
 
-    /// <summary>Exchanges the seller authorization code for tokens. The
-    /// caller (store-connection flow) persists the refresh token
-    /// encrypted per company; it never reaches the front.</summary>
-    public async Task<(string AccessToken, string RefreshToken, int ExpiresIn)>
-        ExchangeAuthorizationCodeAsync(string code, CancellationToken ct = default)
+    private static JsonDocument ParseOk(
+        (int Status, string Body) result, string what)
     {
-        EnsureConfigured();
-        using var response = await SendWithRetryAsync(
-            () => new HttpRequestMessage(
-                HttpMethod.Post, "https://api.mercadolibre.com/oauth/token")
-            {
-                Content = new FormUrlEncodedContent(
-                    new Dictionary<string, string>
-                    {
-                        ["grant_type"] = "authorization_code",
-                        ["client_id"] = ClientId,
-                        ["client_secret"] = ClientSecret,
-                        ["code"] = code,
-                        ["redirect_uri"] = RedirectUri,
-                    }),
-            }, ct);
-        var body = await response.Content.ReadAsStringAsync(ct);
-        if (!response.IsSuccessStatusCode)
+        if (result.Status is < 200 or >= 300)
             throw new AppException(
-                $"Mercado Livre recusou a troca do código ({(int)response.StatusCode}).");
-        using var json = JsonDocument.Parse(body);
-        var root = json.RootElement;
-        return (
-            root.GetProperty("access_token").GetString() ?? "",
-            root.TryGetProperty("refresh_token", out var r)
-                ? r.GetString() ?? "" : "",
-            root.TryGetProperty("expires_in", out var e) ? e.GetInt32() : 21600);
-    }
-
-    private async Task<JsonDocument> GetJsonAsync(string url, CancellationToken ct)
-    {
-        var token = await GetAppTokenAsync(ct);
-        using var response = await SendWithRetryAsync(
-            () =>
-            {
-                var request = new HttpRequestMessage(HttpMethod.Get, url);
-                request.Headers.Authorization =
-                    new AuthenticationHeaderValue("Bearer", token);
-                return request;
-            }, ct);
-        var body = await response.Content.ReadAsStringAsync(ct);
-        if (!response.IsSuccessStatusCode)
-            throw new AppException(
-                $"Mercado Livre respondeu {(int)response.StatusCode} em {url}.");
-        return JsonDocument.Parse(body);
+                $"Mercado Livre recusou {what} ({result.Status})." +
+                (result.Status == 403
+                    ? " Pode ser permissão/escopo do aplicativo ou da loja."
+                    : ""));
+        return JsonDocument.Parse(result.Body);
     }
 
     private static string Str(JsonElement el, string name) =>
-        el.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String
+        el.TryGetProperty(name, out var v)
+            && v.ValueKind == JsonValueKind.String
             ? v.GetString() ?? "" : "";
 
     private static decimal? Dec(JsonElement el, string name) =>
-        el.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number
+        el.TryGetProperty(name, out var v)
+            && v.ValueKind == JsonValueKind.Number
             ? v.GetDecimal() : null;
+
+    private static int Int(JsonElement el, string name) =>
+        el.TryGetProperty(name, out var v)
+            && v.ValueKind == JsonValueKind.Number
+            ? v.GetInt32() : 0;
 
     public async Task<CatalogSheetSearchResultDto> SearchCatalogSheetsAsync(
         string companyId, string query, int offset, int limit,
         CancellationToken ct = default)
     {
-        // Same contract as the local mock: a real word is required and
-        // the answer is one bounded page with the total match count.
         CatalogSheetSearchRules.ValidateAndTokenize(query);
         var (pageOffset, pageLimit) =
             CatalogSheetSearchRules.Page(offset, limit);
-        var url = "https://api.mercadolibre.com/products/search?site_id=MLB" +
+        var url = tokens.ApiBaseUrl +
+            "/products/search?site_id=MLB" +
             $"&offset={pageOffset}&limit={pageLimit}&q=" +
             Uri.EscapeDataString(query ?? "");
-        using var json = await GetJsonAsync(url, ct);
+        var appToken = await GetAppTokenAsync(ct);
+        var result = await SendAsync(
+            token => JsonRequest(HttpMethod.Get, url, token), appToken, ct);
+        using var json = ParseOk(result, "a busca no catálogo");
         var sheets = new List<CatalogSheetDto>();
         if (json.RootElement.TryGetProperty("results", out var results))
             foreach (var item in results.EnumerateArray())
@@ -531,8 +555,14 @@ public sealed class MercadoLivreApiIntegrationService(
     public async Task<CompetitionDto> GetCompetitionAsync(
         SyncAdRow ad, CancellationToken ct = default)
     {
-        var url = $"https://api.mercadolibre.com/items/{ad.MlId}/price_to_win?version=v2";
-        using var json = await GetJsonAsync(url, ct);
+        if (ad.MlId.Length == 0)
+            throw new AppException(
+                "Anúncio sem código do Mercado Livre para consultar a disputa.");
+        var url = $"{tokens.ApiBaseUrl}/items/{ad.MlId}/price_to_win?version=v2";
+        var result = await SellerCallAsync(
+            ad.CompanyId,
+            token => JsonRequest(HttpMethod.Get, url, token), ct);
+        using var json = ParseOk(result, "a consulta de price_to_win");
         var root = json.RootElement;
         var boosts = new List<string>();
         if (root.TryGetProperty("boosts", out var boostList)
@@ -546,59 +576,365 @@ public sealed class MercadoLivreApiIntegrationService(
             root.TryGetProperty("visit_share", out var share)
                 && share.ValueKind == JsonValueKind.Number
                 ? share.GetDouble() : 0,
-            root.TryGetProperty("competitors_sharing_first_place", out var rivals)
-                && rivals.ValueKind == JsonValueKind.Number
-                ? rivals.GetInt32() : 0,
+            Int(root, "competitors_sharing_first_place"),
             boosts, "", null, DateTime.UtcNow);
     }
 
-    public Task<(int Visits, int SalesCount)> GetAdMetricsAsync(
-        SyncAdRow ad, CancellationToken ct = default) =>
-        // TODO: visitas/vendas reais exigem o token do vendedor autorizado.
-        throw new AppException(
-            "Métricas reais exigem a loja autorizada (authorization_code).");
+    public async Task<(int Visits, int SalesCount)> GetAdMetricsAsync(
+        SyncAdRow ad, CancellationToken ct = default)
+    {
+        // Sales come with the item itself; visits have their own
+        // endpoint. A visits failure does not kill the sync of the ad:
+        // sales still land and visits keep the last known value.
+        var item = await GetItemAsync(ad.CompanyId, ad.MlId, ct);
+        await PaceAsync(ct);
+        var sales = item?.SoldQuantity ?? ad.SalesCount;
+        var visits = ad.Visits;
+        try
+        {
+            var url = $"{tokens.ApiBaseUrl}/items/{ad.MlId}/visits";
+            var result = await SellerCallAsync(
+                ad.CompanyId,
+                token => JsonRequest(HttpMethod.Get, url, token), ct);
+            if (result.Status is >= 200 and < 300)
+            {
+                using var json = JsonDocument.Parse(result.Body);
+                visits = Int(json.RootElement, "total_visits");
+                if (visits == 0)
+                    visits = Int(json.RootElement, "visits");
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            log.LogWarning(ex,
+                "Visitas do anúncio {MlId} não coletadas nesta sincronização.",
+                ad.MlId);
+        }
+        return (visits, sales);
+    }
 
-    public Task<IReadOnlyList<QuestionRow>> FetchQuestionsAsync(
+    public async Task<IReadOnlyList<QuestionRow>> FetchQuestionsAsync(
         string companyId, IReadOnlyList<SyncAdRow> ads,
-        CancellationToken ct = default) =>
-        // TODO: GET /my/received_questions/search com o token do vendedor.
-        throw new AppException(
-            "Perguntas reais exigem a loja autorizada (authorization_code).");
+        CancellationToken ct = default)
+    {
+        // Polling/reconciliation of received questions (the webhook is
+        // the fast path; this catches what it missed). Only questions
+        // whose ad is known locally can land — the rest wait for the
+        // import/webhook to bring the ad in.
+        // First ad wins on a duplicated ml_id (old demo seed has some):
+        // a dictionary crash here would kill the whole sync.
+        var adByMlId = ads
+            .Where(a => a.MlId.Length > 0)
+            .GroupBy(a => a.MlId)
+            .ToDictionary(g => g.Key, g => g.First());
+        var rows = new List<QuestionRow>();
+        var url = tokens.ApiBaseUrl +
+            "/my/received_questions/search?status=UNANSWERED" +
+            "&sort_fields=date_created&sort_types=DESC&limit=50";
+        var result = await SellerCallAsync(
+            companyId,
+            token => JsonRequest(HttpMethod.Get, url, token), ct);
+        using var json = ParseOk(result, "a listagem de perguntas");
+        if (!json.RootElement.TryGetProperty("questions", out var questions))
+            return rows;
+        foreach (var question in questions.EnumerateArray())
+        {
+            var snapshot = ParseQuestion(question);
+            if (snapshot is null
+                || !adByMlId.TryGetValue(snapshot.MlItemId, out var ad))
+                continue;
+            rows.Add(new QuestionRow(
+                0, companyId, ad.Id, ad.Title, "", snapshot.MlQuestionId,
+                snapshot.BuyerUsername, snapshot.QuestionText,
+                snapshot.Status, snapshot.CreatedAt, DateTime.UtcNow,
+                "", "", "", null));
+        }
+        return rows;
+    }
+
+    private static MlQuestionSnapshot? ParseQuestion(JsonElement el)
+    {
+        var id = el.TryGetProperty("id", out var idValue)
+            ? idValue.ValueKind == JsonValueKind.Number
+                ? idValue.GetInt64().ToString()
+                : idValue.GetString() ?? ""
+            : "";
+        if (id.Length == 0) return null;
+        var buyer = "";
+        if (el.TryGetProperty("from", out var from))
+            buyer = Str(from, "nickname");
+        if (buyer.Length == 0
+            && el.TryGetProperty("from", out var fromId)
+            && fromId.TryGetProperty("id", out var buyerId))
+            buyer = buyerId.ToString();
+        var created = DateTime.UtcNow;
+        if (DateTime.TryParse(Str(el, "date_created"), out var parsed))
+            created = parsed.ToUniversalTime();
+        var status = Str(el, "status") == "ANSWERED"
+            ? "answered" : "pending";
+        return new MlQuestionSnapshot(
+            id, Str(el, "item_id"), buyer, Str(el, "text"),
+            status, created);
+    }
+
+    public async Task<MlQuestionSnapshot?> GetQuestionAsync(
+        string companyId, string mlQuestionId, CancellationToken ct = default)
+    {
+        var url = $"{tokens.ApiBaseUrl}/questions/{mlQuestionId}";
+        var result = await SellerCallAsync(
+            companyId,
+            token => JsonRequest(HttpMethod.Get, url, token), ct);
+        if (result.Status == 404) return null;
+        using var json = ParseOk(result, "a consulta da pergunta");
+        return ParseQuestion(json.RootElement);
+    }
 
     public async Task AnswerQuestionAsync(
         string companyId, string mlQuestionId, string answerText,
         CancellationToken ct = default)
     {
-        EnsureConfigured();
-        var token = await GetAppTokenAsync(ct);
         var payload = JsonSerializer.Serialize(new
         {
-            question_id = mlQuestionId,
+            question_id = long.TryParse(mlQuestionId, out var numericId)
+                ? (object)numericId : mlQuestionId,
             text = answerText,
         });
-        using var response = await SendWithRetryAsync(
-            () =>
-            {
-                var request = new HttpRequestMessage(
-                    HttpMethod.Post, "https://api.mercadolibre.com/answers");
-                request.Headers.Authorization =
-                    new AuthenticationHeaderValue("Bearer", token);
-                request.Content = new StringContent(
-                    payload, Encoding.UTF8, "application/json");
-                return request;
-            }, ct);
-        if (!response.IsSuccessStatusCode)
-            throw new AppException(
-                $"Mercado Livre recusou a resposta ({(int)response.StatusCode}).");
+        var url = tokens.ApiBaseUrl + "/answers";
+        var result = await SellerCallAsync(
+            companyId,
+            token => JsonRequest(HttpMethod.Post, url, token, payload), ct);
+        using var json = ParseOk(result, "o envio da resposta");
     }
 
     public async Task<decimal?> GetPriceSuggestionAsync(
         SyncAdRow ad, CancellationToken ct = default)
     {
-        if (string.IsNullOrWhiteSpace(ad.MlId)) return null;
-        var url = $"https://api.mercadolibre.com/suggestions/items/{ad.MlId}/details";
-        using var json = await GetJsonAsync(url, ct);
+        if (ad.MlId.Length == 0) return null;
+        var url = $"{tokens.ApiBaseUrl}/suggestions/items/{ad.MlId}/details";
+        var result = await SellerCallAsync(
+            ad.CompanyId,
+            token => JsonRequest(HttpMethod.Get, url, token), ct);
+        // No suggestion is a normal answer (needs comparable sales),
+        // not a sync failure.
+        if (result.Status is 404 or 403) return null;
+        using var json = ParseOk(result, "a sugestão de preço");
         return Dec(json.RootElement, "suggested_price")
             ?? Dec(json.RootElement, "price");
+    }
+
+    public async Task<PublishResult> PublishAdAsync(
+        Ad ad, CancellationToken ct = default)
+    {
+        // Caller validated price > 0 and stock >= 1 (AdService).
+        var description = ad.Notes.Length > 0 ? ad.Notes : ad.Title;
+        if (ad.MlId.Length == 0)
+        {
+            // New listing. TODO: categoria/frete/fotos reais dependem do
+            // cadastro completo da loja (category_id, pictures com URL
+            // pública, shipping) — hoje vai o mínimo que a API aceita
+            // para autopeças e o erro do ML volta claro para a tela.
+            var payload = JsonSerializer.Serialize(new Dictionary<string, object?>
+            {
+                ["title"] = ad.Title,
+                ["category_id"] = config["MercadoLivre:DefaultCategoryId"]
+                    ?? "MLB1747",
+                ["price"] = ad.Price ?? 0,
+                ["currency_id"] = "BRL",
+                ["available_quantity"] = ad.Stock ?? 1,
+                ["buying_mode"] = "buy_it_now",
+                ["condition"] = ad.Condition == "usado" ? "used" : "new",
+                ["listing_type_id"] = config["MercadoLivre:ListingTypeId"]
+                    ?? "gold_special",
+                ["seller_custom_field"] = ad.Sku,
+                ["catalog_product_id"] = ad.CatalogListing
+                    && ad.CatalogProductId.Length > 0
+                    ? ad.CatalogProductId : null,
+            });
+            var result = await SellerCallAsync(
+                ad.CompanyId,
+                token => JsonRequest(
+                    HttpMethod.Post, tokens.ApiBaseUrl + "/items",
+                    token, payload), ct);
+            using var json = ParseOk(result, "a publicação do anúncio");
+            var mlId = Str(json.RootElement, "id");
+            await SendDescriptionAsync(ad.CompanyId, mlId, description, ct);
+            return new PublishResult(true, mlId,
+                "Mercado Livre: anúncio publicado.");
+        }
+        var update = JsonSerializer.Serialize(new Dictionary<string, object?>
+        {
+            ["title"] = ad.Title,
+            ["price"] = ad.Price ?? 0,
+            ["available_quantity"] = ad.Stock ?? 1,
+            ["status"] = "active",
+        });
+        var updated = await SellerCallAsync(
+            ad.CompanyId,
+            token => JsonRequest(
+                HttpMethod.Put, $"{tokens.ApiBaseUrl}/items/{ad.MlId}",
+                token, update), ct);
+        using var updateJson = ParseOk(updated, "a atualização do anúncio");
+        await SendDescriptionAsync(ad.CompanyId, ad.MlId, description, ct);
+        return new PublishResult(true, ad.MlId,
+            "Mercado Livre: anúncio atualizado.");
+    }
+
+    private async Task SendDescriptionAsync(
+        string companyId, string mlId, string description,
+        CancellationToken ct)
+    {
+        // Description is a separate resource in the ML API. A failure
+        // here does not undo the publication; it is logged for support.
+        if (mlId.Length == 0 || description.Length == 0) return;
+        var payload = JsonSerializer.Serialize(new { plain_text = description });
+        try
+        {
+            var result = await SellerCallAsync(
+                companyId,
+                token => JsonRequest(
+                    HttpMethod.Put,
+                    $"{tokens.ApiBaseUrl}/items/{mlId}/description",
+                    token, payload), ct);
+            if (result.Status is < 200 or >= 300)
+                log.LogWarning(
+                    "Descrição do anúncio {MlId} recusada ({Status}).",
+                    mlId, result.Status);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            log.LogWarning(ex,
+                "Descrição do anúncio {MlId} não enviada.", mlId);
+        }
+    }
+
+    public async Task<PublishResult> PauseAdAsync(
+        string companyId, string mlId, CancellationToken ct = default)
+    {
+        var payload = JsonSerializer.Serialize(new { status = "paused" });
+        var result = await SellerCallAsync(
+            companyId,
+            token => JsonRequest(
+                HttpMethod.Put, $"{tokens.ApiBaseUrl}/items/{mlId}",
+                token, payload), ct);
+        using var json = ParseOk(result, "a pausa do anúncio");
+        return new PublishResult(true, mlId,
+            "Mercado Livre: anúncio pausado.");
+    }
+
+    public async Task<IReadOnlyList<string>> ListSellerItemIdsAsync(
+        string companyId, CancellationToken ct = default)
+    {
+        // The seller id comes from the connection (via token service
+        // scope in the caller); here /users/me resolves it with the
+        // seller token itself — one call per import, not per page.
+        var me = await SellerCallAsync(
+            companyId,
+            token => JsonRequest(
+                HttpMethod.Get, tokens.ApiBaseUrl + "/users/me", token), ct);
+        using var meJson = ParseOk(me, "a identificação da loja");
+        var sellerId = meJson.RootElement.TryGetProperty("id", out var id)
+            ? id.GetInt64() : 0;
+        var ids = new List<string>();
+        var scrollId = "";
+        // search_type=scan walks past the offset ceiling (1000) with a
+        // scroll cursor; the rate limiter paces every page.
+        for (var page = 0; page < 1000; page++)
+        {
+            var url = $"{tokens.ApiBaseUrl}/users/{sellerId}/items/search" +
+                "?search_type=scan&limit=100" +
+                (scrollId.Length > 0
+                    ? "&scroll_id=" + Uri.EscapeDataString(scrollId) : "");
+            var result = await SellerCallAsync(
+                companyId,
+                token => JsonRequest(HttpMethod.Get, url, token), ct);
+            using var json = ParseOk(result, "a listagem de anúncios da loja");
+            var root = json.RootElement;
+            var pageIds = new List<string>();
+            if (root.TryGetProperty("results", out var results))
+                foreach (var item in results.EnumerateArray())
+                    if (item.GetString() is { Length: > 0 } itemId)
+                        pageIds.Add(itemId);
+            ids.AddRange(pageIds);
+            scrollId = Str(root, "scroll_id");
+            if (pageIds.Count == 0 || scrollId.Length == 0) break;
+            await PaceAsync(ct);
+        }
+        return ids;
+    }
+
+    public async Task<IReadOnlyList<MlItemSnapshot>> GetItemsAsync(
+        string companyId, IReadOnlyList<string> mlIds,
+        CancellationToken ct = default)
+    {
+        // Multiget: at most 20 ids per call (API limit).
+        var snapshots = new List<MlItemSnapshot>();
+        var firstBatch = true;
+        foreach (var batch in mlIds.Chunk(20))
+        {
+            if (!firstBatch) await PaceAsync(ct);
+            firstBatch = false;
+            var url = tokens.ApiBaseUrl + "/items?ids=" +
+                string.Join(",", batch.Select(Uri.EscapeDataString));
+            var result = await SellerCallAsync(
+                companyId,
+                token => JsonRequest(HttpMethod.Get, url, token), ct);
+            using var json = ParseOk(result, "a leitura dos anúncios");
+            foreach (var entry in json.RootElement.EnumerateArray())
+            {
+                if (Int(entry, "code") != 200) continue;
+                if (entry.TryGetProperty("body", out var body)
+                    && ParseItem(body) is { } snapshot)
+                    snapshots.Add(snapshot);
+            }
+        }
+        return snapshots;
+    }
+
+    public async Task<MlItemSnapshot?> GetItemAsync(
+        string companyId, string mlId, CancellationToken ct = default)
+    {
+        if (mlId.Length == 0) return null;
+        var url = $"{tokens.ApiBaseUrl}/items/{mlId}";
+        var result = await SellerCallAsync(
+            companyId,
+            token => JsonRequest(HttpMethod.Get, url, token), ct);
+        if (result.Status == 404) return null;
+        using var json = ParseOk(result, "a leitura do anúncio");
+        return ParseItem(json.RootElement);
+    }
+
+    private static MlItemSnapshot? ParseItem(JsonElement el)
+    {
+        var mlId = Str(el, "id");
+        if (mlId.Length == 0) return null;
+        var status = Str(el, "status");
+        var stage = status switch
+        {
+            "active" => "publicado",
+            "paused" => "pausado",
+            _ => "finalizado",
+        };
+        var catalogProductId = Str(el, "catalog_product_id");
+        var sku = Str(el, "seller_custom_field");
+        if (sku.Length == 0
+            && el.TryGetProperty("attributes", out var attributes))
+            foreach (var attribute in attributes.EnumerateArray())
+                if (Str(attribute, "id") == "SELLER_SKU")
+                    sku = Str(attribute, "value_name");
+        DateTime? publishedAt = null;
+        if (DateTime.TryParse(Str(el, "date_created"), out var created))
+            publishedAt = created.ToUniversalTime();
+        return new MlItemSnapshot(
+            mlId,
+            Str(el, "title"),
+            Dec(el, "price") ?? 0,
+            Int(el, "available_quantity"),
+            sku,
+            Str(el, "condition") == "used" ? "usado" : "novo",
+            catalogProductId,
+            catalogProductId.Length > 0,
+            stage,
+            Int(el, "sold_quantity"),
+            publishedAt);
     }
 }

@@ -18,6 +18,7 @@ public static class RepositoryExtensions
         services.AddScoped<IFileRepository, FileRepository>();
         services.AddScoped<ISystemRepository, SystemRepository>();
         services.AddScoped<IMercadoLivreRepository, MercadoLivreRepository>();
+        services.AddScoped<IMlConnectionRepository, MlConnectionRepository>();
         return services;
     }
 }

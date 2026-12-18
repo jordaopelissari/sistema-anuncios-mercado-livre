@@ -1,4 +1,6 @@
 using System.Globalization;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using MpIa.Domain;
 
 namespace MpIa.Service;
@@ -19,7 +21,11 @@ namespace MpIa.Service;
 public sealed class MercadoLivreSyncService(
     ICompanyRepository companies,
     IMercadoLivreRepository ml,
-    IMercadoLivreIntegrationService integration) : IMercadoLivreSyncService
+    IMercadoLivreIntegrationService integration,
+    IMlConnectionRepository connections,
+    IConfiguration config,
+    ILogger<MercadoLivreSyncService> log)
+    : IMercadoLivreSyncService
 {
     private static readonly CultureInfo PtBr = new("pt-BR");
 
@@ -29,9 +35,66 @@ public sealed class MercadoLivreSyncService(
     public async Task SyncAllCompaniesAsync(CancellationToken ct = default)
     {
         if (integration.IsLocal)
+        {
             await ml.SeedLocalDemoAsync(ct);
-        foreach (var company in await companies.ListAsync(ct))
-            await SyncCompanyAsync(company.Id, ct);
+            foreach (var company in await companies.ListAsync(ct))
+                await SyncCompanyIsolatedAsync(company.Id, ct);
+            return;
+        }
+        // Real mode: only connected stores, staggered across the
+        // interval so every store does not hit the shared Client ID
+        // quota at the same second. One store failing (dead token,
+        // 429) never stops the others.
+        var connected = await connections.ListConnectedAsync(ct);
+        var intervalMinutes = Math.Max(1,
+            config.GetValue("MercadoLivre:SyncIntervalMinutes", 10));
+        var stagger = connected.Count > 1
+            ? TimeSpan.FromMinutes((double)intervalMinutes / connected.Count)
+            : TimeSpan.Zero;
+        foreach (var connection in connected)
+        {
+            await SyncCompanyIsolatedAsync(connection.CompanyId, ct);
+            if (stagger > TimeSpan.Zero
+                && connection != connected[^1])
+                await Task.Delay(stagger, ct);
+        }
+    }
+
+    private async Task SyncCompanyIsolatedAsync(
+        string companyId, CancellationToken ct)
+    {
+        try
+        {
+            await SyncCompanyAsync(companyId, ct);
+            if (!integration.IsLocal)
+                await connections.TouchSyncAsync(
+                    companyId, DateTime.UtcNow, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            log.LogWarning(ex,
+                "Sincronização da company {CompanyId} falhou; " +
+                "as outras lojas seguem.", companyId);
+            if (!integration.IsLocal)
+            {
+                try
+                {
+                    var connection = await connections
+                        .GetConnectionAsync(companyId, ct);
+                    if (connection is { Status: "connected" })
+                        await connections.SetConnectionStatusAsync(
+                            companyId, "connected", ex.Message,
+                            DateTime.UtcNow, ct);
+                }
+                catch (Exception inner)
+                    when (inner is not OperationCanceledException)
+                {
+                    log.LogWarning(inner,
+                        "Não foi possível registrar o erro de sync de {CompanyId}.",
+                        companyId);
+                }
+            }
+        }
     }
 
     public async Task SyncCompanyAsync(
@@ -40,6 +103,10 @@ public sealed class MercadoLivreSyncService(
         if (integration.IsLocal)
             await ml.SeedLocalDemoAsync(ct);
         var ads = await ml.ListAdsForSyncAsync(companyId, ct);
+        if (!integration.IsLocal)
+            // Real mode only syncs listings that exist on Mercado
+            // Livre; panel-only drafts have nothing to collect.
+            ads = ads.Where(a => a.MlId.Length > 0).ToList();
 
         foreach (var question in await integration.FetchQuestionsAsync(
                      companyId, ads, ct))
@@ -57,6 +124,8 @@ public sealed class MercadoLivreSyncService(
 
         foreach (var ad in ads)
         {
+          try
+          {
             var (visits, sales) = await integration.GetAdMetricsAsync(ad, ct);
             await ml.SetAdMetricsAsync(ad.Id, visits, sales, ct);
             var current = ad with { Visits = visits, SalesCount = sales };
@@ -64,6 +133,15 @@ public sealed class MercadoLivreSyncService(
                 ? await CatalogDiagnosticAsync(companyId, current, ct)
                 : await ReviewDiagnosticAsync(companyId, current, ct);
             await ml.ReplacePriceDiagnosticAsync(diagnostic, ct);
+          }
+          catch (Exception ex) when (ex is not OperationCanceledException)
+          {
+            // One broken listing (deleted on ML, 403) does not stop
+            // the rest of the store's sync.
+            log.LogWarning(ex,
+                "Sync do anúncio {AdId} ({MlId}) falhou; seguindo.",
+                ad.Id, ad.MlId);
+          }
         }
     }
 
@@ -198,8 +276,9 @@ public sealed class QuestionService(
         string companyId, string status, int offset, int limit,
         CancellationToken ct = default)
     {
+        // The screen's "all" tab means no status filter in SQL.
         var (rows, total, pending) = await ml.ListQuestionsAsync(
-            companyId, status, offset, limit, ct);
+            companyId, status == "all" ? "" : status, offset, limit, ct);
         return new QuestionsResponseDto(
             rows.Select(ToDto).ToList(), total, pending);
     }

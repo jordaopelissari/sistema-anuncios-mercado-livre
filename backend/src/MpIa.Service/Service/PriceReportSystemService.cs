@@ -12,6 +12,7 @@ public sealed class PriceService(
     IMercadoLivreRepository mlData,
     IMercadoLivreIntegrationService integration,
     IMercadoLivreSyncService sync,
+    IMercadoLivreConnectionService connection,
     IMapper mapper) : IPriceService
 {
     /// <summary>"In agreement" price band: ±12% of the market price.</summary>
@@ -32,6 +33,8 @@ public sealed class PriceService(
     public async Task<(int Added, int Assigned, int Total)> SeedPriceCatalogAsync(
         string companyId, CancellationToken ct = default)
     {
+        // Simulated market prices are demo data: local mode only.
+        if (!integration.IsLocal) return (0, 0, 0);
         var rows = await ads.GetPriceAnalysisAsync(companyId, ct);
         var assigned = 0;
         foreach (var row in rows.Where(r => r.MarketPrice is null))
@@ -53,7 +56,12 @@ public sealed class PriceService(
         foreach (var row in rows)
         {
             var price = row.Price;
-            var (market, comparables) = await ml.ComparePriceAsync(row.Id, price, row.MarketPrice);
+            // Real mode has no competitor median (403 policy): the
+            // reference is the saved market price, or the ad's own
+            // price when none was saved — never an invented median.
+            var (market, comparables) = integration.IsLocal
+                ? await ml.ComparePriceAsync(row.Id, price, row.MarketPrice)
+                : (row.MarketPrice ?? price, 0);
             var min = Math.Round(market * (1 - BandPercent / 100m), 2);
             var max = Math.Round(market * (1 + BandPercent / 100m), 2);
             var status = price > max ? "acima" : price < min ? "abaixo" : "ok";
@@ -142,8 +150,23 @@ public sealed class PriceService(
         {
             var ad = await ads.GetAsync(correction.Id, ct);
             if (ad is null) continue;
-            // The correction tries to republish on ML (simulated): keeps the return.
-            var pub = await ml.PublishAsync(ad.Title, correction.Price);
+            if (correction.Price <= 0)
+                throw new AppException(
+                    "Informe um preço maior que zero para publicar.");
+            // Real mode + connected store updates the listing on ML;
+            // local mode keeps the simulation.
+            PublishResult pub;
+            if (integration.IsLocal)
+                pub = await ml.PublishAsync(ad.Title, correction.Price);
+            else if (await connection.IsConnectedAsync(ad.CompanyId, ct))
+            {
+                ad.Price = correction.Price;
+                pub = await integration.PublishAdAsync(ad, ct);
+            }
+            else
+                throw new AppException(
+                    "Loja não conectada ao Mercado Livre: conecte pela " +
+                    "tela de conexão antes de corrigir preços.");
             await ads.SetPriceAsync(
                 correction.Id, correction.Price,
                 pub.Updated ? "sincronizado" : "falhou",
