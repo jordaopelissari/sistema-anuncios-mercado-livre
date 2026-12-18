@@ -25,6 +25,14 @@ using MpIa.Service;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// No "Server: Kestrel" banner — one less fingerprint for scanners.
+builder.WebHost.ConfigureKestrel(o => o.AddServerHeader = false);
+
+// Public-surface hardening: per-IP rate limits on the anonymous
+// endpoints + forwarded-header trust behind the Cloudflare Tunnel
+// (both configured under "Security"; see SecurityHardening).
+builder.Services.AddPublicEndpointHardening(builder.Configuration);
+
 // ── Sentry (projeto farolml-backend): erros + tracing ───────────────────────
 // DSN vem da secao Sentry do appsettings ou da variavel Sentry__Dsn
 // (vazia = desligado). Sem PII padrao. Sample rate: dev 1.0 para
@@ -219,16 +227,35 @@ app.Use(async (ctx, next) =>
     }
 });
 
+// Forwarded headers first (only when trusted by configuration), so
+// IsHttps/client IP reflect the public hop through the tunnel.
+if (builder.Configuration.GetValue("Security:TrustForwardedHeaders", false))
+    app.UseForwardedHeaders();
+app.UseSecurityHeaders();
+
 app.UseCors("Front");
+app.UseRateLimiter();
 
-app.UseSwagger();
-app.UseSwaggerUI(o =>
+// Swagger is a dev tool: in production it stays off unless
+// Security:ExposeSwagger=true is set on purpose (it maps the whole
+// API surface for anyone who finds it).
+var exposeSwagger = app.Environment.IsDevelopment()
+    || builder.Configuration.GetValue("Security:ExposeSwagger", false);
+if (exposeSwagger)
 {
-    o.SwaggerEndpoint("/swagger/v1/swagger.json", "MpIa.Api v1");
-    o.DocumentTitle = "MpIa.Api — Swagger";
-});
-
-app.MapGet("/", () => Results.Redirect("/swagger")).AllowAnonymous();
+    app.UseSwagger();
+    app.UseSwaggerUI(o =>
+    {
+        o.SwaggerEndpoint("/swagger/v1/swagger.json", "MpIa.Api v1");
+        o.DocumentTitle = "MpIa.Api — Swagger";
+    });
+    app.MapGet("/", () => Results.Redirect("/swagger")).AllowAnonymous();
+}
+else
+{
+    app.MapGet("/", () => Results.Ok(new { ok = true, service = "farolml-api" }))
+        .AllowAnonymous();
+}
 
 app.UseAuthentication();
 app.UseAuthorization();
@@ -246,6 +273,7 @@ app.MapGet("/antiforgery/token", (IAntiforgery antiforgery, HttpContext http) =>
     var tokens = antiforgery.GetAndStoreTokens(http);
     return Results.Ok(new { token = tokens.RequestToken });
 }).AllowAnonymous()
+  .RequireRateLimiting(SecurityHardening.PublicRead)
   .WithTags("Sistema").WithSummary("Token antiforgery real (header X-XSRF-TOKEN)");
 
 app.MapPost("/antiforgery/validate", () => Results.Ok(new { ok = true }))
@@ -264,6 +292,7 @@ app.MapGet("/health", (CacheService cache) => Results.Ok(new
     auth = "keycloak",
     cache = cache.IsRedisActive ? "redis" : "memory",
 })).AllowAnonymous()
+  .RequireRateLimiting(SecurityHardening.PublicRead)
   .WithTags("Sistema").WithSummary("A API está no ar?");
 
 // Gatilho manual de teste do Sentry, so em Development:

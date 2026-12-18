@@ -79,6 +79,11 @@ public static class ServiceExtensions
         services.AddScoped<IPaymentVerificationService,
             AlwaysPaidPaymentVerificationService>();
         services.AddScoped<ISignupService, SignupService>();
+        // Turnstile captcha for the public endpoints: disabled when
+        // Security:Turnstile:SecretKey is empty (dev), fail-closed
+        // when the secret is configured by environment (production).
+        services.AddHttpClient("turnstile");
+        services.AddScoped<ITurnstileValidator, TurnstileValidator>();
         services.AddScoped<IUserService, UserService>();
         services.AddScoped<ISettingsService, SettingsService>();
         services.AddScoped<IPriceService, PriceService>();

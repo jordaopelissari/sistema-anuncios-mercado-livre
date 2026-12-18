@@ -280,6 +280,18 @@ public interface IPaymentVerificationService
         string email, string plan, CancellationToken ct = default);
 }
 
+/// <summary>Cloudflare Turnstile check for the public endpoints.
+/// Disabled (always passes) when no secret key is configured, so dev
+/// without keys keeps working; with a secret, a missing/invalid token
+/// fails closed. The token is single-use: validate it once, on the
+/// consequential call (creating the store), not on every step.</summary>
+public interface ITurnstileValidator
+{
+    bool Enabled { get; }
+    Task<bool> ValidateAsync(
+        string token, string remoteIp, CancellationToken ct = default);
+}
+
 /// <summary>Public signup: payment check, then store + main user with
 /// the plan's permission set and the chosen connection method.</summary>
 public interface ISignupService

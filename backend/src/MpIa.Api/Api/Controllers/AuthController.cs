@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using MpIa.Domain;
 using MpIa.Service;
 
@@ -20,6 +21,7 @@ namespace MpIa.Api.Api.Controllers;
 public sealed class AuthController(
     IUserRepository users,
     TokenService tokens,
+    ITurnstileValidator turnstile,
     IConfiguration config) : ControllerBase
 {
     private readonly IUserRepository _users = users;
@@ -47,6 +49,8 @@ public sealed class AuthController(
     [HttpPost("login")]
     [AllowAnonymous]
     [IgnoreAntiforgeryToken]
+    [EnableRateLimiting(SecurityHardening.LegacyLogin)]
+    [RequestSizeLimit(8 * 1024)]
     public async Task<ActionResult<LegacyLoginResponseDto>> Login(
         [FromBody] LegacyLoginDto dto, CancellationToken ct)
     {
@@ -54,6 +58,15 @@ public sealed class AuthController(
             return StatusCode(StatusCodes.Status410Gone, new
             {
                 error = "Login por senha desligado: entre pela página do Keycloak.",
+            });
+        // Same captcha as the signup when configured: the token
+        // travels in a header so the login DTO stays untouched.
+        var ip = SecurityHardening.ClientIp(HttpContext, config);
+        var captcha = Request.Headers["X-Turnstile-Token"].ToString();
+        if (!await turnstile.ValidateAsync(captcha, ip, ct))
+            return BadRequest(new
+            {
+                error = "Confirme que você não é um robô e tente de novo.",
             });
         var username = dto.Username.Trim().ToLowerInvariant();
         var cred = await _users.GetCredentialAsync(username, ct);

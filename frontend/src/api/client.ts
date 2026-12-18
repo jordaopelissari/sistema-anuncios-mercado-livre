@@ -91,6 +91,7 @@ export const api = {
     plan: string;
     connectionMethod: string;
     secondFactor: string;
+    turnstileToken?: string;
   }) => rest<SignupResponse>("POST", "/api/signup", { body: args, public: true }),
   setStorePlan: (args: { storeId: string; plan: string }) =>
     rest<{ ok: boolean }>("PATCH", `/api/companies/${args.storeId}/plan`, {
