@@ -128,25 +128,23 @@ export function AdTemplateSettings(props: { template: AdTemplate }) {
         <p className="mt-4 flex items-start gap-2 rounded-lg bg-[var(--warning-soft)] px-3 py-2.5 text-sm leading-relaxed text-[var(--warning)] ">
           <AlertTriangle size={16} aria-hidden className="mt-0.5 shrink-0" />
           <span>
-            <strong>Houve alteração na identidade visual</strong> — o
-            backend validou a mudança e ela já vale aqui no painel, como
-            a versão {savedVersion ?? props.template.version}. Mas a
+            <strong>Houve alteração na identidade visual</strong> — a
+            mudança já vale aqui no painel, como a versão{" "}
+            {savedVersion ?? props.template.version}. Mas a
             publicação no Mercado Livre{" "}
             <strong>não foi alterada</strong>: os anúncios já publicados
             continuam com a versão e o estado do HTML (ligado/desligado)
             de quando foram publicados, diferentes dos atuais — no
             Painel, cada publicado mostra o aviso de “versão diferente”
             no cartão e na descrição. Para valer lá, a descrição de cada
-            anúncio precisa ser atualizada na publicação (mock: nada é
-            enviado ao Mercado Livre; neste mock, o backend responde
-            “houve alteração” a todo salvamento da identidade — a
-            comparação de verdade vem com o backend definitivo).
+            anúncio precisa ser atualizada na publicação — é a fila de
+            republicação, no painel, que faz isso.
           </span>
         </p>
       ) : null}
       {saveResult === "same" ? (
         <p className="mt-4 text-sm font-semibold text-[var(--success)] ">
-          Salvo — o backend informou que a identidade não mudou.
+          Salvo — a identidade não mudou.
         </p>
       ) : null}
 
@@ -171,9 +169,7 @@ export function AdTemplateSettings(props: { template: AdTemplate }) {
               o texto de cada anúncio — essa é a parte por item. Todo o
               resto é geral e vale para todos: tabela de frete, envio,
               garantia, pagamento, devoluções e o aviso de peças usadas vão
-              escritos aqui dentro, do seu jeito. Este HTML é um mock: hoje
-              ele não é enviado a lugar nenhum, e quem vai juntar tudo no
-              sistema real é a IA do backend.
+              escritos aqui dentro, do seu jeito.
             </p>
           </div>
 

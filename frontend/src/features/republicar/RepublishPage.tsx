@@ -7,6 +7,7 @@ import { buildAdHtml, type AdTemplate } from "../../lib/app-helpers";
 import { photoSrc } from "../../lib/photos";
 import { AdHtmlPreview } from "../anuncios/AdHtmlPreview";
 import { adStoredDescription } from "../anuncios/ad-helpers";
+import { ScreenTutorial } from "../tutorial/ScreenTutorial";
 
 // The bulk-republish queue — the same pattern as the price
 // analysis: entering the page fetches NOTHING. The user picks the
@@ -569,6 +570,7 @@ export function RepublishPage(props: {
           )}
         </div>
       </main>
+      <ScreenTutorial storeId={props.storeId} tutorial="republicar" />
     </>
   );
 }

@@ -13,6 +13,7 @@ import {
   useLockPageScroll,
 } from "../../components/shared";
 import { photoSrc } from "../../lib/photos";
+import { CATALOG_DISPUTE_POPUP_KEY } from "../tutorial/ScreenTutorial";
 
 // Busca de ficha do catálogo do Mercado Livre (MVP 2026-12-17):
 // produto novo ligado a uma ficha entra na disputa do destaque da
@@ -20,7 +21,7 @@ import { photoSrc } from "../../lib/photos";
 // escolha, um popup explica a disputa em linguagem simples, com
 // "não mostrar de novo" POR USUÁRIO, persistido no backend.
 
-const POPUP_KEY = "catalog_dispute_popup_dismissed";
+const POPUP_KEY = CATALOG_DISPUTE_POPUP_KEY;
 
 export function CatalogSheetPicker(props: {
   storeId: string;
@@ -177,7 +178,7 @@ export function CatalogSheetPicker(props: {
         </div>
       ) : (
         <>
-          <div className="mt-3 flex gap-2">
+          <div className="mt-3 flex flex-col gap-2 min-[480px]:flex-row">
             <input
               value={query}
               onChange={(e) => {
@@ -201,7 +202,7 @@ export function CatalogSheetPicker(props: {
               type="button"
               disabled={searchMutation.isPending}
               onClick={() => runSearch()}
-              className="flex shrink-0 items-center gap-2 rounded-[var(--radius)] bg-[var(--accent)] px-4 py-2.5 text-sm font-bold text-[var(--accent-ink)] disabled:opacity-60"
+              className="flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-[var(--radius)] bg-[var(--accent)] px-4 py-2.5 text-sm font-bold text-[var(--accent-ink)] disabled:opacity-60"
             >
               {searchMutation.isPending ? (
                 <Loader2 size={15} aria-hidden className="animate-spin" />
@@ -347,7 +348,7 @@ function DisputeExplainerPopup(props: {
   return (
     <BodyPortal>
       <div
-        className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 p-4 pt-[max(1rem,env(safe-area-inset-top))] sm:items-center"
+        className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-0 sm:items-center sm:p-4"
         role="dialog"
         aria-modal="true"
         aria-label="Como funciona a disputa de preço do catálogo"
@@ -355,7 +356,7 @@ function DisputeExplainerPopup(props: {
           if (e.target === e.currentTarget) props.onClose();
         }}
       >
-        <div className="w-full max-w-md rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-5 text-[var(--text)]">
+        <div className="tutorial-enter max-h-[92dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-3xl border border-[var(--border)] bg-[var(--surface)] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-[var(--text)] shadow-2xl sm:rounded-[var(--radius)] sm:pb-5">
           <div className="flex items-start gap-3">
             <Trophy size={22} aria-hidden className="mt-0.5 shrink-0" />
             <h2 className="flex-1 text-base font-extrabold">
@@ -365,7 +366,7 @@ function DisputeExplainerPopup(props: {
               type="button"
               onClick={props.onClose}
               aria-label="Fechar explicação"
-              className="shrink-0 rounded-full border border-[var(--border)] p-1.5"
+              className="btn-icon flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--border)]"
             >
               <X size={15} aria-hidden />
             </button>
@@ -390,19 +391,19 @@ function DisputeExplainerPopup(props: {
               alto.
             </p>
           </div>
-          <label className="mt-4 flex items-center gap-2 text-sm font-bold">
+          <label className="mt-4 flex min-h-11 cursor-pointer items-center gap-2.5 text-sm font-bold">
             <input
               type="checkbox"
               checked={props.dontShowAgain}
               onChange={(e) => props.onDontShowAgain(e.target.checked)}
-              className="h-4 w-4"
+              className="h-5 w-5 shrink-0 accent-[var(--accent)]"
             />
             Não mostrar de novo para mim
           </label>
           <button
             type="button"
             onClick={props.onClose}
-            className="mt-4 w-full rounded-[var(--radius)] bg-[var(--accent)] px-4 py-3 font-bold text-[var(--accent-ink)]"
+            className="mt-2 min-h-12 w-full rounded-[var(--radius)] bg-[var(--accent)] px-4 py-3 text-base font-extrabold text-[var(--accent-ink)]"
           >
             Entendi
           </button>
@@ -417,7 +418,7 @@ function RateLimitNoticeModal(props: { onClose: () => void }) {
   return (
     <BodyPortal>
       <div
-        className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 p-4 pt-[max(1rem,env(safe-area-inset-top))] sm:items-center"
+        className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-0 sm:items-center sm:p-4"
         role="dialog"
         aria-modal="true"
         aria-label="Muitas consultas simultâneas ao Mercado Livre"
@@ -425,7 +426,7 @@ function RateLimitNoticeModal(props: { onClose: () => void }) {
           if (e.target === e.currentTarget) props.onClose();
         }}
       >
-        <div className="w-full max-w-md rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-5 text-[var(--text)]">
+        <div className="tutorial-enter max-h-[92dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-3xl border border-[var(--border)] bg-[var(--surface)] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-[var(--text)] shadow-2xl sm:rounded-[var(--radius)] sm:pb-5">
           <div className="flex items-start gap-3">
             <AlertTriangle size={22} aria-hidden className="mt-0.5 shrink-0" />
             <h2 className="flex-1 text-base font-extrabold">
@@ -435,7 +436,7 @@ function RateLimitNoticeModal(props: { onClose: () => void }) {
               type="button"
               onClick={props.onClose}
               aria-label="Fechar aviso"
-              className="shrink-0 rounded-full border border-[var(--border)] p-1.5"
+              className="btn-icon flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--border)]"
             >
               <X size={15} aria-hidden />
             </button>
@@ -456,7 +457,7 @@ function RateLimitNoticeModal(props: { onClose: () => void }) {
           <button
             type="button"
             onClick={props.onClose}
-            className="mt-4 w-full rounded-[var(--radius)] bg-[var(--accent)] px-4 py-3 font-bold text-[var(--accent-ink)]"
+            className="mt-2 min-h-12 w-full rounded-[var(--radius)] bg-[var(--accent)] px-4 py-3 text-base font-extrabold text-[var(--accent-ink)]"
           >
             Entendi
           </button>

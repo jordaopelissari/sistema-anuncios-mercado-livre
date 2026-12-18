@@ -18,6 +18,7 @@ import {
   Unlink,
 } from "lucide-react";
 import { api } from "../../api/client";
+import { ScreenTutorial } from "../tutorial/ScreenTutorial";
 
 function formatDate(value: string | null): string {
   if (!value) return "—";
@@ -131,8 +132,8 @@ export function MercadoLivreConnectionCard(props: {
         </p>
       ) : status?.local_integration ? (
         <p className="rounded-lg bg-[var(--warning-soft)] px-3 py-2.5 text-sm leading-relaxed text-[var(--warning)]">
-          Integração local ativa neste ambiente: os dados são de
-          demonstração e nenhuma loja real pode ser conectada aqui.
+          Neste ambiente os dados são de exemplo e nenhuma loja real
+          pode ser conectada aqui.
         </p>
       ) : status?.connected ? (
         <div className="flex flex-col gap-1.5 text-sm">
@@ -249,6 +250,7 @@ export function MercadoLivreConnectionCard(props: {
         </p>
       ) : null}
 
+      <ScreenTutorial storeId={props.storeId} tutorial="conexao-ml" />
       {actionError ? (
         <p role="alert" className="text-sm font-semibold text-[var(--danger)]">
           {actionError instanceof Error

@@ -88,6 +88,9 @@ public sealed class AdsController(IAdService service) : ControllerBase
     [HttpPost("seed-union-catalog")]
     public async Task<ActionResult<object>> SeedUnionCatalog(CancellationToken ct)
     {
+        // Demo-data seeding of a named store is platform-internal.
+        if (!ControllerUtil.IsPlatformAdmin(User))
+            return ControllerUtil.PlatformAdminOnly(this);
         var (added, total) = await service.SeedUnionCatalog300Async(ct);
         return Ok(new { added, total });
     }

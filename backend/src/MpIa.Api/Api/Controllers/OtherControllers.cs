@@ -15,6 +15,11 @@ public sealed class SettingsController(ISettingsService service) : ControllerBas
         [FromQuery] string storeId = "", CancellationToken ct = default)
     {
         var settings = await service.GetAsync(storeId, ct);
+        // The Mercado Livre rate limits are platform-internal: a store
+        // user (even the super user) never receives them — only the
+        // platform admin's Integração screen does.
+        if (!ControllerUtil.IsPlatformAdmin(User))
+            settings = settings with { MlRateLimits = null };
         return Ok(new { settings });
     }
 
@@ -57,11 +62,18 @@ public sealed class SettingsController(ISettingsService service) : ControllerBas
             "ml_max_concurrent_override",
         };
         if (dto.SentFields.Overlaps(rateLimitFields)
-            && !User.IsInRole("admin")
-            && User.FindFirst("papel")?.Value != "admin")
+            && !ControllerUtil.IsPlatformAdmin(User))
             throw new AppException(
                 "Os limites de consultas ao Mercado Livre só podem ser " +
                 "alterados pelo admin da plataforma.");
+        // The photo ceiling (photo_limit_max) is the platform admin's
+        // grant to the store; the super user only lowers the store's
+        // own limit under it (photo_limit_per_ad).
+        if (dto.SentFields.Contains("photo_limit_max")
+            && !ControllerUtil.IsPlatformAdmin(User))
+            throw new AppException(
+                "O teto de fotos por anúncio só pode ser alterado pelo " +
+                "admin da plataforma.");
         return await service.UpdateAsync(dto, ct);
     }
 }
@@ -93,6 +105,8 @@ public sealed class PricesController(IPriceService service) : ControllerBase
     public async Task<ActionResult<object>> SeedCatalog(
         [FromBody] JsonElement body, CancellationToken ct)
     {
+        if (!ControllerUtil.IsPlatformAdmin(User))
+            return ControllerUtil.PlatformAdminOnly(this);
         var companyId = ControllerUtil.Str(body, "store_id");
         if (string.IsNullOrWhiteSpace(companyId))
             throw new AppException("Campo 'storeId' é obrigatório.");
@@ -161,28 +175,46 @@ public sealed class ReportsController(IReportService service) : ControllerBase
     }
 }
 
-/// <summary>Platform status (integration screen) and counts.</summary>
+/// <summary>Platform status (integration screen) and counts.
+/// PLATFORM ADMIN ONLY: where the backend is, Keycloak/Redis status
+/// and platform counts are internal configuration — a store user,
+/// even the super user, gets 403 here, not just a hidden screen.</summary>
 [ApiController]
 [Route("api/system")]
 public sealed class SystemController(ISystemService service) : ControllerBase
 {
     /// <summary>Environment configuration: API base URL, Keycloak and cache.</summary>
     [HttpGet("integration")]
-    public IntegrationDto Integration() => service.GetIntegration();
+    public ActionResult<IntegrationDto> Integration()
+    {
+        if (!ControllerUtil.IsPlatformAdmin(User))
+            return ControllerUtil.PlatformAdminOnly(this);
+        return service.GetIntegration();
+    }
 
     /// <summary>Health dialog: database, auth, antiforgery, cache, ML and AI.</summary>
     [HttpGet("status")]
-    public async Task<StatusResponseDto> Status(CancellationToken ct) =>
-        await service.GetStatusAsync(ct);
+    public async Task<ActionResult<StatusResponseDto>> Status(CancellationToken ct)
+    {
+        if (!ControllerUtil.IsPlatformAdmin(User))
+            return ControllerUtil.PlatformAdminOnly(this);
+        return await service.GetStatusAsync(ct);
+    }
 
     [HttpGet("counts")]
-    public async Task<CountsDto> Counts(CancellationToken ct) =>
-        await service.GetCountsAsync(ct);
+    public async Task<ActionResult<CountsDto>> Counts(CancellationToken ct)
+    {
+        if (!ControllerUtil.IsPlatformAdmin(User))
+            return ControllerUtil.PlatformAdminOnly(this);
+        return await service.GetCountsAsync(ct);
+    }
 
     /// <summary>Current platform counts (the seed runs when the database comes up).</summary>
     [HttpGet("seed-platform")]
     public async Task<ActionResult<object>> SeedPlatform(CancellationToken ct)
     {
+        if (!ControllerUtil.IsPlatformAdmin(User))
+            return ControllerUtil.PlatformAdminOnly(this);
         var (companies, users, ads) = await service.SeedPlatformAsync(ct);
         return Ok(new { stores = companies, users, ads });
     }

@@ -20,6 +20,7 @@ import {
   type PagerVia,
 } from "../../components/shared";
 import { photoSrc } from "../../lib/photos";
+import { ScreenTutorial } from "../tutorial/ScreenTutorial";
 
 // Central de Perguntas (MVP 2026-12-17): caixa de entrada das
 // perguntas de compradores, pendentes em destaque, histórico por
@@ -165,8 +166,8 @@ export function QuestionsPage(props: {
                 onClick={() => switchStatus(tab.key)}
                 className={
                   status === tab.key
-                    ? "rounded-[var(--radius)] bg-[var(--accent)] px-4 py-3 font-bold text-[var(--accent-ink)]"
-                    : "rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-4 py-3 font-bold"
+                    ? "min-h-12 rounded-[var(--radius)] bg-[var(--accent)] px-2 py-3 text-sm font-bold text-[var(--accent-ink)] sm:px-4 sm:text-base"
+                    : "min-h-12 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-2 py-3 text-sm font-bold sm:px-4 sm:text-base"
                 }
               >
                 {tab.label}
@@ -261,6 +262,7 @@ export function QuestionsPage(props: {
           </section>
         </div>
       </main>
+      <ScreenTutorial storeId={props.storeId} tutorial="perguntas" />
     </>
   );
 }

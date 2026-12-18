@@ -5,6 +5,7 @@ import { api } from "../../api/client";
 import { AguardePopup, ComboSelect, LIST_SORT_OPTIONS, ListPager, PagerPlaceholder, SkeletonRows, SortSelect, formatPrice, formatUpdated, holdPagerInPlace, pagerGoesUp, scrollToListTop, stageMeta, type Ad, type ListSort, type PagerVia, type Stage } from "../../components/shared";
 import { FIELDS } from "../../lib/app-helpers";
 import { photoSrc } from "../../lib/photos";
+import { ScreenTutorial } from "../tutorial/ScreenTutorial";
 
 export type ReportKind = "abertos" | "publicados" | "pausados" | "finalizados" | "vendas";
 
@@ -805,7 +806,7 @@ export function ReportsPage(props: {
                     Mercado Livre / Mercado Pago) para chegar no ganho real.
                     {props.canEditMargin
                       ? " Você pode alterar — a mudança vale para todo o relatório."
-                      : " Só o admin, ou quem tem a liberação de margem, pode alterar."}
+                      : " Só quem tem a liberação de margem pode alterar."}
                   </p>
                   <div className="mt-3 flex items-end gap-2">
                     <div className="w-36">
@@ -891,8 +892,7 @@ export function ReportsPage(props: {
                 </section>
                 <p className="text-xs leading-relaxed text-[var(--dim)]">
                   Neste painel, todo anúncio na etapa Finalizado conta
-                  como venda concluída neste relatório (mock: a baixa da
-                  venda de verdade acontece no Mercado Livre).
+                  como venda concluída neste relatório.
                 </p>
               </>
             ) : (
@@ -1060,6 +1060,7 @@ export function ReportsPage(props: {
             </div>
           </div>
       </main>
+      <ScreenTutorial storeId={props.storeId} tutorial="relatorios" />
     </>
   );
 }

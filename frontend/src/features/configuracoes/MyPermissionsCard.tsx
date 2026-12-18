@@ -8,9 +8,9 @@ export function MyPermissionsCard(props: { permissions: UserPermissions }) {
   return (
     <div aria-label="Suas permissões">
       <p className="text-sm leading-relaxed text-[var(--dim)]">
-        O que o admin liberou para o seu usuário. O cadastro padrão é só
-        do admin; a cor (aparência) você muda quando quiser, aqui em
-        cima.
+        O que o super usuário de controle desta conta liberou para o
+        seu usuário. O cadastro padrão é só dele; a cor (aparência)
+        você muda quando quiser, no botão de sol/lua do painel.
       </p>
       <ul className="mt-3 flex flex-col gap-1.5 text-sm">
         {PERMISSION_DEFS.map((def) => {

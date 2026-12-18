@@ -198,7 +198,7 @@ public record SettingsDto(
     int PhotoLimitMax,
     double AiConfidenceThreshold,
     PaginationDto Pagination,
-    MlRateLimitsDto MlRateLimits);
+    MlRateLimitsDto? MlRateLimits);
 
 /// <summary>Mercado Livre API rate limits as saved by the platform
 /// admin; null fields mean the appsettings default is in force. The
