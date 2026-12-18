@@ -233,7 +233,7 @@ export function fetchAntiforgeryToken(): Promise<string | null> {
         // seguinte, enviado com o Bearer do usuário, dá 400 sempre.
         const bearer = sessionToken();
         if (bearer) headers["authorization"] = `Bearer ${bearer}`;
-        const res = await fetch(`${base}/antiforgery/token`, {
+        const res = await fetch(`${base}/api/v1/antiforgery/token`, {
           credentials: "include",
           headers,
         });
@@ -309,7 +309,7 @@ export async function rest<T>(
   // Toda rota /api/* exige Bearer. Sem token (home pública, pós-logout)
   // a chamada nem sai do navegador: era isso que gerava 401 repetido no
   // console/network deslogado. Quem chama trata como sessão ausente.
-  if (path.startsWith("/api/") && !bearer && !opts.public) {
+  if (path.startsWith("/api/v1/") && !bearer && !opts.public) {
     throw new ActionCallError(
       "Sessão não iniciada: faça login para continuar.",
       401,

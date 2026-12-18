@@ -1,0 +1,69 @@
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using MpIa.Domain;
+using MpIa.Api.Middlewares;
+using MpIa.Domain.Interfaces;
+
+namespace MpIa.Api.Controllers.V1;
+
+[ApiController]
+[Route("api/v1/ml/connection")]
+public sealed class MercadoLivreConnectionController(
+    IMercadoLivreConnectionService connection,
+    IPermissionService permissions) : ControllerBase
+{
+    private string Username =>
+        User.FindFirst("preferred_username")?.Value
+        ?? User.Identity?.Name ?? "";
+
+    private Task<bool> CanManageAsync(
+        string companyId, CancellationToken ct) =>
+        permissions.CanManageMercadoLivreConnectionAsync(
+            companyId, Username, User.IsInRole("admin"), ct);
+
+    [HttpGet]
+    public async Task<IActionResult> Status(
+        [FromQuery] string storeId, CancellationToken ct) =>
+        Ok(await connection.GetStatusAsync(storeId, ct));
+
+    [HttpPost("start")]
+    public async Task<IActionResult> Start(
+        [FromQuery] string storeId, CancellationToken ct)
+    {
+        if (!await CanManageAsync(storeId, ct))
+            return StatusCode(403, new
+            {
+                error = "Só o super usuário da loja, com a liberação de " +
+                        "conectar o Mercado Livre, pode conectar a conta.",
+            });
+        return Ok(new MlConnectStartDto(
+            connection.BuildAuthorizationUrl(storeId, Username)));
+    }
+
+    [HttpPost("disconnect")]
+    public async Task<IActionResult> Disconnect(
+        [FromQuery] string storeId, CancellationToken ct)
+    {
+        if (!await CanManageAsync(storeId, ct))
+            return StatusCode(403, new
+            {
+                error = "Só o super usuário da loja, com a liberação de " +
+                        "conectar o Mercado Livre, pode desconectar a conta.",
+            });
+        await connection.DisconnectAsync(storeId, ct);
+        return Ok(await connection.GetStatusAsync(storeId, ct));
+    }
+
+    [HttpPost("import")]
+    public async Task<IActionResult> Import(
+        [FromQuery] string storeId, CancellationToken ct)
+    {
+        if (!await CanManageAsync(storeId, ct))
+            return StatusCode(403, new
+            {
+                error = "Só o super usuário da loja, com a liberação de " +
+                        "conectar o Mercado Livre, pode importar anúncios.",
+            });
+        return Ok(await connection.StartImportAsync(storeId, ct));
+    }
+}

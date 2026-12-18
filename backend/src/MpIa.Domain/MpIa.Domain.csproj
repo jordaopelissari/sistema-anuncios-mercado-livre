@@ -4,4 +4,8 @@
     <RootNamespace>MpIa.Domain</RootNamespace>
   </PropertyGroup>
 
+  <ItemGroup>
+    <PackageReference Include="AutoMapper" Version="17.0.0" />
+  </ItemGroup>
+
 </Project>

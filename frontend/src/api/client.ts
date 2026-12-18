@@ -70,16 +70,16 @@ type AdUpsertArgs = {
 
 export const api = {
   // ── Auth ────────────────────────────────────────────────────────────────
-  getMe: () => rest<Me>("GET", "/api/auth/me"),
+  getMe: () => rest<Me>("GET", "/api/v1/auth/me"),
 
   // ── Cadastro público (Assinar) ──────────────────────────────────────────
   // Rotas públicas: sem Bearer. A verificação de pagamento é consultada
   // antes de criar a loja; hoje o backend sempre entende como pago e
   // devolve o e-mail cadastrado (o checkout real entra nesse gancho).
   getSignupOptions: () =>
-    rest<SignupOptions>("GET", "/api/signup/options", { public: true }),
+    rest<SignupOptions>("GET", "/api/v1/signup/options", { public: true }),
   verifySignupPayment: (args: { email: string; plan: string }) =>
-    rest<PaymentVerification>("POST", "/api/signup/payment-verification", {
+    rest<PaymentVerification>("POST", "/api/v1/signup/payment-verification", {
       body: args,
       public: true,
     }),
@@ -92,9 +92,9 @@ export const api = {
     connectionMethod: string;
     secondFactor: string;
     turnstileToken?: string;
-  }) => rest<SignupResponse>("POST", "/api/signup", { body: args, public: true }),
+  }) => rest<SignupResponse>("POST", "/api/v1/signup", { body: args, public: true }),
   setStorePlan: (args: { storeId: string; plan: string }) =>
-    rest<{ ok: boolean }>("PATCH", `/api/companies/${args.storeId}/plan`, {
+    rest<{ ok: boolean }>("PATCH", `/api/v1/companies/${args.storeId}/plan`, {
       body: { plan: args.plan },
     }),
   saveConnection: (args: {
@@ -106,7 +106,7 @@ export const api = {
     const { storeId, username, ...body } = args;
     return rest<{ ok: boolean }>(
       "PATCH",
-      `/api/companies/${storeId}/users/${encodeURIComponent(username)}/connection`,
+      `/api/v1/companies/${storeId}/users/${encodeURIComponent(username)}/connection`,
       { body },
     );
   },
@@ -120,7 +120,7 @@ export const api = {
     search?: string;
     sort?: string;
   }) =>
-    rest<ListAdsResponse>("GET", "/api/ads", {
+    rest<ListAdsResponse>("GET", "/api/v1/ads", {
       query: {
         storeId: args.storeId,
         offset: args.offset,
@@ -131,32 +131,32 @@ export const api = {
       },
     }),
   getAd: (args: { id: number }) =>
-    rest<import("./types").Ad>("GET", `/api/ads/${args.id}`),
+    rest<import("./types").Ad>("GET", `/api/v1/ads/${args.id}`),
   createAd: (args: AdUpsertArgs & { storeId: string }) =>
-    rest<{ id: number }>("POST", "/api/ads", { body: args }),
+    rest<{ id: number }>("POST", "/api/v1/ads", { body: args }),
   updateAd: (args: AdUpsertArgs & { id: number }) => {
     const { id, ...body } = args;
-    return rest<{ ok: boolean }>("PUT", `/api/ads/${id}`, { body });
+    return rest<{ ok: boolean }>("PUT", `/api/v1/ads/${id}`, { body });
   },
   setAdStage: (args: { id: number; stage: string }) =>
-    rest<{ ok: boolean }>("PATCH", `/api/ads/${args.id}/stage`, {
+    rest<{ ok: boolean }>("PATCH", `/api/v1/ads/${args.id}/stage`, {
       body: { stage: args.stage },
     }),
   deleteAd: (args: { id: number }) =>
-    rest<{ ok: boolean }>("DELETE", `/api/ads/${args.id}`),
+    rest<{ ok: boolean }>("DELETE", `/api/v1/ads/${args.id}`),
   seedExampleAds: (args: { storeId: string }) =>
-    rest<{ seeded: number }>("POST", "/api/ads/seed-example", {
+    rest<{ seeded: number }>("POST", "/api/v1/ads/seed-example", {
       body: { storeId: args.storeId },
     }),
   seedPlatform: () =>
     rest<{ stores: number; users: number; ads: number }>(
       "GET",
-      "/api/system/seed-platform",
+      "/api/v1/system/seed-platform",
     ),
   seedUniaoCatalog300: () =>
     rest<{ added: number; total: number }>(
       "POST",
-      "/api/ads/seed-union-catalog",
+      "/api/v1/ads/seed-union-catalog",
       { body: {} },
     ),
 
@@ -168,7 +168,7 @@ export const api = {
     limit: number;
     sort?: string;
   }) =>
-    rest<ReportResponse>("GET", "/api/reports", {
+    rest<ReportResponse>("GET", "/api/v1/reports", {
       query: {
         storeId: args.storeId,
         report: args.report,
@@ -183,7 +183,7 @@ export const api = {
     limit: number;
     sort?: string;
   }) =>
-    rest<ReportResponse>("GET", "/api/republish/queue", {
+    rest<ReportResponse>("GET", "/api/v1/republish/queue", {
       query: {
         storeId: args.storeId,
         offset: args.offset,
@@ -192,18 +192,18 @@ export const api = {
       },
     }),
   getRepublishCount: (args: { storeId: string }) =>
-    rest<{ count: number }>("GET", "/api/republish/count", {
+    rest<{ count: number }>("GET", "/api/v1/republish/count", {
       query: { storeId: args.storeId },
     }),
   republishAdsWithNewIdentity: (args: { storeId: string; ids: number[] }) =>
-    rest<RepublishResponse>("POST", "/api/republish", { body: args }),
+    rest<RepublishResponse>("POST", "/api/v1/republish", { body: args }),
 
   // ── Lojas e banner ──────────────────────────────────────────────────────
-  getStores: () => rest<{ stores: Store[] }>("GET", "/api/companies"),
+  getStores: () => rest<{ stores: Store[] }>("GET", "/api/v1/companies"),
   getBanner: (args: { storeId: string }) =>
     rest<{ banner: import("./types").Banner }>(
       "GET",
-      `/api/companies/${args.storeId}/banner`,
+      `/api/v1/companies/${args.storeId}/banner`,
     ),
   updateBanner: (args: {
     storeId: string;
@@ -213,7 +213,7 @@ export const api = {
     logo: string;
   }) => {
     const { storeId, ...body } = args;
-    return rest<{ ok: boolean }>("PUT", `/api/companies/${storeId}/banner`, {
+    return rest<{ ok: boolean }>("PUT", `/api/v1/companies/${storeId}/banner`, {
       body,
     });
   },
@@ -223,7 +223,7 @@ export const api = {
     mimeType: string;
   }) => {
     const { storeId, ...body } = args;
-    return rest<{ ok: boolean }>("POST", `/api/companies/${storeId}/logo`, {
+    return rest<{ ok: boolean }>("POST", `/api/v1/companies/${storeId}/logo`, {
       body,
     });
   },
@@ -236,7 +236,7 @@ export const api = {
       registered: boolean;
       senha_gerada: string | null;
       keycloak_provisioned: boolean;
-    }>("POST", `/api/companies/${storeId}/manager`, { body });
+    }>("POST", `/api/v1/companies/${storeId}/manager`, { body });
   },
   replaceStoreManager: (args: {
     storeId: string;
@@ -248,7 +248,7 @@ export const api = {
       wiped_users: number;
       senha_gerada: string;
       keycloak_provisioned: boolean;
-    }>("POST", `/api/companies/${storeId}/manager/replace`, { body });
+    }>("POST", `/api/v1/companies/${storeId}/manager/replace`, { body });
   },
   setStoreActive: (args: {
     storeId: string;
@@ -256,7 +256,7 @@ export const api = {
     reason?: string | null;
   }) => {
     const { storeId, ...body } = args;
-    return rest<{ ok: boolean }>("PATCH", `/api/companies/${storeId}/active`, {
+    return rest<{ ok: boolean }>("PATCH", `/api/v1/companies/${storeId}/active`, {
       body,
     });
   },
@@ -264,7 +264,7 @@ export const api = {
     const { storeId, ...body } = args;
     return rest<{ ok: boolean }>(
       "PATCH",
-      `/api/companies/${storeId}/manager/access`,
+      `/api/v1/companies/${storeId}/manager/access`,
       { body },
     );
   },
@@ -273,7 +273,7 @@ export const api = {
   getUserPermissions: (args: { storeId: string }) =>
     rest<UserPermissionsResponse>(
       "GET",
-      `/api/companies/${args.storeId}/users`,
+      `/api/v1/companies/${args.storeId}/users`,
     ),
   createUser: (args: { storeId: string; username: string; email: string }) => {
     const { storeId, ...body } = args;
@@ -282,7 +282,7 @@ export const api = {
       username: string;
       senha_gerada: string;
       keycloak_provisioned: boolean;
-    }>("POST", `/api/companies/${storeId}/users`, { body });
+    }>("POST", `/api/v1/companies/${storeId}/users`, { body });
   },
   updateUserPermissions: (args: {
     storeId: string;
@@ -307,7 +307,7 @@ export const api = {
     const { storeId, username, ...body } = args;
     return rest<{ ok: boolean }>(
       "PATCH",
-      `/api/companies/${storeId}/users/${encodeURIComponent(username)}/permissions`,
+      `/api/v1/companies/${storeId}/users/${encodeURIComponent(username)}/permissions`,
       { body },
     );
   },
@@ -316,24 +316,24 @@ export const api = {
     kind: string;
     newUsername?: string | null;
   }) =>
-    rest<{ ok: boolean; id: number }>("POST", "/api/credentials/requests", {
+    rest<{ ok: boolean; id: number }>("POST", "/api/v1/credentials/requests", {
       body: args,
     }),
   listCredentialRequests: () =>
     rest<{ requests: CredentialRequest[] }>(
       "GET",
-      "/api/credentials/requests",
+      "/api/v1/credentials/requests",
     ),
   resolveCredentialRequest: (args: { id: number; approve: boolean }) =>
     rest<{ ok: boolean; nova_senha: string | null }>(
       "POST",
-      `/api/credentials/requests/${args.id}/resolve`,
+      `/api/v1/credentials/requests/${args.id}/resolve`,
       { body: { approve: args.approve } },
     ),
 
   // ── Configurações ───────────────────────────────────────────────────────
   getSettings: (args: { storeId?: string }) =>
-    rest<{ settings: AppSettings }>("GET", "/api/settings", {
+    rest<{ settings: AppSettings }>("GET", "/api/v1/settings", {
       query: { storeId: args.storeId },
     }),
   updateSettings: (args: {
@@ -361,31 +361,31 @@ export const api = {
       ok: boolean;
       template_changed: boolean;
       template_version: number;
-    }>("PUT", "/api/settings", { body: args }),
+    }>("PUT", "/api/v1/settings", { body: args }),
 
   // ── Sistema / integração ────────────────────────────────────────────────
-  getIntegration: () => rest<Integration>("GET", "/api/system/integration"),
-  getSystemStatus: () => rest<SystemStatus>("GET", "/api/system/status"),
+  getIntegration: () => rest<Integration>("GET", "/api/v1/system/integration"),
+  getSystemStatus: () => rest<SystemStatus>("GET", "/api/v1/system/status"),
 
   // ── Preços e catálogo ───────────────────────────────────────────────────
   lookupByCode: (args: { mode: string; code: string; storeId?: string }) =>
     rest<{ found: boolean; product: LookupProduct | null }>(
       "GET",
-      "/api/catalog/lookup",
+      "/api/v1/catalog/lookup",
       { query: { mode: args.mode, code: args.code, storeId: args.storeId } },
     ),
   seedPriceCatalog: (args: { storeId: string }) =>
     rest<{ added: number; assigned: number; total: number }>(
       "POST",
-      "/api/prices/catalog/seed",
+      "/api/v1/prices/catalog/seed",
       { body: { storeId: args.storeId } },
     ),
   getPriceAnalysis: (args: { storeId: string }) =>
-    rest<PriceAnalysisResponse>("GET", "/api/prices/analysis", {
+    rest<PriceAnalysisResponse>("GET", "/api/v1/prices/analysis", {
       query: { storeId: args.storeId },
     }),
   getPriceQueues: (args: { storeId: string }) =>
-    rest<PriceQueuesResponse>("GET", "/api/prices/queues", {
+    rest<PriceQueuesResponse>("GET", "/api/v1/prices/queues", {
       query: { storeId: args.storeId },
     }),
   searchCatalogSheets: (args: {
@@ -394,7 +394,7 @@ export const api = {
     offset: number;
     limit: number;
   }) =>
-    rest<CatalogSheetSearchResponse>("GET", "/api/catalog/sheets", {
+    rest<CatalogSheetSearchResponse>("GET", "/api/v1/catalog/sheets", {
       query: {
         storeId: args.storeId,
         q: args.q,
@@ -408,7 +408,7 @@ export const api = {
     offset?: number;
     limit?: number;
   }) =>
-    rest<QuestionsResponse>("GET", "/api/questions", {
+    rest<QuestionsResponse>("GET", "/api/v1/questions", {
       query: {
         storeId: args.storeId,
         status: args.status,
@@ -417,7 +417,7 @@ export const api = {
       },
     }),
   questionHistory: (args: { storeId: string; adId: number; buyer: string }) =>
-    rest<{ questions: BuyerQuestion[] }>("GET", "/api/questions/history", {
+    rest<{ questions: BuyerQuestion[] }>("GET", "/api/v1/questions/history", {
       query: { storeId: args.storeId, adId: args.adId, buyer: args.buyer },
     }),
   answerQuestion: (args: {
@@ -427,25 +427,25 @@ export const api = {
     source: string;
   }) => {
     const { id, ...body } = args;
-    return rest<BuyerQuestion>("POST", `/api/questions/${id}/answer`, {
+    return rest<BuyerQuestion>("POST", `/api/v1/questions/${id}/answer`, {
       body,
     });
   },
   suggestAnswer: (args: { id: number; storeId: string }) =>
-    rest<AnswerSuggestion>("POST", `/api/questions/${args.id}/suggestion`, {
+    rest<AnswerSuggestion>("POST", `/api/v1/questions/${args.id}/suggestion`, {
       query: { storeId: args.storeId },
       body: {},
     }),
   getPreference: (args: { storeId: string; key: string }) =>
     rest<{ key: string; value: string }>(
       "GET",
-      `/api/preferences/${encodeURIComponent(args.key)}`,
+      `/api/v1/preferences/${encodeURIComponent(args.key)}`,
       { query: { storeId: args.storeId } },
     ),
   setPreference: (args: { storeId: string; key: string; value: string }) =>
     rest<{ key: string; value: string }>(
       "PUT",
-      `/api/preferences/${encodeURIComponent(args.key)}`,
+      `/api/v1/preferences/${encodeURIComponent(args.key)}`,
       { query: { storeId: args.storeId }, body: { key: args.key, value: args.value } },
     ),
   applyPriceCorrections: (args: {
@@ -453,25 +453,25 @@ export const api = {
   }) =>
     rest<{
       results: Array<{ id: number; ml_updated: boolean; message: string }>;
-    }>("POST", "/api/prices/corrections", { body: args }),
+    }>("POST", "/api/v1/prices/corrections", { body: args }),
 
   // ── Conexão com o Mercado Livre ─────────────────────────────────────────
   getMlConnection: (args: { storeId: string }) =>
-    rest<MlConnectionStatus>("GET", "/api/ml/connection", {
+    rest<MlConnectionStatus>("GET", "/api/v1/ml/connection", {
       query: { storeId: args.storeId },
     }),
   startMlConnection: (args: { storeId: string }) =>
-    rest<{ authorization_url: string }>("POST", "/api/ml/connection/start", {
+    rest<{ authorization_url: string }>("POST", "/api/v1/ml/connection/start", {
       query: { storeId: args.storeId },
       body: {},
     }),
   disconnectMl: (args: { storeId: string }) =>
-    rest<MlConnectionStatus>("POST", "/api/ml/connection/disconnect", {
+    rest<MlConnectionStatus>("POST", "/api/v1/ml/connection/disconnect", {
       query: { storeId: args.storeId },
       body: {},
     }),
   importMlAds: (args: { storeId: string }) =>
-    rest<MlImportStatus>("POST", "/api/ml/connection/import", {
+    rest<MlImportStatus>("POST", "/api/v1/ml/connection/import", {
       query: { storeId: args.storeId },
       body: {},
     }),
@@ -489,5 +489,5 @@ export const api = {
       part_number: string | null;
       oem: string | null;
       observacao: string;
-    }>("POST", "/api/ai/identify", { body: args }),
+    }>("POST", "/api/v1/ai/identify", { body: args }),
 };

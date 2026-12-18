@@ -1,0 +1,45 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using MpIa.Domain;
+using MpIa.Api.Middlewares;
+using MpIa.Domain.Interfaces;
+
+namespace MpIa.Api.Controllers.V1;
+
+[ApiController]
+[Route("api/v1/signup")]
+[AllowAnonymous]
+public sealed class SignupController(
+    ISignupService service,
+    ITurnstileValidator turnstile,
+    IConfiguration config) : ControllerBase
+{
+
+    [HttpGet("options")]
+    [EnableRateLimiting(SecurityHardening.PublicRead)]
+    public ActionResult<SignupOptionsDto> Options() => service.GetOptions();
+
+    [HttpPost("payment-verification")]
+    [EnableRateLimiting(SecurityHardening.SignupPayment)]
+    [RequestSizeLimit(16 * 1024)]
+    public async Task<ActionResult<PaymentVerificationDto>> VerifyPayment(
+        [FromBody] SignupRequestDto dto, CancellationToken ct) =>
+        await service.VerifyPaymentAsync(dto.Email, dto.Plan, ct);
+
+    [HttpPost]
+    [EnableRateLimiting(SecurityHardening.SignupCreate)]
+    [RequestSizeLimit(16 * 1024)]
+    public async Task<ActionResult<SignupResponseDto>> Signup(
+        [FromBody] SignupRequestDto dto, CancellationToken ct)
+    {
+
+        var ip = SecurityHardening.ClientIp(HttpContext, config);
+        if (!await turnstile.ValidateAsync(dto.TurnstileToken, ip, ct))
+            return BadRequest(new
+            {
+                error = "Confirme que você não é um robô e tente de novo.",
+            });
+        return await service.SignupAsync(dto, ct);
+    }
+}

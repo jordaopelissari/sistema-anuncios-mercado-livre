@@ -1,0 +1,67 @@
+using System.Text.Json;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using MpIa.Domain;
+using MpIa.Api.Filters;
+using MpIa.Api.Middlewares;
+using MpIa.Domain.Interfaces;
+
+namespace MpIa.Api.Controllers.V1;
+
+[ApiController]
+public sealed class PricesController(
+    IPriceService service, IPermissionService permissions) : ControllerBase
+{
+    [HttpGet("api/v1/prices/analysis")]
+    public async Task<PriceAnalysisResponseDto> Analyze(
+        [FromQuery] string storeId, CancellationToken ct) =>
+        await service.GetPriceAnalysisAsync(storeId, ct);
+
+    [HttpPost("api/v1/prices/corrections")]
+    public async Task<ActionResult<object>> Correct(
+        [FromBody] JsonElement body, CancellationToken ct)
+    {
+        if (!body.TryGetProperty("corrections", out var list)
+            || list.ValueKind != JsonValueKind.Array)
+            throw new AppException("Nenhuma correção enviada.");
+        var corrections = list.EnumerateArray().Select(c => new PriceCorrectionDto(
+            c.GetProperty("id").GetInt32(),
+            c.GetProperty("price").GetDecimal())).ToList();
+        var results = await service.ApplyPriceCorrectionsAsync(corrections, ct);
+        return Ok(new { results });
+    }
+
+    [HttpPost("api/v1/prices/catalog/seed")]
+    [SeedOnly]
+    public async Task<ActionResult<object>> SeedCatalog(
+        [FromBody] JsonElement body, CancellationToken ct)
+    {
+        if (!ControllerUtil.IsPlatformAdmin(User))
+            return ControllerUtil.PlatformAdminOnly(this);
+        var companyId = ControllerUtil.Str(body, "store_id");
+        if (string.IsNullOrWhiteSpace(companyId))
+            throw new AppException("Campo 'storeId' é obrigatório.");
+        var (added, assigned, total) = await service.SeedPriceCatalogAsync(companyId, ct);
+        return Ok(new { added, assigned, total });
+    }
+
+    [HttpGet("api/v1/catalog/lookup")]
+    public async Task<ActionResult<LookupResponseDto>> Lookup(
+        [FromQuery] string mode, [FromQuery] string code,
+        [FromQuery] string storeId = "", CancellationToken ct = default)
+    {
+        var username = ControllerUtil.Username(User);
+        if (mode != "sku" && storeId.Length > 0 && username.Length > 0
+            && !ControllerUtil.IsPlatformAdmin(User))
+        {
+            var caller = await permissions.GetPermissionAsync(
+                storeId, username, ct);
+            if (caller is null || !caller.CanUseBarcodeLookup)
+                return StatusCode(403, new
+                {
+                    error = "O cadastro por código de barras/EAN entra no plano Médio — suba de plano para usar.",
+                });
+        }
+        return await service.LookupByCodeAsync(mode, code, ct);
+    }
+}
