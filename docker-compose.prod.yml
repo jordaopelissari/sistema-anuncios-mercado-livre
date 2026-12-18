@@ -76,6 +76,18 @@ services:
       MercadoLivre__FrontendReturnUrl: ${MERCADOLIVRE_FRONTEND_URL:-https://farolml.com.br/}
       Cors__AllowedOrigins__0: https://farolml.com.br
       Cors__AllowedOrigins__1: https://www.farolml.com.br
+      # Endurecimento dos endpoints públicos (docs/seguranca-endpoints-publicos.md):
+      # atrás do túnel, o X-Forwarded-* e o CF-Connecting-IP são
+      # confiáveis (o túnel é a única entrada) — é deles que saem
+      # HSTS/cookie seguro e o IP do rate limit/captcha. Swagger
+      # desligado em produção. Host aceito só o público + localhost
+      # (health check do deploy). Turnstile: secret só pelo .env da
+      # VPS; vazia = captcha desligado.
+      Security__TrustForwardedHeaders: "true"
+      Security__TrustCloudflareIpHeader: "true"
+      Security__ExposeSwagger: "false"
+      Security__Turnstile__SecretKey: ${TURNSTILE_SECRET_KEY:-}
+      AllowedHosts: api.farolml.com.br;localhost;127.0.0.1
       # Em produção, log de autenticação em Information (o Debug do dev
       # expõe detalhe de token no log sem necessidade).
       Logging__LogLevel__Microsoft.AspNetCore.Authentication: Information

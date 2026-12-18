@@ -242,6 +242,8 @@ Keycloak e Ingress) — ponto de partida, não produção pronta.
 ## Documentação
 
 - `docs/ARQUITETURA.md` — o desenho completo.
+- `docs/seguranca-endpoints-publicos.md` — captcha Turnstile, rate
+  limit por IP, cabeçalhos/CSP e regras de WAF da Cloudflare.
 - `database/README.md` — schema, procedures e seed.
 - `backend/README.md` — os projetos C#.
 - `frontend/README.md` — o front apartado.

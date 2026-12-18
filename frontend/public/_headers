@@ -1,0 +1,13 @@
+# Cabeçalhos de segurança do front no Cloudflare Pages.
+# Ver docs/seguranca-endpoints-publicos.md antes de afrouxar a CSP:
+# ela só libera a própria origem, a API, o Keycloak (redirect de
+# login não é fetch, mas o token é renovado por fetch), o Turnstile
+# e o Sentry. Imagens vêm da API (api/files) e de data:/blob: (fotos
+# do cadastro). Estilo inline é do Tailwind/tema; script inline não.
+/*
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://api.farolml.com.br; font-src 'self' data:; connect-src 'self' https://api.farolml.com.br https://auth.farolml.com.br https://challenges.cloudflare.com https://*.ingest.sentry.io; frame-src https://challenges.cloudflare.com; worker-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'

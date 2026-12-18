@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
   ArrowLeft,
@@ -13,6 +13,8 @@ import { api } from "../../api/client";
 import type { SignupResponse } from "../../api/types";
 import { FarolAnimated } from "../../components/FarolAnimated";
 import { ThemeToggle } from "../../components/ThemeToggle";
+import { TurnstileWidget } from "../../components/TurnstileWidget";
+import { getRuntimeConfig } from "../../lib/space-sdk/client";
 import type { Appearance } from "../../lib/app-helpers";
 import { startKeycloakLogin } from "../../lib/keycloak";
 import { PLANS, planName, type PlanId } from "./plans";
@@ -52,6 +54,21 @@ export function SignupPage(props: {
   const [secondFactor, setSecondFactor] = useState<SecondFactor>("none");
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<SignupResponse | null>(null);
+  // Captcha Turnstile: só existe com site key no config.json
+  // (produção). Sem chave, cadastro como antes (dev).
+  const [turnstileSiteKey, setTurnstileSiteKey] = useState("");
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileReset, setTurnstileReset] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    void getRuntimeConfig().then((config) => {
+      if (!cancelled) setTurnstileSiteKey(config.turnstileSiteKey ?? "");
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const optionsQuery = useQuery({
     queryKey: ["signup-options"],
@@ -86,6 +103,7 @@ export function SignupPage(props: {
         plan,
         connectionMethod: connection,
         secondFactor: connection === "google" ? "none" : secondFactor,
+        turnstileToken,
       });
     },
     onSuccess: (data) => {
@@ -93,12 +111,16 @@ export function SignupPage(props: {
       setDone(data);
       window.scrollTo({ top: 0 });
     },
-    onError: (e) =>
+    onError: (e) => {
+      // Token do captcha é de uso único: gera outro para a
+      // próxima tentativa, senão o backend recusa o mesmo token.
+      setTurnstileReset((n) => n + 1);
       setError(
         e instanceof Error
           ? e.message
           : "Não foi possível concluir o cadastro. Tente de novo.",
-      ),
+      );
+    },
   });
 
   function handleSubmit(event: FormEvent) {
@@ -110,6 +132,8 @@ export function SignupPage(props: {
     if (!email.includes("@")) return setError("Digite um e-mail válido.");
     if (connection === "password" && password.length < 8)
       return setError("A senha precisa de pelo menos 8 caracteres.");
+    if (turnstileSiteKey && !turnstileToken)
+      return setError("Confirme que você não é um robô para continuar.");
     setError(null);
     signupMutation.mutate();
   }
@@ -442,6 +466,15 @@ export function SignupPage(props: {
                     </div>
                   </fieldset>
                 </>
+              ) : null}
+
+              {turnstileSiteKey ? (
+                <TurnstileWidget
+                  siteKey={turnstileSiteKey}
+                  appearance={props.appearance}
+                  onToken={setTurnstileToken}
+                  resetSignal={turnstileReset}
+                />
               ) : null}
 
               {error ? (

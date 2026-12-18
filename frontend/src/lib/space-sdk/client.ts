@@ -35,6 +35,10 @@ export interface RuntimeConfig {
   keycloakRealm: string;
   keycloakClientId: string;
   sentryDsn?: string;
+  // Site key PÚBLICA do Cloudflare Turnstile (captcha do cadastro).
+  // Vazia/ausente = sem widget (dev). A secret key fica só no
+  // backend, por variável de ambiente — nunca aqui.
+  turnstileSiteKey?: string;
 }
 
 const DEFAULT_API_BASE_URL = "http://localhost:5080";
@@ -50,6 +54,9 @@ export function getRuntimeConfig(): Promise<RuntimeConfig> {
     runtimeConfigPromise = (async () => {
       const envApi = import.meta.env["VITE_API_BASE_URL"] as string | undefined;
       const envKc = import.meta.env["VITE_KEYCLOAK_URL"] as string | undefined;
+      const envTurnstile = import.meta.env["VITE_TURNSTILE_SITE_KEY"] as
+        | string
+        | undefined;
       let file: Partial<RuntimeConfig> = {};
       try {
         const res = await fetch("/config.json", { cache: "no-store" });
@@ -69,6 +76,7 @@ export function getRuntimeConfig(): Promise<RuntimeConfig> {
         keycloakRealm: file.keycloakRealm ?? "MP-IA",
         keycloakClientId: file.keycloakClientId ?? "mpia-front",
         sentryDsn: file.sentryDsn,
+        turnstileSiteKey: file.turnstileSiteKey ?? envTurnstile,
       };
     })();
   }

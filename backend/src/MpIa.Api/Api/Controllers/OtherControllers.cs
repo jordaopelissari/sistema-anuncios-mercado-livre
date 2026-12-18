@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using MpIa.Domain;
 
 namespace MpIa.Api.Api.Controllers;
@@ -247,6 +248,7 @@ public sealed class FilesController(IFileRepository files) : ControllerBase
 {
     [HttpGet("{**key}")]
     [Microsoft.AspNetCore.Authorization.AllowAnonymous]
+    [EnableRateLimiting(SecurityHardening.PublicRead)]
     public async Task<IActionResult> Get(string key, CancellationToken ct)
     {
         var file = await files.GetAsync(key, ct);

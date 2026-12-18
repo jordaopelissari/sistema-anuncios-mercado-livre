@@ -198,6 +198,10 @@ public class SignupRequestDto
     public string ConnectionMethod { get; set; } = "password";
     /// <summary>none | totp | passkey — never forced.</summary>
     public string SecondFactor { get; set; } = "none";
+    /// <summary>Cloudflare Turnstile token from the signup widget.
+    /// Required only when the backend has a Turnstile secret key
+    /// configured (production); empty in dev without keys.</summary>
+    public string TurnstileToken { get; set; } = "";
 }
 
 public record SignupResponseDto(

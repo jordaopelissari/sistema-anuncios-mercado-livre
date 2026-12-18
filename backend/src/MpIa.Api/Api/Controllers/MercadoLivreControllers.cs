@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using MpIa.Api.Api.Controllers;
 using MpIa.Domain;
 
@@ -269,6 +270,7 @@ public sealed class MercadoLivrePublicController(
     /// <summary>OAuth redirect target registered in the DevCenter.
     /// Exchanges the code and sends the browser back to the panel.</summary>
     [HttpGet("callback")]
+    [EnableRateLimiting(SecurityHardening.PublicRead)]
     public async Task<IActionResult> Callback(
         [FromQuery] string code = "",
         [FromQuery] string state = "",
@@ -293,6 +295,12 @@ public sealed class MercadoLivrePublicController(
     /// <summary>Webhook receiver: stores (deduplicated) and answers
     /// 200 fast — processing is asynchronous, per company isolated.</summary>
     [HttpPost("webhook")]
+    // Flood ceiling only (600/min per IP by default): a tight limit
+    // here would refuse legit ML deliveries and can deactivate the
+    // topic for the whole application. Payload cap is generous —
+    // real notifications are a few hundred bytes.
+    [EnableRateLimiting(SecurityHardening.Webhook)]
+    [RequestSizeLimit(1024 * 1024)]
     public async Task<IActionResult> Webhook(CancellationToken ct)
     {
         using var reader = new StreamReader(Request.Body);

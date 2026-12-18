@@ -1746,3 +1746,15 @@ API real:
   volta). Favicon animado via canvas desenhando o farol e trocando
   o link do icone a cada 120ms, pausando com a aba oculta; reduced
   motion mantem a marca estatica. Logo da loja do cliente nao gira.
+
+- Endurecimento dos endpoints públicos (2026-12-18): pedido do
+  Jordao (captcha + rate limit). Turnstile no cadastro público
+  (widget no front pela site key do config.json, validação no
+  backend pela secret só de ambiente, desligado sem chaves),
+  rate limit por IP na aplicação (criar loja 5/10min, verificação
+  20/min, webhook ML só teto anti-flood 600/min, leituras públicas
+  300/min, 429 com Retry-After), cabeçalhos de segurança na API e
+  no Pages (_headers com CSP), Swagger desligado em produção,
+  AllowedHosts restrito e limites de payload nos endpoints
+  públicos. Regras de WAF da borda e notas do Keycloak em
+  docs/seguranca-endpoints-publicos.md.
