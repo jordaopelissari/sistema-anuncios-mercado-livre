@@ -159,6 +159,7 @@ jobs:
           export FAROLML_IMAGE_TAG="$IMAGE_TAG"
           COMPOSE="docker compose -f docker-compose.infra.yml -f docker-compose.app.yml -f docker-compose.prod.yml"
           $COMPOSE pull api
+          docker network inspect mpia-net >/dev/null 2>&1 || docker network create mpia-net
           $COMPOSE up -d postgres keycloak keycloak-realm-theme api redis
           echo "Deploy da imagem $IMAGE:$IMAGE_TAG concluido; aguardando health..."
           REMOTE
