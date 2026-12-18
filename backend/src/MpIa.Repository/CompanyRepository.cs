@@ -1,25 +1,28 @@
+using AutoMapper;
 using MpIa.Domain;
 
 using MpIa.Domain.Interfaces;
 
 using MpIa.Repository.Base;
 
+using MpIa.Repository.Entities;
+
 namespace MpIa.Repository;
 
-public sealed class CompanyRepository(IDbConnectionFactory factory)
-    : RepositoryBase(factory), ICompanyRepository
+public sealed class CompanyRepository(IDbConnectionFactory factory, IMapper mapper)
+    : RepositoryBase(factory, mapper), ICompanyRepository
 {
-    public async Task<IReadOnlyList<Company>> ListAsync(CancellationToken ct = default)
+    public async Task<IReadOnlyList<CompanyDto>> ListAsync(CancellationToken ct = default)
     {
-        var rows = await QueryFunctionAsync<Company>("SELECT * FROM sp_companies_list()", null, ct);
+        var rows = await QueryDtosAsync<Company, CompanyDto>("SELECT * FROM sp_companies_list()", null, ct);
         return rows.ToList();
     }
 
-    public Task<Company?> GetAsync(string id, CancellationToken ct = default) =>
-        QueryFunctionSingleOrDefaultAsync<Company>(
+    public Task<CompanyDto?> GetAsync(string id, CancellationToken ct = default) =>
+        QueryDtoAsync<Company, CompanyDto>(
             "SELECT * FROM sp_company_get(@p_id)", new { p_id = id }, ct);
 
-    public Task UpdateAsync(Company company, CancellationToken ct = default) =>
+    public Task UpdateAsync(CompanyDto company, CancellationToken ct = default) =>
         ExecuteProcedureAsync(
             "CALL sp_company_update(@p_id, @p_name, @p_tagline, @p_theme, @p_logo, @p_custom_logo_key, @p_super_user_username, @p_super_user_email, @p_super_user_disabled, @p_active, @p_inactive_reason, @p_photos_per_ad_limit, @p_max_photos_limit, @p_ai_confidence_index, @p_updated_at, @p_ml_requests_per_second_override, @p_ml_max_concurrent_override, @p_plan)",
             new
@@ -42,7 +45,7 @@ public sealed class CompanyRepository(IDbConnectionFactory factory)
                 p_plan = company.Plan,
             }, ct);
 
-    public Task CreateAsync(Company company, CancellationToken ct = default) =>
+    public Task CreateAsync(CompanyDto company, CancellationToken ct = default) =>
         ExecuteProcedureAsync(
             "CALL sp_company_create(@p_id, @p_name, @p_tagline, @p_super_user_username, @p_super_user_email, @p_plan, @p_updated_at)",
             new

@@ -1,4 +1,5 @@
 using System.Data;
+using AutoMapper;
 using Dapper;
 using MpIa.Domain;
 
@@ -6,7 +7,7 @@ using MpIa.Domain.Interfaces;
 
 namespace MpIa.Repository.Base;
 
-public abstract class RepositoryBase(IDbConnectionFactory factory)
+public abstract class RepositoryBase(IDbConnectionFactory factory, IMapper mapper)
 {
     static RepositoryBase()
     {
@@ -15,6 +16,8 @@ public abstract class RepositoryBase(IDbConnectionFactory factory)
     }
 
     protected IDbConnectionFactory Factory { get; } = factory;
+
+    protected IMapper Mapper { get; } = mapper;
 
     protected async Task<IEnumerable<T>> QueryFunctionAsync<T>(
         string sql, object? param = null, CancellationToken ct = default)
@@ -41,6 +44,22 @@ public abstract class RepositoryBase(IDbConnectionFactory factory)
         return (await conn.ExecuteScalarAsync<T>(
             new CommandDefinition(sql, param, commandType: CommandType.Text,
                 cancellationToken: ct)))!;
+    }
+
+    protected async Task<TDto?> QueryDtoAsync<TEntity, TDto>(
+        string sql, object? param = null, CancellationToken ct = default)
+        where TDto : class
+    {
+        var entity = await QueryFunctionSingleOrDefaultAsync<TEntity>(
+            sql, param, ct);
+        return entity is null ? null : Mapper.Map<TDto>(entity);
+    }
+
+    protected async Task<IReadOnlyList<TDto>> QueryDtosAsync<TEntity, TDto>(
+        string sql, object? param = null, CancellationToken ct = default)
+    {
+        var entities = await QueryFunctionAsync<TEntity>(sql, param, ct);
+        return Mapper.Map<List<TDto>>(entities);
     }
 
     protected async Task ExecuteProcedureAsync(

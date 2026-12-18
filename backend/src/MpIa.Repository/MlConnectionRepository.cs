@@ -1,3 +1,4 @@
+using AutoMapper;
 using Dapper;
 using MpIa.Domain;
 
@@ -5,33 +6,35 @@ using MpIa.Domain.Interfaces;
 
 using MpIa.Repository.Base;
 
+using MpIa.Repository.Entities;
+
 namespace MpIa.Repository;
 
-public sealed class MlConnectionRepository(IDbConnectionFactory factory)
-    : RepositoryBase(factory), IMlConnectionRepository
+public sealed class MlConnectionRepository(IDbConnectionFactory factory, IMapper mapper)
+    : RepositoryBase(factory, mapper), IMlConnectionRepository
 {
-    public Task<MlConnection?> GetConnectionAsync(
+    public Task<MlConnectionDto?> GetConnectionAsync(
         string companyId, CancellationToken ct = default) =>
-        QueryFunctionSingleOrDefaultAsync<MlConnection>(
+        QueryDtoAsync<MlConnection, MlConnectionDto>(
             "SELECT * FROM sp_ml_connection_get(@p_company)",
             new { p_company = companyId }, ct);
 
-    public Task<MlConnection?> GetConnectionByMlUserAsync(
+    public Task<MlConnectionDto?> GetConnectionByMlUserAsync(
         long mlUserId, CancellationToken ct = default) =>
-        QueryFunctionSingleOrDefaultAsync<MlConnection>(
+        QueryDtoAsync<MlConnection, MlConnectionDto>(
             "SELECT * FROM sp_ml_connection_get_by_ml_user(@p_ml_user_id)",
             new { p_ml_user_id = mlUserId }, ct);
 
-    public async Task<IReadOnlyList<MlConnection>> ListConnectedAsync(
+    public async Task<IReadOnlyList<MlConnectionDto>> ListConnectedAsync(
         CancellationToken ct = default)
     {
-        var rows = await QueryFunctionAsync<MlConnection>(
+        var rows = await QueryDtosAsync<MlConnection, MlConnectionDto>(
             "SELECT * FROM sp_ml_connections_list_connected()", null, ct);
         return rows.ToList();
     }
 
     public Task UpsertConnectionAsync(
-        MlConnection connection, CancellationToken ct = default) =>
+        MlConnectionDto connection, CancellationToken ct = default) =>
         ExecuteProcedureAsync(
             "CALL sp_ml_connection_upsert(@p_company, @p_ml_user_id, @p_nickname, @p_scopes, @p_refresh_token_encrypted, @p_connected_by, @p_now)",
             new
@@ -83,7 +86,7 @@ public sealed class MlConnectionRepository(IDbConnectionFactory factory)
             new { p_company = companyId }, ct);
 
     public Task<bool> InsertWebhookEventAsync(
-        MlWebhookEvent webhookEvent, CancellationToken ct = default) =>
+        MlWebhookEventDto webhookEvent, CancellationToken ct = default) =>
         QueryFunctionScalarAsync<bool>(
             "SELECT sp_ml_webhook_event_insert(@p_event_id, @p_topic, @p_resource, @p_ml_user_id, @p_payload, @p_now)",
             new
@@ -96,10 +99,10 @@ public sealed class MlConnectionRepository(IDbConnectionFactory factory)
                 p_now = webhookEvent.ReceivedAt,
             }, ct);
 
-    public async Task<IReadOnlyList<MlWebhookEvent>> ClaimWebhookEventsAsync(
+    public async Task<IReadOnlyList<MlWebhookEventDto>> ClaimWebhookEventsAsync(
         int limit, DateTime now, CancellationToken ct = default)
     {
-        var rows = await QueryFunctionAsync<MlWebhookEvent>(
+        var rows = await QueryDtosAsync<MlWebhookEvent, MlWebhookEventDto>(
             "SELECT * FROM sp_ml_webhook_events_claim(@p_limit, @p_now)",
             new { p_limit = limit, p_now = now }, ct);
         return rows.ToList();
@@ -139,7 +142,7 @@ public sealed class MlConnectionRepository(IDbConnectionFactory factory)
     }
 
     public Task UpdateImportJobAsync(
-        MlImportJob job, CancellationToken ct = default) =>
+        MlImportJobDto job, CancellationToken ct = default) =>
         ExecuteProcedureAsync(
             "CALL sp_ml_import_job_update(@p_id, @p_status, @p_total, @p_imported, @p_message, @p_finished_at)",
             new
@@ -152,15 +155,15 @@ public sealed class MlConnectionRepository(IDbConnectionFactory factory)
                 p_finished_at = job.FinishedAt,
             }, ct);
 
-    public Task<MlImportJob?> ClaimNextImportJobAsync(
+    public Task<MlImportJobDto?> ClaimNextImportJobAsync(
         DateTime now, CancellationToken ct = default) =>
-        QueryFunctionSingleOrDefaultAsync<MlImportJob>(
+        QueryDtoAsync<MlImportJob, MlImportJobDto>(
             "SELECT * FROM sp_ml_import_job_claim_next(@p_now)",
             new { p_now = now }, ct);
 
-    public Task<MlImportJob?> GetLatestImportJobAsync(
+    public Task<MlImportJobDto?> GetLatestImportJobAsync(
         string companyId, CancellationToken ct = default) =>
-        QueryFunctionSingleOrDefaultAsync<MlImportJob>(
+        QueryDtoAsync<MlImportJob, MlImportJobDto>(
             "SELECT * FROM sp_ml_import_job_latest(@p_company)",
             new { p_company = companyId }, ct);
 

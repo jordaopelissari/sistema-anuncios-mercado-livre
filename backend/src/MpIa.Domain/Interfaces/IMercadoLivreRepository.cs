@@ -9,7 +9,7 @@ public interface IMercadoLivreRepository
     Task SetAdMetricsAsync(
         int adId, int visits, int salesCount, CancellationToken ct = default);
     Task UpsertQuestionAsync(
-        AdQuestion question, CancellationToken ct = default);
+        AdQuestionDto question, CancellationToken ct = default);
     Task<(IReadOnlyList<QuestionRow> Questions, long Total, long Pending)>
         ListQuestionsAsync(
             string companyId, string status, int offset, int limit,
@@ -22,20 +22,20 @@ public interface IMercadoLivreRepository
     Task<IReadOnlyDictionary<int, int>> CountQuestionsByCompanyAsync(
         string companyId, CancellationToken ct = default);
     Task<int> CreateAnswerAsync(
-        AdQuestionAnswer answer, CancellationToken ct = default);
+        AdQuestionAnswerDto answer, CancellationToken ct = default);
     Task CreateCompetitionReadingAsync(
-        CompetitionReading reading, CancellationToken ct = default);
-    Task<IReadOnlyList<CompetitionReading>> ListLatestCompetitionAsync(
+        CompetitionReadingDto reading, CancellationToken ct = default);
+    Task<IReadOnlyList<CompetitionReadingDto>> ListLatestCompetitionAsync(
         string companyId, CancellationToken ct = default);
     Task ReplacePriceDiagnosticAsync(
-        PriceDiagnostic diagnostic, CancellationToken ct = default);
-    Task<IReadOnlyList<PriceDiagnostic>> ListPriceDiagnosticsAsync(
+        PriceDiagnosticDto diagnostic, CancellationToken ct = default);
+    Task<IReadOnlyList<PriceDiagnosticDto>> ListPriceDiagnosticsAsync(
         string companyId, CancellationToken ct = default);
     Task<string> GetUserPreferenceAsync(
         string companyId, string username, string key,
         CancellationToken ct = default);
     Task SetUserPreferenceAsync(
-        UserPreference preference, CancellationToken ct = default);
+        UserPreferenceDto preference, CancellationToken ct = default);
 
     Task SeedLocalDemoAsync(CancellationToken ct = default);
 }

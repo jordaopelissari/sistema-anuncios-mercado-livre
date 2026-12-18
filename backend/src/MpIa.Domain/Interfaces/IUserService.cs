@@ -11,6 +11,6 @@ public interface IUserService
     Task<int> CreateRequestAsync(
         string companyId, string username, string kind, string newUsername,
         CancellationToken ct = default);
-    Task<IReadOnlyList<CredentialRequestDto>> ListRequestsAsync(CancellationToken ct = default);
+    Task<IReadOnlyList<CredentialRequestResponseDto>> ListRequestsAsync(CancellationToken ct = default);
     Task<string> ResolveRequestAsync(int id, bool approve, CancellationToken ct = default);
 }

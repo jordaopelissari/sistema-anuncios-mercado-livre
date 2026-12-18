@@ -63,7 +63,7 @@ public sealed class RateLimitedMercadoLivreIntegrationService(
             ct);
 
     public Task<PublishResult> PublishAdAsync(
-        Ad ad, CancellationToken ct = default) =>
+        AdDto ad, CancellationToken ct = default) =>
         limiter.ExecuteAsync(
             ad.CompanyId,
             token => inner.PublishAdAsync(ad, token),

@@ -2,7 +2,7 @@ namespace MpIa.Domain.Interfaces;
 
 public interface ICompanyService
 {
-    Task<IReadOnlyList<CompanyDto>> ListAsync(CancellationToken ct = default);
+    Task<IReadOnlyList<CompanyResponseDto>> ListAsync(CancellationToken ct = default);
     Task<BannerDto> GetBannerAsync(string companyId, CancellationToken ct = default);
     Task UpdateBannerAsync(string companyId, UpdateBannerDto dto, CancellationToken ct = default);
     Task UploadLogoAsync(string companyId, UploadLogoDto dto, CancellationToken ct = default);

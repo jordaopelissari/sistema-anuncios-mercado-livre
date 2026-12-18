@@ -20,15 +20,15 @@ public sealed class PreferencesController(
         string key, [FromQuery] string storeId, CancellationToken ct)
     {
         var value = await preferences.GetAsync(storeId, Username, key, ct);
-        return Ok(new UserPreferenceDto(key, value));
+        return Ok(new UserPreferenceResponseDto(key, value));
     }
 
     [HttpPut("{key}")]
     public async Task<IActionResult> Put(
-        string key, [FromBody] UserPreferenceDto dto,
+        string key, [FromBody] UserPreferenceResponseDto dto,
         [FromQuery] string storeId, CancellationToken ct)
     {
         await preferences.SetAsync(storeId, Username, key, dto.Value, ct);
-        return Ok(new UserPreferenceDto(key, dto.Value));
+        return Ok(new UserPreferenceResponseDto(key, dto.Value));
     }
 }

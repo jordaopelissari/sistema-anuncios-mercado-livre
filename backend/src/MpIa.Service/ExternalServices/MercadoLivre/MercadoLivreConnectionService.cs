@@ -42,7 +42,7 @@ public sealed class MercadoLivreConnectionService(
             latest is null ? null : ToDto(latest));
     }
 
-    private static MlImportStatusDto ToDto(MlImportJob job) => new(
+    private static MlImportStatusDto ToDto(MlImportJobDto job) => new(
         job.Id, job.Status, job.TotalItems, job.ImportedItems,
         job.Message, job.StartedAt, job.FinishedAt);
 
@@ -103,7 +103,7 @@ public sealed class MercadoLivreConnectionService(
             throw new AppException(
                 "Esta conta do Mercado Livre já está conectada a outra " +
                 "loja do FarolML.");
-        await connections.UpsertConnectionAsync(new MlConnection
+        await connections.UpsertConnectionAsync(new MlConnectionDto
         {
             CompanyId = companyId,
             MlUserId = mlUserId,
@@ -167,7 +167,7 @@ public sealed class MercadoLivreConnectionService(
     public async Task RunImportAsync(
         string companyId, int jobId, CancellationToken ct = default)
     {
-        var job = new MlImportJob
+        var job = new MlImportJobDto
         {
             Id = jobId, CompanyId = companyId, Status = "running",
             StartedAt = DateTime.UtcNow,
@@ -325,7 +325,7 @@ public sealed class MercadoLivreConnectionService(
                 System.Security.Cryptography.SHA256.HashData(
                     System.Text.Encoding.UTF8.GetBytes(payload)));
         var inserted = await connections.InsertWebhookEventAsync(
-            new MlWebhookEvent
+            new MlWebhookEventDto
             {
                 EventId = eventId,
                 Topic = topic,
@@ -372,7 +372,7 @@ public sealed class MercadoLivreConnectionService(
     }
 
     private async Task<string> ProcessOneAsync(
-        MlWebhookEvent webhookEvent, CancellationToken ct)
+        MlWebhookEventDto webhookEvent, CancellationToken ct)
     {
         if (webhookEvent.MlUserId is null)
             throw new AppException("Webhook sem user_id: não dá para rotear.");
@@ -443,7 +443,7 @@ public sealed class MercadoLivreConnectionService(
             adId = await connections.UpsertImportedAdAsync(
                 companyId, item, DateTime.UtcNow, ct);
         }
-        await mlData.UpsertQuestionAsync(new AdQuestion
+        await mlData.UpsertQuestionAsync(new AdQuestionDto
         {
             CompanyId = companyId,
             AdId = adId,

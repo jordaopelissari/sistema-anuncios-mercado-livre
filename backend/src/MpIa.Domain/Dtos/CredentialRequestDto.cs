@@ -1,12 +1,12 @@
-using System.Text.Json.Serialization;
-
 namespace MpIa.Domain;
 
-public record CredentialRequestDto(
-    int Id,
-    [property: JsonPropertyName("store_id")] string CompanyId,
-    string Username,
-    string Kind,
-    string NewUsername,
-    string Status,
-    DateTime CreatedAt);
+public class CredentialRequestDto
+{
+    public int Id { get; set; }
+    public string CompanyId { get; set; } = "";
+    public string Username { get; set; } = "";
+    public string Type { get; set; } = "senha";
+    public string NewUsername { get; set; } = "";
+    public string Status { get; set; } = "aguardando_aprovacao";
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}

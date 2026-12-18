@@ -4,5 +4,5 @@ namespace MpIa.Domain.Interfaces;
 
 public interface ICatalogRepository
 {
-    Task<CatalogItem?> SearchAsync(string mode, string code, CancellationToken ct = default);
+    Task<CatalogItemDto?> SearchAsync(string mode, string code, CancellationToken ct = default);
 }

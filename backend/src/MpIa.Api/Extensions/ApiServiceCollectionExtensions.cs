@@ -5,7 +5,6 @@ using Microsoft.OpenApi;
 using MpIa.Api.Filters;
 using MpIa.Api.Middlewares;
 using MpIa.Domain.Interfaces;
-using MpIa.Service.Extensions;
 
 namespace MpIa.Api.Extensions;
 
@@ -58,21 +57,6 @@ public static class ApiServiceCollectionExtensions
             .AllowAnyHeader()
             .AllowAnyMethod()
             .AllowCredentials()));
-        if (string.Equals(builder.Configuration["Cache:Provider"],
-                "Redis", StringComparison.OrdinalIgnoreCase))
-        {
-            builder.Services.AddStackExchangeRedisCache(o =>
-            {
-                o.Configuration =
-                    builder.Configuration["Cache:Redis"] ?? "localhost:6379";
-                o.InstanceName = "mpia:";
-            });
-        }
-        else
-        {
-            builder.Services.AddDistributedMemoryCache();
-        }
-        builder.Services.AddFarolMlServices(builder.Configuration);
         builder.Services.AddFarolMlAuthentication(builder.Configuration);
         builder.Services.AddEndpointsApiExplorer();
         builder.Services.AddSwaggerGen(o =>
@@ -107,12 +91,4 @@ public static class ApiServiceCollectionExtensions
         return builder;
     }
 
-    public static async Task InitializeDatabaseAsync(
-        this IServiceProvider services)
-    {
-        using var scope = services.CreateScope();
-        var bootstrap = scope.ServiceProvider
-            .GetRequiredService<IDatabaseBootstrapService>();
-        await bootstrap.ExecuteAsync();
-    }
 }

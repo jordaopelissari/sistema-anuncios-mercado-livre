@@ -4,14 +4,14 @@ namespace MpIa.Domain.Interfaces;
 
 public interface IAdRepository
 {
-    Task<Ad?> GetAsync(int id, CancellationToken ct = default);
-    Task<(IReadOnlyList<Ad> Ads, AdCounts Counts)> ListAsync(
+    Task<AdDto?> GetAsync(int id, CancellationToken ct = default);
+    Task<(IReadOnlyList<AdDto> Ads, AdCounts Counts)> ListAsync(
         string companyId, string stage, string search, string sort,
         int offset, int? limit, CancellationToken ct = default);
-    Task<(IReadOnlyList<Ad> Ads, long Total)> GetReportAsync(
+    Task<(IReadOnlyList<AdDto> Ads, long Total)> GetReportAsync(
         string companyId, string report, string sort,
         int offset, int limit, CancellationToken ct = default);
-    Task<(IReadOnlyList<Ad> Ads, long Total)> GetRepublishQueueAsync(
+    Task<(IReadOnlyList<AdDto> Ads, long Total)> GetRepublishQueueAsync(
         string companyId, string sort, int offset, int limit,
         CancellationToken ct = default);
     Task<long> CountRepublishAsync(string companyId, CancellationToken ct = default);
@@ -20,8 +20,8 @@ public interface IAdRepository
         DateTime now, CancellationToken ct = default);
     Task<IReadOnlyList<PriceAnalysisRow>> GetPriceAnalysisAsync(
         string companyId, CancellationToken ct = default);
-    Task<int> CreateAsync(Ad ad, CancellationToken ct = default);
-    Task UpdateAsync(Ad ad, CancellationToken ct = default);
+    Task<int> CreateAsync(AdDto ad, CancellationToken ct = default);
+    Task UpdateAsync(AdDto ad, CancellationToken ct = default);
     Task DeleteAsync(int id, CancellationToken ct = default);
     Task SetMarketPriceAsync(int id, decimal marketPrice, CancellationToken ct = default);
     Task SetPriceAsync(int id, decimal price, string mlSyncStatus,

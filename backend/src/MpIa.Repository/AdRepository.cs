@@ -1,3 +1,4 @@
+using AutoMapper;
 using Dapper;
 using MpIa.Domain;
 
@@ -5,53 +6,55 @@ using MpIa.Domain.Interfaces;
 
 using MpIa.Repository.Base;
 
+using MpIa.Repository.Entities;
+
 namespace MpIa.Repository;
 
-public sealed class AdRepository(IDbConnectionFactory factory)
-    : RepositoryBase(factory), IAdRepository
+public sealed class AdRepository(IDbConnectionFactory factory, IMapper mapper)
+    : RepositoryBase(factory, mapper), IAdRepository
 {
-    public Task<Ad?> GetAsync(int id, CancellationToken ct = default) =>
-        QueryFunctionSingleOrDefaultAsync<Ad>(
+    public Task<AdDto?> GetAsync(int id, CancellationToken ct = default) =>
+        QueryDtoAsync<Ad, AdDto>(
             "SELECT * FROM sp_ad_get(@id)", new { id }, ct);
 
-    public async Task<(IReadOnlyList<Ad> Ads, AdCounts Counts)> ListAsync(
+    public async Task<(IReadOnlyList<AdDto> Ads, AdCounts Counts)> ListAsync(
         string companyId, string stage, string search, string sort,
         int offset, int? limit, CancellationToken ct = default)
     {
-        var ads = await QueryFunctionAsync<Ad>(
+        var ads = await QueryDtosAsync<Ad, AdDto>(
             "SELECT * FROM sp_ads_list(@company, @stage, @search, @sort, @offset, @limit)",
             new { company = companyId, stage, search, sort, offset, limit }, ct);
         var counts = await QueryFunctionSingleOrDefaultAsync<AdCounts>(
             "SELECT * FROM sp_ads_counts(@company, @stage, @search)",
             new { company = companyId, stage, search }, ct);
-        return (ads.ToList(), counts
+        return (ads, counts
             ?? new AdCounts(0, 0, 0, 0, 0, 0, 0, 0));
     }
 
-    public async Task<(IReadOnlyList<Ad> Ads, long Total)> GetReportAsync(
+    public async Task<(IReadOnlyList<AdDto> Ads, long Total)> GetReportAsync(
         string companyId, string report, string sort,
         int offset, int limit, CancellationToken ct = default)
     {
-        var ads = await QueryFunctionAsync<Ad>(
+        var ads = await QueryDtosAsync<Ad, AdDto>(
             "SELECT * FROM sp_ads_report(@company, @report, @sort, @offset, @limit)",
             new { company = companyId, report, sort, offset, limit }, ct);
         var total = await QueryFunctionScalarAsync<long>(
             "SELECT sp_ads_report_total(@company, @report)",
             new { company = companyId, report }, ct);
-        return (ads.ToList(), total);
+        return (ads, total);
     }
 
-    public async Task<(IReadOnlyList<Ad> Ads, long Total)> GetRepublishQueueAsync(
+    public async Task<(IReadOnlyList<AdDto> Ads, long Total)> GetRepublishQueueAsync(
         string companyId, string sort, int offset, int limit,
         CancellationToken ct = default)
     {
-        var ads = await QueryFunctionAsync<Ad>(
+        var ads = await QueryDtosAsync<Ad, AdDto>(
             "SELECT * FROM sp_ads_republish_queue(@company, @sort, @offset, @limit)",
             new { company = companyId, sort, offset, limit }, ct);
         var total = await QueryFunctionScalarAsync<long>(
             "SELECT sp_ads_republish_queue_total(@company)",
             new { company = companyId }, ct);
-        return (ads.ToList(), total);
+        return (ads, total);
     }
 
     public Task<long> CountRepublishAsync(string companyId, CancellationToken ct = default) =>
@@ -77,7 +80,7 @@ public sealed class AdRepository(IDbConnectionFactory factory)
         return rows.ToList();
     }
 
-    public async Task<int> CreateAsync(Ad ad, CancellationToken ct = default)
+    public async Task<int> CreateAsync(AdDto ad, CancellationToken ct = default)
     {
         var p = new DynamicParameters();
         p.Add("p_id", 0, System.Data.DbType.Int32,
@@ -105,7 +108,7 @@ public sealed class AdRepository(IDbConnectionFactory factory)
         return p.Get<int>("p_id");
     }
 
-    public Task UpdateAsync(Ad ad, CancellationToken ct = default) =>
+    public Task UpdateAsync(AdDto ad, CancellationToken ct = default) =>
         ExecuteProcedureAsync(
             "CALL sp_ad_update(@p_id, @p_company, @p_title, @p_photo_key, @p_price, @p_stock, @p_sku, @p_barcode, @p_part_number, @p_oem_code, @p_ml_id, @p_stage, @p_notes, @p_template_version, @p_template_active, @p_template_republished_at, @p_market_price, @p_ml_sync_status, @p_ml_sync_message, @p_updated_at, @p_condition, @p_catalog_product_id, @p_catalog_listing, @p_published_at)",
             new

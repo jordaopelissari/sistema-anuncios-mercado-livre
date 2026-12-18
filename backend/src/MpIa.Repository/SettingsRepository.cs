@@ -1,22 +1,25 @@
+using AutoMapper;
 using MpIa.Domain;
 
 using MpIa.Domain.Interfaces;
 
 using MpIa.Repository.Base;
 
+using MpIa.Repository.Entities;
+
 namespace MpIa.Repository;
 
-public sealed class SettingsRepository(IDbConnectionFactory factory)
-    : RepositoryBase(factory), ISettingsRepository
+public sealed class SettingsRepository(IDbConnectionFactory factory, IMapper mapper)
+    : RepositoryBase(factory, mapper), ISettingsRepository
 {
-    public Task<Settings?> GetAsync(CancellationToken ct = default) =>
-        QueryFunctionSingleOrDefaultAsync<Settings>(
+    public Task<SettingsDto?> GetAsync(CancellationToken ct = default) =>
+        QueryDtoAsync<Settings, SettingsDto>(
             "SELECT * FROM sp_settings_get()", null, ct);
 
     public Task EnsureAsync(CancellationToken ct = default) =>
         ExecuteProcedureAsync("CALL sp_settings_ensure()", null, ct);
 
-    public Task UpdateAsync(Settings settings, CancellationToken ct = default) =>
+    public Task UpdateAsync(SettingsDto settings, CancellationToken ct = default) =>
         ExecuteProcedureAsync(
             "CALL sp_settings_update(@p_initial_field, @p_appearance, @p_template_active, @p_template_html, @p_template_version, @p_sale_fee_percent, @p_items_per_page, @p_items_per_page_prices, @p_items_per_page_reports, @p_items_per_page_republish, @p_items_per_page_catalog, @p_updated_at, @p_ml_requests_per_second_per_company, @p_ml_max_concurrent_per_company, @p_ml_max_concurrent_requests)",
             new

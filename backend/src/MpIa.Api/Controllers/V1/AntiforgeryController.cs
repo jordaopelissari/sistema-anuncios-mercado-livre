@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
-using MpIa.Api.Contracts;
+using MpIa.Api.Responses;
 using MpIa.Api.Middlewares;
 
 namespace MpIa.Api.Controllers.V1;

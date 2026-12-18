@@ -1,13 +1,16 @@
+using AutoMapper;
 using MpIa.Domain;
 
 using MpIa.Domain.Interfaces;
 
 using MpIa.Repository.Base;
 
+using MpIa.Repository.Entities;
+
 namespace MpIa.Repository;
 
-public sealed class SystemRepository(IDbConnectionFactory factory)
-    : RepositoryBase(factory), ISystemRepository
+public sealed class SystemRepository(IDbConnectionFactory factory, IMapper mapper)
+    : RepositoryBase(factory, mapper), ISystemRepository
 {
     public async Task<SystemCounts> GetCountsAsync(CancellationToken ct = default)
     {

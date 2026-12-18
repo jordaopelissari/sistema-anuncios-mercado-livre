@@ -330,7 +330,7 @@ public sealed class MercadoLivreApiIntegrationService(
     }
 
     public async Task<PublishResult> PublishAdAsync(
-        Ad ad, CancellationToken ct = default)
+        AdDto ad, CancellationToken ct = default)
     {
 
         var description = ad.Notes.Length > 0 ? ad.Notes : ad.Title;

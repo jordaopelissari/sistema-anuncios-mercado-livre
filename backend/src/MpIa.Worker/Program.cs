@@ -1,4 +1,5 @@
-using MpIa.Worker.Extensions;
+using MpIa.Service.ServiceExtensions;
+using MpIa.Worker.Jobs;
 
 var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
 {
@@ -6,7 +7,15 @@ var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
     ContentRootPath = AppContext.BaseDirectory,
 });
 
-builder.AddFarolMlWorker();
+builder.Logging.AddLogs(builder.Configuration);
+builder.Services.AddCache(builder.Configuration);
+builder.Services.AddRepositories();
+builder.Services.AddServices(builder.Configuration);
+builder.Services.AddQuartzJobs(builder.Configuration,
+    (typeof(MercadoLivrePollingJob), "MercadoLivrePolling"),
+    (typeof(WebhookProcessingJob), "WebhookProcessing"),
+    (typeof(TokenRefreshJob), "TokenRefresh"),
+    (typeof(ImportJob), "Import"));
 
 var host = builder.Build();
 

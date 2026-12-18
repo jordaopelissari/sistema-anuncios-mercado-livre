@@ -5,7 +5,7 @@ public interface IAdService
     Task<ListAdsResponseDto> ListAsync(
         string companyId, string stage, string search, string sort,
         int offset, int? limit, CancellationToken ct = default);
-    Task<AdDto> GetAsync(int id, CancellationToken ct = default);
+    Task<AdResponseDto> GetAsync(int id, CancellationToken ct = default);
     Task<int> CreateAsync(AdUpsertDto dto, CancellationToken ct = default);
     Task UpdateAsync(int id, AdUpsertDto dto, CancellationToken ct = default);
     Task ChangeStageAsync(int id, string stage, CancellationToken ct = default);

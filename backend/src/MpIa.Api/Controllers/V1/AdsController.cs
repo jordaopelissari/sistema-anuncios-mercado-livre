@@ -25,7 +25,7 @@ public sealed class AdsController(IAdService service) : ControllerBase
             Math.Max(0, offset), limit, ct);
 
     [HttpGet("{id:int}")]
-    public async Task<AdDto> Get(int id, CancellationToken ct) =>
+    public async Task<AdResponseDto> Get(int id, CancellationToken ct) =>
         await service.GetAsync(id, ct);
 
     [HttpPost]

@@ -1,3 +1,4 @@
+using AutoMapper;
 using Dapper;
 using MpIa.Domain;
 
@@ -5,20 +6,22 @@ using MpIa.Domain.Interfaces;
 
 using MpIa.Repository.Base;
 
+using MpIa.Repository.Entities;
+
 namespace MpIa.Repository;
 
-public sealed class UserRepository(IDbConnectionFactory factory)
-    : RepositoryBase(factory), IUserRepository
+public sealed class UserRepository(IDbConnectionFactory factory, IMapper mapper)
+    : RepositoryBase(factory, mapper), IUserRepository
 {
-    public async Task<IReadOnlyList<UserPermission>> ListPermissionsAsync(
+    public async Task<IReadOnlyList<UserPermissionDto>> ListPermissionsAsync(
         string companyId, CancellationToken ct = default)
     {
-        var rows = await QueryFunctionAsync<UserPermission>(
+        var rows = await QueryDtosAsync<UserPermission, UserPermissionDto>(
             "SELECT * FROM sp_users_list(@p_company)", new { p_company = companyId }, ct);
         return rows.ToList();
     }
 
-    public Task SavePermissionAsync(UserPermission permission, CancellationToken ct = default) =>
+    public Task SavePermissionAsync(UserPermissionDto permission, CancellationToken ct = default) =>
         ExecuteProcedureAsync(
             "CALL sp_permission_save(@p_company, @p_username, @p_email, @p_create_ads, @p_publish_ads, @p_change_price, @p_edit_identity, @p_edit_banner, @p_edit_margin, @p_edit_photo_limit, @p_edit_ai_index, @p_validate_price, @p_view_reports, @p_answer_questions, @p_use_answer_suggestion, @p_connect_mercado_livre, @p_use_barcode_lookup, @p_use_catalog_dispute, @p_use_ai_photo, @p_connection_method, @p_second_factor, @p_updated_at)",
             new
@@ -62,11 +65,11 @@ public sealed class UserRepository(IDbConnectionFactory factory)
                 p_updated_at = DateTime.UtcNow,
             }, ct);
 
-    public Task<Credential?> GetCredentialAsync(string username, CancellationToken ct = default) =>
-        QueryFunctionSingleOrDefaultAsync<Credential>(
+    public Task<CredentialDto?> GetCredentialAsync(string username, CancellationToken ct = default) =>
+        QueryDtoAsync<Credential, CredentialDto>(
             "SELECT * FROM sp_credential_get(@p_username)", new { p_username = username }, ct);
 
-    public Task SaveCredentialAsync(Credential credential, CancellationToken ct = default) =>
+    public Task SaveCredentialAsync(CredentialDto credential, CancellationToken ct = default) =>
         ExecuteProcedureAsync(
             "CALL sp_credential_save(@p_username, @p_company_id, @p_role, @p_password_hash, @p_updated_at)",
             new
@@ -80,14 +83,14 @@ public sealed class UserRepository(IDbConnectionFactory factory)
             "CALL sp_credential_rename(@p_old_username, @p_new_username)",
             new { p_old_username = oldUsername, p_new_username = newUsername }, ct);
 
-    public async Task<IReadOnlyList<CredentialRequest>> ListRequestsAsync(CancellationToken ct = default)
+    public async Task<IReadOnlyList<CredentialRequestDto>> ListRequestsAsync(CancellationToken ct = default)
     {
-        var rows = await QueryFunctionAsync<CredentialRequest>(
+        var rows = await QueryDtosAsync<CredentialRequest, CredentialRequestDto>(
             "SELECT * FROM sp_credential_requests_list()", null, ct);
         return rows.ToList();
     }
 
-    public async Task<int> CreateRequestAsync(CredentialRequest request, CancellationToken ct = default)
+    public async Task<int> CreateRequestAsync(CredentialRequestDto request, CancellationToken ct = default)
     {
         var p = new DynamicParameters();
         p.Add("p_id", 0, System.Data.DbType.Int32,

@@ -95,7 +95,7 @@ public sealed class MercadoLivreSyncService(
 
         foreach (var question in await integration.FetchQuestionsAsync(
                      companyId, ads, ct))
-            await ml.UpsertQuestionAsync(new AdQuestion
+            await ml.UpsertQuestionAsync(new AdQuestionDto
             {
                 CompanyId = companyId,
                 AdId = question.AdId,
@@ -129,11 +129,11 @@ public sealed class MercadoLivreSyncService(
         }
     }
 
-    private async Task<PriceDiagnostic> CatalogDiagnosticAsync(
+    private async Task<PriceDiagnosticDto> CatalogDiagnosticAsync(
         string companyId, SyncAdRow ad, CancellationToken ct)
     {
         var competition = await integration.GetCompetitionAsync(ad, ct);
-        await ml.CreateCompetitionReadingAsync(new CompetitionReading
+        await ml.CreateCompetitionReadingAsync(new CompetitionReadingDto
         {
             CompanyId = companyId,
             AdId = ad.Id,
@@ -175,7 +175,7 @@ public sealed class MercadoLivreSyncService(
                     : "."),
                 competition.PriceToWin),
         };
-        return new PriceDiagnostic
+        return new PriceDiagnosticDto
         {
             CompanyId = companyId,
             AdId = ad.Id,
@@ -187,7 +187,7 @@ public sealed class MercadoLivreSyncService(
         };
     }
 
-    private async Task<PriceDiagnostic> ReviewDiagnosticAsync(
+    private async Task<PriceDiagnosticDto> ReviewDiagnosticAsync(
         string companyId, SyncAdRow ad, CancellationToken ct)
     {
         var days = Math.Max(0,
@@ -232,7 +232,7 @@ public sealed class MercadoLivreSyncService(
             severity = "ok";
             reason = $"{facts} — sem sinal de preço alto por enquanto.";
         }
-        return new PriceDiagnostic
+        return new PriceDiagnosticDto
         {
             CompanyId = companyId,
             AdId = ad.Id,

@@ -16,7 +16,7 @@ public sealed class QuestionsController(
         User.FindFirst("preferred_username")?.Value
         ?? User.Identity?.Name ?? "";
 
-    private Task<UserPermission?> CallerPermissionAsync(
+    private Task<UserPermissionDto?> CallerPermissionAsync(
         string companyId, CancellationToken ct) =>
         permissions.GetPermissionAsync(companyId, Username, ct);
 

@@ -4,6 +4,6 @@ namespace MpIa.Domain.Interfaces;
 
 public interface IFileRepository
 {
-    Task<StoredFile?> GetAsync(string key, CancellationToken ct = default);
-    Task SaveAsync(StoredFile file, CancellationToken ct = default);
+    Task<StoredFileDto?> GetAsync(string key, CancellationToken ct = default);
+    Task SaveAsync(StoredFileDto file, CancellationToken ct = default);
 }

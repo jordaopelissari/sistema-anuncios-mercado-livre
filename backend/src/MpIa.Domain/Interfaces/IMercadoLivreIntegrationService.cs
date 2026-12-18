@@ -25,7 +25,7 @@ public interface IMercadoLivreIntegrationService
     Task<decimal?> GetPriceSuggestionAsync(
         SyncAdRow ad, CancellationToken ct = default);
 
-    Task<PublishResult> PublishAdAsync(Ad ad, CancellationToken ct = default);
+    Task<PublishResult> PublishAdAsync(AdDto ad, CancellationToken ct = default);
 
     Task<(decimal Market, int Comparables)> ComparePriceAsync(
         int adId, decimal currentPrice, decimal? savedMarketPrice,

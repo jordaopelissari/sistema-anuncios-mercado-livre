@@ -313,7 +313,7 @@ public sealed class LocalMercadoLivreIntegrationService
     }
 
     public Task<PublishResult> PublishAdAsync(
-        Ad ad, CancellationToken ct = default) =>
+        AdDto ad, CancellationToken ct = default) =>
         Task.FromResult(new PublishResult(true,
             ad.MlId.Length > 0 ? ad.MlId
                 : "MLB" + (1000000000 + Math.Abs(ad.Title.GetHashCode()) % 899999999),

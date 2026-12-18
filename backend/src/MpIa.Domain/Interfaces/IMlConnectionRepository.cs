@@ -4,14 +4,14 @@ namespace MpIa.Domain.Interfaces;
 
 public interface IMlConnectionRepository
 {
-    Task<MlConnection?> GetConnectionAsync(
+    Task<MlConnectionDto?> GetConnectionAsync(
         string companyId, CancellationToken ct = default);
-    Task<MlConnection?> GetConnectionByMlUserAsync(
+    Task<MlConnectionDto?> GetConnectionByMlUserAsync(
         long mlUserId, CancellationToken ct = default);
-    Task<IReadOnlyList<MlConnection>> ListConnectedAsync(
+    Task<IReadOnlyList<MlConnectionDto>> ListConnectedAsync(
         CancellationToken ct = default);
     Task UpsertConnectionAsync(
-        MlConnection connection, CancellationToken ct = default);
+        MlConnectionDto connection, CancellationToken ct = default);
     Task UpdateRefreshTokenAsync(
         string companyId, string refreshTokenEncrypted, DateTime now,
         CancellationToken ct = default);
@@ -24,8 +24,8 @@ public interface IMlConnectionRepository
         string companyId, CancellationToken ct = default);
 
     Task<bool> InsertWebhookEventAsync(
-        MlWebhookEvent webhookEvent, CancellationToken ct = default);
-    Task<IReadOnlyList<MlWebhookEvent>> ClaimWebhookEventsAsync(
+        MlWebhookEventDto webhookEvent, CancellationToken ct = default);
+    Task<IReadOnlyList<MlWebhookEventDto>> ClaimWebhookEventsAsync(
         int limit, DateTime now, CancellationToken ct = default);
     Task CompleteWebhookEventAsync(
         long id, string companyId, DateTime now,
@@ -36,10 +36,10 @@ public interface IMlConnectionRepository
     Task<int> CreateImportJobAsync(
         string companyId, DateTime now, CancellationToken ct = default);
     Task UpdateImportJobAsync(
-        MlImportJob job, CancellationToken ct = default);
-    Task<MlImportJob?> ClaimNextImportJobAsync(
+        MlImportJobDto job, CancellationToken ct = default);
+    Task<MlImportJobDto?> ClaimNextImportJobAsync(
         DateTime now, CancellationToken ct = default);
-    Task<MlImportJob?> GetLatestImportJobAsync(
+    Task<MlImportJobDto?> GetLatestImportJobAsync(
         string companyId, CancellationToken ct = default);
 
     Task<int> UpsertImportedAdAsync(

@@ -1,3 +1,4 @@
+using AutoMapper;
 using Dapper;
 using MpIa.Domain;
 
@@ -5,10 +6,12 @@ using MpIa.Domain.Interfaces;
 
 using MpIa.Repository.Base;
 
+using MpIa.Repository.Entities;
+
 namespace MpIa.Repository;
 
-public sealed class MercadoLivreRepository(IDbConnectionFactory factory)
-    : RepositoryBase(factory), IMercadoLivreRepository
+public sealed class MercadoLivreRepository(IDbConnectionFactory factory, IMapper mapper)
+    : RepositoryBase(factory, mapper), IMercadoLivreRepository
 {
     public async Task<IReadOnlyList<SyncAdRow>> ListAdsForSyncAsync(
         string companyId, CancellationToken ct = default)
@@ -26,7 +29,7 @@ public sealed class MercadoLivreRepository(IDbConnectionFactory factory)
             new { p_id = adId, p_visits = visits, p_sales_count = salesCount }, ct);
 
     public Task UpsertQuestionAsync(
-        AdQuestion question, CancellationToken ct = default) =>
+        AdQuestionDto question, CancellationToken ct = default) =>
         ExecuteProcedureAsync(
             "CALL sp_question_upsert(@p_company, @p_ad_id, @p_ml_question_id, @p_buyer, @p_text, @p_status, @p_created_at, @p_updated_at)",
             new
@@ -88,7 +91,7 @@ public sealed class MercadoLivreRepository(IDbConnectionFactory factory)
     }
 
     public async Task<int> CreateAnswerAsync(
-        AdQuestionAnswer answer, CancellationToken ct = default)
+        AdQuestionAnswerDto answer, CancellationToken ct = default)
     {
         var p = new DynamicParameters();
         p.Add("p_id", 0, System.Data.DbType.Int32,
@@ -105,7 +108,7 @@ public sealed class MercadoLivreRepository(IDbConnectionFactory factory)
     }
 
     public Task CreateCompetitionReadingAsync(
-        CompetitionReading reading, CancellationToken ct = default) =>
+        CompetitionReadingDto reading, CancellationToken ct = default) =>
         ExecuteProcedureAsync(
             "CALL sp_competition_reading_create(@p_company, @p_ad_id, @p_catalog_product_id, @p_status, @p_price_to_win, @p_current_price, @p_visit_share, @p_competitors, @p_boosts, @p_winner_seller, @p_winner_price, @p_read_at)",
             new
@@ -124,17 +127,17 @@ public sealed class MercadoLivreRepository(IDbConnectionFactory factory)
                 p_read_at = reading.ReadAt,
             }, ct);
 
-    public async Task<IReadOnlyList<CompetitionReading>> ListLatestCompetitionAsync(
+    public async Task<IReadOnlyList<CompetitionReadingDto>> ListLatestCompetitionAsync(
         string companyId, CancellationToken ct = default)
     {
-        var rows = await QueryFunctionAsync<CompetitionReading>(
+        var rows = await QueryDtosAsync<CompetitionReading, CompetitionReadingDto>(
             "SELECT * FROM sp_competition_latest(@p_company)",
             new { p_company = companyId }, ct);
         return rows.ToList();
     }
 
     public Task ReplacePriceDiagnosticAsync(
-        PriceDiagnostic diagnostic, CancellationToken ct = default) =>
+        PriceDiagnosticDto diagnostic, CancellationToken ct = default) =>
         ExecuteProcedureAsync(
             "CALL sp_price_diagnostic_replace(@p_company, @p_ad_id, @p_kind, @p_severity, @p_reason, @p_suggested_price, @p_created_at)",
             new
@@ -148,10 +151,10 @@ public sealed class MercadoLivreRepository(IDbConnectionFactory factory)
                 p_created_at = diagnostic.CreatedAt,
             }, ct);
 
-    public async Task<IReadOnlyList<PriceDiagnostic>> ListPriceDiagnosticsAsync(
+    public async Task<IReadOnlyList<PriceDiagnosticDto>> ListPriceDiagnosticsAsync(
         string companyId, CancellationToken ct = default)
     {
-        var rows = await QueryFunctionAsync<PriceDiagnostic>(
+        var rows = await QueryDtosAsync<PriceDiagnostic, PriceDiagnosticDto>(
             "SELECT * FROM sp_price_diagnostics_list(@p_company)",
             new { p_company = companyId }, ct);
         return rows.ToList();
@@ -165,7 +168,7 @@ public sealed class MercadoLivreRepository(IDbConnectionFactory factory)
             new { p_company = companyId, p_username = username, p_key = key }, ct);
 
     public Task SetUserPreferenceAsync(
-        UserPreference preference, CancellationToken ct = default) =>
+        UserPreferenceDto preference, CancellationToken ct = default) =>
         ExecuteProcedureAsync(
             "CALL sp_user_preference_set(@p_company, @p_username, @p_key, @p_value, @p_updated_at)",
             new
