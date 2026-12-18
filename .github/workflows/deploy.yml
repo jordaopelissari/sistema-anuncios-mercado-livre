@@ -96,7 +96,7 @@ jobs:
       name: production
       url: https://farolml.com.br
     env:
-      IMAGE_TAG: ${{ inputs.image_tag || env.DEPLOY_SHA }}
+      IMAGE_TAG: ${{ inputs.image_tag || github.event.workflow_run.head_sha || github.sha }}
       SSH_HOST: ${{ vars.DEPLOY_SSH_HOST || 'ssh.farolml.com.br' }}
       DEPLOY_PATH: ${{ vars.DEPLOY_PATH || '/opt/farolml' }}
       # O cloudflared lê o service token destas variáveis.
