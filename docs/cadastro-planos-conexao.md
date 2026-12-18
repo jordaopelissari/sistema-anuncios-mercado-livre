@@ -8,7 +8,7 @@ plano escolhido.
 ## Pagamento: gancho pronto, cobrança depois
 
 Antes de criar a loja, o cadastro consulta
-`POST /api/signup/payment-verification`. Hoje a implementação
+`POST /api/v1/signup/payment-verification`. Hoje a implementação
 (`AlwaysPaidPaymentVerificationService`, atrás de
 `IPaymentVerificationService`) **sempre entende como pago e devolve o
 e-mail cadastrado** — decisão do Jordao em 2026-12-17 para o fluxo
@@ -48,14 +48,18 @@ No cadastro a pessoa escolhe como entra, e pode trocar depois em
   registrada e o autenticador/biometria é ligado no primeiro acesso,
   na tela segura de login.
 
-## Ligar o Google de verdade (quando houver domínio)
+## Ligar o Google de verdade
 
 O botão "Entrar com Google" só aparece com as variáveis definidas —
 sem elas, nada quebra e o login segue e-mail e senha.
 
-1. No Google Cloud Console, criar um **OAuth client (Web)**:
+1. No Google Cloud Console, criar projeto FarolML, configurar a
+   tela de consentimento OAuth (Externo, nome FarolML, domínio
+   `farolml.com.br`, publicar) e criar um **OAuth client (Web)**:
+   - Origens JavaScript autorizadas: `https://www.farolml.com.br`
+     e `https://auth.farolml.com.br`
    - Redirect URI autorizada:
-     `https://SEU-DOMINIO-DE-LOGIN/realms/MP-IA/broker/google/endpoint`
+     `https://auth.farolml.com.br/realms/MP-IA/broker/google/endpoint`
      (local: `http://localhost:8080/realms/MP-IA/broker/google/endpoint`)
 2. Definir no ambiente (`.env` ao lado do compose, fora do git):
    - `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` — o job
@@ -70,9 +74,9 @@ sem elas, nada quebra e o login segue e-mail e senha.
 
 ## Endpoints
 
-- `GET /api/signup/options` — se o SSO Google está ligado.
-- `POST /api/signup/payment-verification` — gancho de pagamento.
-- `POST /api/signup` — cria loja + super usuário.
-- `PATCH /api/companies/{id}/plan` — troca de plano (só admin).
-- `PATCH /api/companies/{id}/users/{username}/connection` — forma de
+- `GET /api/v1/signup/options` — se o SSO Google está ligado.
+- `POST /api/v1/signup/payment-verification` — gancho de pagamento.
+- `POST /api/v1/signup` — cria loja + super usuário.
+- `PATCH /api/v1/companies/{id}/plan` — troca de plano (só admin).
+- `PATCH /api/v1/companies/{id}/users/{username}/connection` — forma de
   conexão do próprio usuário.

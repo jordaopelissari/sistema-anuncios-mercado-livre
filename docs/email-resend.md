@@ -19,7 +19,7 @@ chat.**
 | Variável | Valor | Obrigatória |
 |---|---|---|
 | `RESEND_API_KEY` | API key do Resend (começa com `re_`) | sim |
-| `EMAIL_FROM` | remetente no domínio verificado, ex. `nao-responda@seudominio.com.br` | sim |
+| `EMAIL_FROM` | remetente no domínio verificado, `nao-responda@farolml.com.br` | sim |
 | `EMAIL_FROM_NAME` | nome exibido (padrão `FarolML`) | não |
 | `SMTP_HOST` | padrão `smtp.resend.com` | não |
 | `SMTP_PORT` | padrão `465` (SSL) | não |
@@ -31,20 +31,21 @@ isso já está fixo no job, não precisa configurar.
 
 1. Criar a conta no Resend (resend.com) e gerar uma API key com
    permissão de envio.
-2. Adicionar o domínio próprio no Resend (Domains → Add Domain). O
-   domínio ainda será comprado; sem domínio verificado, o Resend só
-   envia para o e-mail da própria conta.
+2. Adicionar o domínio `farolml.com.br` no Resend (Domains → Add
+   Domain), região São Paulo se disponível. Sem domínio verificado,
+   o Resend só envia para o e-mail da própria conta.
 3. Criar os registros DNS que o Resend mostrar, no DNS da
    Cloudflare:
    - **DKIM:** registro TXT (ou CNAME, conforme o Resend indicar)
      com o valor exato da tela.
    - **SPF:** TXT no subdomínio de envio indicado, valor do Resend.
    - **DMARC:** TXT em `_dmarc` — começar com
-     `v=DMARC1; p=none; rua=mailto:seu-email@seudominio.com.br` e
+     `v=DMARC1; p=none; rua=mailto:nao-responda@farolml.com.br` e
      apertar para `p=quarantine`/`p=reject` depois de validar.
 4. Aguardar o domínio ficar "Verified" no Resend.
-5. Definir `RESEND_API_KEY` e `EMAIL_FROM` no ambiente da VPS e
-   reiniciar a infra:
+5. Definir no `.env` da VPS, sem mudar mais nada de configuração:
+   `RESEND_API_KEY=<chave>`, `EMAIL_FROM=nao-responda@farolml.com.br`
+   e `EMAIL_FROM_NAME=FarolML`. Depois reiniciar a infra:
 
    ```bash
    docker compose -f docker-compose.infra.yml up -d
@@ -68,3 +69,22 @@ isso já está fixo no job, não precisa configurar.
 
 Gerar nova API key no Resend, trocar `RESEND_API_KEY` no ambiente,
 reiniciar a infra (o job reaplica) e revogar a antiga.
+
+## Checklist de ativação (Resend depois Google)
+
+Ordem combinada: e-mail do domínio primeiro, Google SSO depois.
+Tudo no código já está pronto; só faltam os cadastros externos.
+
+1. Resend: conta, domínio `farolml.com.br` verificado (DKIM/SPF/
+   DMARC no DNS), API key de envio.
+2. `.env` da VPS: `RESEND_API_KEY`, `EMAIL_FROM` e
+   `EMAIL_FROM_NAME` preenchidos; reiniciar a infra e testar o
+   reset de senha de ponta a ponta.
+3. Google Cloud: projeto, consentimento OAuth publicado e OAuth
+   client Web com as origens e o redirect de
+   `docs/cadastro-planos-conexao.md`.
+4. `.env` da VPS: `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET`;
+   reiniciar a infra e testar Entrar com Google no login e no
+   cadastro.
+5. Segredos só no `.env` da VPS: nunca no git, nunca no chat,
+   nunca no front.
