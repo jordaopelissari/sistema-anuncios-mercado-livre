@@ -97,13 +97,16 @@ services:
       KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
       KC_DB_USERNAME: mpia
       KC_DB_PASSWORD: <redacted>
-      # Realm SMTP (the "Esqueci minha senha" email): in dev, the MailHog
-      # below. For real email, change host/port/from (plus
-      # KC_SMTP_USER/KC_SMTP_PASSWORD if the SMTP server needs login).
-      KC_SMTP_HOST: mailhog
-      KC_SMTP_PORT: 1025
-      KC_SMTP_FROM: noreply@mpia.local
-      KC_SMTP_FROM_DISPLAY_NAME: Sistema de Anúncios — Mercado Livre
+      # Realm SMTP (the "Esqueci minha senha" email). Default: the
+      # MailHog below, local dev only. Production (Resend): set
+      # RESEND_API_KEY and EMAIL_FROM in the environment (never in
+      # git/chat) — the keycloak-realm-theme job then applies
+      # smtp.resend.com to the realm on every infra start. See
+      # docs/email-resend.md.
+      KC_SMTP_HOST: ${SMTP_HOST:-mailhog}
+      KC_SMTP_PORT: ${SMTP_PORT:-1025}
+      KC_SMTP_FROM: ${EMAIL_FROM:-noreply@mpia.local}
+      KC_SMTP_FROM_DISPLAY_NAME: ${EMAIL_FROM_NAME:-FarolML}
     ports:
       - "8080:8080"
       # Keycloak management interface (health): without it /health/ready
@@ -149,6 +152,15 @@ services:
       # otherwise kcadm authentication fails forever).
       KEYCLOAK_ADMIN: admin
       KEYCLOAK_ADMIN_PASSWORD: *kc-admin-password
+      # Production email (Resend): when RESEND_API_KEY is set, the job
+      # applies the Resend SMTP to the realm. Empty = dev default
+      # (MailHog), nothing changes. The key only ever lives in the
+      # environment — never in git, never in chat.
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+      EMAIL_FROM_NAME: ${EMAIL_FROM_NAME:-FarolML}
+      SMTP_HOST: ${SMTP_HOST:-smtp.resend.com}
+      SMTP_PORT: ${SMTP_PORT:-465}
     entrypoint: ["/bin/bash", "-c"]
     command:
       - |
@@ -175,6 +187,7 @@ services:
         /opt/keycloak/bin/kcadm.sh update realms/MP-IA \
           --config /tmp/kcadm.config \
           -s loginTheme=mpia \
+          -s emailTheme=mpia \
           -s displayName=FarolML \
           -s internationalizationEnabled=true \
           -s 'supportedLocales=["pt-BR"]' \
@@ -196,6 +209,28 @@ services:
           --config /tmp/kcadm.config \
           -s 'attributes."post.logout.redirect.uris"="http://localhost:5173/*##http://localhost:4173/*"'
         echo "MP-IA realm: loginTheme=mpia, displayName=FarolML, locale pt-BR, post-logout redirect registered"
+        # Production email via Resend (docs/email-resend.md): only when
+        # RESEND_API_KEY and EMAIL_FROM are set in the environment.
+        # Idempotent — reapplying the same SMTP every start is a no-op,
+        # and rotating the key is just changing the variable and
+        # restarting the infra. Without the variables, dev keeps
+        # MailHog exactly as before.
+        if [ -n "$$RESEND_API_KEY" ] && [ -n "$$EMAIL_FROM" ]; then
+          /opt/keycloak/bin/kcadm.sh update realms/MP-IA \
+            --config /tmp/kcadm.config \
+            -s "smtpServer.host=$$SMTP_HOST" \
+            -s "smtpServer.port=$$SMTP_PORT" \
+            -s smtpServer.ssl=true \
+            -s smtpServer.starttls=false \
+            -s smtpServer.auth=true \
+            -s smtpServer.user=resend \
+            -s "smtpServer.password=$$RESEND_API_KEY" \
+            -s "smtpServer.from=$$EMAIL_FROM" \
+            -s "smtpServer.fromDisplayName=$$EMAIL_FROM_NAME"
+          echo "MP-IA realm: SMTP Resend aplicado ($$SMTP_HOST:$$SMTP_PORT, from $$EMAIL_FROM)"
+        else
+          echo "MP-IA realm: RESEND_API_KEY/EMAIL_FROM não definidos — SMTP de dev (MailHog) mantido"
+        fi
     networks:
       - mpia-net
     depends_on:
