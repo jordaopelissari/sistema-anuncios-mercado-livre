@@ -1609,7 +1609,7 @@ export function App() {
       {descriptionAd !== null ? (
         <BodyPortal>
         <div
-          className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 p-4 pt-[max(1rem,env(safe-area-inset-top))] sm:items-center"
+          className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 p-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:items-center sm:p-4"
           role="dialog"
           aria-modal="true"
           aria-label={`Descrição do anúncio ${descriptionAd.title}`}
@@ -1627,11 +1627,11 @@ export function App() {
               tapped card (it renders through BodyPortal on the current
               view). On larger screens it is centred, about 80% of the
               viewport wide (capped at max-w-4xl). */}
-          <div className="flex max-h-[92vh] w-full max-w-lg flex-col rounded-[var(--radius)] bg-[var(--surface)] p-4 sm:p-5 sm:w-[80vw] sm:max-w-4xl">
+          <div className="flex max-h-[calc(100dvh-1rem)] w-full min-w-0 max-w-lg flex-col overflow-hidden rounded-[var(--radius)] bg-[var(--surface)] p-4 shadow-2xl sm:max-h-[92dvh] sm:p-5 sm:w-[80vw] sm:max-w-4xl">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="font-bold">Descrição do anúncio</p>
-                <p className="mt-0.5 line-clamp-2 text-sm text-[var(--dim)]">
+                <p className="mt-0.5 line-clamp-2 text-sm break-words text-[var(--dim)]">
                   {descriptionAd.title}
                 </p>
               </div>
@@ -1640,22 +1640,22 @@ export function App() {
                 onClick={() => setDescriptionAd(null)}
                 aria-label="Fechar descrição"
                 data-tooltip="Fechar descrição"
-                className="btn-icon flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--border)]"
+                className="btn-icon flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--border)]"
               >
                 <X size={16} aria-hidden />
               </button>
             </div>
-            <div className="mt-3 min-h-0 flex-1 overflow-y-auto">
-              <pre className="rounded-lg bg-[var(--bg)] px-3 py-2.5 font-sans text-sm whitespace-pre-wrap">
+            <div className="mt-3 min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain pr-0.5">
+              <pre className="max-w-full overflow-x-hidden rounded-lg bg-[var(--bg)] px-3 py-2.5 font-sans text-sm break-words whitespace-pre-wrap [overflow-wrap:anywhere]">
                 {adStoredDescription(descriptionAd)}
               </pre>
               {adTemplate.enabled ? (
-                <div className="mt-4">
-                  <p className="flex items-center gap-1.5 text-xs font-bold tracking-wide text-[var(--dim)] uppercase">
+                <div className="mt-4 min-w-0 max-w-full">
+                  <p className="flex items-start gap-1.5 text-xs font-bold tracking-wide text-[var(--dim)] uppercase">
                     <FileCode2 size={14} aria-hidden />
                     Como fica no HTML da identidade visual
                   </p>
-                  <div className="mt-1.5">
+                  <div className="mt-1.5 min-w-0 max-w-full">
                     <AdHtmlPreview
                       startOpen
                       tall
@@ -1712,7 +1712,7 @@ export function App() {
             <button
               type="button"
               onClick={() => setDescriptionAd(null)}
-              className="mt-4 shrink-0 self-center rounded-[var(--radius)] border border-[var(--border)] px-10 py-2.5 font-semibold"
+              className="mt-4 min-h-11 w-full shrink-0 rounded-[var(--radius)] border border-[var(--border)] px-10 py-2.5 font-semibold sm:w-auto sm:self-center"
             >
               Fechar
             </button>
