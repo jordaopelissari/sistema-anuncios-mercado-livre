@@ -1,16 +1,3 @@
-/* FarolML login theme follows the site (Jordao, 2026-12-17).
- *
- * The front sends the person's sun/moon choice as the
- * `farolml_theme` query parameter (claro|escuro) on the
- * authorization URL. This script is declared in theme.properties
- * (`scripts=`), so Keycloak loads it in <head>, before the body
- * paints — no flash of the wrong theme.
- *
- * Keycloak drops unknown parameters as the flow moves (form post,
- * forgot-password, logout), so the choice is persisted in a cookie
- * (and localStorage) on the Keycloak domain and re-read on every
- * screen. No parameter and nothing saved: dark, the FarolML
- * identity default. */
 (function () {
   var KEY = "farolml_theme";
   function valid(value) {
@@ -26,14 +13,14 @@
   try {
     theme = valid(new URLSearchParams(window.location.search).get(KEY));
   } catch (e) {
-    /* URLSearchParams unavailable — fall through to the cookie */
+
   }
   if (!theme) theme = fromCookie();
   if (!theme) {
     try {
       theme = valid(window.localStorage.getItem(KEY));
     } catch (e) {
-      /* storage unavailable */
+
     }
   }
   if (!theme) theme = "escuro";
@@ -43,12 +30,9 @@
       KEY + "=" + theme + "; path=/; max-age=31536000; SameSite=Lax";
     window.localStorage.setItem(KEY, theme);
   } catch (e) {
-    /* persistence is best-effort; the parameter already applied */
+
   }
-  /* Favicon = the FarolML logo (Jordao, 2026-12-17): the parent
-   * template points at its own img/favicon.ico; swap the link to
-   * this theme's img/logo.svg, resolved from this script's URL
-   * (.../login/mpia/js/mpia-theme.js -> .../login/mpia/img/). */
+
   try {
     var script = document.currentScript;
     if (script && script.src) {
@@ -63,16 +47,10 @@
       link.href = logo;
     }
   } catch (e) {
-    /* favicon swap is best-effort */
+
   }
 })();
 
-/* Animated favicon (Jordao, 2026-12-17): every FarolML mark
- * rotates, the login tab icon included. Same canvas technique as
- * the site: lighthouse drawn with the beam sweeping a full turn
- * (9s), icon link swapped at a contained interval, paused while
- * the tab is hidden. Reduced motion or no canvas: the static
- * logo.svg favicon set above stays. */
 (function () {
   try {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -174,6 +152,6 @@
     });
     if (!document.hidden) play();
   } catch (e) {
-    /* favicon animation is best-effort; static icon stays */
+
   }
 })();

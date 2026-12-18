@@ -6,7 +6,7 @@
 #   docker compose -f docker-compose.infra.yml \
 #                  -f docker-compose.app.yml \
 #                  -f docker-compose.prod.yml \
-#                  up -d postgres keycloak keycloak-realm-theme api redis
+#                  up -d postgres keycloak keycloak-realm-theme api redis worker
 #
 # O que muda em relação ao dev:
 #   - API vem pronta do GHCR (imagem buildada no GitHub Actions); a VPS

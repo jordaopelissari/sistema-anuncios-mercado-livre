@@ -1,29 +1,29 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from "@tanstack/react-query";
-import { AlertTriangle, FileCode2, ListChecks, ListFilter, Lock, LogOut, Plus, RefreshCw, Search, MessageCircleQuestion, Settings, ShieldCheck, TrendingUp, X } from "lucide-react";
+import { AlertTriangle, ChevronDown, FileCode2, ListChecks, ListFilter, Lock, LogOut, Menu, Plus, RefreshCw, Search, MessageCircleQuestion, Settings, ShieldCheck, TrendingUp, X } from "lucide-react";
 import { api } from "./api/client";
-import { AguardePopup, BodyPortal, ComboSelect, ListPager, PagerPlaceholder, STAGES, SkeletonBlock, SkeletonCards, SortSelect, holdPagerInPlace, openPopupAtTop, pagerGoesUp, scrollToListTop, type Ad, type ListSort, type PaginationConfig, type PagerVia, type Stage } from "./components/shared";
+import { WaitPopup, BodyPortal, ComboSelect, ListPager, PagerPlaceholder, STAGES, SkeletonBlock, SkeletonCards, SortSelect, holdPagerInPlace, openPopupAtTop, pagerGoesUp, scrollToListTop, type Ad, type ListSort, type PaginationConfig, type PagerVia, type Stage } from "./components/shared";
 import { AdminStoresPage } from "./features/admin/AdminStoresPage";
 import { CredentialApprovalCard } from "./features/admin/CredentialApprovalCard";
-import { AdCard } from "./features/anuncios/AdCard";
-import { AdHtmlPreview } from "./features/anuncios/AdHtmlPreview";
-import { adStoredDescription } from "./features/anuncios/ad-helpers";
-import { CadastroModePicker, type CadastroMode } from "./features/cadastro/CadastroModePicker";
-import { CadastroPage } from "./features/cadastro/CadastroPage";
-import { CadastroRapidoPage } from "./features/cadastro/CadastroRapidoPage";
-import { SettingsPage } from "./features/configuracoes/SettingsPage";
-import { LandingPage } from "./features/inicio/LandingPage";
-import { SignupPage } from "./features/planos/SignupPage";
-import { LockedPlanCard } from "./features/planos/LockedPlanCard";
-import type { PlanId } from "./features/planos/plans";
+import { AdCard } from "./features/ads/AdCard";
+import { AdHtmlPreview } from "./features/ads/AdHtmlPreview";
+import { adStoredDescription } from "./features/ads/ad-helpers";
+import { RegistrationModePicker, type RegistrationMode } from "./features/registration/RegistrationModePicker";
+import { RegistrationPage } from "./features/registration/RegistrationPage";
+import { QuickRegistrationPage } from "./features/registration/QuickRegistrationPage";
+import { SettingsPage } from "./features/settings/SettingsPage";
+import { LandingPage } from "./features/home/LandingPage";
+import { SignupPage } from "./features/plans/SignupPage";
+import { LockedPlanCard } from "./features/plans/LockedPlanCard";
+import type { PlanId } from "./features/plans/plans";
 import { ThemeToggle, useAppearance } from "./components/ThemeToggle";
 import { FarolAnimated } from "./components/FarolAnimated";
-import { preloadSessionImage } from "./features/integracao/IntegrationPage";
+import { preloadSessionImage } from "./features/integration/IntegrationPage";
 import { ScreenTutorial } from "./features/tutorial/ScreenTutorial";
-import { PriceAnalysisPage } from "./features/precos/PriceAnalysisPage";
-import { QuestionsPage } from "./features/perguntas/QuestionsPage";
-import { RepublishPage } from "./features/republicar/RepublishPage";
-import { ReportsPage } from "./features/relatorios/ReportsPage";
+import { PriceAnalysisPage } from "./features/prices/PriceAnalysisPage";
+import { QuestionsPage } from "./features/questions/QuestionsPage";
+import { RepublishPage } from "./features/republish/RepublishPage";
+import { ReportsPage } from "./features/reports/ReportsPage";
 import {
   handleKeycloakCallback,
   hasKeycloakCallback,
@@ -39,59 +39,46 @@ export function App() {
     readSession(),
   );
   const [page, setPage] = useState<Page>(() =>
-    readSession() ? "painel" : "inicio",
+    readSession() ? "dashboard" : "home",
   );
-  const [filter, setFilter] = useState<Stage | "todos">("todos");
+  const [filter, setFilter] = useState<Stage | "all">("all");
   const [search, setSearch] = useState("");
-  // The ad open on the cadastro page: an existing ad to edit, or null for a
-  // brand-new one.
-  const [cadastroAd, setCadastroAd] = useState<Ad | null>(null);
-  // Mode chosen on the opening step of a NEW ad (fotos / código de
-  // barras / SKU / busca no catálogo). Null while the choice has not
-  // been made yet; the configured initial field is only the
-  // pre-selected default there.
-  const [cadastroMode, setCadastroMode] = useState<CadastroMode | null>(null);
+
+  const [registrationAd, setRegistrationAd] = useState<Ad | null>(null);
+
+  const [registrationMode, setRegistrationMode] = useState<RegistrationMode | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<Ad | null>(null);
-  // Plan picked on the home, carried into the public signup.
+
   const [signupPlan, setSignupPlan] = useState<PlanId>("medium");
-  // The ad whose description is open in the "Ver descrição" modal.
+
   const [descriptionAd, setDescriptionAd] = useState<Ad | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [funnelOpen, setFunnelOpen] = useState(false);
 
   const storeId = session?.storeId ?? null;
-  // The store every store-scoped call defaults to (the user's own
-  // store, or "uniao" while it is still resolving).
+
   const effectiveStoreId = storeId ?? "uniao";
 
   const storesQuery = useQuery({
     queryKey: ["stores"],
     queryFn: () => api.getStores(),
-    // Authenticated endpoint: never runs on the public home or after
-    // logout — without a token it only earned repeated 401s in the
-    // console. Every other query here is gated the same way.
+
     enabled: !!session?.token,
   });
   const stores: Store[] = storesQuery.data?.stores ?? [];
   const currentStore: Store | null =
     stores.find((s) => s.id === storeId) ?? null;
-  // The stores this user belongs to (the platform admin belongs to none —
-  // he administers them all from the Lojas screen).
+
   const myStores: Store[] =
     session && session.role === "comum"
       ? stores.filter((s) => s.members.includes(session.username))
       : [];
-  // The store's super user of control: the ONE person who makes the
-  // releases in this store (and manages its defaults and limits).
+
   const isStoreManager =
     !!session &&
     !!currentStore &&
     currentStore.manager_username === session.username &&
     !currentStore.manager_disabled;
-
-
-  // A config do ambiente (base URL da API, Keycloak, Redis) é só do
-  // admin da plataforma, na tela Integração dele: o usuário da loja
-  // (mesmo o super) não vê onde está o backend nem detalhe de infra,
-  // então o painel nem busca essa informação.
 
   const bannerQuery = useQuery({
     queryKey: ["banner", storeId],
@@ -112,28 +99,21 @@ export function App() {
       : DEFAULT_BANNER);
   const bannerLogo = bannerLogoSrc(banner);
 
-  // O backend envia os assets e o front os guarda em cache na sessão
-  // — pré-carrega o logo personalizado do banner uma vez, para as telas
-  // renderizarem a partir do cache em vez de buscar de novo a cada tela.
   useEffect(() => {
     preloadSessionImage(banner.custom_logo_url);
   }, [banner.custom_logo_url]);
 
-  // Callback do Keycloak: o Keycloak devolve ?code=…&state=… para a raiz
-  // do front — troca o código pelo token e abre a sessão com
-  // GET /api/auth/me. Sessões antigas (token do login por hash, que não
-  // é um JWT do Keycloak) são descartadas na abertura.
   useEffect(() => {
     const saved = readSession();
     if (saved?.token && saved.token.split(".").length !== 3) {
       try {
         window.localStorage.removeItem(SESSION_KEY);
       } catch {
-        // ignore
+
       }
       resetAntiforgeryToken();
       setSession(null);
-      setPage("inicio");
+      setPage("home");
       return;
     }
     if (!hasKeycloakCallback()) return;
@@ -141,10 +121,10 @@ export function App() {
     (async () => {
       const tokens = await handleKeycloakCallback();
       if (!tokens) {
-        setPage("inicio");
+        setPage("home");
         return;
       }
-      // Guarda os tokens provisoriamente para o Bearer do /me funcionar.
+
       const provisional: SessionUser = {
         username: "",
         role: "comum",
@@ -159,10 +139,9 @@ export function App() {
       try {
         window.localStorage.setItem(SESSION_KEY, JSON.stringify(provisional));
       } catch {
-        // ignore
+
       }
-      // Sessão (e Bearer) mudou: o antiforgery em cache, se houver, é de
-      // outro usuário (ou anônimo) e daria 400 em toda escrita.
+
       resetAntiforgeryToken();
       try {
         const me = await api.getMe();
@@ -181,34 +160,29 @@ export function App() {
           try {
             window.localStorage.removeItem(SESSION_KEY);
           } catch {
-            // ignore
+
           }
           resetAntiforgeryToken();
           setSession(null);
-          setPage("inicio");
+          setPage("home");
         }
       }
     })();
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
   }, []);
 
   const settingsQuery = useQuery({
-    // The function limits inside the settings are per store, so the
-    // query is keyed by the current store and asks for its limits.
-    // Logged-out it never runs: the settings (including the appearance)
-    // belong to the logged-in system only, never to the public home.
+
     queryKey: ["settings", storeId],
     queryFn: () => api.getSettings({ storeId: storeId ?? undefined }),
     enabled: !!session,
   });
   const startField: StartField =
     settingsQuery.data?.settings.cadastro_start_field ?? "fotos";
-  // Appearance is the person's own choice on this device (the
-  // sun/moon toggle in the top bar), dark by default — no longer a
-  // Configurações/admin setting.
+
   const [appearance, toggleAppearance] = useAppearance();
   const adTemplate: AdTemplate =
     settingsQuery.data?.settings.ad_template ?? DEFAULT_AD_TEMPLATE;
@@ -233,70 +207,37 @@ export function App() {
       ? paginationConfig.page_size
       : 10
   ) as 10 | 20 | 50;
-  // The price-analysis list's OWN page size (5, 10 or 15) — a separate
-  // setting from the cards list's, edited together with it in the
-  // "Paginações" section of Configurações.
+
   const pricePageSize = (
     [5, 10, 15].includes(paginationConfig.price_page_size)
       ? paginationConfig.price_page_size
       : 10
   ) as 5 | 10 | 15;
-  // The reports list's OWN page size (10, 20 or 50), a third separate
-  // setting in the same "Paginações" section — it only reaches the
-  // screen for whoever holds the view_reports release, like the
-  // reports themselves.
+
   const reportPageSize = (
     [10, 20, 50].includes(paginationConfig.report_page_size ?? 10)
       ? (paginationConfig.report_page_size ?? 10)
       : 10
   ) as 10 | 20 | 50;
-  // The bulk-republish queue's OWN page size (10, 20 or 50), a fourth
-  // separate setting in the same "Paginações" section — also the
-  // batch size of each republication round, since the queue is
-  // worked one page at a time. It only reaches the screen for
-  // whoever holds the edit_identity release, like the republish
-  // function itself.
+
   const republishPageSize = (
     [10, 20, 50].includes(paginationConfig.republish_page_size ?? 10)
       ? (paginationConfig.republish_page_size ?? 10)
       : 10
   ) as 10 | 20 | 50;
-  // The catalog sheet search's OWN page size (5, 10 or 15): the
-  // search always asks the backend for one page, never everything.
+
   const catalogPageSize = (
     [5, 10, 15].includes(paginationConfig.catalog_page_size ?? 5)
       ? (paginationConfig.catalog_page_size ?? 5)
       : 5
   ) as 5 | 10 | 15;
 
-  // A lista de cards do painel é paginada NO SERVIDOR: o front pede
-  // só os elementos da página atual (offset + limit, com a etapa e a
-  // busca aplicadas no backend), nunca a lista inteira. O tamanho da
-  // página vem da configuração de paginação (10, 20 ou 50).
   const [adsPage, setAdsPage] = useState(0);
-  // The cards list's organizer — the same SortSelect dropdown every
-  // list has (see ListSort in components/shared): recentes / preço /
-  // nome, applied by the server before the page slice, so the order
-  // holds across the whole list.
+
   const [cardsSort, setCardsSort] = useState<ListSort>("recentes");
-  // Scroll anchor of the cards list: the search/filters block right
-  // above it — the ONLY landing a page change ever scrolls to (see
-  // pagerGoesUp in components/shared); every other choice changes
-  // the page in place.
+
   const cardsTopRef = useRef<HTMLDivElement | null>(null);
-  // NO glow at the top, on purpose: an earlier version flashed
-  // the store banner and the search block (a yellow highlight
-  // swelling and fading) when the view arrived up by the logo —
-  // first fired from the pager, then from the scroll reaching
-  // the top. Both read as the menu blinking for no reason when
-  // clicking buttons, so the flash is gone for good: arriving at
-  // the top is plain, and the only motions left are the smooth
-  // scroll glide itself and the screens' enter transition.
-  // Screen transition: every change of page remounts the screen root
-  // under a fresh key with an enter animation — forward navigation
-  // slides in from the right; arriving at the Painel or the Início
-  // (the Voltar buttons' destination) slides in from the left, like
-  // a native back gesture.
+
   const [pageAnim, setPageAnim] = useState<{
     key: number;
     dir: "fwd" | "back";
@@ -304,7 +245,7 @@ export function App() {
   const prevPageRef = useRef(page);
   useEffect(() => {
     if (prevPageRef.current === page) return;
-    const back = page === "painel" || page === "inicio";
+    const back = page === "dashboard" || page === "home";
     prevPageRef.current = page;
     setPageAnim((a) => ({ key: a.key + 1, dir: back ? "back" : "fwd" }));
   }, [page]);
@@ -317,48 +258,28 @@ export function App() {
         storeId: effectiveStoreId,
         offset: adsPage * pageSize,
         limit: pageSize,
-        ...(filter !== "todos" ? { stage: filter } : {}),
+        ...(filter !== "all" ? { stage: filter } : {}),
         ...(search.trim() ? { search: search.trim() } : {}),
         sort: cardsSort,
       }),
-    // While the next page is on its way, the previous page's cards
-    // and total stay on screen: without this, `data` went undefined
-    // mid-flight and the list collapsed to a bare "Carregando…"
-    // line — the height collapse that clamped the scroll up and
-    // flashed the top of the site on desktop. The loading treatment
-    // below (skeleton + "Aguarde") then only ever shows on the
-    // FIRST load, when there is no previous page to hold.
+
     placeholderData: keepPreviousData,
     enabled: !!storeId,
   });
 
-  // Entering the home screen (Painel) runs a FRESH search of the
-  // ads: the "Republicar identidade" button only exists when there
-  // ARE ads to republish, and that verdict (template_outdated) is
-  // computed by the backend — so with a cached list the button
-  // would not appear after changing the identity in Configurações
-  // and coming back, and the cards' badges would keep the old
-  // verdict. The App never unmounts between screens, so arrival
-  // here is what re-checks. The very first load is already a
-  // fetch — this only re-runs once the list has data and the
-  // screen is (re)entered.
   useEffect(() => {
-    if (page === "painel" && storeId && adsQuery.data) {
+    if (page === "dashboard" && storeId && adsQuery.data) {
       void adsQuery.refetch();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
   }, [page, storeId]);
 
-  // Os Relatórios precisam de TODOS os anúncios (não só da página):
-  // uma consulta separada, sem offset/limit, só quando a tela abre.
   const reportsAdsQuery = useQuery({
     queryKey: ["ads-all", storeId],
     queryFn: () => api.listAds({ storeId: effectiveStoreId }),
-    enabled: !!storeId && page === "relatorios",
+    enabled: !!storeId && page === "reports",
   });
 
-  // Mudou a etapa, a busca, a ordem, a loja ou o tamanho da página:
-  // volta para a primeira página (offset 0).
   useEffect(() => {
     setAdsPage(0);
   }, [filter, search, cardsSort, storeId, pageSize]);
@@ -374,14 +295,6 @@ export function App() {
   const totalUsers: number =
     permissionsQuery.data?.total_users ?? userPermissions.length;
 
-  // Capabilities of the logged-in user in the CURRENT store. The platform
-  // admin does not work inside a store — he administers them. Each common
-  // user gets only what the store's super user released for THAT user in
-  // that store (the same person can have different releases per store).
-  // The cadastro padrão and the function limits belong to the store's
-  // super user; the banner and the reports margin are releasable
-  // functions (edit_banner / edit_margin); the appearance (cor) is open
-  // to everyone. Mock enforcement: front-end only.
   const isAdmin = session?.role === "admin";
   const myPermissions = session
     ? permissionsFor(userPermissions, session.username)
@@ -394,22 +307,15 @@ export function App() {
   const canEditMargin = isAdmin || (myPermissions?.edit_margin ?? false);
   const canValidatePrice =
     isAdmin || (myPermissions?.validate_price ?? false);
-  // The reports are a RELEASED function (unlike seeing the ads, which
-  // is for everyone): the Relatórios button and page only exist for
-  // whoever holds the view_reports release.
+
   const canViewReports = isAdmin || (myPermissions?.view_reports ?? false);
-  // Buyer questions: answering and using the AI suggestion are
-  // SEPARATE releases; the Central de Perguntas exists for whoever
-  // holds either one (the server re-checks both on write).
+
   const canAnswerQuestions =
     isAdmin || (myPermissions?.answer_questions ?? false);
   const canUseAnswerSuggestion =
     isAdmin || (myPermissions?.use_answer_suggestion ?? false);
   const canSeeQuestions = canAnswerQuestions || canUseAnswerSuggestion;
-  // Plan doors (basic/medium/complete): barcode/EAN and the catalog
-  // dispute enter at medium, photo-with-AI only at complete. Above
-  // the plan the function shows LOCKED with the upgrade invite —
-  // it never just disappears.
+
   const currentPlan = currentStore?.plan ?? "complete";
   const canUseBarcode = isAdmin || (myPermissions?.use_barcode_lookup ?? false);
   const canUseCatalogDispute =
@@ -427,23 +333,9 @@ export function App() {
     enabled: !!storeId && canSeeQuestions,
   });
   const pendingQuestions = pendingQuestionsQuery.data?.pending ?? 0;
-  // Republishing in bulk with the new identity is NOT a new release:
-  // it rides on the identity release itself — whoever may change the
-  // visual identity (edit_identity) gets the "Republicar com nova
-  // identidade" function; without the release, neither the header
-  // button nor the queue page exists.
+
   const canRepublish = canEditIdentity;
 
-  // The number on the "Republicar identidade" button is SEARCHED
-  // on its own (getRepublishCount), not derived from the cached ads
-  // list: that count moves two ways — the identity changes in
-  // Configurações, or an ad is moved into Publicado — and either
-  // way the list fetched earlier would keep the old value, so the
-  // button would not appear (or would show a stale number) when
-  // coming back to the home screen. Entering the Painel re-runs
-  // this search, like the ads search above; the button below falls
-  // back to the page on screen's own flags only while the count
-  // search has not answered yet.
   const outdatedCountQuery = useQuery({
     queryKey: ["republish-count", storeId],
     queryFn: () =>
@@ -451,26 +343,18 @@ export function App() {
     enabled: !!storeId && canRepublish,
   });
   useEffect(() => {
-    if (page === "painel" && storeId && outdatedCountQuery.data) {
+    if (page === "dashboard" && storeId && outdatedCountQuery.data) {
       void outdatedCountQuery.refetch();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
   }, [page, storeId]);
 
-
-  // The appearance toggle applies data-appearance on <html> itself
-  // (see useAppearance): home and panel share the same tokens, and
-  // the choice survives logout — it belongs to the device.
-
-  // Route guard: the public home only when logged out, the logged-in
-  // area only with an active session (any registered user). There is
-  // no login page anymore — entering goes straight to Keycloak SSO.
   useEffect(() => {
-    if (!session && page !== "inicio" && page !== "assinar") {
-      setPage("inicio");
+    if (!session && page !== "home" && page !== "signup") {
+      setPage("home");
     }
-    if (session && (page === "inicio" || page === "assinar")) {
-      setPage("painel");
+    if (session && (page === "home" || page === "signup")) {
+      setPage("dashboard");
     }
   }, [session, page]);
 
@@ -478,10 +362,9 @@ export function App() {
     try {
       window.localStorage.setItem(SESSION_KEY, JSON.stringify(user));
     } catch {
-      // storage unavailable — session lasts for this mount only
+
     }
-    // Sessão (e Bearer) mudou: descarta o antiforgery em cache, que é
-    // amarrado ao usuário que o gerou — senão a próxima escrita dá 400.
+
     resetAntiforgeryToken();
     setSession(user);
   }
@@ -495,12 +378,7 @@ export function App() {
     idToken?: string | null;
     storeId?: string | null;
   }) {
-    // The platform admin has no store. A common user belongs to exactly
-    // ONE store — usernames are unique across the whole tool, like an
-    // e-mail — so he enters his store directly and never picks between
-    // stores. A loja vem do /me (atributo `loja` do Keycloak); se ainda
-    // não chegou, a lista de lojas resolve e o auto-entry abaixo o leva
-    // para a loja dele assim que ela chega.
+
     let sid: string | null = user.storeId ?? null;
     if (!sid && user.role === "comum") {
       const mine = stores.filter((s) => s.members.includes(user.username));
@@ -515,21 +393,15 @@ export function App() {
       expiresAt: user.expiresAt ?? null,
       idToken: user.idToken ?? null,
     });
-    setPage("painel");
+    setPage("dashboard");
   }
 
-  // Entering the system goes straight to Keycloak SSO — no
-  // intermediate page. A failed redirect leaves the user on the
-  // public home.
   function handleEnterSystem() {
     startKeycloakLogin().catch((error: unknown) => {
       console.error("Could not open the Keycloak login page.", error);
     });
   }
 
-  // Auto-entry: a common user enters his ONE store directly once the
-  // store list has loaded (the login may have happened before it
-  // arrived).
   useEffect(() => {
     if (
       session &&
@@ -540,12 +412,9 @@ export function App() {
     ) {
       chooseStore(myStores[0]?.id ?? null);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
   }, [session, storesQuery.data, myStores.length]);
 
-  // A saved session pointing at a store the user does NOT belong to
-  // (e.g. from when a username could sit in two stores) is dropped:
-  // the auto-entry above then lands him in his own store.
   useEffect(() => {
     if (
       session &&
@@ -557,19 +426,15 @@ export function App() {
     ) {
       chooseStore(null);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
   }, [session, storesQuery.data, currentStore?.id]);
 
   function chooseStore(id: string | null) {
     if (!session) return;
     persistSession({ ...session, storeId: id });
-    setPage("painel");
+    setPage("dashboard");
   }
 
-  // Sessão expirada (401 definitivo, refresh falhou): limpa tudo e
-  // volta para a home pública UMA vez. Sem isso, as queries em cache
-  // continuavam chamando a API sem token válido e o console enchia
-  // de 401 repetido na página principal.
   const unauthorizedHandledRef = useRef(false);
   useEffect(() => {
     setUnauthorizedHandler(() => {
@@ -578,13 +443,13 @@ export function App() {
       try {
         window.localStorage.removeItem(SESSION_KEY);
       } catch {
-        // ignore
+
       }
       resetAntiforgeryToken();
       void queryClient.cancelQueries();
       queryClient.clear();
       setSession(null);
-      setPage("inicio");
+      setPage("home");
     });
     return () => setUnauthorizedHandler(null);
   }, [queryClient]);
@@ -593,42 +458,34 @@ export function App() {
   }, [session?.token]);
 
   function handleLogout() {
-    // Capture the id_token BEFORE clearing the stored session: the
-    // Keycloak logout needs it as id_token_hint to end the SSO
-    // session directly, without its confirmation page.
+
     const idToken = session?.idToken ?? readSession()?.idToken ?? null;
     try {
       window.localStorage.removeItem(SESSION_KEY);
     } catch {
-      // ignore
+
     }
     resetAntiforgeryToken();
-    // Para qualquer query/polling autenticado e descarta o cache da
-    // sessão: nada pode chamar a API depois do logout (era o 401
-    // repetido ao sair / na home pública).
+
     void queryClient.cancelQueries();
     queryClient.clear();
     setSession(null);
-    setCadastroAd(null);
-    setCadastroMode(null);
+    setRegistrationAd(null);
+    setRegistrationMode(null);
     setConfirmDelete(null);
     setDescriptionAd(null);
-    setPage("inicio");
-    // Encerra também a sessão SSO no Keycloak (redireciona para lá).
+    setPage("home");
+
     void keycloakLogout(idToken);
   }
 
-  function openCadastro(ad: Ad | null) {
-    setCadastroAd(ad);
-    // A new ad opens on the mode choice (configured field pre-selected
-    // there); editing keeps the configured mode, as before.
-    setCadastroMode(ad ? startField : null);
-    setPage("cadastro");
+  function openRegistration(ad: Ad | null) {
+    setRegistrationAd(ad);
+
+    setRegistrationMode(ad ? startField : null);
+    setPage("registration");
   }
 
-  // Every ad mutation refreshes the ads list AND the searched
-  // republication count together: moving an ad into Publicado (or
-  // out of it), deleting or saving one can all move that count.
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ["ads"] });
     queryClient.invalidateQueries({ queryKey: ["republish-count"] });
@@ -657,38 +514,22 @@ export function App() {
     onError: () => {},
   });
 
-  // A página atual já vem filtrada e fatiada do servidor — nada de
-  // filtrar a lista inteira no front.
   const ads = adsQuery.data?.ads ?? [];
   const counts = adsQuery.data?.counts ?? {};
   const total = adsQuery.data?.total ?? 0;
   const filteredTotal = adsQuery.data?.filtered_total ?? ads.length;
   const visible = ads;
-  // The button's number: the count searched on its own
-  // (getRepublishCount above) — the page on screen's flags are only
-  // the fallback while that search has not answered yet.
+
   const republishCount =
     outdatedCountQuery.data?.count ??
     ads.filter((ad) => ad.template_outdated).length;
   const pageCount = Math.max(1, Math.ceil(filteredTotal / pageSize));
   const currentPage = Math.min(adsPage, pageCount - 1);
 
-  // Se a lista encolheu (exclusão, filtro) e a página atual passou
-  // da última, volta para a última página válida.
   useEffect(() => {
     if (adsQuery.data && adsPage > pageCount - 1) setAdsPage(pageCount - 1);
   }, [adsQuery.data, adsPage, pageCount]);
 
-
-  // Page change under the system-wide scroll rules (see pagerGoesUp):
-  // in the top pager, Próxima, Anterior, page 1 and forward numbers
-  // glide to the top of the list — only when the view is not already
-  // there; the bottom pager changes the page in place, except its
-  // numbered "1", which glides up like the top pager's. An in-place
-  // change does not merely refrain from scrolling: it HOLDS the
-  // view (see holdScrollPosition) so the browser cannot move it
-  // either — no jump up, no flash of the top, on desktop or mobile.
-  // Clicking the current page's number does nothing.
   function goToCardsPage(
     target: number,
     via: PagerVia,
@@ -706,18 +547,6 @@ export function App() {
     }
   }
 
-  // Boot loading: on a reload the app shows a loading screen and
-  // waits until the opening data has arrived — the stores and the
-  // settings always, and for a logged-in user also his store's ads,
-  // banner, releases and the environment config — and only then
-  // reveals the screen, through the page-enter transition. A
-  // minimum showing time keeps the spinner from flashing, and a
-  // failsafe caps the wait so a slow answer never traps the user
-  // on the loading screen.
-  // Logged-out there is no boot screen at all: without a session (and
-  // no Keycloak callback in flight) the public home renders at once,
-  // with no "Aguarde..." — the skeleton only ever appears when there
-  // IS a session and the logged-in panel is loading.
   const bootPending =
     storesQuery.isPending ||
     settingsQuery.isPending ||
@@ -745,15 +574,6 @@ export function App() {
     return () => window.clearTimeout(timer);
   }, []);
 
-  // Boot loading: while the opening data is still arriving (see
-  // bootPending above) the app shows the loading treatment — the
-  // skeleton of the screen taking shape below (search bar, pagers
-  // and card boxes at their real sizes, so nothing collapses or
-  // jumps when the data lands) with the "Aguarde" popup in front —
-  // and reveals the real screen, with its enter transition, once
-  // everything has loaded. This branch only ever runs with a session
-  // (or a Keycloak callback in flight): logged-out, booted starts
-  // true and the public home renders at once.
   if (!booted) {
     return (
       <div className="boot-screen min-h-screen bg-[var(--bg)] text-[var(--text)]">
@@ -770,16 +590,12 @@ export function App() {
             <PagerPlaceholder />
           </div>
         </div>
-        <AguardePopup />
+        <WaitPopup />
       </div>
     );
   }
 
-  // Public initial page — presents the MVP, no admin data. The system
-  // entry goes straight to Keycloak SSO. The home wears the same
-  // identity as the login and the panel, in the theme the visitor
-  // picked with the sun/moon toggle (dark by default).
-  if (page === "assinar" && !session) {
+  if (page === "signup" && !session) {
     return (
       <div
         key={pageAnim.key}
@@ -789,14 +605,14 @@ export function App() {
           initialPlan={signupPlan}
           appearance={appearance}
           onToggleAppearance={toggleAppearance}
-          onBack={() => setPage("inicio")}
+          onBack={() => setPage("home")}
           onEnterSystem={handleEnterSystem}
         />
       </div>
     );
   }
 
-  if (page === "inicio") {
+  if (page === "home") {
     return (
       <div
         key={pageAnim.key}
@@ -809,7 +625,7 @@ export function App() {
           onAdminClick={handleEnterSystem}
           onSubscribe={(plan) => {
             setSignupPlan(plan);
-            setPage("assinar");
+            setPage("signup");
             window.scrollTo({ top: 0 });
           }}
         />
@@ -817,9 +633,6 @@ export function App() {
     );
   }
 
-  // The platform admin's home is the Lojas administration: he manages
-  // the stores' people and releases without entering any store — no
-  // ads, no panels from the inside.
   if (isAdmin) {
     return (
       <div
@@ -835,10 +648,6 @@ export function App() {
     );
   }
 
-  // A common user belongs to exactly ONE store (usernames are unique
-  // across the tool), so there is no store to pick: while his store is
-  // still being resolved he sees a brief entering screen, and if his
-  // username is not registered in any store, a notice — never a chooser.
   if (session && !storeId) {
     return (
       <div
@@ -895,8 +704,6 @@ export function App() {
     );
   }
 
-  // An inactive store (the platform admin inactivated it, e.g. for
-  // non-payment) blocks everyone from entering it until reactivated.
   if (session && storeId && currentStore && !currentStore.active) {
     return (
       <div
@@ -950,68 +757,58 @@ export function App() {
     );
   }
 
-  // Admin area — only reachable with an active session (guard above).
-  // Painel, Cadastro and Configurações all live behind the login, and every
-  // admin top bar carries the Sair (logoff) button.
-  if (page === "cadastro") {
-    // A new ad first asks how the part enters (fotos / código de
-    // barras / SKU / busca no catálogo), with the configured initial
-    // field pre-selected; the chosen mode then drives the whole flow:
-    // Fotos runs the full 6-step flow with photo analysis; SKU /
-    // código de barras run the short consultation flow, where the
-    // photo only fills the ad; catálogo runs the same short flow but
-    // opens straight on the Mercado Livre catalog sheet search
-    // (buy box).
-    const cadastroFlowMode = cadastroMode ?? startField;
+  if (page === "registration") {
+
+    const registrationFlowMode = registrationMode ?? startField;
     return (
       <div
         key={pageAnim.key}
         className={`min-h-screen bg-[var(--bg)] text-[var(--text)] ${pageAnimClass}`}
       >
-        {!cadastroAd && cadastroMode === null ? (
-          <CadastroModePicker
+        {!registrationAd && registrationMode === null ? (
+          <RegistrationModePicker
             storeId={effectiveStoreId}
             defaultMode={startField}
             plan={currentPlan}
             canUseAiPhoto={canUseAiPhoto}
             canUseBarcode={canUseBarcode}
             canUseCatalogDispute={canUseCatalogDispute}
-            onChoose={setCadastroMode}
-            onBack={() => setPage("painel")}
+            onChoose={setRegistrationMode}
+            onBack={() => setPage("dashboard")}
             onLogout={handleLogout}
           />
-        ) : cadastroFlowMode === "fotos" ? (
-          <CadastroPage
-            key={cadastroAd?.id ?? "novo"}
-            ad={cadastroAd}
+        ) : registrationFlowMode === "fotos" ? (
+          <RegistrationPage
+            key={registrationAd?.id ?? "novo"}
+            ad={registrationAd}
             storeId={effectiveStoreId}
             photoLimit={photoLimit}
             aiThreshold={aiThreshold}
             catalogPageSize={catalogPageSize}
-            startField={cadastroFlowMode}
+            startField={registrationFlowMode}
             adTemplate={adTemplate}
             canPublish={canPublish}
-            onBack={() => setPage("painel")}
+            onBack={() => setPage("dashboard")}
             onLogout={handleLogout}
             onSaved={() => {
               invalidate();
-              setPage("painel");
+              setPage("dashboard");
             }}
           />
         ) : (
-          <CadastroRapidoPage
-            key={`${cadastroFlowMode}-${cadastroAd?.id ?? "novo"}`}
-            ad={cadastroAd}
+          <QuickRegistrationPage
+            key={`${registrationFlowMode}-${registrationAd?.id ?? "novo"}`}
+            ad={registrationAd}
             storeId={effectiveStoreId}
-            mode={cadastroFlowMode}
+            mode={registrationFlowMode}
             catalogPageSize={catalogPageSize}
             adTemplate={adTemplate}
             canPublish={canPublish}
-            onBack={() => setPage("painel")}
+            onBack={() => setPage("dashboard")}
             onLogout={handleLogout}
             onSaved={() => {
               invalidate();
-              setPage("painel");
+              setPage("dashboard");
             }}
           />
         )}
@@ -1019,7 +816,7 @@ export function App() {
     );
   }
 
-  if (page === "configuracoes") {
+  if (page === "settings") {
     return (
       <div
         key={pageAnim.key}
@@ -1043,14 +840,14 @@ export function App() {
           plan={currentPlan}
           isStoreManager={isStoreManager}
           managerUsername={currentStore?.manager_username ?? ""}
-          onBack={() => setPage("painel")}
+          onBack={() => setPage("dashboard")}
           onLogout={handleLogout}
         />
       </div>
     );
   }
 
-  if (page === "precos" && canValidatePrice) {
+  if (page === "prices" && canValidatePrice) {
     return (
       <div
         key={pageAnim.key}
@@ -1060,14 +857,14 @@ export function App() {
           storeId={effectiveStoreId}
           canChangePrice={canChangePrice}
           pageSize={pricePageSize}
-          onBack={() => setPage("painel")}
+          onBack={() => setPage("dashboard")}
           onLogout={handleLogout}
         />
       </div>
     );
   }
 
-  if (page === "perguntas" && canSeeQuestions) {
+  if (page === "questions" && canSeeQuestions) {
     return (
       <div
         key={pageAnim.key}
@@ -1078,14 +875,14 @@ export function App() {
           canAnswer={canAnswerQuestions}
           canUseSuggestion={canUseAnswerSuggestion}
           plan={currentPlan}
-          onBack={() => setPage("painel")}
+          onBack={() => setPage("dashboard")}
           onLogout={handleLogout}
         />
       </div>
     );
   }
 
-  if (page === "republicar" && canRepublish) {
+  if (page === "republish" && canRepublish) {
     return (
       <div
         key={pageAnim.key}
@@ -1095,14 +892,14 @@ export function App() {
           storeId={effectiveStoreId}
           pageSize={republishPageSize}
           adTemplate={adTemplate}
-          onBack={() => setPage("painel")}
+          onBack={() => setPage("dashboard")}
           onLogout={handleLogout}
         />
       </div>
     );
   }
 
-  if (page === "relatorios" && canViewReports) {
+  if (page === "reports" && canViewReports) {
     return (
       <div
         key={pageAnim.key}
@@ -1115,7 +912,7 @@ export function App() {
           salesFeePercent={salesFeePercent}
           canEditMargin={canEditMargin}
           pageSize={reportPageSize}
-          onBack={() => setPage("painel")}
+          onBack={() => setPage("dashboard")}
           onLogout={handleLogout}
         />
       </div>
@@ -1127,12 +924,8 @@ export function App() {
         key={pageAnim.key}
         className={`min-h-screen bg-[var(--bg)] text-[var(--text)] ${pageAnimClass}`}
       >
-      {/* Brand header — part of the normal page flow on purpose: it scrolls
-          away with the content instead of staying fixed over the list. */}
       <header className="bg-[var(--header-bg)] text-[var(--header-text)]">
         <div className="mx-auto w-full max-w-5xl px-4 pt-safe pb-5">
-          {/* Product brand, same as the public home's header: the logged-in
-              panel is the same product, not a different skin. */}
           <div className="mt-4 flex items-center gap-3">
             <FarolAnimated
               size={40}
@@ -1154,14 +947,6 @@ export function App() {
               />
             </div>
           </div>
-          {/* Store banner — small on purpose so it never covers the list.
-              The default logo is the app's own emblem (black shield, white
-              car, red gear), always rendered in the fixed 48 × 48 px slot
-              beside the store name; the whole banner is swappable from the
-              Configurações page (name, tagline and logo, including
-              uploading your own logo); its color follows the sun/moon
-              theme, there is no per-store banner color. It scrolls away with the page like
-              everything else. */}
           <div
             className={`mt-3 flex items-center gap-3 rounded-xl border px-3 py-2.5 ${BANNER_BAR_CLASS}`}
           >
@@ -1192,10 +977,26 @@ export function App() {
             )}
           </div>
 
-          {/* Funnel summary — one aligned cell per stage, counts in a row. */}
-          {(
+          <button
+            type="button"
+            onClick={() => setFunnelOpen((open) => !open)}
+            aria-expanded={funnelOpen}
+            aria-controls="dashboard-funnel"
+            className="mt-3 flex min-h-11 w-full items-center gap-2 rounded-[var(--radius)] border border-[var(--header-border)] px-3 py-2 text-sm font-bold sm:hidden"
+          >
+            Funil de anúncios
+            <span className="ml-auto rounded-full bg-[var(--accent)] px-2 py-0.5 text-xs font-extrabold text-[var(--accent-ink)]">
+              {total}
+            </span>
+            <ChevronDown
+              size={17}
+              aria-hidden
+              className={`shrink-0 transition-transform ${funnelOpen ? "rotate-180" : ""}`}
+            />
+          </button>
           <ol
-            className="mt-5 grid grid-cols-3 gap-x-3 gap-y-3 sm:grid-cols-6"
+            id="dashboard-funnel"
+            className={`${funnelOpen ? "grid" : "hidden"} mt-3 grid-cols-3 gap-x-3 gap-y-3 sm:mt-5 sm:grid sm:grid-cols-6`}
             aria-label="Funil de anúncios"
           >
             {STAGES.map((stage, i) => (
@@ -1209,19 +1010,55 @@ export function App() {
               </li>
             ))}
           </ol>
-          )}
 
-          <div className="mt-5 flex flex-col gap-2 sm:flex-row">
-            {canCreate ? (
+          <div className="mt-4 flex flex-col gap-2 sm:mt-5 sm:flex-row sm:flex-wrap">
+            <div className="flex gap-2 sm:contents">
+              {canCreate ? (
+                <button
+                  type="button"
+                  onClick={() => openRegistration(null)}
+                  className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-[var(--radius)] bg-[var(--accent)] px-4 py-3 text-base font-bold text-[var(--accent-ink)] sm:min-w-44 sm:flex-[2]"
+                >
+                  <Plus size={20} strokeWidth={2.5} aria-hidden />
+                  Novo anúncio
+                </button>
+              ) : null}
               <button
                 type="button"
-                onClick={() => openCadastro(null)}
-                className="flex w-full items-center justify-center gap-2 rounded-[var(--radius)] bg-[var(--accent)] px-4 py-3 text-base font-bold text-[var(--accent-ink)] sm:w-auto sm:flex-1"
+                onClick={() => setMenuOpen((open) => !open)}
+                aria-expanded={menuOpen}
+                aria-controls="dashboard-menu"
+                aria-label={menuOpen ? "Fechar menu" : "Abrir menu"}
+                className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-[var(--radius)] border border-[var(--header-border)] px-4 py-3 text-base font-bold sm:hidden"
               >
-                <Plus size={20} strokeWidth={2.5} aria-hidden />
-                Novo anúncio
+                {menuOpen ? (
+                  <X size={19} aria-hidden />
+                ) : (
+                  <Menu size={19} aria-hidden />
+                )}
+                Menu
+                {pendingQuestions + republishCount > 0 ? (
+                  <span className="rounded-full bg-[var(--warning-soft)] px-2 py-0.5 text-xs font-extrabold text-[var(--warning)]">
+                    {pendingQuestions + republishCount}
+                  </span>
+                ) : null}
+                <ChevronDown
+                  size={17}
+                  aria-hidden
+                  className={`shrink-0 transition-transform ${menuOpen ? "rotate-180" : ""}`}
+                />
               </button>
-            ) : null}
+            </div>
+            <div
+              id="dashboard-menu"
+              className={`${menuOpen ? "flex" : "hidden"} flex-col gap-2 sm:contents`}
+            >
+              {session ? (
+                <p className="px-1 pt-1 text-xs opacity-70 sm:hidden">
+                  Logado como <strong>{session.username}</strong>
+                  {isStoreManager ? " · administrador desta conta" : ""}
+                </p>
+              ) : null}
             {!canValidatePrice && currentPlan === "basic" ? (
               <div className="w-full sm:w-auto sm:flex-1">
                 <LockedPlanCard
@@ -1236,8 +1073,8 @@ export function App() {
             {canValidatePrice ? (
               <button
                 type="button"
-                onClick={() => setPage("precos")}
-                className="flex w-full items-center justify-center gap-2 rounded-[var(--radius)] border border-[var(--header-border)] px-4 py-3 text-base font-bold sm:w-auto"
+                onClick={() => setPage("prices")}
+                className="flex min-h-12 w-full items-center justify-start gap-2 rounded-[var(--radius)] border border-[var(--header-border)] px-4 py-3 text-base font-bold whitespace-nowrap sm:w-auto sm:flex-1 sm:justify-center"
               >
                 <TrendingUp size={19} aria-hidden />
                 Análise de preços
@@ -1246,8 +1083,8 @@ export function App() {
             {canSeeQuestions ? (
               <button
                 type="button"
-                onClick={() => setPage("perguntas")}
-                className="flex w-full items-center justify-center gap-2 rounded-[var(--radius)] border border-[var(--header-border)] px-4 py-3 text-base font-bold sm:w-auto"
+                onClick={() => setPage("questions")}
+                className="flex min-h-12 w-full items-center justify-start gap-2 rounded-[var(--radius)] border border-[var(--header-border)] px-4 py-3 text-base font-bold whitespace-nowrap sm:w-auto sm:flex-1 sm:justify-center"
               >
                 <MessageCircleQuestion size={19} aria-hidden />
                 Perguntas
@@ -1261,8 +1098,8 @@ export function App() {
             {canViewReports ? (
               <button
                 type="button"
-                onClick={() => setPage("relatorios")}
-                className="flex w-full items-center justify-center gap-2 rounded-[var(--radius)] border border-[var(--header-border)] px-4 py-3 text-base font-bold sm:w-auto"
+                onClick={() => setPage("reports")}
+                className="flex min-h-12 w-full items-center justify-start gap-2 rounded-[var(--radius)] border border-[var(--header-border)] px-4 py-3 text-base font-bold whitespace-nowrap sm:w-auto sm:flex-1 sm:justify-center"
               >
                 <ListChecks size={19} aria-hidden />
                 Relatórios
@@ -1271,8 +1108,8 @@ export function App() {
             {canRepublish && republishCount > 0 ? (
               <button
                 type="button"
-                onClick={() => setPage("republicar")}
-                className="flex w-full items-center justify-center gap-2 rounded-[var(--radius)] border border-[var(--warning-border)]/60 bg-[var(--warning-soft)]/15 px-4 py-3 text-base font-bold sm:w-auto"
+                onClick={() => setPage("republish")}
+                className="flex min-h-12 w-full items-center justify-start gap-2 rounded-[var(--radius)] border border-[var(--warning-border)]/60 bg-[var(--warning-soft)]/15 px-4 py-3 text-base font-bold whitespace-nowrap sm:w-auto sm:flex-1 sm:justify-center"
               >
                 <RefreshCw size={19} aria-hidden />
                 Republicar identidade
@@ -1283,8 +1120,8 @@ export function App() {
             ) : null}
             <button
               type="button"
-              onClick={() => setPage("configuracoes")}
-              className="flex w-full items-center justify-center gap-2 rounded-[var(--radius)] border border-[var(--header-border)] px-4 py-3 text-base font-bold sm:w-auto"
+              onClick={() => setPage("settings")}
+              className="flex min-h-12 w-full items-center justify-start gap-2 rounded-[var(--radius)] border border-[var(--header-border)] px-4 py-3 text-base font-bold whitespace-nowrap sm:w-auto sm:flex-1 sm:justify-center"
             >
               <Settings size={19} aria-hidden />
               Configurações
@@ -1293,15 +1130,16 @@ export function App() {
               type="button"
               onClick={handleLogout}
               aria-label="Sair da área do admin"
-              className="flex w-full items-center justify-center gap-2 rounded-[var(--radius)] border border-[var(--header-border)] px-4 py-3 text-base font-bold sm:w-auto"
+              className="flex min-h-12 w-full items-center justify-start gap-2 rounded-[var(--radius)] border border-[var(--header-border)] px-4 py-3 text-base font-bold whitespace-nowrap sm:w-auto sm:flex-1 sm:justify-center"
             >
               <LogOut size={19} aria-hidden />
               Sair
             </button>
+            </div>
           </div>
 
           {session ? (
-            <p className="mt-3 text-xs opacity-70">
+            <p className="mt-3 hidden text-xs opacity-70 sm:block">
               Logado como <strong>{session.username}</strong> ·{" "}
               {isAdmin ? "administrador — pode tudo" : "usuário comum"}
               {!isAdmin && currentStore ? (
@@ -1334,7 +1172,7 @@ export function App() {
             </p>
           ) : null}
           {session && isStoreManager ? (
-            <p className="mt-2 flex items-start gap-1.5 text-xs font-semibold text-[var(--accent-strong)]">
+            <p className="mt-2 hidden items-start gap-1.5 text-xs font-semibold text-[var(--accent-strong)] sm:flex">
               <ShieldCheck size={14} aria-hidden className="mt-px shrink-0" />
               <span>
                 Você é o administrador desta conta (super usuário de
@@ -1358,11 +1196,6 @@ export function App() {
         </div>
       </header>
 
-      {/* Search + filters — part of the normal page flow: the whole page is
-          one single scroll, nothing stays pinned on screen. This block
-          is also the landing anchor of a forward page change: the
-          scroll stops here, with the busca in view, not at the very
-          top of the screen. */}
       {(
       <div ref={cardsTopRef} className="scroll-mt-2 border-b border-[var(--border)]">
         <div className="mx-auto w-full max-w-5xl px-4">
@@ -1383,29 +1216,20 @@ export function App() {
               />
             </label>
             <div className="flex items-start justify-between gap-2">
-              {/* The 2 filters share ONE line, on mobile and on
-                  desktop alike: the stage filter aligned to the
-                  LEFT, the organizer to the RIGHT, each combo sized
-                  to its own text (the caption on its own line above
-                  the select — see ComboSelect). The stage filter is
-                  the standardized combo box too — the counts ride
-                  inside the options, like any e-commerce filter. */}
               <ComboSelect
                 caption="Filtrar por etapa"
                 captionIcon={<ListFilter size={13} aria-hidden />}
                 ariaLabel="Filtrar os anúncios por etapa"
                 value={filter}
-                onChange={(v) => setFilter(v as Stage | "todos")}
+                onChange={(v) => setFilter(v as Stage | "all")}
                 options={[
-                  { value: "todos", label: `Todos (${total})` },
+                  { value: "all", label: `Todos (${total})` },
                   ...STAGES.map((stage) => ({
                     value: stage.key,
                     label: `${stage.label} (${counts[stage.key] ?? 0})`,
                   })),
                 ]}
               />
-              {/* The organizer, like every list in the system: the
-                  e-commerce "Ordenar por" dropdown. */}
               <SortSelect
                 value={cardsSort}
                 onChange={setCardsSort}
@@ -1421,8 +1245,6 @@ export function App() {
         {session ? (
           <CredentialApprovalCard username={session.username} />
         ) : null}
-        {/* Sem bloco separado de "publicações recentes": a lista de
-            cards abaixo É a lista de publicações da conta. */}
         {adsQuery.isPending ? (
           <>
             <div className="mb-3">
@@ -1432,7 +1254,7 @@ export function App() {
             <div className="mt-4">
               <PagerPlaceholder />
             </div>
-            <AguardePopup />
+            <WaitPopup />
           </>
         ) : adsQuery.error ? (
           <div className="py-16 text-center">
@@ -1468,7 +1290,7 @@ export function App() {
               {canCreate ? (
                 <button
                   type="button"
-                  onClick={() => openCadastro(null)}
+                  onClick={() => openRegistration(null)}
                   className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 font-semibold"
                 >
                   Criar o primeiro anúncio
@@ -1502,14 +1324,6 @@ export function App() {
                 onGoTo={(pg, via, el) => goToCardsPage(pg, via, "top", el)}
               />
             </div>
-            {/* No key on the list itself: a page change swaps the
-                CARDS (each keyed by its ad) inside the same list —
-                the container never unmounts, so its height never
-                collapses mid-change for the browser to clamp the
-                scroll against (one of the ways the view used to
-                flash the top on desktop). The cards' enter
-                animation still plays: each new page's cards are
-                new elements. */}
             <ul className="no-scroll-anchor mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
               {visible.map((ad, idx) => (
                 <AdCard
@@ -1522,17 +1336,15 @@ export function App() {
                   onAdvance={(stage) =>
                     stageMutation.mutate({ id: ad.id, stage })
                   }
-                  onEdit={() => openCadastro(ad)}
+                  onEdit={() => openRegistration(ad)}
                   onDelete={() =>
                     openPopupAtTop(() => setConfirmDelete(ad))
                   }
-                  // The description popup is the exception to the
-                  // popups-open-at-the-top rule: it opens right where
-                  // it is, over the card the user tapped.
+
                   onViewDescription={() => setDescriptionAd(ad)}
                   onRepublish={
                     canRepublish && ad.template_outdated
-                      ? () => setPage("republicar")
+                      ? () => setPage("republish")
                       : undefined
                   }
                 />
@@ -1559,7 +1371,7 @@ export function App() {
       </main>
 
       {storeId ? (
-        <ScreenTutorial storeId={storeId} tutorial="painel" />
+        <ScreenTutorial storeId={storeId} tutorial="dashboard" />
       ) : null}
 
       {confirmDelete !== null ? (
@@ -1570,7 +1382,7 @@ export function App() {
           aria-modal="true"
           aria-label="Excluir anúncio"
           onClick={(event) => {
-            // A tap/click on the dimmed backdrop (outside the panel) closes.
+
             if (event.target === event.currentTarget) setConfirmDelete(null);
           }}
         >
@@ -1614,19 +1426,10 @@ export function App() {
           aria-modal="true"
           aria-label={`Descrição do anúncio ${descriptionAd.title}`}
           onClick={(event) => {
-            // A tap/click on the dimmed backdrop (outside the panel) closes.
+
             if (event.target === event.currentTarget) setDescriptionAd(null);
           }}
         >
-          {/* Same place as the price-correction overlay: on the phone
-              the panel sits at the TOP of the overlay and takes almost
-              the whole viewport height, so the rendered-HTML preview
-              inside gets as much room as possible. The one difference
-              from the prices overlay: opening this one does NOT glide
-              the page up — it opens right where the user is, over the
-              tapped card (it renders through BodyPortal on the current
-              view). On larger screens it is centred, about 80% of the
-              viewport wide (capped at max-w-4xl). */}
           <div className="flex max-h-[calc(100dvh-1rem)] w-full min-w-0 max-w-lg flex-col overflow-hidden rounded-[var(--radius)] bg-[var(--surface)] p-4 shadow-2xl sm:max-h-[92dvh] sm:p-5 sm:w-[80vw] sm:max-w-4xl">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">

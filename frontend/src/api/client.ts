@@ -1,19 +1,3 @@
-// Cliente REST tipado do front (etapa 32).
-//
-// Os mesmos nomes de método de antes (listAds, getStores, …), agora
-// implementados como chamadas REST para as rotas da API — sem POST
-// /actions, sem mock. Os tipos de cada chamada vivem em ./types.ts.
-//
-// Uso:
-//
-//     import { api } from "./api/client";
-//     const { ads } = await api.listAds({ storeId, offset, limit });
-//
-// Os tipos utilitários ApiRequest / ApiResponse continuam funcionando
-// como antes (o 1º argumento do método / o retorno dele):
-//
-//     type Ad = ApiResponse<typeof api, "listAds">["ads"][number];
-
 import { rest } from "../lib/space-sdk/client";
 import type {
   AppSettings,
@@ -69,13 +53,9 @@ type AdUpsertArgs = {
 };
 
 export const api = {
-  // ── Auth ────────────────────────────────────────────────────────────────
+
   getMe: () => rest<Me>("GET", "/api/v1/auth/me"),
 
-  // ── Cadastro público (Assinar) ──────────────────────────────────────────
-  // Rotas públicas: sem Bearer. A verificação de pagamento é consultada
-  // antes de criar a loja; hoje o backend sempre entende como pago e
-  // devolve o e-mail cadastrado (o checkout real entra nesse gancho).
   getSignupOptions: () =>
     rest<SignupOptions>("GET", "/api/v1/signup/options", { public: true }),
   verifySignupPayment: (args: { email: string; plan: string }) =>
@@ -111,7 +91,6 @@ export const api = {
     );
   },
 
-  // ── Anúncios ────────────────────────────────────────────────────────────
   listAds: (args: {
     storeId: string;
     offset?: number;
@@ -160,7 +139,6 @@ export const api = {
       { body: {} },
     ),
 
-  // ── Relatórios e republicação ───────────────────────────────────────────
   getReportAds: (args: {
     storeId: string;
     report: string;
@@ -198,7 +176,6 @@ export const api = {
   republishAdsWithNewIdentity: (args: { storeId: string; ids: number[] }) =>
     rest<RepublishResponse>("POST", "/api/v1/republish", { body: args }),
 
-  // ── Lojas e banner ──────────────────────────────────────────────────────
   getStores: () => rest<{ stores: Store[] }>("GET", "/api/v1/companies"),
   getBanner: (args: { storeId: string }) =>
     rest<{ banner: import("./types").Banner }>(
@@ -269,7 +246,6 @@ export const api = {
     );
   },
 
-  // ── Usuários e credenciais ──────────────────────────────────────────────
   getUserPermissions: (args: { storeId: string }) =>
     rest<UserPermissionsResponse>(
       "GET",
@@ -331,13 +307,12 @@ export const api = {
       { body: { approve: args.approve } },
     ),
 
-  // ── Configurações ───────────────────────────────────────────────────────
   getSettings: (args: { storeId?: string }) =>
     rest<{ settings: AppSettings }>("GET", "/api/v1/settings", {
       query: { storeId: args.storeId },
     }),
   updateSettings: (args: {
-    cadastroStartField?: string;
+    registrationStartField?: string;
     appearance?: string;
     pageSize?: number;
     pricePageSize?: number;
@@ -363,11 +338,9 @@ export const api = {
       template_version: number;
     }>("PUT", "/api/v1/settings", { body: args }),
 
-  // ── Sistema / integração ────────────────────────────────────────────────
   getIntegration: () => rest<Integration>("GET", "/api/v1/system/integration"),
   getSystemStatus: () => rest<SystemStatus>("GET", "/api/v1/system/status"),
 
-  // ── Preços e catálogo ───────────────────────────────────────────────────
   lookupByCode: (args: { mode: string; code: string; storeId?: string }) =>
     rest<{ found: boolean; product: LookupProduct | null }>(
       "GET",
@@ -455,7 +428,6 @@ export const api = {
       results: Array<{ id: number; ml_updated: boolean; message: string }>;
     }>("POST", "/api/v1/prices/corrections", { body: args }),
 
-  // ── Conexão com o Mercado Livre ─────────────────────────────────────────
   getMlConnection: (args: { storeId: string }) =>
     rest<MlConnectionStatus>("GET", "/api/v1/ml/connection", {
       query: { storeId: args.storeId },
@@ -476,7 +448,6 @@ export const api = {
       body: {},
     }),
 
-  // ── IA de catalogação ───────────────────────────────────────────────────
   identify: (args: {
     fotoKey?: string | null;
     sku?: string | null;

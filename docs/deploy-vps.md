@@ -191,3 +191,13 @@ nessa lista (mudança de workflow marcada, fora desta etapa) ou subir
 manual com `docker compose ... up -d worker`. Sem o Worker, a Api
 funciona, mas polling/webhook/importação ficam parados (a importação
 fica `queued` no banco e roda quando o Worker subir).
+
+## Etapa 2 do refactor (branch `refactor`)
+
+`docs/github-workflows/deploy.yml` foi sincronizado com o workflow
+ativo (contexto `env` corrigido, sincronização sem rsync via tar,
+criação da rede `mpia-net` antes do compose) e inclui `worker` na
+lista do `up -d` **apenas na cópia documental — mudança de teste /
+pendente de ativação**: o workflow ativo ainda não sobe o worker.
+Ativar é copiar a cópia para `.github/workflows/deploy.yml` numa
+mudança de workflow marcada, com CI verde, fora do refactor.

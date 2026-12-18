@@ -93,9 +93,22 @@ ligado (o front e a API já mandam o cabeçalho; a borda reforça).
 
 O Keycloak não tem Turnstile nativo — captcha nele é reCAPTCHA, e
 só no fluxo de **registro** (que está desligado: cadastro é pela
-nossa tela, com Turnstile). Ligar reCAPTCHA no login exigiria um
-authenticator customizado (SPI) — custo e risco sem ganho claro
-agora. O que já protege:
+nossa tela, com Turnstile validado no servidor). Na etapa 2 do
+refactor o tema `mpia` ganhou o widget Turnstile no login, no reset
+de senha e no cadastro do Keycloak (`js/mpia-turnstile.js`, mesma
+site key pública do `config.json`, só nos hostnames de produção):
+o botão de enviar só libera com o token, e se a Cloudflare não
+responder em 15s o formulário libera (fail-open) para nunca travar
+o login. O job `keycloak-realm-theme` libera
+`challenges.cloudflare.com` na CSP do realm quando
+`TURNSTILE_SECRET_KEY` está no ambiente. **Limite honesto:** sem um
+authenticator customizado (SPI) o Keycloak não valida o token no
+servidor — o widget barra bot de navegador, mas um POST direto ao
+formulário não passa por ele. Validação server-side de verdade =
+SPI de Turnstile ou Managed Challenge da Cloudflare na frente do
+`auth.`; decisão separada. Inclua `auth.farolml.com.br` nos
+hostnames do widget na Cloudflare, senão o widget não carrega.
+O que já protege:
 
 - **Brute-force protection ligada no realm** (`bruteForceProtected`):
   conta trava temporariamente após tentativas erradas seguidas.
@@ -105,9 +118,9 @@ agora. O que já protege:
 - Duplo fator à escolha do usuário (TOTP/passkey) e SSO Google,
   que herda a proteção do Google.
 
-Se um dia o login virar alvo, o próximo passo é o SPI de Turnstile
-no Keycloak ou Managed Challenge da Cloudflare na frente do `auth.`
-— decisão separada, com o tema `mpia` testado.
+Se um dia o login virar alvo, o próximo passo continua sendo o SPI
+de Turnstile no Keycloak ou Managed Challenge da Cloudflare na
+frente do `auth.` — decisão separada, com o tema `mpia` testado.
 
 ## 5. Cabeçalhos, CORS e payload
 

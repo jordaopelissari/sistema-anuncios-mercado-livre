@@ -1,16 +1,10 @@
 import { useState } from "react";
 import { ArrowRight, LogOut, Server } from "lucide-react";
 import { AdminStoreDetail } from "./AdminStoreDetail";
-import { AdminIntegrationPage } from "../integracao/IntegrationPage";
+import { AdminIntegrationPage } from "../integration/IntegrationPage";
 import { LOGO_CLASS, LOGO_SIZE_PX, storeLogoSrc, type Store } from "../../lib/app-helpers";
-import { planName } from "../planos/plans";
+import { planName } from "../plans/plans";
 
-// The platform admin's home: the accounts of the publishing tool. He
-// administers each account's people and releases — registering users,
-// caring for the super user — WITHOUT seeing inside the account: no
-// publications, no panel from the inside. Identity (login, registration,
-// disabling) é trabalho do Keycloak, com redirecionamento; o admin só
-// dispara a criação e recebe a senha gerada.
 export function AdminStoresPage(props: {
   stores: Store[];
   currentUsername: string;

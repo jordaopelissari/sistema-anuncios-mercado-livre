@@ -176,6 +176,11 @@ services:
       PLATFORM_ADMIN_OTAVIO_PASSWORD: ${PLATFORM_ADMIN_OTAVIO_PASSWORD:-}
       PLATFORM_ADMIN_JORDAO_PASSWORD: ${PLATFORM_ADMIN_JORDAO_PASSWORD:-}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      # Turnstile no login do Keycloak (tema mpia): a site key publica
+      # vive no tema/config.json; a secret so pelo ambiente. Com a
+      # secret definida, o job libera challenges.cloudflare.com na CSP
+      # do realm para o widget carregar. Sem secret, nada muda.
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
     entrypoint: ["/bin/bash", "-c"]
     command:
@@ -335,13 +340,21 @@ services:
         # criada, sem duplicar usuário. Sem as variáveis, nenhum
         # provider é criado e o botão não aparece.
         if [ -n "$$GOOGLE_CLIENT_ID" ] && [ -n "$$GOOGLE_CLIENT_SECRET" ]; then
+          if /opt/keycloak/bin/kcadm.sh get authentication/flows \
+              -r MP-IA --config /tmp/kcadm.config --fields alias --format csv --noquotes \
+              | grep -qx 'first broker login auto link'; then
+            broker_flow='first broker login auto link'
+          else
+            broker_flow='first broker login'
+            echo "MP-IA realm: fluxo 'first broker login auto link' ausente (realm antigo) — usando 'first broker login'; reimporte o realm para o vinculo automatico"
+          fi
           if /opt/keycloak/bin/kcadm.sh get identity-provider/instances/google \
               -r MP-IA --config /tmp/kcadm.config >/dev/null 2>&1; then
             /opt/keycloak/bin/kcadm.sh update identity-provider/instances/google \
               -r MP-IA --config /tmp/kcadm.config \
               -s enabled=true \
               -s trustEmail=true \
-              -s 'firstBrokerLoginFlowAlias=first broker login auto link' \
+              -s "firstBrokerLoginFlowAlias=$$broker_flow" \
               -s "config.clientId=$$GOOGLE_CLIENT_ID" \
               -s "config.clientSecret=$$GOOGLE_CLIENT_SECRET" \
               -s 'config.defaultScope=openid email profile' \
@@ -353,7 +366,7 @@ services:
               -s providerId=google \
               -s enabled=true \
               -s trustEmail=true \
-              -s 'firstBrokerLoginFlowAlias=first broker login auto link' \
+              -s "firstBrokerLoginFlowAlias=$$broker_flow" \
               -s "config.clientId=$$GOOGLE_CLIENT_ID" \
               -s "config.clientSecret=$$GOOGLE_CLIENT_SECRET" \
               -s 'config.defaultScope=openid email profile' \
@@ -362,6 +375,19 @@ services:
           echo "MP-IA realm: entrada com Google ligada"
         else
           echo "MP-IA realm: GOOGLE_CLIENT_ID/SECRET não definidos — entrada com Google desligada"
+        fi
+        # Turnstile no login/cadastro/reset do Keycloak: o widget mora
+        # no tema mpia (js/mpia-turnstile.js, so nos hostnames de
+        # producao, fail-open se a Cloudflare nao responder). Aqui o
+        # job so libera o dominio do widget na CSP do realm quando a
+        # secret esta no ambiente — a mesma do cadastro publico.
+        if [ -n "$$TURNSTILE_SECRET_KEY" ]; then
+          /opt/keycloak/bin/kcadm.sh update realms/MP-IA \
+            --config /tmp/kcadm.config \
+            -s "browserSecurityHeaders.contentSecurityPolicy=frame-src 'self' https://challenges.cloudflare.com; frame-ancestors 'self'; object-src 'none'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com;"
+          echo "MP-IA realm: Turnstile liberado na CSP (login/cadastro/reset)"
+        else
+          echo "MP-IA realm: TURNSTILE_SECRET_KEY nao definida — CSP do Turnstile nao aplicada"
         fi
     networks:
       - mpia-net

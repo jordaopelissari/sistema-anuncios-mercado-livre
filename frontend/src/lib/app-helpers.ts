@@ -1,6 +1,3 @@
-// Tipos, sessão, constantes e helpers compartilhados por todas as telas
-// (banner, identidade visual, liberações). Extraído do antigo App.tsx
-// monolítico na reorganização em features — comportamento inalterado.
 import { SESSION_KEY, readStoredSession, setFailureNoticeText } from "./space-sdk/client";
 import { actionFields } from "./space-sdk/fields";
 import { api, type ApiRequest } from "../api/client";
@@ -29,58 +26,33 @@ export type AppSettings = ApiAppSettings;
 export type Store = ApiStore;
 export type LookupProduct = ApiLookupProduct;
 
-// One permission release/revoke call: the updateUserPermissions
-// request minus the store (each call site adds its own storeId). Only
-// the flags sent are changed. Shared by the admin conta screen and
-// the store's own user settings — the two call sites used to repeat
-// this same shape inline.
 export type PermissionPatch = Omit<
   ApiRequest<typeof api, "updateUserPermissions">,
   "storeId"
 >;
 
-export type Page = "inicio" | "assinar" | "painel" | "cadastro" | "configuracoes" | "precos" | "perguntas" | "relatorios" | "republicar";
+export type Page = "home" | "signup" | "dashboard" | "registration" | "settings" | "prices" | "questions" | "reports" | "republish";
 
-// MVP admin access — hardcoded on purpose for now, per the user's request
-// ("pode ser até chapada no código que posteriormente isso será uma
-// preocupação"). This is a client-side gate for the MVP only, NOT real
-// security: anyone who reads the bundle can find these values. Replace with
-// a real server-side auth before any sensitive use.
 export type UserRole = "admin" | "comum";
-// The session also carries the store the user is working in: each store
-// has its own ads, banner and users. The platform admin has no store —
-// he administers the stores from the Lojas screen. A common user belongs
-// to exactly ONE store (usernames are unique across the tool, like an
-// e-mail), so he enters it directly at login — there is no store picker.
+
 export type SessionUser = {
   username: string;
   role: UserRole;
   storeId: string | null;
-  // O access token do Keycloak, guardado no login. Nenhuma senha vive
-  // no cliente: o login é a página do Keycloak.
+
   token: string | null;
   refreshToken?: string | null;
   expiresAt?: number | null;
-  // O id_token do Keycloak, guardado no login: o logout o devolve como
-  // id_token_hint para encerrar o SSO sem a confirmação do Keycloak.
+
   idToken: string | null;
 };
 
-// No user list lives in the client anymore: who exists, their roles
-// and their lojas são DADOS do servidor (tabelas do Postgres), e o login
-// é a página do Keycloak. A sessão abaixo só restaura o que o login
-// respondeu — username, role, loja e os tokens do Keycloak.
-// Reexportada: a definição vive no cliente (lib/space-sdk/client.ts),
-// que é quem lê o token da sessão para montar o Authorization: Bearer.
 export { SESSION_KEY };
 
 export function readSession(): SessionUser | null {
   const stored = readStoredSession();
   if (!stored || !stored.username) return null;
-  // O papel vem de GET /api/auth/me, guardado no login: "admin" só para
-  // o admin da plataforma, "comum" para todo usuário de loja. O que cada
-  // um PODE FAZER continua vindo da consulta de permissões do servidor,
-  // nunca desta restauração.
+
   return {
     username: stored.username,
     role: stored.role,
@@ -92,11 +64,6 @@ export function readSession(): SessionUser | null {
   };
 }
 
-// Before the permissions query lands (or for a user with no entry in
-// it), the fallback is the generic view-only set — the same shape a
-// freshly registered user starts with on the server. No per-user
-// defaults are kept in the client: the server serves each user's real
-// flags from getUserPermissions.
 export function permissionsFor(
   users: UserPermissions[],
   username: string,
@@ -127,7 +94,6 @@ export function permissionsFor(
   );
 }
 
-
 export const START_FIELDS: Array<{
   key: StartField;
   label: string;
@@ -150,10 +116,6 @@ export const START_FIELDS: Array<{
   },
 ];
 
-// Fallback for the ad visual identity before the settings query lands (the
-// server serves the same defaults from getSettings). ONE single HTML model:
-// {{descricao}} is the per-item part; frete, envio, garantia, pagamento and
-// devoluções are general and written inside the HTML itself.
 export const DEFAULT_AD_TEMPLATE: AdTemplate = {
   enabled: true,
   version: 1,
@@ -195,32 +157,26 @@ export function escapeHtml(text: string): string {
     .replace(/"/g, "&quot;");
 }
 
-// The final HTML for the Mercado Livre description: the template's
-// {{descricao}} placeholder is replaced by the ad text (line breaks become
-// <br>). Rendered only inside a sandboxed iframe preview.
 export function buildAdHtml(template: AdTemplate, descriptionText: string): string {
   const inner = escapeHtml(descriptionText).replace(/\n/g, "<br>\n");
   return template.html.split("{{descricao}}").join(inner);
 }
 
-// Sugestão de texto de venda para o meio do HTML, a partir dos dados do
-// próprio anúncio. Demonstração local — no sistema real o backend gera
-// esta descrição (com ou sem IA).
 export function suggestedAdText(f: {
   title: string;
-  veiculo: string;
-  anos: string;
-  lado: string;
-  condicao: string;
-  detalhes: string;
+  vehicle: string;
+  years: string;
+  side: string;
+  condition: string;
+  details: string;
   partNumber: string;
   oem: string;
 }): string {
   const parts = [
     f.title || "Anúncio sem título",
-    `Peça ${f.condicao.toLowerCase()} para ${f.veiculo || "o veículo indicado"} ${f.anos}, lado ${f.lado.toLowerCase()}. Conferida e revisada pela nossa equipe antes de entrar no anúncio — você recebe exatamente a peça das fotos.`,
-    f.detalhes ? `Detalhes da peça: ${f.detalhes}` : "",
-    f.condicao === "Usado"
+    `Peça ${f.condition.toLowerCase()} para ${f.vehicle || "o veículo indicado"} ${f.years}, lado ${f.side.toLowerCase()}. Conferida e revisada pela nossa equipe antes de entrar no anúncio — você recebe exatamente a peça das fotos.`,
+    f.details ? `Detalhes da peça: ${f.details}` : "",
+    f.condition === "Usado"
       ? "Peça usada: pode conter marcas leves de uso e detalhes de desgaste, sempre mostrados nas fotos — confira todas antes de fechar a compra. O que você vê é o que você recebe."
       : "",
     f.partNumber
@@ -239,17 +195,10 @@ export const DEFAULT_BANNER: Banner = {
   custom_logo_url: null,
 };
 
-// Each store's own invented emblem, shown when its banner uses the
-// default logo: União's black shield, Istranhu's blue tech hexagon.
 export function storeDefaultLogo(storeId: string): string {
   return storeId === "istranhu" ? logoIstranhu : logoUniao;
 }
 
-// The store banner wears the identity of the theme picked on the
-// sun/moon toggle (data-appearance on <html>): dark identity in
-// dark mode, light identity in light mode. There is no per-store
-// banner color anymore (Jordao, 2026-12-17) — the stored
-// companies.theme value is dormant and the front ignores it.
 export const BANNER_BAR_CLASS =
   "bg-[var(--banner-bg)] text-[var(--banner-text)] border-[var(--banner-border)]";
 
@@ -260,8 +209,6 @@ export function bannerLogoSrc(banner: Banner): string | null {
   return storeDefaultLogo(banner.store_id);
 }
 
-// Same default-logo logic for a store listed on the login chooser and
-// the admin's Lojas screen (before any banner query runs).
 export function storeLogoSrc(store: Store): string | null {
   if (store.logo === "sem-logo") return null;
   if (store.logo === "personalizado" && store.custom_logo_url)
@@ -269,10 +216,6 @@ export function storeLogoSrc(store: Store): string | null {
   return storeDefaultLogo(store.id);
 }
 
-// Fixed logo standard, enforced everywhere the logo appears: the slot is
-// always exactly 48 × 48 px, on every screen size. The default emblem was
-// designed square to fill it edge to edge; an uploaded logo is contained
-// inside the same 48 × 48 box, so the banner layout never shifts.
 export const LOGO_SIZE_PX = 48;
 export const LOGO_CLASS =
   "h-12 w-12 shrink-0 rounded-lg bg-black object-contain ring-1 ring-black/20";
@@ -282,6 +225,6 @@ export const STAGE_ORDER: Stage[] = STAGES.map((s) => s.key);
 export function nextStage(stage: Stage): Stage | null {
   if (stage === "pausado") return "publicado";
   const idx = STAGE_ORDER.indexOf(stage);
-  if (idx < 0 || idx >= 4) return null; // publicado -> (pausar?) handled separately; finalizado is terminal
+  if (idx < 0 || idx >= 4) return null;
   return STAGE_ORDER[idx + 1] ?? null;
 }

@@ -1,6 +1,4 @@
-<#-- FarolML logout confirmation — only shown if the direct logout
-     (id_token_hint) ever falls back to Keycloak's confirm page.
-     Same brand and Portuguese as the login page. -->
+
 <#import "template.ftl" as layout>
 <@layout.registrationLayout displayMessage=false; section>
     <#if section = "header">

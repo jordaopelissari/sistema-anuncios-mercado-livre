@@ -1,12 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { Appearance } from "../lib/app-helpers";
 
-// Cloudflare Turnstile (captcha) do cadastro público — Jordao,
-// 2026-12-18. Só aparece quando há site key no config.json do front
-// (turnstileSiteKey); sem chave, o cadastro segue como antes (dev).
-// O token é de uso único: quem usa chama reset() depois de cada
-// tentativa, senão a segunda validação no backend recusa.
-
 interface TurnstileApi {
   render: (
     element: HTMLElement,
@@ -86,9 +80,7 @@ export function TurnstileWidget(props: {
         window.turnstile.remove(widgetIdRef.current);
       widgetIdRef.current = null;
     };
-    // Re-renderiza só quando a chave ou o tema mudam; o callback vai
-    // pela ref para não remontar o widget a cada tecla do formulário.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
   }, [props.siteKey, props.appearance]);
 
   useEffect(() => {

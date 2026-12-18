@@ -3,15 +3,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle } from "lucide-react";
 import { api } from "../../api/client";
 
-// Pending credential requests waiting for THIS user: the platform admin
-// can ask to generate a new password for a store's super user, or — in
-// an extremely exceptional case — to rename his login. Nothing changes
-// until the super user himself approves here. Approving a password
-// request generates a NEW password: its hash replaces his credential
-// (the old password stops working) and, in mock mode, the generated
-// password is shown to him right here, once — nothing is sent by
-// e-mail; in the real system the endpoint generates and delivers it.
-// Approving a login request renames the username everywhere.
 export function CredentialApprovalCard(props: { username: string }) {
   const queryClient = useQueryClient();
   const query = useQuery({
@@ -32,8 +23,7 @@ export function CredentialApprovalCard(props: { username: string }) {
       if (!vars.approve) {
         setDone("Solicitação recusada — nada foi alterado.");
       } else if (data.nova_senha) {
-        // The generated password is shown ONCE, right here: only its
-        // hash was kept (in the credential and in the mock JSON).
+
         setDone(
           `Nova senha gerada: ${data.nova_senha} — anote agora. Ela não será mostrada de novo, a sua senha antiga não funciona mais e nada foi enviado por e-mail.`,
         );

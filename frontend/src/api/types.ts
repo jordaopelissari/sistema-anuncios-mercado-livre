@@ -1,15 +1,3 @@
-// Tipos do protocolo REST (etapa 32).
-//
-// Antes, estes tipos vinham dos schemas Zod do mock TypeScript
-// (server/src/actions.ts) — o front era tipado pelo mock. Agora o contrato
-// é este arquivo: os mesmos nomes de campo (snake_case) e os mesmos
-// formatos que a API C# devolve. `api` (em ./client.ts) implementa estes
-// tipos chamando as rotas REST; nada aqui depende do mock.
-//
-// Convenção: os nomes dos campos são os do JSON (snake_case). Os
-// argumentos das chamadas usam camelCase no código (storeId, photoKey…)
-// e o cliente converte as chaves do corpo para snake_case ao enviar.
-
 export type Stage =
   | "fotos"
   | "cadastro"
@@ -186,8 +174,7 @@ export interface AppSettings {
     republish_page_size: number;
     catalog_page_size: number;
   };
-  // Só o admin da plataforma recebe os limites de consultas ao
-  // Mercado Livre; para o usuário da loja vem null.
+
   ml_rate_limits: {
     requests_per_second_per_company: number | null;
     max_concurrent_per_company: number | null;
@@ -267,8 +254,6 @@ export interface Me {
   store_id: string | null;
   email: string | null;
 }
-
-// ── MVP Mercado Livre: disputa de catálogo, revisão de preço, perguntas ──
 
 export interface CatalogSheet {
   catalog_product_id: string;
@@ -356,8 +341,6 @@ export interface AnswerSuggestion {
   note: string;
 }
 
-// Conexão da loja com o Mercado Livre (OAuth). Nunca traz token:
-// só status, apelido da conta e datas.
 export interface MlImportStatus {
   id: number;
   status: "running" | "done" | "error" | string;

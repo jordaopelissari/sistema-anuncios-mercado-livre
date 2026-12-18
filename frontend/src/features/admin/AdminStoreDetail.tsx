@@ -2,25 +2,12 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ArrowLeft, ListChecks, Lock, Mail, ShieldCheck, SlidersHorizontal } from "lucide-react";
 import { api } from "../../api/client";
-import { LimitesSettings } from "../configuracoes/LimitesSettings";
-import { RateLimitSettings } from "../integracao/RateLimitSettings";
-import { PERMISSION_DEFS } from "../configuracoes/permission-defs";
-import { PLANS, planName } from "../planos/plans";
+import { LimitsSettings } from "../settings/LimitsSettings";
+import { RateLimitSettings } from "../integration/RateLimitSettings";
+import { PERMISSION_DEFS } from "../settings/permission-defs";
+import { PLANS, planName } from "../plans/plans";
 import { FIELDS, LOGO_CLASS, LOGO_SIZE_PX, storeLogoSrc, type PermissionPatch, type Store, type UserPermissions } from "../../lib/app-helpers";
 
-// One account on the platform admin's screen. NO SEARCHING here: the
-// account has exactly ONE super user of control, and he is shown
-// directly. While he is NOT registered (no e-mail on file), the only
-// thing here is his registration form (username + required e-mail;
-// his password is generated and sent to that e-mail). Once he IS
-// registered there is no registration anymore — only his information:
-// his name never changes, he cannot be disabled, and the admin can
-// only correct his e-mail and reset his password, plus release his
-// functions with the switches right on this screen. There is NO list
-// of the account's other users here — their releases are the super
-// user's job, inside the account. What the admin CAN switch off is
-// the whole account's access (Administração da conta). The admin
-// never sees the account's publications.
 export function AdminStoreDetail(props: {
   store: Store;
   currentUsername: string;
@@ -36,9 +23,7 @@ export function AdminStoreDetail(props: {
     queryKey: ["credential-requests"],
     queryFn: () => api.listCredentialRequests(),
   });
-  // The function limits the admin releases to this account's super user:
-  // how many photos an ad may carry and the vision-AI minimum score.
-  // They are this store's own — the query asks for this store's limits.
+
   const settingsQuery = useQuery({
     queryKey: ["settings", store.id],
     queryFn: () => api.getSettings({ storeId: store.id }),
@@ -51,22 +36,17 @@ export function AdminStoreDetail(props: {
   const storeRequests = (requestsQuery.data?.requests ?? []).filter(
     (r) => r.store_id === store.id,
   );
-  // A super user is REGISTERED in this account when his e-mail is on
-  // file. While he is, there is no registration option anymore: only
-  // his information, an e-mail correction and a password reset. The
-  // registration form exists ONLY for an account without one.
+
   const registered = store.manager_email != null;
 
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // The super user's registration (only while the account has none):
-  // the admin types his username and his (required) e-mail and saves.
+
   const [managerName, setManagerName] = useState(store.manager_username);
   const [managerEmail, setManagerEmail] = useState(store.manager_email ?? "");
-  // Once registered, the ONLY editable field left: his e-mail.
+
   const [emailDraft, setEmailDraft] = useState(store.manager_email ?? "");
-  // The super user's releases, shown directly on this screen (again,
-  // no search): local copy so a tap flips the switch at once.
+
   const [managerPerms, setManagerPerms] = useState<UserPermissions | null>(
     null,
   );
@@ -79,8 +59,7 @@ export function AdminStoreDetail(props: {
   }, [permsQuery.data, store.manager_username]);
   const [showInactivate, setShowInactivate] = useState(false);
   const [inactiveReason, setInactiveReason] = useState("");
-  // Plano da loja (basico/medio/completo): trocar reaplica as
-  // liberacoes do plano no super usuario e a cascata existente.
+
   const planMutation = useMutation({
     mutationFn: (plan: string) => api.setStorePlan({ storeId: store.id, plan }),
     onSuccess: (_data, plan) => {
@@ -116,10 +95,6 @@ export function AdminStoreDetail(props: {
     onError: fail,
   });
 
-  // Registers the super user of an account that has NONE yet:
-  // username + required e-mail. His password is not set here — it is
-  // generated and sent to the e-mail (mock). This mutation is only
-  // reachable while the account has no super user registered.
   const managerMutation = useMutation({
     mutationFn: async () =>
       await api.saveStoreManager({
@@ -158,9 +133,6 @@ export function AdminStoreDetail(props: {
     managerMutation.mutate();
   }
 
-  // The e-mail correction of an ALREADY registered super user: the
-  // username goes unchanged (the server rejects any name change) —
-  // only the e-mail may change, when necessary.
   const emailMutation = useMutation({
     mutationFn: async () =>
       await api.saveStoreManager({
@@ -189,7 +161,6 @@ export function AdminStoreDetail(props: {
     emailMutation.mutate();
   }
 
-  // The super user's release switches, saved at once per tap.
   const permMutation = useMutation({
     mutationFn: async (vars: PermissionPatch) => await api.updateUserPermissions({ storeId: store.id, ...vars }),
     onSuccess: () => {
@@ -272,7 +243,6 @@ export function AdminStoreDetail(props: {
         </p>
       ) : null}
 
-      {/* The super user of control of this account. */}
       <section
         aria-label="Super usuário de controle"
         className="mt-5 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4"
@@ -327,10 +297,6 @@ export function AdminStoreDetail(props: {
           </p>
         ) : registered ? (
           <div className="mt-3 flex flex-col gap-2">
-            {/* A registered super user: NO registration form, NO name
-                field, NO disable. Only his information, an e-mail
-                correction (the name is shown as fixed text — it never
-                changes) and the password reset. */}
             <div className="rounded-lg bg-[var(--bg)] px-3 py-3">
               <p className="text-sm">
                 <span className="text-[var(--dim)]">Usuário (login): </span>
@@ -410,10 +376,6 @@ export function AdminStoreDetail(props: {
           </div>
         ) : (
           <div className="mt-3 flex flex-col gap-2">
-            {/* The ONLY registration the platform admin makes — and it
-                exists only while this account has no super user. His
-                password is not typed here: it is generated and sent to
-                the registered e-mail. */}
             <form
               onSubmit={handleRegisterManager}
               className="rounded-lg bg-[var(--bg)] px-3 py-3"
@@ -469,8 +431,6 @@ export function AdminStoreDetail(props: {
         )}
       </section>
 
-      {/* Plano da conta: o admin ve e troca manualmente; a troca
-          reaplica o conjunto de liberacoes do plano no super. */}
       <section
         aria-label="Plano da conta"
         className="mt-4 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4"
@@ -505,7 +465,6 @@ export function AdminStoreDetail(props: {
         </div>
       </section>
 
-      {/* Administrative switch of the whole account. */}
       <section
         aria-label="Administração da conta"
         className="mt-4 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4"
@@ -588,10 +547,6 @@ export function AdminStoreDetail(props: {
         )}
       </section>
 
-      {/* The super user's releases, DIRECTLY on this screen — no
-          search, no overlay: he is the one person the admin releases
-          functions to, and he is right here. The whole row is the
-          switch, and every tap saves at once. */}
       <section
         aria-label="Liberações do super usuário"
         className="mt-4 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4"
@@ -669,10 +624,6 @@ export function AdminStoreDetail(props: {
         ) : null}
       </section>
 
-      {/* Function limits the admin releases to this account's super user:
-          how many photos he can put in an ad and the AI percentage.
-          Only once a super user is registered — there is nobody to
-          release limits to before that. */}
       {registered ? (
         <section
           aria-label="Limites das funções do super usuário"
@@ -683,7 +634,7 @@ export function AdminStoreDetail(props: {
             Limites das funções do super usuário
           </h3>
           <div className="mt-3">
-            <LimitesSettings
+            <LimitsSettings
               key={`${photoLimit}|${photoLimitMax}|${aiThreshold}`}
               storeId={store.id}
               photoLimit={photoLimit}
@@ -696,9 +647,6 @@ export function AdminStoreDetail(props: {
         </section>
       ) : null}
 
-      {/* Per-company Mercado Livre API rate-limit override: this
-          store's own pace, set by the platform admin. Empty fields
-          fall back to the platform default. */}
       <section
         aria-label="Limite de consultas ao Mercado Livre desta loja"
         className="mt-4 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4"

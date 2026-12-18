@@ -1,9 +1,4 @@
-<#-- MPIA login page (Keycloak 26, parent "keycloak").
-     Same brand as the site: the system's dark identity.
-     Labels are hardcoded in Portuguese — the realm has no i18n enabled
-     and the product speaks Portuguese. The form itself is the stock
-     Keycloak login form (username/password, remember-me, reset link,
-     per-field errors); only the header/brand and the wording change. -->
+
 <#import "template.ftl" as layout>
 <@layout.registrationLayout displayMessage=!messagesPerField.existsError('username','password') displayInfo=realm.password && realm.registrationAllowed && !registrationDisabled??; section>
     <#if section = "header">
@@ -76,10 +71,7 @@
             </div>
         </#if>
     <#elseif section = "socialProviders">
-        <#-- Entrar com Google (Jordao, 2026-12-17): the section only
-             renders when a provider actually exists (the infra job
-             creates it only with GOOGLE_CLIENT_ID/SECRET set) — with
-             none, no stray divider or heading, as before. -->
+        
         <#if social.providers?? && social.providers?has_content>
             <div id="kc-social-providers" class="mpia-social">
                 <p class="mpia-social-divider"><span>ou</span></p>
