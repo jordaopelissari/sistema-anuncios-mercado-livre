@@ -3,6 +3,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import * as Sentry from "@sentry/react";
 import { App } from "./App";
+import { ErrorPage } from "./features/inicio/ErrorPage";
 import { startAnimatedFavicon } from "./lib/animatedFavicon";
 import { initSentry } from "./lib/sentry";
 import { spaceQueryClient } from "./lib/space-sdk/client";
@@ -15,6 +16,17 @@ if (!rootEl) {
 
 void initSentry();
 startAnimatedFavicon();
+
+// Roteamento por caminho, sem biblioteca: o sistema inteiro vive na
+// raiz (a navegação interna é por estado, e o callback do Keycloak
+// volta para "/"). Qualquer outro caminho — /erro, destino do
+// redirect do WAF que bloqueia o console master do Keycloak, ou
+// uma rota desconhecida — é a página pública de erro, montada SEM
+// o App: nenhuma query autenticada roda ali, então nada de 401.
+// O fallback de SPA que entrega o index.html nesses caminhos é o
+// public/_redirects (Cloudflare Pages).
+const pathname = window.location.pathname.replace(/\/+$/, "") || "/";
+const isAppRoute = pathname === "/" || pathname === "/index.html";
 
 createRoot(rootEl).render(
   <StrictMode>
@@ -29,7 +41,7 @@ createRoot(rootEl).render(
           </div>
         }
       >
-        <App />
+        {isAppRoute ? <App /> : <ErrorPage />}
       </Sentry.ErrorBoundary>
     </QueryClientProvider>
   </StrictMode>,

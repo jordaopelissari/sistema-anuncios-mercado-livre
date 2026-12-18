@@ -1,0 +1,9 @@
+# Fallback de SPA no Cloudflare Pages: qualquer caminho que não é
+# arquivo estático serve o index.html, e o front decide a tela pelo
+# pathname (main.tsx). É o que faz /erro — destino do redirect do
+# WAF que bloqueia o console master do Keycloak — e qualquer rota
+# desconhecida caírem na página de erro do FarolML em vez do 404
+# genérico da Cloudflare. Arquivos reais (assets, config.json,
+# favicon) continuam servidos antes desta regra.
+# Ver docs/seguranca-endpoints-publicos.md.
+/* /index.html 200
