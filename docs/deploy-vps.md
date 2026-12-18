@@ -166,3 +166,13 @@ mudado schema/procedures, avalie antes de voltar a imagem.
   desligar o mock.
 - **Backup do Postgres**: volume `pgdata` na VPS; agendar dump para fora
   da máquina antes de entrar cliente pagante.
+
+## 9. Ativar o workflow de deploy (uma vez)
+
+O workflow pronto está em `docs/github-workflows/deploy.yml`. Ele precisa
+morar em `.github/workflows/deploy.yml` para o GitHub executar — a cópia
+em `docs/` existe porque a integração que publica os commits não tem
+permissão de escrita em `.github/workflows/*` (403). Para ativar, copie o
+conteúdo para `.github/workflows/deploy.yml` pela interface web do GitHub
+(Add file → Create new file) na branch do deploy, ou mova o arquivo num
+commit local. Depois de ativado, a cópia em `docs/` pode ser apagada.
