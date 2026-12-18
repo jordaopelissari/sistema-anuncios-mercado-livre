@@ -4,6 +4,13 @@
     <RootNamespace>MpIa.Api</RootNamespace>
   </PropertyGroup>
 
+  <!-- TEMPORARY TEST CHANGE: legacy Api/ folder files still exist on the refactor branch pending batch deletion; excluded from compilation until they are deleted, then remove this group. -->
+  <ItemGroup>
+    <Compile Remove="Api\**\*.cs" />
+    <Content Remove="Api\**\*" />
+    <None Remove="Api\**\*" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Sentry.AspNetCore" Version="7.1.0" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16" />

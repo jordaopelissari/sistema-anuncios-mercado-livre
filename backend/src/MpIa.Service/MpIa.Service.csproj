@@ -4,6 +4,13 @@
     <RootNamespace>MpIa.Service</RootNamespace>
   </PropertyGroup>
 
+  <!-- TEMPORARY TEST CHANGE: legacy Service/ folder files still exist on the refactor branch pending batch deletion; excluded from compilation until they are deleted, then remove this group. -->
+  <ItemGroup>
+    <Compile Remove="Service\**\*.cs" />
+    <Content Remove="Service\**\*" />
+    <None Remove="Service\**\*" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Dapper" Version="2.1.100" />
     <PackageReference Include="AutoMapper" Version="17.0.0" />
