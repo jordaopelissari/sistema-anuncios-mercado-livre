@@ -137,10 +137,10 @@ jobs:
         # O .env da VPS nunca é tocado: só os arquivos versionados sobem.
         run: |
           ssh farolml-vps "mkdir -p '$DEPLOY_PATH'"
-          rsync -az --delete \
+          tar czf - \
             docker-compose.infra.yml docker-compose.app.yml docker-compose.prod.yml \
             .env.prod.example keycloak database \
-            "farolml-vps:$DEPLOY_PATH/"
+            | ssh farolml-vps "tar xzf - -C '$DEPLOY_PATH'"
 
       - name: Pull da imagem e subida dos serviços
         env:
