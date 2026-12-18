@@ -52,7 +52,7 @@ services:
       POSTGRES_USER: mpia
       POSTGRES_PASSWORD: <redacted>
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
       # Init scripts: run ONCE, on an empty volume, in filename order.
@@ -108,10 +108,10 @@ services:
       KC_SMTP_FROM: ${EMAIL_FROM:-noreply@mpia.local}
       KC_SMTP_FROM_DISPLAY_NAME: ${EMAIL_FROM_NAME:-FarolML}
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
       # Keycloak management interface (health): without it /health/ready
       # only exists inside the container (port 9000).
-      - "9000:9000"
+      - "127.0.0.1:9000:9000"
     volumes:
       - ./keycloak/realm-export:/opt/keycloak/data/import:ro
       # Custom login theme (keycloak/themes/mpia): mounted read-only; the
@@ -307,8 +307,8 @@ services:
         required: false
     image: mailhog/mailhog:v1.0.1
     ports:
-      - "1025:1025"
-      - "8025:8025"
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
     networks:
       - mpia-net
 

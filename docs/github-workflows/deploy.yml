@@ -1,0 +1,185 @@
+# Deploy — FarolML na VPS fechada atrás do Cloudflare Tunnel
+#
+# Fluxo: merge na main → CI (ci.yml) verde → este workflow builda a
+# imagem da API, publica no GHCR e atualiza a VPS via SSH através do
+# túnel (Cloudflare Access com service token). A VPS não tem nenhuma
+# porta aberta para a internet e nunca builda nada (só 4 GB de RAM).
+#
+# O front NÃO entra aqui: ele é publicado no Cloudflare Pages.
+#
+# Disparo manual (workflow_dispatch) serve para redeploy e rollback:
+# informe image_tag com o SHA de um commit anterior já publicado.
+#
+# Secrets necessários no GitHub (Settings → Secrets and variables →
+# Actions) — passo a passo completo em docs/deploy-vps.md:
+#   DEPLOY_SSH_PRIVATE_KEY   chave privada do usuário de deploy da VPS
+#   DEPLOY_SSH_USER          usuário SSH de deploy (ex.: deploy)
+#   CF_ACCESS_CLIENT_ID      service token do Cloudflare Access
+#   CF_ACCESS_CLIENT_SECRET  segredo do service token
+# Variáveis opcionais (Settings → Variables):
+#   DEPLOY_SSH_HOST          padrão ssh.farolml.com.br
+#   DEPLOY_PATH              padrão /opt/farolml
+
+name: Deploy
+
+on:
+  # Só depois do CI verde na main — nunca deploy de commit quebrado.
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Tag da imagem para deploy/rollback (vazio = buildar o commit atual)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  packages: write
+
+# Um deploy por vez; nunca cancelar um deploy no meio.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/jordaopelissari/farolml-api
+  # No workflow_run, o commit é o que passou no CI; no manual, o atual.
+  DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+jobs:
+  build-push:
+    name: Build e publica imagem da API (GHCR)
+    # No disparo automático, só com o CI verde. No manual com image_tag
+    # (rollback), não builda nada: a imagem já existe no GHCR.
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.image_tag == '' ||
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout do commit aprovado
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ env.DEPLOY_SHA }}
+
+      - name: Login no GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build e push (tag = SHA do commit + latest)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: backend/src/MpIa.Api/Dockerfile
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:${{ env.DEPLOY_SHA }}
+            ${{ env.IMAGE }}:latest
+
+  deploy:
+    name: Deploy na VPS via SSH pelo túnel
+    needs: build-push
+    # Roda também no rollback manual, quando o build é pulado de propósito.
+    if: >-
+      always() &&
+      (needs.build-push.result == 'success' ||
+       (github.event_name == 'workflow_dispatch' && inputs.image_tag != ''))
+    runs-on: ubuntu-latest
+    # Environment protegido: dá para exigir aprovação manual em
+    # Settings → Environments → production quando o Jordao quiser.
+    environment:
+      name: production
+      url: https://farolml.com.br
+    env:
+      IMAGE_TAG: ${{ inputs.image_tag || env.DEPLOY_SHA }}
+      SSH_HOST: ${{ vars.DEPLOY_SSH_HOST || 'ssh.farolml.com.br' }}
+      DEPLOY_PATH: ${{ vars.DEPLOY_PATH || '/opt/farolml' }}
+      # O cloudflared lê o service token destas variáveis.
+      TUNNEL_SERVICE_TOKEN_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+      TUNNEL_SERVICE_TOKEN_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+    steps:
+      - name: Checkout (composes e arquivos de infra)
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ env.DEPLOY_SHA }}
+
+      - name: Instalar cloudflared
+        run: |
+          curl -fsSL -o /tmp/cloudflared.deb \
+            https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64.deb
+          sudo dpkg -i /tmp/cloudflared.deb
+          cloudflared --version
+
+      - name: Preparar chave SSH de deploy
+        env:
+          DEPLOY_SSH_PRIVATE_KEY: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          cat > ~/.ssh/config <<EOF
+          Host farolml-vps
+            HostName $SSH_HOST
+            User ${{ secrets.DEPLOY_SSH_USER }}
+            IdentityFile ~/.ssh/deploy_key
+            ProxyCommand cloudflared access ssh --hostname %h
+            StrictHostKeyChecking accept-new
+            ConnectTimeout 30
+          EOF
+          chmod 600 ~/.ssh/config
+
+      - name: Sincronizar composes e infra para a VPS
+        # O .env da VPS nunca é tocado: só os arquivos versionados sobem.
+        run: |
+          ssh farolml-vps "mkdir -p '$DEPLOY_PATH'"
+          rsync -az --delete \
+            docker-compose.infra.yml docker-compose.app.yml docker-compose.prod.yml \
+            .env.prod.example keycloak database \
+            "farolml-vps:$DEPLOY_PATH/"
+
+      - name: Pull da imagem e subida dos serviços
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_USER: ${{ github.actor }}
+        run: |
+          ssh farolml-vps bash -s -- "$DEPLOY_PATH" "$IMAGE" "$IMAGE_TAG" "$GHCR_USER" <<'REMOTE' "$GHCR_TOKEN"
+          set -euo pipefail
+          DEPLOY_PATH="$1"; IMAGE="$2"; IMAGE_TAG="$3"; GHCR_USER="$4"; GHCR_TOKEN="$5"
+          cd "$DEPLOY_PATH"
+          if [ ! -f .env ]; then
+            echo "ERRO: $DEPLOY_PATH/.env nao existe na VPS. Crie a partir de .env.prod.example (docs/deploy-vps.md)." >&2
+            exit 1
+          fi
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+          export FAROLML_IMAGE_TAG="$IMAGE_TAG"
+          COMPOSE="docker compose -f docker-compose.infra.yml -f docker-compose.app.yml -f docker-compose.prod.yml"
+          $COMPOSE pull api
+          $COMPOSE up -d postgres keycloak keycloak-realm-theme api redis
+          echo "Deploy da imagem $IMAGE:$IMAGE_TAG concluido; aguardando health..."
+          REMOTE
+
+      - name: Health check (API + Keycloak)
+        run: |
+          ssh farolml-vps bash -s <<'REMOTE'
+          set -u
+          ok=0
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:5080/health >/dev/null 2>&1 \
+               && curl -fsS http://127.0.0.1:9000/health/ready >/dev/null 2>&1; then
+              ok=1; break
+            fi
+            echo "tentativa $i/30: ainda subindo..."
+            sleep 10
+          done
+          if [ "$ok" != "1" ]; then
+            echo "ERRO: API ou Keycloak nao ficaram saudaveis em 5 minutos." >&2
+            docker ps --format 'table {{.Names}}\t{{.Status}}' >&2 || true
+            exit 1
+          fi
+          echo "API e Keycloak saudaveis."
+          REMOTE

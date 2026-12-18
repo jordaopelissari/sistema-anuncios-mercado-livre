@@ -1,0 +1,88 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# PRODUÇÃO (VPS fechada atrás do Cloudflare Tunnel) — override dos composes
+# de desenvolvimento. NUNCA use este arquivo sozinho; ele só ajusta os dois
+# arquivos base:
+#
+#   docker compose -f docker-compose.infra.yml \
+#                  -f docker-compose.app.yml \
+#                  -f docker-compose.prod.yml \
+#                  up -d postgres keycloak keycloak-realm-theme api redis
+#
+# O que muda em relação ao dev:
+#   - API vem pronta do GHCR (imagem buildada no GitHub Actions); a VPS
+#     nunca builda nada. A tag vem de FAROLML_IMAGE_TAG (o deploy passa o
+#     SHA do commit; sem a variável, usa latest).
+#   - API e Keycloak escutam SÓ em 127.0.0.1 — quem expõe para a internet
+#     é o cloudflared (api.farolml.com.br → 127.0.0.1:5080,
+#     auth.farolml.com.br → 127.0.0.1:8080). Nenhuma porta aberta no
+#     firewall da VPS.
+#   - Postgres e Redis só em 127.0.0.1 + rede interna mpia-net.
+#   - Front e MailHog desligados (front fica no Cloudflare Pages; e-mail
+#     sai pelo Resend). Os dois ficam atrás do profile "dev-only", que o
+#     deploy nunca ativa.
+#   - Senhas e segredos vêm do arquivo .env da VPS (nunca do git). As
+#     variáveis obrigatórias usam :? — se faltar alguma, o compose recusa
+#     subir em vez de usar a senha de desenvolvimento.
+#   - Mock do Mercado Livre LIGADO por padrão neste primeiro deploy
+#     (MERCADOLIVRE_USE_LOCAL=true no .env): lojas fake para o pentest.
+#     Para a integração real, troque para false e preencha as credenciais.
+#
+# As portas publicadas nos arquivos base já nascem ligadas só em
+# 127.0.0.1 (dev e prod), então este override não precisa mexer nelas:
+# Postgres/Redis/MailHog ficam acessíveis só da própria máquina, nunca
+# da internet, e o túnel é a única porta de entrada.
+# ─────────────────────────────────────────────────────────────────────────────
+
+services:
+  postgres:
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env da VPS}
+  keycloak:
+    # start (produção), não start-dev: sem cache desligado e sem o
+    # comportamento de desenvolvimento. O hostname público é o do túnel;
+    # KC_PROXY_HEADERS faz o Keycloak confiar no X-Forwarded-* que o
+    # cloudflared injeta, para gerar URLs https corretas.
+    command: start --import-realm --health-enabled=true
+    environment:
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?defina KEYCLOAK_ADMIN_PASSWORD no .env da VPS}
+      KC_DB_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env da VPS}
+      KC_HOSTNAME: https://auth.farolml.com.br
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+
+  keycloak-realm-theme:
+    environment:
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?defina KEYCLOAK_ADMIN_PASSWORD no .env da VPS}
+
+  mailhog:
+    profiles: ["dev-only"]
+  api:
+    # A imagem vem pronta do GHCR (build no GitHub Actions). A seção
+    # build herdada do compose base só seria usada se a imagem não
+    # existisse localmente — o deploy faz pull antes e falha se a tag
+    # não existir, então a VPS nunca builda.
+    image: ghcr.io/jordaopelissari/farolml-api:${FAROLML_IMAGE_TAG:-latest}
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__Postgres: "Host=postgres;Port=5432;Database=mpia;Username=mpia;Password=${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env da VPS}"
+      Api__BaseUrl: https://api.farolml.com.br
+      # O issuer do token é o hostname público (é ele que o navegador
+      # usa para logar); a API valida contra ele. O provisionamento
+      # continua falando com o Keycloak pela rede interna.
+      Auth__Keycloak__Authority: https://auth.farolml.com.br/realms/MP-IA
+      Keycloak__Provisioning__AdminPassword: ${KEYCLOAK_ADMIN_PASSWORD:?defina KEYCLOAK_ADMIN_PASSWORD no .env da VPS}
+      MercadoLivre__UseLocalIntegration: ${MERCADOLIVRE_USE_LOCAL:-true}
+      MercadoLivre__RedirectUri: ${MERCADOLIVRE_REDIRECT_URI:-https://api.farolml.com.br/api/ml/callback}
+      MercadoLivre__FrontendReturnUrl: ${MERCADOLIVRE_FRONTEND_URL:-https://farolml.com.br/}
+      Cors__AllowedOrigins__0: https://farolml.com.br
+      Cors__AllowedOrigins__1: https://www.farolml.com.br
+      # Em produção, log de autenticação em Information (o Debug do dev
+      # expõe detalhe de token no log sem necessidade).
+      Logging__LogLevel__Microsoft.AspNetCore.Authentication: Information
+      Logging__LogLevel__Microsoft.AspNetCore.Authorization: Information
+      Logging__LogLevel__Microsoft.IdentityModel: Information
+      Logging__LogLevel__Microsoft.AspNetCore.Antiforgery: Information
+
+  redis:
+  front:
+    profiles: ["dev-only"]
