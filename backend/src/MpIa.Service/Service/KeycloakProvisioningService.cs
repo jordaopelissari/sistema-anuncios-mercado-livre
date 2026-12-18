@@ -6,30 +6,6 @@ using Microsoft.Extensions.Logging;
 
 namespace MpIa.Service;
 
-/// <summary>
-/// User provisioning in Keycloak (realm MP-IA).
-///
-/// When the admin registers a super user or a common user in the panel,
-/// the account also needs to exist in Keycloak — it is what logs in.
-/// This service creates the user there (with the generated password, the
-/// realm role and the `loja` attribute), and updates the password when
-/// the admin approves a change.
-///
-/// Authentication: uses the Keycloak admin user (master) via the
-/// `admin-cli` client with the password grant
-/// (Keycloak:Provisioning:AdminUsername / AdminPassword — in compose,
-/// dev admin/admin). In production, swap it for a dedicated service
-/// account (confidential client + client credentials) — the interface is
-/// the same, only the token acquisition changes.
-///
-/// Off by default outside Docker (Keycloak:Provisioning:Enabled). When
-/// off — or when Keycloak does not answer — creating in the panel goes
-/// on (permission + credential) and the response warns
-/// <c>keycloak_provisioned: false</c>: the admin then creates the user
-/// in the Keycloak console with the same username/e-mail and the
-/// generated password. Nothing is lost: the generated password keeps
-/// working as the initial password.
-/// </summary>
 public sealed class KeycloakProvisioningService(
     IHttpClientFactory httpFactory, IConfiguration config,
     ILogger<KeycloakProvisioningService> log)
@@ -42,13 +18,6 @@ public sealed class KeycloakProvisioningService(
 
     private string Realm => config["Keycloak:Realm"] ?? "MP-IA";
 
-    /// <summary>Creates the user in Keycloak. Empty password = Google
-    /// SSO account: no password credential is set, the first Google
-    /// login links to this user by the same e-mail (trustEmail on the
-    /// identity provider) instead of creating a duplicate.
-    /// requiredActions carries the chosen second factor
-    /// (CONFIGURE_TOTP / webauthn-register) so Keycloak asks for it on
-    /// the first login — chosen by the user, never forced.</summary>
     public async Task<bool> CreateUserAsync(
         string username, string email, string password, string role,
         string companyId, CancellationToken ct = default,
@@ -94,13 +63,11 @@ public sealed class KeycloakProvisioningService(
             }
             var id = await GetUserIdAsync(http, username, ct);
             if (id.Length == 0) return false;
-            // Realm role: admin → "admin", everyone else → "comum". The
-            // "super_usuario" role is adjusted in the Keycloak console when
-            // needed — inside the tool, what counts are the permissions.
+
             var realmRole = role == "admin" ? "admin" : "comum";
             var roleResp = await http.GetAsync(
                 $"{BaseUrl}/admin/realms/{Realm}/roles/{realmRole}", ct);
-            if (!roleResp.IsSuccessStatusCode) return true; // user created; the role is left for the admin
+            if (!roleResp.IsSuccessStatusCode) return true;
             var roleJson = await roleResp.Content.ReadFromJsonAsync<JsonElement>(ct);
             var assign = await http.PostAsJsonAsync(
                 $"{BaseUrl}/admin/realms/{Realm}/users/{id}/role-mappings/realm",

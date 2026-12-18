@@ -4,7 +4,6 @@ using Microsoft.Extensions.Configuration;
 
 namespace MpIa.Service;
 
-/// <summary>Lookup by code, price catalog and price analysis.</summary>
 public sealed class PriceService(
     IAdRepository ads,
     ICatalogRepository catalog,
@@ -15,12 +14,9 @@ public sealed class PriceService(
     IMercadoLivreConnectionService connection,
     IMapper mapper) : IPriceService
 {
-    /// <summary>"In agreement" price band: ±12% of the market price.</summary>
+
     private const decimal BandPercent = 12m;
 
-    // ── lookupByCode: simple lookup by SKU or barcode ───────────────────────
-    // No photo analysis: the lookup base returns the data and the photo
-    // only fills the ad.
     public async Task<LookupResponseDto> LookupByCodeAsync(
         string mode, string code, CancellationToken ct = default)
     {
@@ -29,11 +25,10 @@ public sealed class PriceService(
         return new LookupResponseDto(true, mapper.Map<CatalogProductDto>(item));
     }
 
-    // ── seedPriceCatalog: guarantees a market price for the analysis ────────
     public async Task<(int Added, int Assigned, int Total)> SeedPriceCatalogAsync(
         string companyId, CancellationToken ct = default)
     {
-        // Simulated market prices are demo data: local mode only.
+
         if (!integration.IsLocal) return (0, 0, 0);
         var rows = await ads.GetPriceAnalysisAsync(companyId, ct);
         var assigned = 0;
@@ -46,7 +41,6 @@ public sealed class PriceService(
         return (0, assigned, rows.Count);
     }
 
-    // ── getPriceAnalysis ─────────────────────────────────────────────────────
     public async Task<PriceAnalysisResponseDto> GetPriceAnalysisAsync(
         string companyId, CancellationToken ct = default)
     {
@@ -56,9 +50,7 @@ public sealed class PriceService(
         foreach (var row in rows)
         {
             var price = row.Price;
-            // Real mode has no competitor median (403 policy): the
-            // reference is the saved market price, or the ad's own
-            // price when none was saved — never an invented median.
+
             var (market, comparables) = integration.IsLocal
                 ? await ml.ComparePriceAsync(row.Id, price, row.MarketPrice)
                 : (row.MarketPrice ?? price, 0);
@@ -77,11 +69,6 @@ public sealed class PriceService(
             rows.Count, above + below, above, below, ok, rows.Count));
     }
 
-    // ── getPriceQueues: catalog dispute + own-ad review ────────────────────
-    // No competitor median exists in the real API: catalog ads are
-    // diagnosed by the buy-box dispute (price_to_win) and used/standalone
-    // ads by their own metrics. Diagnostics come from the sync job; the
-    // first read syncs once so the screen never opens empty.
     public async Task<PriceQueuesResponseDto> GetPriceQueuesAsync(
         string companyId, CancellationToken ct = default)
     {
@@ -139,7 +126,6 @@ public sealed class PriceService(
             integration.IsLocal);
     }
 
-    // ── applyPriceCorrections: at most 50 at a time (the screen sends up to 5)
     public async Task<IReadOnlyList<PriceCorrectionResultDto>> ApplyPriceCorrectionsAsync(
         IReadOnlyList<PriceCorrectionDto> corrections, CancellationToken ct = default)
     {
@@ -153,8 +139,7 @@ public sealed class PriceService(
             if (correction.Price <= 0)
                 throw new AppException(
                     "Informe um preço maior que zero para publicar.");
-            // Real mode + connected store updates the listing on ML;
-            // local mode keeps the simulation.
+
             PublishResult pub;
             if (integration.IsLocal)
                 pub = await ml.PublishAsync(ad.Title, correction.Price);
@@ -177,7 +162,6 @@ public sealed class PriceService(
     }
 }
 
-/// <summary>Paginated reports and bulk republish.</summary>
 public sealed class ReportService(
     IAdRepository ads,
     ISettingsRepository settings,
@@ -205,14 +189,6 @@ public sealed class ReportService(
             () => ads.CountRepublishAsync(companyId, ct),
             TimeSpan.FromSeconds(60), ct);
 
-    /// <summary>
-    /// Bulk republish with the new visual identity: the company's published
-    /// ads the user selected in the queue are re-stamped with the CURRENT
-    /// identity state (version + toggle) and the republish is RECORDED on
-    /// each ad (template_republished_at). Republishing on Mercado Livre
-    /// itself is simulated in the MVP. Ads that are not stale — or do not
-    /// belong to the company — are skipped and reported one by one.
-    /// </summary>
     public async Task<RepublishResponseDto> RepublishAdsWithNewIdentityAsync(
         string companyId, IReadOnlyList<int> ids, CancellationToken ct = default)
     {
@@ -229,7 +205,6 @@ public sealed class ReportService(
     }
 }
 
-/// <summary>Platform status (integration screen) and counts.</summary>
 public sealed class SystemService(
     ISystemRepository system,
     IMapper mapper,
@@ -277,8 +252,7 @@ public sealed class SystemService(
 
     public async Task<(int Companies, int Users, int Ads)> SeedPlatformAsync(CancellationToken ct = default)
     {
-        // The platform is seeded by seed.sql when the database comes up
-        // (empty database) — this operation only returns the current counts.
+
         var counts = await system.GetCountsAsync(ct);
         return ((int)counts.Companies, (int)counts.Users, (int)counts.Ads);
     }

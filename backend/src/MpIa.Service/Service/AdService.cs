@@ -3,7 +3,6 @@ using MpIa.Domain;
 
 namespace MpIa.Service;
 
-/// <summary>Ads: paginated card list, CRUD and the stage funnel.</summary>
 public sealed class AdService(
     IAdRepository ads,
     ISettingsRepository settings,
@@ -73,11 +72,6 @@ public sealed class AdService(
         await cache.InvalidateAsync(CacheService.RepublishCountKey(ad.CompanyId), ct);
     }
 
-    /// <summary>Price and stock are required to publish, like Mercado
-    /// Livre itself: a published ad must carry price &gt; 0 and stock
-    /// &gt;= 1. Draft stages may still be incomplete, but an explicitly
-    /// invalid value (price &lt;= 0, negative stock) is always refused.
-    /// Front-end validation alone is not enough.</summary>
     private static void ValidatePriceAndStock(Ad ad, bool publishing = false)
     {
         if (ad.Price is <= 0)
@@ -97,8 +91,6 @@ public sealed class AdService(
         }
     }
 
-    /// <summary>Reads the editable fields from the arguments: only the
-    /// SENT fields are applied — the rest keep their current value.</summary>
     private static void ApplyFields(Ad ad, AdUpsertDto dto)
     {
         var sent = dto.SentFields;
@@ -125,19 +117,14 @@ public sealed class AdService(
     {
         var ad = await ads.GetAsync(id, ct)
             ?? throw new AppException("Anúncio não encontrado.");
-        // On PUBLISH: stamp the current visual identity and ask the
-        // Mercado Livre service for the MLB (simulated). If the simulation
-        // "fails", the ad keeps the return in ml_sync_* — the screen shows
-        // "not changed".
+
         if (stage == "publicado")
         {
             ValidatePriceAndStock(ad, publishing: true);
             var cfg = await GetSettingsAsync(ct);
             ad.TemplateVersion = cfg.TemplateVersion;
             ad.TemplateActive = cfg.TemplateActive;
-            // Real mode + connected store publishes on Mercado Livre;
-            // local mode keeps the simulation. Real mode without a
-            // connected store refuses instead of faking an MLB.
+
             PublishResult pub;
             if (integration.IsLocal)
                 pub = await ml.PublishAsync(ad.Title, ad.Price);
@@ -179,11 +166,9 @@ public sealed class AdService(
             await cache.InvalidateAsync(CacheService.RepublishCountKey(ad.CompanyId), ct);
     }
 
-    // Catalog examples: a short embedded list seeds the company when it
-    // is empty.
     public async Task<int> SeedExampleAsync(string companyId, CancellationToken ct = default)
     {
-        // Demo seed only in local mode: real mode never invents ads.
+
         if (!integration.IsLocal) return 0;
         var (_, counts) = await ads.ListAsync(companyId, "", "", "", 0, 1, ct);
         if (counts.Total > 0) return 0;
@@ -204,13 +189,6 @@ public sealed class AdService(
         return examples.Length;
     }
 
-    // ── União's extended catalog (pagination test) ─────────────────────────
-    // Completes União's ads up to 300 with DETERMINISTIC combinations of
-    // parts × vehicles (SKUs with the "CAT-" prefix), inserting only what
-    // is missing and never touching existing rows. Idempotent — running
-    // it again adds nothing. The seed (database/seed.sql) already brings
-    // the 300; this operation only covers a database that for some reason
-    // is incomplete.
     private static readonly (string Name, decimal Base, string Photo)[] BulkParts =
     [
         ("Alternador 130A", 749.90m, "alternador"),
@@ -262,7 +240,7 @@ public sealed class AdService(
         if (!integration.IsLocal) return (0, 0);
         const int target = 300;
         var (existing, _) = await ads.ListAsync("uniao", "", "", "", 0, null, ct);
-        // Listing without a limit returns everything — only the SKUs are needed.
+
         var used = new HashSet<string>(
             existing.Where(a => a.Sku.Length > 0).Select(a => a.Sku));
         var currentTotal = existing.Count;

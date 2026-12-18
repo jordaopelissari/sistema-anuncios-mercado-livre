@@ -42,7 +42,7 @@ services:
       ConnectionStrings__Postgres: "Host=postgres;Port=5432;Database=mpia;Username=mpia;Password=<redacted>"
       Database__SqlPath: database
       Api__BaseUrl: http://localhost:5080
-      Auth__ExigirAutenticacao: "true"
+      Auth__RequireAuthentication: "true"
       Auth__LegacyLogin__Enabled: "false"
       # "keycloak" e "postgres" resolvem pela rede mpia-net, mesmo
       # estando em outro arquivo compose.

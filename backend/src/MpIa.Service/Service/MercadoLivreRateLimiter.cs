@@ -7,43 +7,6 @@ using StackExchange.Redis;
 
 namespace MpIa.Service;
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Rate limiting for every Mercado Livre API access, so the application
-// never floods the API and gets blocked. The real limit is per Client ID
-// (shared by every company using FarolML), and the control Jordao asked
-// for is PER COMPANY: one store must not flood nor hurt the others.
-//
-// Three ceilings apply at once:
-// - Per company: at most N requests START per second (default 2),
-//   spaced out — no simultaneous burst from one store. If the store
-//   already used its limit inside that second, the next request WAITS
-//   in an ordered queue: the screen just gets slower, no error. Only a
-//   queue wait beyond the configured ceiling is refused, with a clear
-//   message.
-// - Per company: at most N calls in flight at the same time (default 2).
-// - Global: at most N calls in flight across all companies (default 4),
-//   protecting the shared Client ID quota.
-//
-// Values come from the database (platform admin edits them in the UI:
-// default per company + optional override per company), cached for a
-// few seconds; without a saved value the appsettings defaults apply:
-// MercadoLivre:MaxRequestsPerSecondPerCompany,
-// MercadoLivre:MaxConcurrentRequestsPerCompany,
-// MercadoLivre:MaxConcurrentRequests, MercadoLivre:MaxQueueWaitSeconds.
-//
-// State: in memory by default (single API instance today, no new
-// dependency). When the cache is configured as Redis
-// (Cache:Provider = "Redis"), the pacing state lives in Redis so
-// several API instances share one limit; if Redis is unavailable the
-// limiter falls back to memory instead of breaking.
-//
-// The limiter wraps BOTH implementations (local/mock and real API)
-// behind the same interface, so the simulation paces exactly like
-// production will, and no code path (sync job, catalog search,
-// question answer) reaches the API outside it.
-// ─────────────────────────────────────────────────────────────────────────────
-
-/// <summary>Effective limits for one moment in time.</summary>
 public sealed record MercadoLivreRateLimitOptions(
     double RequestsPerSecondPerCompany,
     int MaxConcurrentPerCompany,
@@ -60,8 +23,6 @@ public sealed record MercadoLivreRateLimitOptions(
     }
 }
 
-/// <summary>Reads the admin-saved limits from the database with a short
-/// cache, falling back to the appsettings defaults.</summary>
 public sealed class MercadoLivreRateLimitOptionsProvider(
     IConfiguration config,
     IServiceScopeFactory scopeFactory,
@@ -131,8 +92,7 @@ public sealed class MercadoLivreRateLimitOptionsProvider(
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            // Database not ready (bootstrap) or transient failure: the
-            // appsettings defaults keep the limiter working.
+
             log.LogWarning(ex,
                 "Rate limit: could not read saved limits; using defaults.");
             return _cached ?? FromAppSettings();
@@ -144,7 +104,6 @@ public sealed class MercadoLivreRateLimitOptionsProvider(
     }
 }
 
-/// <summary>The pacing gate every integration call passes through.</summary>
 public interface IMercadoLivreRateLimiter
 {
     Task<T> ExecuteAsync<T>(
@@ -158,7 +117,6 @@ public interface IMercadoLivreRateLimiter
         CancellationToken ct = default);
 }
 
-/// <summary>Shared queue-full refusal (clear PT message for the UI).</summary>
 internal static class RateLimitQueue
 {
     public static AppException Full(ILogger log, string companyId)
@@ -173,8 +131,6 @@ internal static class RateLimitQueue
     }
 }
 
-/// <summary>Async semaphore whose limit can change at runtime (the
-/// admin edits limits without restarting the API).</summary>
 internal sealed class AdjustableSemaphore
 {
     private readonly object _lock = new();
@@ -208,7 +164,7 @@ internal sealed class AdjustableSemaphore
         {
             lock (_lock)
             {
-                // If we were granted while timing out, hand the slot on.
+
                 if (waiter.Task.IsCompletedSuccessfully)
                 {
                     _inFlight--;
@@ -244,7 +200,6 @@ internal sealed class AdjustableSemaphore
     }
 }
 
-/// <summary>In-memory limiter: the default for a single API instance.</summary>
 public sealed class InMemoryMercadoLivreRateLimiter(
     MercadoLivreRateLimitOptionsProvider options,
     ILogger<InMemoryMercadoLivreRateLimiter> log)
@@ -273,8 +228,6 @@ public sealed class InMemoryMercadoLivreRateLimiter(
             _ => new CompanyGate());
         var deadline = DateTimeOffset.UtcNow + limits.MaxQueueWait;
 
-        // Reserve this company's next start slot, in arrival order.
-        // Above the per-second rate the request simply waits its turn.
         var interval = TimeSpan.FromSeconds(1.0 / rps);
         DateTimeOffset slot;
         await gate.Reservation.WaitAsync(ct);
@@ -337,12 +290,6 @@ public sealed class InMemoryMercadoLivreRateLimiter(
             ct);
 }
 
-/// <summary>
-/// Redis-backed limiter for several API instances sharing one limit
-/// (Cache:Provider = "Redis"). Pacing state (next slot per company and
-/// in-flight counters) lives in Redis; any Redis failure falls back to
-/// the in-memory limiter for that call instead of breaking the request.
-/// </summary>
 public sealed class RedisMercadoLivreRateLimiter(
     IConfiguration config,
     MercadoLivreRateLimitOptionsProvider options,
@@ -446,7 +393,7 @@ public sealed class RedisMercadoLivreRateLimiter(
             }
             catch (RedisException)
             {
-                // Counter keys expire on their own; nothing to fix here.
+
             }
         }
     }
@@ -481,11 +428,6 @@ public sealed class RedisMercadoLivreRateLimiter(
             ct);
 }
 
-/// <summary>
-/// Decorator that puts every integration call through the rate limiter
-/// — local/mock and real API alike, so no path (sync job, catalog
-/// search, answers) bypasses the pacing.
-/// </summary>
 public sealed class RateLimitedMercadoLivreIntegrationService(
     IMercadoLivreIntegrationService inner,
     IMercadoLivreRateLimiter limiter) : IMercadoLivreIntegrationService

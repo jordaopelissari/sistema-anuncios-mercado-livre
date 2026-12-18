@@ -3,7 +3,6 @@ using MpIa.Domain;
 
 namespace MpIa.Service;
 
-/// <summary>Global settings + per-company limits.</summary>
 public sealed class SettingsService(
     ISettingsRepository settings,
     ICompanyRepository companies,
@@ -79,9 +78,6 @@ public sealed class SettingsService(
         if (sent.Contains("sales_fee_percent") && dto.SalesFeePercent is not null)
             cfg.SaleFeePercent = dto.SalesFeePercent.Value;
 
-        // Mercado Livre API rate limits (platform admin only — the
-        // controller refuses these fields for anyone else). Null clears
-        // back to the appsettings default.
         if (sent.Contains("ml_requests_per_second_per_company"))
             cfg.MlRequestsPerSecondPerCompany =
                 dto.MlRequestsPerSecondPerCompany is { } rps
@@ -95,10 +91,6 @@ public sealed class SettingsService(
                 dto.MlMaxConcurrentRequests is { } global
                     ? Math.Clamp(global, 1, 32) : null;
 
-        // Visual identity: the backend validates whether it CHANGED.
-        // Changed (HTML or the toggle) → the version goes up and the
-        // response warns: already-published ads are marked stale
-        // (template_outdated).
         if (sent.Contains("ad_template_enabled") && dto.AdTemplateEnabled is not null
             && dto.AdTemplateEnabled.Value != cfg.TemplateActive)
         {
@@ -122,8 +114,7 @@ public sealed class SettingsService(
                 company.MaxPhotosLimit = dto.PhotoLimitMax.Value;
             if (sent.Contains("ai_confidence_threshold") && dto.AiConfidenceThreshold is not null)
                 company.AiConfidenceIndex = dto.AiConfidenceThreshold.Value;
-            // Per-company rate-limit override (platform admin only).
-            // Null clears back to the platform default for this store.
+
             if (sent.Contains("ml_requests_per_second_override"))
                 company.MlRequestsPerSecondOverride =
                     dto.MlRequestsPerSecondOverride is { } companyRps

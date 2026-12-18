@@ -5,8 +5,6 @@ using MpIa.Domain;
 
 namespace MpIa.Api.Api.Controllers;
 
-/// <summary>Global settings (initial field, appearance, visual identity,
-/// sales fee and the five paginations).</summary>
 [ApiController]
 [Route("api/settings")]
 public sealed class SettingsController(ISettingsService service) : ControllerBase
@@ -16,9 +14,7 @@ public sealed class SettingsController(ISettingsService service) : ControllerBas
         [FromQuery] string storeId = "", CancellationToken ct = default)
     {
         var settings = await service.GetAsync(storeId, ct);
-        // The Mercado Livre rate limits are platform-internal: a store
-        // user (even the super user) never receives them — only the
-        // platform admin's Integração screen does.
+
         if (!ControllerUtil.IsPlatformAdmin(User))
             settings = settings with { MlRateLimits = null };
         return Ok(new { settings });
@@ -51,9 +47,7 @@ public sealed class SettingsController(ISettingsService service) : ControllerBas
             MlMaxConcurrentOverride = ControllerUtil.Int(body, "ml_max_concurrent_override"),
             SentFields = ControllerUtil.PresentFields(body),
         };
-        // API rate limits are the platform admin's call: they protect
-        // the shared Mercado Livre application quota, so no store user
-        // (not even a super user) may raise them.
+
         var rateLimitFields = new[]
         {
             "ml_requests_per_second_per_company",
@@ -67,9 +61,7 @@ public sealed class SettingsController(ISettingsService service) : ControllerBas
             throw new AppException(
                 "Os limites de consultas ao Mercado Livre só podem ser " +
                 "alterados pelo admin da plataforma.");
-        // The photo ceiling (photo_limit_max) is the platform admin's
-        // grant to the store; the super user only lowers the store's
-        // own limit under it (photo_limit_per_ad).
+
         if (dto.SentFields.Contains("photo_limit_max")
             && !ControllerUtil.IsPlatformAdmin(User))
             throw new AppException(
@@ -79,7 +71,6 @@ public sealed class SettingsController(ISettingsService service) : ControllerBas
     }
 }
 
-/// <summary>Prices: analysis, corrections and lookup by code.</summary>
 [ApiController]
 public sealed class PricesController(
     IPriceService service, IUserRepository users) : ControllerBase
@@ -116,8 +107,6 @@ public sealed class PricesController(
         return Ok(new { added, assigned, total });
     }
 
-    /// <summary>Lookup by code. SKU is basic; barcode/EAN is a
-    /// medium-plan function, refused here above the plan.</summary>
     [HttpGet("api/catalog/lookup")]
     public async Task<ActionResult<LookupResponseDto>> Lookup(
         [FromQuery] string mode, [FromQuery] string code,
@@ -139,17 +128,10 @@ public sealed class PricesController(
     }
 }
 
-/// <summary>Paginated reports and bulk republish.</summary>
 [ApiController]
 public sealed class ReportsController(IReportService service) : ControllerBase
 {
-    /// <summary>
-    /// ONE page of ONE report of ONE company (open, published, paused,
-    /// finished, sales), server-side paginated with offset + limit. The
-    /// PDF/Excel export calls this same route with offset 0 and a limit
-    /// covering the whole report — the export ALWAYS takes everything,
-    /// never just the page on screen.
-    /// </summary>
+
     [HttpGet("api/reports")]
     public async Task<ReportResponseDto> Report(
         [FromQuery] string storeId,
@@ -194,15 +176,11 @@ public sealed class ReportsController(IReportService service) : ControllerBase
     }
 }
 
-/// <summary>Platform status (integration screen) and counts.
-/// PLATFORM ADMIN ONLY: where the backend is, Keycloak/Redis status
-/// and platform counts are internal configuration — a store user,
-/// even the super user, gets 403 here, not just a hidden screen.</summary>
 [ApiController]
 [Route("api/system")]
 public sealed class SystemController(ISystemService service) : ControllerBase
 {
-    /// <summary>Environment configuration: API base URL, Keycloak and cache.</summary>
+
     [HttpGet("integration")]
     public ActionResult<IntegrationDto> Integration()
     {
@@ -211,7 +189,6 @@ public sealed class SystemController(ISystemService service) : ControllerBase
         return service.GetIntegration();
     }
 
-    /// <summary>Health dialog: database, auth, antiforgery, cache, ML and AI.</summary>
     [HttpGet("status")]
     public async Task<ActionResult<StatusResponseDto>> Status(CancellationToken ct)
     {
@@ -228,7 +205,6 @@ public sealed class SystemController(ISystemService service) : ControllerBase
         return await service.GetCountsAsync(ct);
     }
 
-    /// <summary>Current platform counts (the seed runs when the database comes up).</summary>
     [HttpGet("seed-platform")]
     public async Task<ActionResult<object>> SeedPlatform(CancellationToken ct)
     {
@@ -239,9 +215,6 @@ public sealed class SystemController(ISystemService service) : ControllerBase
     }
 }
 
-/// <summary>Files the BACKEND sends (banner logo, example photos).
-/// The front never writes a file — it is public on purpose, like a
-/// site's images.</summary>
 [ApiController]
 [Route("api/files")]
 public sealed class FilesController(IFileRepository files) : ControllerBase
@@ -258,14 +231,12 @@ public sealed class FilesController(IFileRepository files) : ControllerBase
     }
 }
 
-/// <summary>Cataloging AI (identification by photo/SKU).</summary>
 [ApiController]
 [Route("api/ai")]
 public sealed class AiController(
     ICatalogAiService ai, IUserRepository users) : ControllerBase
 {
-    /// <summary>Photo identification is AI — complete plan only,
-    /// refused here above the plan (SKU identification stays basic).</summary>
+
     [HttpPost("identify")]
     public async Task<ActionResult<IdentifyResponseDto>> Identify(
         [FromBody] JsonElement body, CancellationToken ct)

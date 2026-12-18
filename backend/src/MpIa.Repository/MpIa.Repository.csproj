@@ -1,26 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!--
-    MpIa.Repository — database access via Dapper + stored procedures.
-    All business SQL lives in database/procedures.sql; here there is only
-    the call of the routine by name (SELECT * FROM sp_* / CALL sp_*).
-    RepositoryBase holds the reusable mechanics (open a connection,
-    call a function/procedure, INOUT parameters); each concrete
-    repository only states WHICH routine to call and with which
-    parameters. Sees only the Domain (entities, DTOs and interfaces).
-  -->
   <PropertyGroup>
     <RootNamespace>MpIa.Repository</RootNamespace>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="Dapper" Version="2.1.100" />
-    <!-- Npgsql stays on the 10.x line while the framework is .NET 10 LTS:
-         Npgsql 11.0.0 (net10.0) requires Microsoft.Extensions.* >= 11.0.0,
-         which conflicts with the Microsoft.Extensions 10.0.16 set (NU1605
-         package downgrade on restore). 10.0.4 is the latest 10.x servicing
-         release and only requires Microsoft.Extensions.Logging.Abstractions
-         >= 10.0.0. Revisit when the framework moves to the next LTS. -->
+
     <PackageReference Include="Npgsql" Version="10.0.4" />
     <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" Version="10.0.16" />
   </ItemGroup>

@@ -4,24 +4,6 @@ using Microsoft.Extensions.Configuration;
 
 namespace MpIa.Service;
 
-/// <summary>
-/// Application cache over <see cref="IDistributedCache"/>.
-///
-/// Provider (Cache:Provider): "Redis" uses StackExchange.Redis (the
-/// `redis` service in the compose files; see README) and "Memory" uses
-/// the process's in-memory cache. Redis is what allows running the API
-/// on several replicas (future Kubernetes): the cache stops being local
-/// and becomes shared. Without Redis configured, it falls back to memory
-/// with a warning in the log — nothing breaks, there is just no sharing
-/// between replicas.
-///
-/// What is cached (with invalidation on write):
-/// - global settings ("settings:global")
-/// - company list ("companies:all") and banner per company ("banner:{company}")
-/// - republish-queue count ("republish:count:{company}", short TTL)
-/// Ad lists are NOT cached: they change on every write and pagination is
-/// already server-side.
-/// </summary>
 public sealed class CacheService(IDistributedCache cache, IConfiguration config)
 {
     private static readonly JsonSerializerOptions Json = new()

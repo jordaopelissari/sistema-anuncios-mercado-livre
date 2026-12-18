@@ -5,7 +5,6 @@ using MpIa.Domain;
 
 namespace MpIa.Api.Api.Controllers;
 
-/// <summary>Companies, banner and control super user.</summary>
 [ApiController]
 [Route("api/companies")]
 public sealed class CompaniesController(ICompanyService service) : ControllerBase
@@ -14,11 +13,7 @@ public sealed class CompaniesController(ICompanyService service) : ControllerBas
     public async Task<ActionResult<object>> List(CancellationToken ct)
     {
         var companies = await service.ListAsync(ct);
-        // A store user sees ONLY his own store, without platform-
-        // internal fields (the super user's e-mail and the Mercado
-        // Livre rate-limit override are the platform admin's). The
-        // super-user indication itself (manager_username) stays: it
-        // is how the store knows who its super admin is.
+
         var username = ControllerUtil.Username(User);
         if (!ControllerUtil.IsPlatformAdmin(User) && username.Length > 0)
             companies = companies
@@ -48,11 +43,6 @@ public sealed class CompaniesController(ICompanyService service) : ControllerBas
         return Ok(new { ok = true });
     }
 
-    /// <summary>
-    /// The front SENDS the logo for the backend to validate; who returns
-    /// the image to the site is the backend (GET /api/files/...). The front
-    /// never writes a file.
-    /// </summary>
     [HttpPost("{id}/logo")]
     public async Task<ActionResult<object>> UploadLogo(
         string id, [FromBody] UploadLogoDto dto, CancellationToken ct)
@@ -61,18 +51,11 @@ public sealed class CompaniesController(ICompanyService service) : ControllerBas
         return Ok(new { ok = true });
     }
 
-    /// <summary>
-    /// Registers (or updates) the company's control super user. The password
-    /// is GENERATED and returned only once in senha_gerada; the user is
-    /// also created in Keycloak (keycloak_provisioned says whether it worked).
-    /// </summary>
     [HttpPost("{id}/manager")]
     public async Task<ActionResult<SaveManagerResponseDto>> SaveManager(
         string id, [FromBody] JsonElement body, CancellationToken ct)
     {
-        // Registering/replacing a store's super user, (in)activating
-        // the account and disabling the super user's access are the
-        // platform admin's commercial acts — never the store's.
+
         if (!ControllerUtil.IsPlatformAdmin(User))
             return ControllerUtil.PlatformAdminOnly(this);
         var username = ControllerUtil.Str(body, "username");
@@ -84,7 +67,6 @@ public sealed class CompaniesController(ICompanyService service) : ControllerBas
         return await service.SaveManagerAsync(id, username, email, ct);
     }
 
-    /// <summary>Replacing the super user deletes the company's common users (MVP rule).</summary>
     [HttpPost("{id}/manager/replace")]
     public async Task<ActionResult<object>> ReplaceManager(
         string id, [FromBody] JsonElement body, CancellationToken ct)
@@ -104,9 +86,6 @@ public sealed class CompaniesController(ICompanyService service) : ControllerBas
         });
     }
 
-    /// <summary>Platform admin changes the store's plan by hand:
-    /// basic | medium | complete. The super user's permission set is
-    /// reapplied and the cascade drops what is above the new plan.</summary>
     [HttpPatch("{id}/plan")]
     public async Task<ActionResult<object>> SetPlan(
         string id, [FromBody] JsonElement body, CancellationToken ct)
@@ -128,7 +107,6 @@ public sealed class CompaniesController(ICompanyService service) : ControllerBas
         return Ok(new { ok = true });
     }
 
-    /// <summary>The super user is never deleted: only their ACCESS to the company is disabled.</summary>
     [HttpPatch("{id}/manager/access")]
     public async Task<ActionResult<object>> SetManagerDisabled(
         string id, [FromBody] JsonElement body, CancellationToken ct)
@@ -141,14 +119,12 @@ public sealed class CompaniesController(ICompanyService service) : ControllerBas
     }
 }
 
-/// <summary>Users/permissions of a company and credential requests.</summary>
 [ApiController]
 public sealed class UsersController(
     IUserService service, ICompanyRepository companies,
     IUserRepository users) : ControllerBase
 {
-    // Who may manage a store's people: the platform admin, or that
-    // store's own super user of control (and only while enabled).
+
     private async Task<bool> CanManagePeopleAsync(
         string companyId, CancellationToken ct)
     {
@@ -163,9 +139,7 @@ public sealed class UsersController(
     public async Task<ActionResult<UserPermissionsResponseDto>> ListPermissions(
         string companyId, CancellationToken ct)
     {
-        // The store's own users read their releases; another store's
-        // people are not theirs to see. Membership is the permissions
-        // row itself (sp_company_get does not carry the member list).
+
         var permissions = await service.ListPermissionsAsync(companyId, ct);
         if (!await CanManagePeopleAsync(companyId, ct)
             && permissions.Users.All(
@@ -234,12 +208,6 @@ public sealed class UsersController(
         return Ok(new { ok = true });
     }
 
-    /// <summary>The user's own connection choice (Configurações):
-    /// google SSO or e-mail+password, and the second factor
-    /// (none | totp | passkey). Only the user himself — or the
-    /// platform admin — changes it. The actual TOTP/passkey enrolment
-    /// happens in Keycloak (required action on next login / account
-    /// console); here the choice is recorded.</summary>
     [HttpPatch("api/companies/{companyId}/users/{username}/connection")]
     public async Task<ActionResult<object>> SaveConnection(
         string companyId, string username,
@@ -266,8 +234,7 @@ public sealed class UsersController(
     public async Task<ActionResult<object>> ListRequests(CancellationToken ct)
     {
         var requests = await service.ListRequestsAsync(ct);
-        // A store user only ever sees requests about HIMSELF (the
-        // approval card); the platform admin sees them all.
+
         if (!ControllerUtil.IsPlatformAdmin(User))
         {
             var username = ControllerUtil.Username(User);
@@ -280,8 +247,7 @@ public sealed class UsersController(
     public async Task<ActionResult<object>> CreateRequest(
         [FromBody] JsonElement body, CancellationToken ct)
     {
-        // Asking to reset/rename a super user's credential is the
-        // platform admin's exceptional act; the super user approves.
+
         if (!ControllerUtil.IsPlatformAdmin(User))
             return ControllerUtil.PlatformAdminOnly(this);
         var companyId = ControllerUtil.Str(body, "store_id");
@@ -302,8 +268,7 @@ public sealed class UsersController(
     public async Task<ActionResult<object>> ResolveRequest(
         int id, [FromBody] JsonElement body, CancellationToken ct)
     {
-        // Only the user the request is ABOUT approves/refuses it —
-        // nobody approves a password change for someone else.
+
         var requests = await service.ListRequestsAsync(ct);
         var request = requests.FirstOrDefault(r => r.Id == id);
         if (request is null)

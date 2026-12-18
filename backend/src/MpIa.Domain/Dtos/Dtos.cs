@@ -2,18 +2,6 @@ using System.Text.Json.Serialization;
 
 namespace MpIa.Domain;
 
-// ─────────────────────────────────────────────────────────────────────────────
-// DTOs — everything that crosses the API. NO entity leaves the service
-// layer: AutoMapper (MpIa.Service/Mapping/MappingProfile.cs) converts
-// entity → DTO and the controller only receives/returns DTOs.
-// Global snake_case serialization (e.g.: photo_key, template_outdated)
-// is configured in the Api's Program.cs — property names here follow C#
-// (PascalCase). Where the JSON contract with the front still uses an old
-// (Portuguese) field name, JsonPropertyName pins it: the rename is
-// internal, the JSON the front sees does not change.
-// ─────────────────────────────────────────────────────────────────────────────
-
-/// <summary>An ad in the shape the front expects (the old `adShape`).</summary>
 public record AdDto(
     int Id,
     string Title,
@@ -42,8 +30,6 @@ public record AdDto(
     int Visits,
     int SalesCount);
 
-/// <summary>Editable fields of an ad (create/update). Only the fields
-/// actually sent are applied — the rest keep their current value.</summary>
 public class AdUpsertDto
 {
     public string CompanyId { get; set; } = "";
@@ -61,8 +47,7 @@ public class AdUpsertDto
     public string Condition { get; set; } = "";
     public string CatalogProductId { get; set; } = "";
     public bool? CatalogListing { get; set; }
-    // Present in the JSON when the field was sent (even as null):
-    // distinguishes "not sent" from "clear the field".
+
     public HashSet<string> SentFields { get; set; } = [];
 }
 
@@ -180,27 +165,20 @@ public class UpdatePermissionsDto
     public bool? UseAiPhoto { get; set; }
 }
 
-/// <summary>Public signup (Assinar on the home): creates the store and
-/// its main user with the chosen plan's permission set. The payment
-/// check runs before creation (IPaymentVerificationService — today it
-/// always answers paid; the real checkout plugs in there).</summary>
 public class SignupRequestDto
 {
     public string CompanyName { get; set; } = "";
     public string OwnerName { get; set; } = "";
     public string Email { get; set; } = "";
-    /// <summary>Chosen password (password connection). Empty when the
-    /// connection is Google SSO — no password is asked then.</summary>
+
     public string Password { get; set; } = "";
-    /// <summary>basic | medium | complete</summary>
+
     public string Plan { get; set; } = "basic";
-    /// <summary>google | password</summary>
+
     public string ConnectionMethod { get; set; } = "password";
-    /// <summary>none | totp | passkey — never forced.</summary>
+
     public string SecondFactor { get; set; } = "none";
-    /// <summary>Cloudflare Turnstile token from the signup widget.
-    /// Required only when the backend has a Turnstile secret key
-    /// configured (production); empty in dev without keys.</summary>
+
     public string TurnstileToken { get; set; } = "";
 }
 
@@ -216,13 +194,8 @@ public record SignupResponseDto(
     bool KeycloakProvisioned,
     bool GoogleSsoAvailable);
 
-/// <summary>What the signup screen needs before rendering: whether the
-/// Google SSO button can appear (credentials configured by environment).</summary>
 public record SignupOptionsDto(bool GoogleSsoAvailable);
 
-/// <summary>Payment verification answer: paid or not, and the e-mail
-/// the payment was registered to — the signup only creates the store
-/// for that e-mail. Today always paid (see the service).</summary>
 public record PaymentVerificationDto(bool Paid, string Email, string Plan);
 
 public record CredentialRequestDto(
@@ -254,9 +227,6 @@ public record SettingsDto(
     PaginationDto Pagination,
     MlRateLimitsDto? MlRateLimits);
 
-/// <summary>Mercado Livre API rate limits as saved by the platform
-/// admin; null fields mean the appsettings default is in force. The
-/// effective defaults ride along so the admin screen can show them.</summary>
 public record MlRateLimitsDto(
     double? RequestsPerSecondPerCompany,
     int? MaxConcurrentPerCompany,
@@ -283,8 +253,7 @@ public class UpdateSettingsDto
     public int? PhotoLimitPerAd { get; set; }
     public int? PhotoLimitMax { get; set; }
     public double? AiConfidenceThreshold { get; set; }
-    // Mercado Livre API rate limits (platform admin only; enforced in
-    // the controller). Null clears back to the default.
+
     public double? MlRequestsPerSecondPerCompany { get; set; }
     public int? MlMaxConcurrentPerCompany { get; set; }
     public int? MlMaxConcurrentRequests { get; set; }
@@ -384,11 +353,6 @@ public class LegacyLoginDto
 
 public record LegacyLoginResponseDto(bool Ok, string Username, string Role, string Token);
 
-// ── Mercado Livre integration MVP ────────────────────────────────────────────
-
-/// <summary>A catalog sheet found by search: the standard title, photos
-/// and specs every seller of that product shares. Publishing linked to
-/// the sheet means the user only sets price, stock and shipping.</summary>
 public record CatalogSheetDto(
     string CatalogProductId,
     string Title,
@@ -399,16 +363,12 @@ public record CatalogSheetDto(
     string Attributes,
     bool HasPriceDispute);
 
-/// <summary>One page of catalog sheet search results. The search never
-/// returns the whole catalog: offset/limit slice it and Total says how
-/// many sheets matched, for the front pager.</summary>
 public record CatalogSheetSearchResultDto(
     IReadOnlyList<CatalogSheetDto> Sheets,
     int Total,
     int Offset,
     int Limit);
 
-/// <summary>Buy-box competition state of one catalog ad (price_to_win).</summary>
 public record CompetitionDto(
     int AdId,
     string CatalogProductId,
@@ -422,7 +382,6 @@ public record CompetitionDto(
     decimal? WinnerPrice,
     DateTime ReadAt);
 
-/// <summary>One item of a price queue, with the diagnosis written out.</summary>
 public record PriceQueueItemDto(
     int Id,
     string Title,
@@ -468,13 +427,10 @@ public class AnswerQuestionDto
 {
     public string CompanyId { get; set; } = "";
     public string AnswerText { get; set; } = "";
-    /// <summary>manual | ai_suggestion</summary>
+
     public string Source { get; set; } = "manual";
 }
 
-/// <summary>AI answer suggestion. It is NEVER sent automatically: the
-/// user reads, edits and approves. Confidence and kind tell the screen
-/// how much to trust it (negotiation/condition questions are human-only).</summary>
 public record AnswerSuggestionDto(
     string SuggestedText,
     double Confidence,
@@ -484,8 +440,6 @@ public record AnswerSuggestionDto(
 
 public record UserPreferenceDto(string Key, string Value);
 
-/// <summary>Store connection state shown in the panel. Never carries a
-/// token: nickname/status/dates only.</summary>
 public record MlConnectionStatusDto(
     bool LocalIntegration,
     bool Connected,
@@ -507,6 +461,4 @@ public record MlImportStatusDto(
     DateTime StartedAt,
     DateTime? FinishedAt);
 
-/// <summary>Start of the OAuth flow: the front only redirects the
-/// browser to AuthorizationUrl (Mercado Livre login/consent page).</summary>
 public record MlConnectStartDto(string AuthorizationUrl);

@@ -6,25 +6,6 @@ using MpIa.Domain;
 
 namespace MpIa.Service;
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Conexão da loja + importação + webhooks (integração real).
-//
-// - OAuth authorization_code: o front só recebe a URL de autorização
-//   (state assinado com company_id + nonce + expiração). O callback
-//   troca o code, lê /users/me, grava ml_user_id/nickname/escopos e o
-//   refresh token CRIPTOGRAFADO. Um ml_user_id por company (índice
-//   único); token nunca vai ao front.
-// - Ao conectar (e no "importar agora"), a importação roda em segundo
-//   plano: scan/scroll dos ids + multiget de 20 em 20, upsert
-//   idempotente por (company, ml_id), tudo pelo limitador por loja.
-// - Webhook: o receiver grava deduplicado e responde 200 rápido; o
-//   processamento é assíncrono, roteado por user_id → company, com
-//   retry/backoff e dead-letter. Uma loja quebrada não trava as outras.
-// - No modo local (UseLocalIntegration=true) nada disso chama o ML:
-//   status diz "local" e conectar é recusado com mensagem clara.
-// ─────────────────────────────────────────────────────────────────────────────
-
-/// <summary>Store connection, initial import and webhook processing.</summary>
 public sealed class MercadoLivreConnectionService(
     IMlConnectionRepository connections,
     IMercadoLivreRepository mlData,
@@ -98,8 +79,7 @@ public sealed class MercadoLivreConnectionService(
         if (token.AccessToken.Length == 0 || token.RefreshToken.Length == 0)
             throw new AppException(
                 "Mercado Livre não devolveu os tokens da loja.");
-        // /users/me confirma quem autorizou (nickname + id) com o
-        // próprio token do vendedor recém-emitido.
+
         using var http = httpFactory.CreateClient("mercadolivre");
         using var request = new HttpRequestMessage(
             HttpMethod.Get, tokens.ApiBaseUrl + "/users/me");
@@ -139,8 +119,7 @@ public sealed class MercadoLivreConnectionService(
         log.LogInformation(
             "Mercado Livre conectado: company {CompanyId}, vendedor {Nickname}.",
             companyId, nickname);
-        // Importação inicial em segundo plano: o callback responde já,
-        // a tela acompanha pelo status da importação.
+
         await StartImportAsync(companyId, ct);
         return companyId;
     }
@@ -178,8 +157,7 @@ public sealed class MercadoLivreConnectionService(
             return ToDto(latest);
         var jobId = await connections.CreateImportJobAsync(
             companyId, DateTime.UtcNow, ct);
-        // Segundo plano com escopo próprio: a requisição que disparou
-        // não fica presa esperando a loja inteira importar.
+
         _ = Task.Run(async () =>
         {
             try
@@ -218,7 +196,7 @@ public sealed class MercadoLivreConnectionService(
             await connections.UpdateImportJobAsync(job, ct);
             foreach (var batch in ids.Chunk(20))
             {
-                // Cada lote passa pelo limitador por loja (decorator).
+
                 var items = await integration.GetItemsAsync(
                     companyId, batch, ct);
                 foreach (var item in items)
@@ -246,17 +224,10 @@ public sealed class MercadoLivreConnectionService(
         }
     }
 
-    // ── Webhooks ──────────────────────────────────────────────────────────
-
     public async Task ReceiveWebhookAsync(
         string payload, CancellationToken ct = default)
     {
-        // Validação de origem no que dá: o ML não assina o webhook;
-        // a defesa é não confiar no conteúdo — só topic/resource/
-        // user_id são lidos, e o dado de verdade é relido da API com
-        // o token da loja. Payload ilegível é guardado mesmo assim
-        // (com id sintético) para não perder o rastro, e morre no
-        // processamento como dead-letter se não der para rotear.
+
         var eventId = "";
         var topic = "";
         var resource = "";
@@ -304,8 +275,7 @@ public sealed class MercadoLivreConnectionService(
             50, DateTime.UtcNow, ct);
         foreach (var webhookEvent in events)
         {
-            // Isolamento por evento/company: a falha de uma loja vira
-            // retry/dead-letter dela, nunca trava as outras.
+
             try
             {
                 var companyId = await ProcessOneAsync(webhookEvent, ct);
@@ -338,8 +308,7 @@ public sealed class MercadoLivreConnectionService(
             webhookEvent.MlUserId.Value, ct);
         if (connection is null)
         {
-            // Vendedor sem loja conectada (ex.: webhook antigo): não é
-            // erro transitório — conclui sem fazer nada.
+
             log.LogInformation(
                 "Webhook de vendedor sem loja conectada ignorado: {MlUserId}.",
                 webhookEvent.MlUserId);
@@ -355,7 +324,7 @@ public sealed class MercadoLivreConnectionService(
             case "item_competition":
             case "prices":
             case "items_prices":
-                // Relê o anúncio da API (o webhook só avisa que mudou).
+
                 if (lastSegment.StartsWith("MLB", StringComparison.Ordinal))
                 {
                     var item = await integration.GetItemAsync(
@@ -371,16 +340,12 @@ public sealed class MercadoLivreConnectionService(
                 break;
             case "orders":
             case "orders_v2":
-                // Pedido novo muda vendas/estoque: a reconciliação do
-                // polling (10 min) recolhe; aqui só marca a loja como
-                // sincronizada para a tela refletir movimento.
-                // TODO: ler o pedido e baixar estoque/vendas na hora.
+
                 await connections.TouchSyncAsync(
                     companyId, DateTime.UtcNow, ct);
                 break;
             default:
-                // Tópico sem tratamento (assinatura ampla no DevCenter):
-                // conclui sem erro para não encher a fila.
+
                 log.LogInformation(
                     "Webhook de tópico sem tratamento: {Topic}.",
                     webhookEvent.Topic);
@@ -399,8 +364,7 @@ public sealed class MercadoLivreConnectionService(
             companyId, question.MlItemId, ct);
         if (adId == 0)
         {
-            // Pergunta de anúncio ainda não importado: importa o
-            // anúncio primeiro, senão a pergunta não tem onde morar.
+
             var item = await integration.GetItemAsync(
                 companyId, question.MlItemId, ct);
             if (item is null) return;

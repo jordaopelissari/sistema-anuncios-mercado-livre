@@ -7,25 +7,6 @@ using MpIa.Domain;
 
 namespace MpIa.Service;
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Token do vendedor, por company. Regras que importam:
-//
-// - Access token vive SÓ em memória (cache por company, com folga de
-//   5 min antes do vencimento de ~6h). Nunca é gravado, nunca vai ao front.
-// - Refresh token gravado criptografado; a cada renovação o ML GIRA o
-//   refresh (o antigo morre), então gravar o novo é parte da renovação.
-// - Renovação SERIALIZADA por company (lock): duas chamadas simultâneas
-//   não renovam duas vezes — a segunda espera e usa o token novo.
-//   Sem isso, a corrida queima o refresh e a loja cai para reconectar.
-// - invalid_grant = refresh morto (revogado/expirado): a conexão vira
-//   needs_reconnect e a tela pede reconexão. Não é erro transitório,
-//   não adianta retry.
-// - Singleton com IServiceScopeFactory: o repositório é scoped, o cache
-//   e os locks são do processo.
-// ─────────────────────────────────────────────────────────────────────────────
-
-/// <summary>Per-company seller access token: memory cache, serialized
-/// refresh, encrypted refresh token at rest.</summary>
 public sealed class MercadoLivreTokenService(
     IHttpClientFactory httpFactory,
     IConfiguration config,
@@ -59,9 +40,6 @@ public sealed class MercadoLivreTokenService(
                 "nunca versionado.");
     }
 
-    /// <summary>One OAuth token call (authorization_code or refresh).
-    /// Returns the raw fields; invalid_grant is surfaced by name so the
-    /// caller can mark the store as needs_reconnect.</summary>
     public async Task<(string AccessToken, string RefreshToken,
         int ExpiresIn, string Scope, long UserId)> RequestTokenAsync(
         Dictionary<string, string> form, CancellationToken ct = default)
@@ -84,7 +62,7 @@ public sealed class MercadoLivreTokenService(
                 if (errorJson.RootElement.TryGetProperty("error", out var e))
                     error = e.GetString() ?? "";
             }
-            catch (JsonException) { /* corpo não-JSON: segue sem detalhe */ }
+            catch (JsonException) {  }
             if (error == "invalid_grant")
                 throw new MercadoLivreInvalidGrantException();
             throw new AppException(
@@ -107,8 +85,6 @@ public sealed class MercadoLivreTokenService(
                 ? uid.GetInt64() : 0);
     }
 
-    /// <summary>Valid seller access token for the company, refreshing
-    /// (serialized) when the cached one is missing or about to expire.</summary>
     public async Task<string> GetSellerTokenAsync(
         string companyId, CancellationToken ct = default)
     {
@@ -119,7 +95,7 @@ public sealed class MercadoLivreTokenService(
         await gate.WaitAsync(ct);
         try
         {
-            // Quem esperou no lock usa o token que o primeiro renovou.
+
             if (_cache.TryGetValue(companyId, out cached)
                 && DateTime.UtcNow < cached.ExpiresAt)
                 return cached.Token;
@@ -175,12 +151,9 @@ public sealed class MercadoLivreTokenService(
         }
     }
 
-    /// <summary>Drops the cached access token (disconnect / 401), so the
-    /// next call refreshes instead of reusing a dead token.</summary>
     public void Invalidate(string companyId) =>
         _cache.TryRemove(companyId, out _);
 }
 
-/// <summary>Refresh token dead (revoked/expired): reconnect, no retry.</summary>
 public sealed class MercadoLivreInvalidGrantException()
     : Exception("invalid_grant");

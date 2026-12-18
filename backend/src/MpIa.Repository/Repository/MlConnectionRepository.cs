@@ -3,9 +3,6 @@ using MpIa.Domain;
 
 namespace MpIa.Repository;
 
-/// <summary>Store connection, webhook queue and import jobs — routine
-/// calls only, SQL lives in database/procedures.sql. The refresh token
-/// crosses this layer already encrypted; it is never decrypted here.</summary>
 public sealed class MlConnectionRepository(IDbConnectionFactory factory)
     : RepositoryBase(factory), IMlConnectionRepository
 {

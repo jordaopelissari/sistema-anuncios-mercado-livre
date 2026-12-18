@@ -6,16 +6,6 @@ using Microsoft.Extensions.Configuration;
 
 namespace MpIa.Service;
 
-/// <summary>
-/// Issues and validates the JWT of the LEGACY login session (Auth:LegacyLogin).
-///
-/// OFF by default: the main login is Keycloak (realm MP-IA) and this class
-/// only exists for development without Keycloak — when
-/// <c>Auth:LegacyLogin:Enabled = true</c>, the POST /api/auth/login
-/// endpoint checks the password against the hash in the credentials table
-/// and issues this JWT (HS256, Auth:DevSigningKey). Never enable it in
-/// production.
-/// </summary>
 public class TokenService(IConfiguration config)
 {
     private string Key => config["Auth:DevSigningKey"]

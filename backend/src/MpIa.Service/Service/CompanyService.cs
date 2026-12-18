@@ -4,7 +4,6 @@ using Microsoft.Extensions.Configuration;
 
 namespace MpIa.Service;
 
-/// <summary>Companies and banner (platform admin and super user).</summary>
 public sealed class CompanyService(
     ICompanyRepository companies,
     IUserRepository users,
@@ -51,15 +50,12 @@ public sealed class CompanyService(
         await InvalidateCompanyAsync(companyId, ct);
     }
 
-    // The front SENDS the file for the backend to validate; who returns
-    // the image to the site is the backend (GET /api/files/...). The front
-    // never writes a file.
     public async Task UploadLogoAsync(string companyId, UploadLogoDto dto, CancellationToken ct = default)
     {
         var company = await GetCompanyAsync(companyId, ct);
         if (!dto.MimeType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
             throw new AppException("O logo precisa ser uma imagem.");
-        _ = Convert.FromBase64String(dto.DataBase64); // validates the content
+        _ = Convert.FromBase64String(dto.DataBase64);
         var key = $"logos/{company.Id}";
         await files.SaveAsync(new StoredFile
         {
@@ -75,7 +71,6 @@ public sealed class CompanyService(
         await InvalidateCompanyAsync(companyId, ct);
     }
 
-    // ── company super user (admin registers/replaces; never searches) ──────
     public async Task<SaveManagerResponseDto> SaveManagerAsync(
         string companyId, string username, string email, CancellationToken ct = default)
     {
@@ -91,7 +86,6 @@ public sealed class CompanyService(
         company.UpdatedAt = DateTime.UtcNow;
         await companies.UpdateAsync(company, ct);
 
-        // The super user gets the permissions row (everything) and the credential.
         var permissions = await users.ListPermissionsAsync(company.Id, ct);
         var permission = permissions.FirstOrDefault(u => u.Username == username)
             ?? new UserPermission { CompanyId = company.Id, Username = username };
@@ -104,9 +98,6 @@ public sealed class CompanyService(
         if (!alreadyManager || cred is null)
             generatedPassword = await GenerateNewPasswordAsync(username, company.Id, "comum", ct);
 
-        // The user also needs to exist in Keycloak (it is what logs in).
-        // If provisioning fails, the response says so — the admin creates
-        // the user in the Keycloak console with the generated password.
         var provisioned = generatedPassword.Length == 0 || await keycloak.CreateUserAsync(
             username, email, generatedPassword, "comum", company.Id, ct);
 
@@ -119,7 +110,7 @@ public sealed class CompanyService(
     {
         var company = await GetCompanyAsync(companyId, ct);
         newUsername = newUsername.Trim().ToLowerInvariant();
-        // Replacing the super user deletes the company's common users (MVP rule).
+
         var oldUsers = await users.ListPermissionsAsync(company.Id, ct);
         await companies.DeletePermissionsAsync(company.Id, ct);
         var oldEmail = company.SuperUserEmail;
@@ -149,10 +140,6 @@ public sealed class CompanyService(
         await InvalidateCompanyAsync(companyId, ct);
     }
 
-    /// <summary>Platform admin changes the store's plan by hand (while
-    /// payment is not wired, this is how a client is released/upgraded):
-    /// the super user's set is reapplied to the new plan and the
-    /// cascade drops whatever the other users held above it.</summary>
     public async Task SetPlanAsync(
         string companyId, string plan, CancellationToken ct = default)
     {
@@ -177,19 +164,13 @@ public sealed class CompanyService(
     public async Task SetManagerDisabledAsync(string companyId, bool disabled, CancellationToken ct = default)
     {
         var company = await GetCompanyAsync(companyId, ct);
-        // The super user is never deleted: only their ACCESS to the company is disabled.
+
         company.SuperUserDisabled = disabled;
         company.UpdatedAt = DateTime.UtcNow;
         await companies.UpdateAsync(company, ct);
         await InvalidateCompanyAsync(companyId, ct);
     }
 
-    /// <summary>
-    /// Swaps the user's credential hash and returns the plain-text
-    /// password — it only exists in this response (warn "write it down
-    /// now"). Nothing is sent by e-mail from the panel: the password
-    /// e-mail is Keycloak's. Without a credential yet, creates a new one.
-    /// </summary>
     public async Task<string> GenerateNewPasswordAsync(
         string username, string companyId, string role, CancellationToken ct = default)
     {

@@ -3,28 +3,11 @@ using MpIa.Domain;
 
 namespace MpIa.Api;
 
-/// <summary>
-/// Database bootstrap on API startup (idempotent, never deletes data):
-///   1. Waits for Postgres to be ready (the API may come up before it).
-///   2. Runs database/schema.sql (CREATE TABLE IF NOT EXISTS + upgrade
-///      of old volumes + removal of the mock columns).
-///   3. Runs database/procedures.sql (CREATE OR REPLACE on everything).
-///   4. If there is no company at all, runs database/seed.sql (all the
-///      example data — 340 ads, 3 companies, users, base64 photos).
-///
-/// The same three files run in Docker via /docker-entrypoint-initdb.d
-/// (first boot, empty volume); this is the second path, covering old
-/// volumes and empty databases outside Docker.
-/// </summary>
 public static class DatabaseBootstrap
 {
     public static async Task ExecuteAsync(IServiceProvider services, ILogger log)
     {
-        // snake_case columns (catalog_items) must match PascalCase
-        // properties (CatalogItems) for Dapper materialization. The flag
-        // also lives in RepositoryBase's static constructor, but that has
-        // not run yet at bootstrap time — without this, sp_counts fails
-        // to materialize SystemCounts and the API crash-loops on startup.
+
         DefaultTypeMap.MatchNamesWithUnderscores = true;
 
         using var scope = services.CreateScope();

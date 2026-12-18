@@ -5,22 +5,6 @@ using MpIa.Domain;
 
 namespace MpIa.Service;
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Segredos da integração real, sem dependência nova (só BCL):
-//
-// - Refresh token criptografado com AES-GCM. A chave vem da variável de
-//   ambiente MercadoLivre__TokenEncryptionKey (base64 de 32 bytes).
-//   Formato gravado: base64(nonce[12] | tag[16] | ciphertext).
-//   Sem a chave configurada, conectar/renovar falha com mensagem clara
-//   — nunca grava token em claro como "fallback".
-// - State do OAuth assinado com HMAC-SHA256 (company_id + username +
-//   nonce + expiração). A chave de assinatura é derivada da mesma
-//   variável (ou de MercadoLivre__StateSigningKey, se separada).
-//   State adulterado/expirado não conecta loja nenhuma.
-// ─────────────────────────────────────────────────────────────────────────────
-
-/// <summary>AES-GCM encryption of the seller refresh token and the
-/// signed OAuth state. Keys come from the environment, never versioned.</summary>
 public sealed class MercadoLivreTokenCrypto(IConfiguration config)
 {
     private byte[] EncryptionKey()
@@ -59,8 +43,7 @@ public sealed class MercadoLivreTokenCrypto(IConfiguration config)
                     "MercadoLivre:StateSigningKey não é base64 válido.");
             }
         }
-        // Derived from the encryption key with a domain separator, so a
-        // single environment variable is enough to start.
+
         return SHA256.HashData(
             EncryptionKey().Concat(Encoding.UTF8.GetBytes(
                 "|farolml-oauth-state|")).ToArray());
@@ -103,8 +86,7 @@ public sealed class MercadoLivreTokenCrypto(IConfiguration config)
         }
         catch (CryptographicException)
         {
-            // Wrong/rotated key or tampered value: the only safe answer
-            // is asking the store to reconnect, never guessing.
+
             throw new AppException(
                 "Não foi possível abrir o token da loja (chave trocada?): " +
                 "reconecte o Mercado Livre.");
@@ -112,9 +94,6 @@ public sealed class MercadoLivreTokenCrypto(IConfiguration config)
         return Encoding.UTF8.GetString(plain);
     }
 
-    /// <summary>Signed OAuth state: company + who started it + nonce +
-    /// expiry (15 min), HMAC-SHA256. The callback trusts nothing else
-    /// to decide which company the seller token belongs to.</summary>
     public string SignState(string companyId, string username)
     {
         var nonce = Convert.ToBase64String(

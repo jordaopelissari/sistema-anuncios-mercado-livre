@@ -8,20 +8,6 @@ using MpIa.Domain;
 
 namespace MpIa.Service;
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Mercado Livre integration: ONE contract (IMercadoLivreIntegrationService),
-// two implementations. MercadoLivre:UseLocalIntegration = true (default)
-// runs the local/mock implementation below — seed-backed data in the same
-// shapes the real API returns, no call leaves the machine. false runs the
-// real API client. The real API does NOT deliver competitor prices or a
-// median (public search and catalog offers answer 403 policy for regular
-// apps): catalog dispute (price_to_win) and own-ad metrics are the signals
-// this integration is built on.
-// ─────────────────────────────────────────────────────────────────────────────
-
-/// <summary>Shared catalog-search rules for the local mock and the real
-/// API client: a search must carry a real word, and results are always
-/// one bounded page — never the whole catalog at once.</summary>
 internal static class CatalogSheetSearchRules
 {
     public const string ShortQueryMessage =
@@ -90,16 +76,11 @@ internal static class CatalogSheetSearchRules
     }
 }
 
-/// <summary>Local/mock integration: deterministic demo data.</summary>
 public sealed class LocalMercadoLivreIntegrationService
     : IMercadoLivreIntegrationService
 {
     public bool IsLocal => true;
 
-    // 105 demo sheets: the 8 originals (including the four buy-box
-    // scenarios, coherent with the demo SKUs and the seed) plus 97
-    // generated auto-parts variants, so search + pagination behave
-    // like the real catalog instead of returning a handful of rows.
     private static readonly CatalogSheetDto[] Sheets = BuildSheets();
 
     private static CatalogSheetDto[] BuildSheets()
@@ -158,7 +139,6 @@ public sealed class LocalMercadoLivreIntegrationService
             $"{CatalogSheetSearchRules.Slug(brand).ToUpperInvariant()}-" +
             $"{category}-{sheets.Count + 1:000}";
 
-        // Amortecedores: 3 marcas × 3 posições × 2 aplicações = 18.
         foreach (var brand in new[] { "Monroe", "Cofap", "Nakata" })
         foreach (var position in new[]
             { "Traseiro", "Dianteiro Direito", "Dianteiro Esquerdo" })
@@ -170,7 +150,6 @@ public sealed class LocalMercadoLivreIntegrationService
                 $"Marca: {brand} · Posição: {position.ToLowerInvariant()} · " +
                 $"Aplicação: {app.Name} · Anos: {app.Years} · Tipo: a gás");
 
-        // Pastilhas: 3 marcas × 4 aplicações = 12.
         foreach (var brand in new[] { "Fras-le", "Cobreq", "TRW" })
         foreach (var app in new[] { onix, gol, hb20, corolla })
             Add(
@@ -178,7 +157,6 @@ public sealed class LocalMercadoLivreIntegrationService
                 "pastilha", Part(brand, "PST"),
                 $"Marca: {brand} · Posição: dianteira · Aplicação: {app.Name} · Anos: {app.Years}");
 
-        // Filtros: 3 tipos × 2 marcas × 2 aplicações = 12.
         foreach (var kind in new[] { "Óleo", "Ar do Motor", "Combustível" })
         foreach (var brand in new[] { "Fram", "Mann" })
         foreach (var app in new[] { onix, gol })
@@ -187,7 +165,6 @@ public sealed class LocalMercadoLivreIntegrationService
                 "", Part(brand, "FLT"),
                 $"Marca: {brand} · Tipo: {kind.ToLowerInvariant()} · Aplicação: {app.Name} · Anos: {app.Years}");
 
-        // Velas: 2 marcas × 4 aplicações = 8.
         foreach (var brand in new[] { "NGK", "Bosch" })
         foreach (var app in new[] { onix, gol, hb20, corolla })
             Add(
@@ -195,7 +172,6 @@ public sealed class LocalMercadoLivreIntegrationService
                 "", Part(brand, "VEL"),
                 $"Marca: {brand} · Aplicação: {app.Name} · Anos: {app.Years} · Jogo com 4 peças");
 
-        // Correias: 3 marcas × 3 aplicações = 9.
         foreach (var brand in new[] { "Gates", "Dayco", "Continental" })
         foreach (var app in new[] { onix, gol, palio })
             Add(
@@ -203,7 +179,6 @@ public sealed class LocalMercadoLivreIntegrationService
                 "correia", Part(brand, "COR"),
                 $"Marca: {brand} · Aplicação: {app.Name} · Anos: {app.Years} · Com tensionador");
 
-        // Rolamentos: 3 marcas × 3 aplicações = 9.
         foreach (var brand in new[] { "SKF", "NSK", "FAG" })
         foreach (var app in new[] { onix, gol, hb20 })
             Add(
@@ -211,7 +186,6 @@ public sealed class LocalMercadoLivreIntegrationService
                 "", Part(brand, "ROL"),
                 $"Marca: {brand} · Posição: dianteiro · Aplicação: {app.Name} · Anos: {app.Years}");
 
-        // Sensores: 3 marcas × 3 aplicações = 9.
         foreach (var brand in new[] { "Bosch", "Delphi", "Magneti Marelli" })
         foreach (var app in new[] { onix, gol, hb20 })
             Add(
@@ -219,7 +193,6 @@ public sealed class LocalMercadoLivreIntegrationService
                 "", Part(brand, "SEN"),
                 $"Marca: {brand} · Aplicação: {app.Name} · Anos: {app.Years} · Flex");
 
-        // Faróis novos: 2 lados × 2 marcas × 2 aplicações = 8.
         foreach (var side in new[] { "Direito", "Esquerdo" })
         foreach (var brand in new[] { "Arteb", "TYC" })
         foreach (var app in new[] { onix, gol })
@@ -228,7 +201,6 @@ public sealed class LocalMercadoLivreIntegrationService
                 "farol", Part(brand, "FAR"),
                 $"Marca: {brand} · Lado: {side.ToLowerInvariant()} · Aplicação: {app.Name} · Anos: {app.Years}");
 
-        // Baterias, bombas e embreagens: 4 de cada = 12.
         foreach (var (brand, capacity, app) in new[]
         {
             ("Moura", "50Ah", onix), ("Moura", "70Ah", corolla),
@@ -286,8 +258,7 @@ public sealed class LocalMercadoLivreIntegrationService
     public Task<CompetitionDto> GetCompetitionAsync(
         SyncAdRow ad, CancellationToken ct = default)
     {
-        // Deterministic scenarios keyed by the demo catalog sheets; any
-        // other catalog ad competes slightly above the winning price.
+
         var now = DateTime.UtcNow;
         var dto = ad.CatalogProductId switch
         {
@@ -313,8 +284,7 @@ public sealed class LocalMercadoLivreIntegrationService
     public Task<(int Visits, int SalesCount)> GetAdMetricsAsync(
         SyncAdRow ad, CancellationToken ct = default)
     {
-        // Visits grow a little each sync, like a live listing; sales only
-        // move for ads that already sell.
+
         var visits = ad.Visits + 3 + ad.Id % 7;
         var sales = ad.SalesCount + (ad.SalesCount > 0 && ad.Id % 3 == 0 ? 1 : 0);
         return Task.FromResult((visits, sales));
@@ -323,8 +293,7 @@ public sealed class LocalMercadoLivreIntegrationService
     public Task<IReadOnlyList<QuestionRow>> FetchQuestionsAsync(
         string companyId, IReadOnlyList<SyncAdRow> ads,
         CancellationToken ct = default) =>
-        // Demo questions come from sp_ml_local_seed_demo; the local sync
-        // does not invent new buyer questions on every run.
+
         Task.FromResult<IReadOnlyList<QuestionRow>>([]);
 
     public Task AnswerQuestionAsync(
@@ -335,15 +304,12 @@ public sealed class LocalMercadoLivreIntegrationService
     public Task<decimal?> GetPriceSuggestionAsync(
         SyncAdRow ad, CancellationToken ct = default)
     {
-        // Suggestion exists only sometimes outside the catalog, exactly
-        // like the real API (it needs comparable sales).
+
         if (!ad.CatalogListing && ad.Id % 3 == 0)
             return Task.FromResult<decimal?>(null);
         return Task.FromResult<decimal?>(Math.Round(ad.Price * 0.9m, 2));
     }
 
-    // Publish/pause/import in local mode stay simulated: the mock is a
-    // development tool, it never pretends a real listing exists.
     public Task<PublishResult> PublishAdAsync(
         Ad ad, CancellationToken ct = default) =>
         Task.FromResult(new PublishResult(true,
@@ -375,16 +341,6 @@ public sealed class LocalMercadoLivreIntegrationService
         Task.FromResult<MlQuestionSnapshot?>(null);
 }
 
-/// <summary>
-/// Real Mercado Livre API client. Seller operations use the company's
-/// own token (MercadoLivreTokenService); catalog sheet search uses the
-/// application token. Competitor prices/public search are NOT used:
-/// the API answers 403 policy for regular apps — the signals are the
-/// store's own listings, price suggestion and price_to_win.
-/// Every call already passed the per-company rate limiter (decorator);
-/// here, 429 waits Retry-After/backoff a bounded number of times and
-/// 401 refreshes the seller token once before giving up.
-/// </summary>
 public sealed class MercadoLivreApiIntegrationService(
     IHttpClientFactory httpFactory,
     IConfiguration config,
@@ -401,10 +357,6 @@ public sealed class MercadoLivreApiIntegrationService(
     private int MaxRetriesOnRateLimit => Math.Clamp(
         config.GetValue("MercadoLivre:MaxRetriesOnRateLimit", 3), 0, 5);
 
-    /// <summary>Internal pacing for the few operations that make more
-    /// than one HTTP call inside a single limiter slot (scan pages,
-    /// multiget batches, item+visits): spaces them at the per-company
-    /// rate so import never floods the shared quota.</summary>
     private Task PaceAsync(CancellationToken ct)
     {
         var rps = Math.Clamp(config.GetValue(
@@ -437,9 +389,6 @@ public sealed class MercadoLivreApiIntegrationService(
         finally { _appTokenGate.Release(); }
     }
 
-    /// <summary>One API call with the bounded 429 wait. The pacing
-    /// limiter keeps 429 rare; this is the safety net for the shared
-    /// Client ID quota, never a hammering retry loop.</summary>
     private async Task<(int Status, string Body)> SendAsync(
         Func<string, HttpRequestMessage> build, string accessToken,
         CancellationToken ct)
@@ -480,9 +429,6 @@ public sealed class MercadoLivreApiIntegrationService(
         return request;
     }
 
-    /// <summary>Seller call: on 401 the cached token is dropped and the
-    /// call retried ONCE with a refreshed token. 403 is policy/scope —
-    /// retrying does not change it, so it fails with a clear message.</summary>
     private async Task<(int Status, string Body)> SellerCallAsync(
         string companyId,
         Func<string, HttpRequestMessage> build, CancellationToken ct)
@@ -583,9 +529,7 @@ public sealed class MercadoLivreApiIntegrationService(
     public async Task<(int Visits, int SalesCount)> GetAdMetricsAsync(
         SyncAdRow ad, CancellationToken ct = default)
     {
-        // Sales come with the item itself; visits have their own
-        // endpoint. A visits failure does not kill the sync of the ad:
-        // sales still land and visits keep the last known value.
+
         var item = await GetItemAsync(ad.CompanyId, ad.MlId, ct);
         await PaceAsync(ct);
         var sales = item?.SoldQuantity ?? ad.SalesCount;
@@ -617,12 +561,7 @@ public sealed class MercadoLivreApiIntegrationService(
         string companyId, IReadOnlyList<SyncAdRow> ads,
         CancellationToken ct = default)
     {
-        // Polling/reconciliation of received questions (the webhook is
-        // the fast path; this catches what it missed). Only questions
-        // whose ad is known locally can land — the rest wait for the
-        // import/webhook to bring the ad in.
-        // First ad wins on a duplicated ml_id (old demo seed has some):
-        // a dictionary crash here would kill the whole sync.
+
         var adByMlId = ads
             .Where(a => a.MlId.Length > 0)
             .GroupBy(a => a.MlId)
@@ -714,8 +653,7 @@ public sealed class MercadoLivreApiIntegrationService(
         var result = await SellerCallAsync(
             ad.CompanyId,
             token => JsonRequest(HttpMethod.Get, url, token), ct);
-        // No suggestion is a normal answer (needs comparable sales),
-        // not a sync failure.
+
         if (result.Status is 404 or 403) return null;
         using var json = ParseOk(result, "a sugestão de preço");
         return Dec(json.RootElement, "suggested_price")
@@ -725,14 +663,11 @@ public sealed class MercadoLivreApiIntegrationService(
     public async Task<PublishResult> PublishAdAsync(
         Ad ad, CancellationToken ct = default)
     {
-        // Caller validated price > 0 and stock >= 1 (AdService).
+
         var description = ad.Notes.Length > 0 ? ad.Notes : ad.Title;
         if (ad.MlId.Length == 0)
         {
-            // New listing. TODO: categoria/frete/fotos reais dependem do
-            // cadastro completo da loja (category_id, pictures com URL
-            // pública, shipping) — hoje vai o mínimo que a API aceita
-            // para autopeças e o erro do ML volta claro para a tela.
+
             var payload = JsonSerializer.Serialize(new Dictionary<string, object?>
             {
                 ["title"] = ad.Title,
@@ -783,8 +718,7 @@ public sealed class MercadoLivreApiIntegrationService(
         string companyId, string mlId, string description,
         CancellationToken ct)
     {
-        // Description is a separate resource in the ML API. A failure
-        // here does not undo the publication; it is logged for support.
+
         if (mlId.Length == 0 || description.Length == 0) return;
         var payload = JsonSerializer.Serialize(new { plain_text = description });
         try
@@ -824,9 +758,7 @@ public sealed class MercadoLivreApiIntegrationService(
     public async Task<IReadOnlyList<string>> ListSellerItemIdsAsync(
         string companyId, CancellationToken ct = default)
     {
-        // The seller id comes from the connection (via token service
-        // scope in the caller); here /users/me resolves it with the
-        // seller token itself — one call per import, not per page.
+
         var me = await SellerCallAsync(
             companyId,
             token => JsonRequest(
@@ -836,8 +768,7 @@ public sealed class MercadoLivreApiIntegrationService(
             ? id.GetInt64() : 0;
         var ids = new List<string>();
         var scrollId = "";
-        // search_type=scan walks past the offset ceiling (1000) with a
-        // scroll cursor; the rate limiter paces every page.
+
         for (var page = 0; page < 1000; page++)
         {
             var url = $"{tokens.ApiBaseUrl}/users/{sellerId}/items/search" +
@@ -866,7 +797,7 @@ public sealed class MercadoLivreApiIntegrationService(
         string companyId, IReadOnlyList<string> mlIds,
         CancellationToken ct = default)
     {
-        // Multiget: at most 20 ids per call (API limit).
+
         var snapshots = new List<MlItemSnapshot>();
         var firstBatch = true;
         foreach (var batch in mlIds.Chunk(20))

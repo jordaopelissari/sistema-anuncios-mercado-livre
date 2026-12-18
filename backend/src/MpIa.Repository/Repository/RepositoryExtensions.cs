@@ -3,8 +3,6 @@ using MpIa.Domain;
 
 namespace MpIa.Repository;
 
-/// <summary>Registers the connection factory and all repositories (scoped,
-/// one connection per operation — Dapper opens/closes per call).</summary>
 public static class RepositoryExtensions
 {
     public static IServiceCollection AddRepositories(this IServiceCollection services)

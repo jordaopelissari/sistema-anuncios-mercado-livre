@@ -3,9 +3,6 @@ using MpIa.Domain;
 
 namespace MpIa.Repository;
 
-/// <summary>Questions, competition readings, price diagnostics and
-/// per-user preferences — routine calls only, SQL lives in
-/// database/procedures.sql.</summary>
 public sealed class MercadoLivreRepository(IDbConnectionFactory factory)
     : RepositoryBase(factory), IMercadoLivreRepository
 {

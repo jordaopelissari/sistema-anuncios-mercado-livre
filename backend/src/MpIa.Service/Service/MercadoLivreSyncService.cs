@@ -5,19 +5,6 @@ using MpIa.Domain;
 
 namespace MpIa.Service;
 
-/// <summary>
-/// Collects visits, buyer questions and catalog competition through the
-/// integration (local/mock or real API — same code path) and refreshes
-/// the price diagnosis of every published ad:
-///
-/// - Catalog ad (new product on a sheet): buy-box dispute diagnosis
-///   from price_to_win — status, winning price, missing boosts.
-/// - Used/standalone ad: own-ad diagnosis — days published, visits,
-///   questions and sales. Many visits + questions + zero sales after
-///   15 days reads as "provável preço alto", with the reason written.
-///
-/// There is no competitor median: the real API does not deliver it.
-/// </summary>
 public sealed class MercadoLivreSyncService(
     ICompanyRepository companies,
     IMercadoLivreRepository ml,
@@ -41,10 +28,7 @@ public sealed class MercadoLivreSyncService(
                 await SyncCompanyIsolatedAsync(company.Id, ct);
             return;
         }
-        // Real mode: only connected stores, staggered across the
-        // interval so every store does not hit the shared Client ID
-        // quota at the same second. One store failing (dead token,
-        // 429) never stops the others.
+
         var connected = await connections.ListConnectedAsync(ct);
         var intervalMinutes = Math.Max(1,
             config.GetValue("MercadoLivre:SyncIntervalMinutes", 10));
@@ -104,8 +88,7 @@ public sealed class MercadoLivreSyncService(
             await ml.SeedLocalDemoAsync(ct);
         var ads = await ml.ListAdsForSyncAsync(companyId, ct);
         if (!integration.IsLocal)
-            // Real mode only syncs listings that exist on Mercado
-            // Livre; panel-only drafts have nothing to collect.
+
             ads = ads.Where(a => a.MlId.Length > 0).ToList();
 
         foreach (var question in await integration.FetchQuestionsAsync(
@@ -136,8 +119,7 @@ public sealed class MercadoLivreSyncService(
           }
           catch (Exception ex) when (ex is not OperationCanceledException)
           {
-            // One broken listing (deleted on ML, 403) does not stop
-            // the rest of the store's sync.
+
             log.LogWarning(ex,
                 "Sync do anúncio {AdId} ({MlId}) falhou; seguindo.",
                 ad.Id, ad.MlId);
@@ -261,8 +243,6 @@ public sealed class MercadoLivreSyncService(
     }
 }
 
-/// <summary>Buyer questions: inbox, history, answer (human-approved)
-/// and the AI suggestion that never sends by itself.</summary>
 public sealed class QuestionService(
     IMercadoLivreRepository ml,
     IMercadoLivreIntegrationService integration) : IQuestionService
@@ -276,7 +256,7 @@ public sealed class QuestionService(
         string companyId, string status, int offset, int limit,
         CancellationToken ct = default)
     {
-        // The screen's "all" tab means no status filter in SQL.
+
         var (rows, total, pending) = await ml.ListQuestionsAsync(
             companyId, status == "all" ? "" : status, offset, limit, ct);
         return new QuestionsResponseDto(
@@ -303,8 +283,7 @@ public sealed class QuestionService(
             ?? throw new AppException("Pergunta não encontrada.");
         if (dto.CompanyId.Length > 0 && dto.CompanyId != question.CompanyId)
             throw new AppException("Pergunta de outra loja.");
-        // The answer is public and cannot be edited after sending: it
-        // only leaves because a human read and approved this exact text.
+
         await integration.AnswerQuestionAsync(
             question.CompanyId, question.MlQuestionId, text, ct);
         await ml.CreateAnswerAsync(new AdQuestionAnswer
@@ -327,8 +306,6 @@ public sealed class QuestionService(
             ?? throw new AppException("Pergunta não encontrada.");
         var text = question.QuestionText.ToLowerInvariant();
 
-        // Negotiation, warranty and used-part condition are human-only:
-        // the suggestion says so instead of inventing a commitment.
         if (ContainsAny(text, "desconto", "negoci", "menor preço", "abaixa"))
             return new AnswerSuggestionDto("", 0.2, "negociacao", true,
                 "Negociação de preço é decisão humana — a IA não sugere valor.");
@@ -365,7 +342,6 @@ public sealed class QuestionService(
         needles.Any(text.Contains);
 }
 
-/// <summary>Per-user UI preferences persisted in the backend.</summary>
 public sealed class UserPreferenceService(IMercadoLivreRepository ml)
     : IUserPreferenceService
 {

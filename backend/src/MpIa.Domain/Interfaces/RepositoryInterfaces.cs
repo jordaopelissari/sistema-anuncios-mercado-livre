@@ -2,13 +2,6 @@ using System.Data;
 
 namespace MpIa.Domain;
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Repository interfaces. The Repository project implements them; the
-// Service project and the Api only see these contracts (never the
-// concrete Dapper classes).
-// ─────────────────────────────────────────────────────────────────────────────
-
-/// <summary>Opens connections to PostgreSQL.</summary>
 public interface IDbConnectionFactory
 {
     IDbConnection Create();
@@ -48,7 +41,7 @@ public interface ICompanyRepository
     Task UpdateAsync(Company company, CancellationToken ct = default);
     Task SetPlanAsync(string companyId, string plan, DateTime now,
         CancellationToken ct = default);
-    /// <summary>Signup guard: the e-mail already belongs to a store.</summary>
+
     Task<bool> IsSignupEmailTakenAsync(string email,
         CancellationToken ct = default);
     Task DeletePermissionsAsync(string companyId, CancellationToken ct = default);
@@ -94,8 +87,6 @@ public interface ISystemRepository
     Task<SystemCounts> GetCountsAsync(CancellationToken ct = default);
 }
 
-/// <summary>Questions, competition readings, price diagnostics and
-/// per-user preferences (Mercado Livre integration MVP).</summary>
 public interface IMercadoLivreRepository
 {
     Task<IReadOnlyList<SyncAdRow>> ListAdsForSyncAsync(
@@ -130,14 +121,10 @@ public interface IMercadoLivreRepository
         CancellationToken ct = default);
     Task SetUserPreferenceAsync(
         UserPreference preference, CancellationToken ct = default);
-    /// <summary>Local/mock demo scenarios (catalog winning/losing, used
-    /// ads stuck with visits and questions). Idempotent; only the local
-    /// integration calls it.</summary>
+
     Task SeedLocalDemoAsync(CancellationToken ct = default);
 }
 
-/// <summary>Store connection, webhook queue and import jobs
-/// (integration real). Refresh token arrives/leaves encrypted.</summary>
 public interface IMlConnectionRepository
 {
     Task<MlConnection?> GetConnectionAsync(
@@ -158,8 +145,7 @@ public interface IMlConnectionRepository
         string companyId, DateTime now, CancellationToken ct = default);
     Task DeleteConnectionAsync(
         string companyId, CancellationToken ct = default);
-    /// <summary>True when the event is new; false when the same event
-    /// id was already received (ML retries deliveries).</summary>
+
     Task<bool> InsertWebhookEventAsync(
         MlWebhookEvent webhookEvent, CancellationToken ct = default);
     Task<IReadOnlyList<MlWebhookEvent>> ClaimWebhookEventsAsync(
@@ -176,8 +162,7 @@ public interface IMlConnectionRepository
         MlImportJob job, CancellationToken ct = default);
     Task<MlImportJob?> GetLatestImportJobAsync(
         string companyId, CancellationToken ct = default);
-    /// <summary>Idempotent upsert of an imported/synced listing;
-    /// returns the local ad id.</summary>
+
     Task<int> UpsertImportedAdAsync(
         string companyId, MlItemSnapshot item, DateTime now,
         CancellationToken ct = default);

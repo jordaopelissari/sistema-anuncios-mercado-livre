@@ -3,7 +3,6 @@ using MpIa.Domain;
 
 namespace MpIa.Service;
 
-/// <summary>Users/permissions and credential requests.</summary>
 public sealed class UserService(
     IUserRepository users,
     ICompanyRepository companies,
@@ -40,7 +39,7 @@ public sealed class UserService(
         var permission = new UserPermission { CompanyId = companyId, Username = username, Email = email };
         DomainRules.GrantDefaultPermissionsForNewUser(permission);
         await users.SavePermissionAsync(permission, ct);
-        // The password is GENERATED (never typed) and told only once, in the response.
+
         var password = await companyService.GenerateNewPasswordAsync(username, companyId, "comum", ct);
         var provisioned = await keycloak.CreateUserAsync(username, email, password, "comum", companyId, ct);
         return (username, password, provisioned);
@@ -76,9 +75,7 @@ public sealed class UserService(
             user.CanUseCatalogDispute = dto.UseCatalogDispute.Value;
         if (dto.UseAiPhoto is not null)
             user.CanUseAiPhoto = dto.UseAiPhoto.Value;
-        // Plan ceiling: the super user only grants inside the store's
-        // plan — a function above the plan is refused here on the
-        // server, not just locked on the screen.
+
         var company = await companies.GetAsync(companyId, ct)
             ?? throw new AppException($"Loja '{companyId}' não encontrada.");
         var ceiling = new UserPermission();
@@ -105,13 +102,10 @@ public sealed class UserService(
         user.UpdatedAt = DateTime.UtcNow;
         await users.SavePermissionAsync(user, ct);
 
-        // Cascade: if the SUPER USER lost a function, whoever they granted
-        // loses it too (nobody keeps a permission the granter does not have).
         if (username == company.SuperUserUsername)
             await users.CascadeSuperUserAsync(companyId, username, ct);
     }
 
-    // ── credential requests ──────────────────────────────────────────────────
     public async Task<int> CreateRequestAsync(
         string companyId, string username, string kind, string newUsername,
         CancellationToken ct = default)
@@ -147,7 +141,7 @@ public sealed class UserService(
                 await users.RenameCredentialAsync(request.Username, request.NewUsername, ct);
                 request.Username = request.NewUsername;
             }
-            // Approving swaps the hash on the spot and returns the new password ONCE.
+
             newPassword = await companyService.GenerateNewPasswordAsync(request.Username, request.CompanyId, "comum", ct);
             await keycloak.UpdatePasswordAsync(request.Username, newPassword, ct);
             await users.ResolveRequestAsync(id, "concluida", request.Username, ct);
