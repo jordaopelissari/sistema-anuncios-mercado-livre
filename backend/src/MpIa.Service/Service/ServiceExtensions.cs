@@ -60,6 +60,14 @@ public static class ServiceExtensions
                     : sp.GetRequiredService<MercadoLivreApiIntegrationService>(),
                 sp.GetRequiredService<IMercadoLivreRateLimiter>()));
         services.AddScoped<IMercadoLivreSyncService, MercadoLivreSyncService>();
+        // Real integration pieces: token crypto (AES-GCM + signed
+        // state), per-company seller token (singleton cache/locks)
+        // and the connection/import/webhook service. Registered in
+        // both modes; in local mode they refuse to call Mercado Livre.
+        services.AddSingleton<MercadoLivreTokenCrypto>();
+        services.AddSingleton<MercadoLivreTokenService>();
+        services.AddScoped<IMercadoLivreConnectionService,
+            MercadoLivreConnectionService>();
         services.AddScoped<IQuestionService, QuestionService>();
         services.AddScoped<IUserPreferenceService, UserPreferenceService>();
         services.AddScoped<ICatalogAiService, CatalogAiService>();

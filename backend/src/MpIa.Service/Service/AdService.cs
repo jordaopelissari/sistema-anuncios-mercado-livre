@@ -9,6 +9,8 @@ public sealed class AdService(
     ISettingsRepository settings,
     IMapper mapper,
     IMercadoLibreService ml,
+    IMercadoLivreIntegrationService integration,
+    IMercadoLivreConnectionService connection,
     CacheService cache) : IAdService
 {
     public async Task<ListAdsResponseDto> ListAsync(
@@ -133,7 +135,18 @@ public sealed class AdService(
             var cfg = await GetSettingsAsync(ct);
             ad.TemplateVersion = cfg.TemplateVersion;
             ad.TemplateActive = cfg.TemplateActive;
-            var pub = await ml.PublishAsync(ad.Title, ad.Price);
+            // Real mode + connected store publishes on Mercado Livre;
+            // local mode keeps the simulation. Real mode without a
+            // connected store refuses instead of faking an MLB.
+            PublishResult pub;
+            if (integration.IsLocal)
+                pub = await ml.PublishAsync(ad.Title, ad.Price);
+            else if (await connection.IsConnectedAsync(ad.CompanyId, ct))
+                pub = await integration.PublishAdAsync(ad, ct);
+            else
+                throw new AppException(
+                    "Loja não conectada ao Mercado Livre: conecte pela " +
+                    "tela de conexão antes de publicar.");
             if (pub.Updated)
             {
                 ad.MlId = pub.MlId.Length == 0 ? ad.MlId : pub.MlId;
@@ -142,6 +155,15 @@ public sealed class AdService(
             else ad.MlSyncStatus = "falhou";
             ad.MlSyncMessage = pub.Message;
             ad.PublishedAt ??= DateTime.UtcNow;
+        }
+        if (stage == "pausado" && !integration.IsLocal
+            && ad.MlId.Length > 0
+            && await connection.IsConnectedAsync(ad.CompanyId, ct))
+        {
+            var paused = await integration.PauseAdAsync(
+                ad.CompanyId, ad.MlId, ct);
+            ad.MlSyncStatus = paused.Updated ? "sincronizado" : "falhou";
+            ad.MlSyncMessage = paused.Message;
         }
         ad.Stage = stage;
         ad.UpdatedAt = DateTime.UtcNow;
@@ -161,6 +183,8 @@ public sealed class AdService(
     // is empty.
     public async Task<int> SeedExampleAsync(string companyId, CancellationToken ct = default)
     {
+        // Demo seed only in local mode: real mode never invents ads.
+        if (!integration.IsLocal) return 0;
         var (_, counts) = await ads.ListAsync(companyId, "", "", "", 0, 1, ct);
         if (counts.Total > 0) return 0;
         var now = DateTime.UtcNow;
@@ -235,6 +259,7 @@ public sealed class AdService(
 
     public async Task<(int Added, int Total)> SeedUnionCatalog300Async(CancellationToken ct = default)
     {
+        if (!integration.IsLocal) return (0, 0);
         const int target = 300;
         var (existing, _) = await ads.ListAsync("uniao", "", "", "", 0, null, ct);
         // Listing without a limit returns everything — only the SKUs are needed.

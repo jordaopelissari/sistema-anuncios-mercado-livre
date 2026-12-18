@@ -15,7 +15,8 @@ export const PERMISSION_DEFS: Array<{
     | "validate_price"
     | "view_reports"
     | "answer_questions"
-    | "use_answer_suggestion";
+    | "use_answer_suggestion"
+    | "connect_mercado_livre";
   field:
     | "createAds"
     | "publishAds"
@@ -28,7 +29,8 @@ export const PERMISSION_DEFS: Array<{
     | "validatePrice"
     | "viewReports"
     | "answerQuestions"
-    | "useAnswerSuggestion";
+    | "useAnswerSuggestion"
+    | "connectMercadoLivre";
   label: string;
   hint: string;
 }> = [
@@ -99,6 +101,12 @@ export const PERMISSION_DEFS: Array<{
     hint: "Pode pedir a sugestão de resposta gerada pelo sistema na Central de Perguntas. A sugestão nunca envia sozinha: a pessoa lê, edita e aprova antes de enviar. Negociação, garantia e estado de peça usada continuam sendo decisão humana.",
   },
   {
+    key: "connect_mercado_livre",
+    field: "connectMercadoLivre",
+    label: "Conectar o Mercado Livre",
+    hint: "Pode conectar e desconectar a conta do Mercado Livre da loja e importar os anúncios existentes. Na prática, quem usa é o super usuário da loja, com a liberação dada pelo admin da ferramenta.",
+  },
+  {
     key: "view_reports",
     field: "viewReports",
     label: "Ver relatórios",
@@ -121,6 +129,7 @@ export function permissionSummary(user: UserPermissions): string {
   if (user.validate_price) parts.push("validar preços");
   if (user.answer_questions) parts.push("responder perguntas");
   if (user.use_answer_suggestion) parts.push("sugestão IA");
+  if (user.connect_mercado_livre) parts.push("conectar ML");
   if (user.view_reports) parts.push("relatórios");
   if (parts.length === 0) return "só vê os anúncios (nada de edição liberado)";
   return `pode: ${parts.join(", ")}`;

@@ -117,6 +117,7 @@ export function permissionsFor(
       view_reports: false,
       answer_questions: false,
       use_answer_suggestion: false,
+      connect_mercado_livre: false,
     }
   );
 }

@@ -68,6 +68,8 @@ public sealed class UserService(
             user.CanAnswerQuestions = dto.AnswerQuestions.Value;
         if (dto.UseAnswerSuggestion is not null)
             user.CanUseAnswerSuggestion = dto.UseAnswerSuggestion.Value;
+        if (dto.ConnectMercadoLivre is not null)
+            user.CanConnectMercadoLivre = dto.ConnectMercadoLivre.Value;
         user.UpdatedAt = DateTime.UtcNow;
         await users.SavePermissionAsync(user, ct);
 

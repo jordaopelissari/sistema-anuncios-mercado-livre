@@ -37,7 +37,8 @@ public class MappingProfile : Profile
                 s.CanChangePrice, s.CanEditIdentity, s.CanEditBanner,
                 s.CanEditMargin, s.CanEditPhotoLimit, s.CanEditAiIndex,
                 s.CanValidatePrice, s.CanViewReports,
-                s.CanAnswerQuestions, s.CanUseAnswerSuggestion));
+                s.CanAnswerQuestions, s.CanUseAnswerSuggestion,
+                s.CanConnectMercadoLivre));
 
         CreateMap<CredentialRequest, CredentialRequestDto>()
             .ConstructUsing(s => new CredentialRequestDto(

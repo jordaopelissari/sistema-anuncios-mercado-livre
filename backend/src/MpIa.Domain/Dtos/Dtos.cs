@@ -146,7 +146,8 @@ public record UserPermissionsDto(
     bool ValidatePrice,
     bool ViewReports,
     bool AnswerQuestions,
-    bool UseAnswerSuggestion);
+    bool UseAnswerSuggestion,
+    bool ConnectMercadoLivre);
 
 public record UserPermissionsResponseDto(
     IReadOnlyList<UserPermissionsDto> Users,
@@ -167,6 +168,7 @@ public class UpdatePermissionsDto
     public bool? ViewReports { get; set; }
     public bool? AnswerQuestions { get; set; }
     public bool? UseAnswerSuggestion { get; set; }
+    public bool? ConnectMercadoLivre { get; set; }
 }
 
 public record CredentialRequestDto(
@@ -427,3 +429,30 @@ public record AnswerSuggestionDto(
     string Note);
 
 public record UserPreferenceDto(string Key, string Value);
+
+/// <summary>Store connection state shown in the panel. Never carries a
+/// token: nickname/status/dates only.</summary>
+public record MlConnectionStatusDto(
+    bool LocalIntegration,
+    bool Connected,
+    string Status,
+    string Nickname,
+    long MlUserId,
+    string ConnectedBy,
+    DateTime? ConnectedAt,
+    DateTime? LastSyncAt,
+    string LastError,
+    MlImportStatusDto? LatestImport);
+
+public record MlImportStatusDto(
+    int Id,
+    string Status,
+    int TotalItems,
+    int ImportedItems,
+    string Message,
+    DateTime StartedAt,
+    DateTime? FinishedAt);
+
+/// <summary>Start of the OAuth flow: the front only redirects the
+/// browser to AuthorizationUrl (Mercado Livre login/consent page).</summary>
+public record MlConnectStartDto(string AuthorizationUrl);

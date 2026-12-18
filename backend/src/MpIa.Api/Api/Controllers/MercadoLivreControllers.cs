@@ -160,3 +160,128 @@ public sealed class PreferencesController(
         return Ok(new UserPreferenceDto(key, dto.Value));
     }
 }
+
+/// <summary>Store connection (OAuth), status, disconnect and manual
+/// import. Only the company's super user with the connect release
+/// (can_connect_mercado_livre) connects/disconnects/imports; the
+/// platform admin can too. Status is readable by the company's users.
+/// No token ever leaves the backend.</summary>
+[ApiController]
+[Route("api/ml/connection")]
+public sealed class MercadoLivreConnectionController(
+    IMercadoLivreConnectionService connection,
+    ICompanyRepository companies,
+    IUserRepository users) : ControllerBase
+{
+    private string Username =>
+        User.FindFirst("preferred_username")?.Value
+        ?? User.Identity?.Name ?? "";
+
+    private async Task<bool> CanManageAsync(
+        string companyId, CancellationToken ct)
+    {
+        if (User.IsInRole("admin")) return true;
+        var company = await companies.GetAsync(companyId, ct);
+        if (company is null || company.SuperUserUsername != Username)
+            return false;
+        var permissions = await users.ListPermissionsAsync(companyId, ct);
+        var caller = permissions.FirstOrDefault(u => u.Username == Username);
+        return caller is { CanConnectMercadoLivre: true };
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Status(
+        [FromQuery] string storeId, CancellationToken ct) =>
+        Ok(await connection.GetStatusAsync(storeId, ct));
+
+    [HttpPost("start")]
+    public async Task<IActionResult> Start(
+        [FromQuery] string storeId, CancellationToken ct)
+    {
+        if (!await CanManageAsync(storeId, ct))
+            return StatusCode(403, new
+            {
+                error = "Só o super usuário da loja, com a liberação de " +
+                        "conectar o Mercado Livre, pode conectar a conta.",
+            });
+        return Ok(new MlConnectStartDto(
+            connection.BuildAuthorizationUrl(storeId, Username)));
+    }
+
+    [HttpPost("disconnect")]
+    public async Task<IActionResult> Disconnect(
+        [FromQuery] string storeId, CancellationToken ct)
+    {
+        if (!await CanManageAsync(storeId, ct))
+            return StatusCode(403, new
+            {
+                error = "Só o super usuário da loja, com a liberação de " +
+                        "conectar o Mercado Livre, pode desconectar a conta.",
+            });
+        await connection.DisconnectAsync(storeId, ct);
+        return Ok(await connection.GetStatusAsync(storeId, ct));
+    }
+
+    [HttpPost("import")]
+    public async Task<IActionResult> Import(
+        [FromQuery] string storeId, CancellationToken ct)
+    {
+        if (!await CanManageAsync(storeId, ct))
+            return StatusCode(403, new
+            {
+                error = "Só o super usuário da loja, com a liberação de " +
+                        "conectar o Mercado Livre, pode importar anúncios.",
+            });
+        return Ok(await connection.StartImportAsync(storeId, ct));
+    }
+}
+
+/// <summary>Public Mercado Livre endpoints: the OAuth callback and the
+/// webhook receiver. Both are anonymous by necessity (the caller is
+/// Mercado Livre, not a logged user) and exempt from antiforgery.
+/// Safety: the callback trusts only the signed state; the webhook
+/// content is never trusted — data is re-read from the API with the
+/// store's token during asynchronous processing.</summary>
+[ApiController]
+[Route("api/ml")]
+[Microsoft.AspNetCore.Authorization.AllowAnonymous]
+[IgnoreAntiforgeryToken]
+public sealed class MercadoLivrePublicController(
+    IMercadoLivreConnectionService connection,
+    IConfiguration config) : ControllerBase
+{
+    /// <summary>OAuth redirect target registered in the DevCenter.
+    /// Exchanges the code and sends the browser back to the panel.</summary>
+    [HttpGet("callback")]
+    public async Task<IActionResult> Callback(
+        [FromQuery] string code = "",
+        [FromQuery] string state = "",
+        CancellationToken ct = default)
+    {
+        var front = (config["MercadoLivre:FrontendReturnUrl"]
+            ?? "http://localhost:5173/").TrimEnd('/');
+        try
+        {
+            if (code.Length == 0 || state.Length == 0)
+                throw new AppException("Callback sem code/state.");
+            await connection.HandleCallbackAsync(code, state, ct);
+            return Redirect(front + "/?ml=conectado");
+        }
+        catch (AppException ex)
+        {
+            return Redirect(front + "/?ml=erro&motivo=" +
+                Uri.EscapeDataString(ex.Message));
+        }
+    }
+
+    /// <summary>Webhook receiver: stores (deduplicated) and answers
+    /// 200 fast — processing is asynchronous, per company isolated.</summary>
+    [HttpPost("webhook")]
+    public async Task<IActionResult> Webhook(CancellationToken ct)
+    {
+        using var reader = new StreamReader(Request.Body);
+        var payload = await reader.ReadToEndAsync(ct);
+        await connection.ReceiveWebhookAsync(payload, ct);
+        return Ok(new { ok = true });
+    }
+}

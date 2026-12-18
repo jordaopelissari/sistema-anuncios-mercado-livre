@@ -13,8 +13,12 @@ Ferramenta de publicações para lojas de autopeças (e outras): cadastro de
 anúncios em 6 passos, análise de preços contra o Mercado Livre,
 relatórios com exportação PDF/Excel, republicação em massa quando a
 identidade visual muda, liberações por usuário e administração de lojas
-pelo admin da plataforma. A publicação no Mercado Livre em si continua
-fora daqui (na conversa, com o Chrome logado na conta STAND_DAS_PECAS).
+pelo admin da plataforma. A integração com o Mercado Livre é real
+(OAuth por loja, importação, webhook + reconciliação, publicação,
+perguntas e price_to_win) atrás da chave
+`MercadoLivre:UseLocalIntegration` — `true` é o mock de desenvolvimento,
+`false` é produção com a loja conectada. Plano, arquitetura e
+pendências em [docs/integracao-ml.md](docs/integracao-ml.md).
 
 ## Como rodar (Docker — o jeito principal)
 

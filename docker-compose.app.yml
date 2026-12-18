@@ -59,6 +59,15 @@ services:
       # Sentry backend (farolml-backend). DSN nao e segredo; para
       # desligar, exporte SENTRY_DSN_BACKEND vazio no ambiente.
       Sentry__Dsn: ${SENTRY_DSN_BACKEND:-https://6d835bdb8485a2340bf7ac3d1032c3f2@o4512619084840960.ingest.us.sentry.io/4512619108040704}
+      # Integracao Mercado Livre: local/mock por padrao no dev.
+      # Para a integracao real: MERCADOLIVRE_USE_LOCAL=false e as
+      # credenciais exportadas no ambiente (nunca versionadas).
+      MercadoLivre__UseLocalIntegration: ${MERCADOLIVRE_USE_LOCAL:-true}
+      MercadoLivre__ClientId: ${MERCADOLIVRE_CLIENT_ID:-}
+      MercadoLivre__ClientSecret: ${MERCADOLIVRE_CLIENT_SECRET:-}
+      MercadoLivre__TokenEncryptionKey: ${MERCADOLIVRE_TOKEN_KEY:-}
+      MercadoLivre__RedirectUri: ${MERCADOLIVRE_REDIRECT_URI:-https://httpbin.org/post}
+      MercadoLivre__FrontendReturnUrl: ${MERCADOLIVRE_FRONTEND_URL:-http://localhost:5173/}
       Cache__Provider: Redis
       Cache__Redis: redis:6379
       # Log detalhado de autenticação (etapa 33): o /api/auth/me dá 401 e
