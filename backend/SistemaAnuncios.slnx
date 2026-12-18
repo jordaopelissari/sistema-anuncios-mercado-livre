@@ -5,11 +5,13 @@
     <Project Path="src/MpIa.Repository/MpIa.Repository.csproj" />
     <Project Path="src/MpIa.Service/MpIa.Service.csproj" />
     <Project Path="src/MpIa.Api/MpIa.Api.csproj" />
+    <Project Path="src/MpIa.Worker/MpIa.Worker.csproj" />
   </Folder>
   <Folder Name="/Banco e Keycloak/">
     <File Path="../database/schema.sql" />
     <File Path="../database/procedures.sql" />
     <File Path="../database/seed.sql" />
+    <File Path="../database/quartz.sql" />
     <File Path="../database/README.md" />
     <File Path="../keycloak/realm-export/MP-IA-realm.json" />
   </Folder>

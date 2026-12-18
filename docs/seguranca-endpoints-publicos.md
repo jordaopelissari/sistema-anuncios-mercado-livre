@@ -9,13 +9,13 @@ e Keycloak — e nenhuma delas sozinha é a defesa.
 
 | Superfície | Quem chama | Proteção |
 | --- | --- | --- |
-| `POST /api/signup` (criar loja) | navegador, sem login | Turnstile + rate limit 5/10min por IP + payload ≤ 16 KB |
-| `POST /api/signup/payment-verification` | navegador, sem login | rate limit 20/min por IP + payload ≤ 16 KB |
-| `GET /api/signup/options`, `/api/files/*`, `/health`, `/antiforgery/token` | navegador | rate limit 300/min por IP |
+| `POST /api/v1/signup` (criar loja) | navegador, sem login | Turnstile + rate limit 5/10min por IP + payload ≤ 16 KB |
+| `POST /api/v1/signup/payment-verification` | navegador, sem login | rate limit 20/min por IP + payload ≤ 16 KB |
+| `GET /api/v1/signup/options`, `/api/v1/files/*`, `/health`, `/api/v1/antiforgery/token` | navegador | rate limit 300/min por IP |
 | `POST /api/ml/webhook` | Mercado Livre | teto anti-flood 600/min por IP + payload ≤ 1 MB; conteúdo nunca é confiado (relê da API) |
 | `GET /api/ml/callback` | navegador voltando do ML | `state` assinado + rate limit de leitura |
-| `POST /api/auth/login` (legado, desligado) | ninguém em produção | 410 sem a flag; com a flag, Turnstile + 10/min |
-| Todo o resto de `/api/*` | navegador logado | Bearer do Keycloak + antiforgery nas escritas |
+| `POST /api/v1/auth/login` (legado, desligado) | ninguém em produção | 410 sem a flag; com a flag, Turnstile + 10/min |
+| Todo o resto de `/api/v1/*` | navegador logado | Bearer do Keycloak + antiforgery nas escritas |
 | `auth.farolml.com.br` | navegador | Keycloak: brute-force protection ligada no realm |
 | `ssh.farolml.com.br` | GitHub Actions | Cloudflare Access com service token |
 | Postgres/Redis | só a rede interna do Docker | sem hostname, sem porta pública |
@@ -77,7 +77,7 @@ No domínio `farolml.com.br` → **Security → WAF → Rate limiting
 rules** (o plano grátis tem 1 regra; priorize a primeira):
 
 1. **Cadastro** (a que importa): se
-   `http.host eq "api.farolml.com.br" and http.request.uri.path eq "/api/signup" and http.request.method eq "POST"`,
+   `http.host eq "api.farolml.com.br" and http.request.uri.path eq "/api/v1/signup" and http.request.method eq "POST"`,
    mais de **5 requisições em 10 minutos** por IP → **Block**
    (ou Managed Challenge, se preferir não bloquear de cara).
 2. Se tiver plano pago, some: `auth.farolml.com.br` nos caminhos de
@@ -113,7 +113,7 @@ no Keycloak ou Managed Challenge da Cloudflare na frente do `auth.`
 
 - **API**: `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy:
   no-referrer`, `Permissions-Policy` fechada, HSTS quando HTTPS,
-  `Cache-Control: no-store` em `/api/*` (menos `/api/files`, público
+  `Cache-Control: no-store` em `/api/*` (menos `/api/v1/files`, público
   de propósito) e sem banner `Server: Kestrel`.
 - **Front (Pages)**: `frontend/public/_headers` com os mesmos
   cabeçalhos + CSP fechada (só a própria origem, API, auth,
@@ -143,3 +143,27 @@ no Keycloak ou Managed Challenge da Cloudflare na frente do `auth.`
 | `Security__ExposeSwagger` | ambiente da API | Swagger fora de dev (padrão: não) |
 
 Nenhuma chave versionada. Sem as variáveis, dev local segue igual.
+
+
+## Etapa 1 do refactor (branch `refactor`)
+
+- Rotas versionadas em `/api/v1/*`; o front migrou junto. Aliases
+  legados mantidos de propósito: `GET /health` (health check do
+  deploy, resposta só `{"ok":true}`), `GET /antiforgery/token` e
+  `/api/ml/callback` + `/api/ml/webhook` (URLs registradas no
+  DevCenter; trocar numa edição só, com o Jordao).
+- CSP `default-src 'none'` nas respostas da API (exceto `/swagger`,
+  só em dev/exposto de propósito). HTTPS forçado no host da API é
+  regra da Cloudflare, fora do código.
+- Cadastro público fail-closed até existir gateway: em produção
+  `SIGNUP_PUBLIC_ENABLED=false` por padrão; pagamento só é
+  considerado pago com o mock ligado ou
+  `SIGNUP_ALLOW_UNVERIFIED_PAYMENT=true` (teste), e o signup
+  re-verifica o pagamento no servidor antes de criar a loja numa
+  única procedure transacional (`sp_signup_create_company`).
+  `SIGNUP_FORCED_PLAN` trava o plano de todo cadastro.
+- Webhook do Mercado Livre só enfileira evento de `user_id` com loja
+  conectada, `application_id` conferido quando o ClientId está
+  configurado, topic/resource em allowlist e dedupe por `_id`
+  (ou hash do payload). Payload ilegível/desconhecido é descartado
+  com log, respondendo 200 para não desativar o tópico.

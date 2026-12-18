@@ -96,6 +96,35 @@ services:
     depends_on:
       - redis
 
+  worker:
+    build:
+      context: .
+      dockerfile: backend/src/MpIa.Api/Dockerfile
+    entrypoint: ["dotnet", "/app/worker/MpIa.Worker.dll"]
+    environment:
+      DOTNET_ENVIRONMENT: Development
+      ConnectionStrings__Postgres: "Host=postgres;Port=5432;Database=mpia;Username=mpia;Password=mpia"
+      Database__SqlPath: database
+      Keycloak__Url: http://keycloak:8080
+      Keycloak__Realm: MP-IA
+      Keycloak__Provisioning__Enabled: "true"
+      Keycloak__Provisioning__AdminUsername: admin
+      Keycloak__Provisioning__AdminPassword: admin
+      MercadoLivre__UseLocalIntegration: ${MERCADOLIVRE_USE_LOCAL:-true}
+      MercadoLivre__ClientId: ${MERCADOLIVRE_CLIENT_ID:-}
+      MercadoLivre__ClientSecret: ${MERCADOLIVRE_CLIENT_SECRET:-}
+      MercadoLivre__TokenEncryptionKey: ${MERCADOLIVRE_TOKEN_KEY:-}
+      MercadoLivre__RedirectUri: ${MERCADOLIVRE_REDIRECT_URI:-https://httpbin.org/post}
+      MercadoLivre__FrontendReturnUrl: ${MERCADOLIVRE_FRONTEND_URL:-http://localhost:5173/}
+      Cache__Provider: Redis
+      Cache__Redis: redis:6379
+    restart: unless-stopped
+    networks:
+      - mpia-net
+    depends_on:
+      - redis
+      - api
+
   redis:
     image: redis:7-alpine
     command: ["redis-server", "--appendonly", "yes"]

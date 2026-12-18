@@ -1252,8 +1252,31 @@ BEGIN
     INSERT INTO ml_import_jobs (
         company_id, status, total_items, imported_items, message,
         started_at, finished_at)
-    VALUES (p_company, 'running', 0, 0, '', p_now, NULL)
+    VALUES (p_company, 'queued', 0, 0, '', p_now, NULL)
     RETURNING id INTO p_id;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION sp_ml_import_job_claim_next(p_now timestamptz)
+RETURNS TABLE (
+    id integer, company_id text, status text, total_items integer,
+    imported_items integer, message text, started_at timestamptz,
+    finished_at timestamptz)
+LANGUAGE plpgsql AS $$
+BEGIN
+    RETURN QUERY
+    UPDATE ml_import_jobs j
+    SET status = 'running', started_at = p_now
+    WHERE j.id = (
+        SELECT w.id FROM ml_import_jobs w
+        WHERE w.status = 'queued'
+           OR (w.status = 'running'
+               AND w.started_at < p_now - interval '2 hours')
+        ORDER BY w.started_at, w.id
+        LIMIT 1
+        FOR UPDATE SKIP LOCKED)
+    RETURNING j.id, j.company_id, j.status, j.total_items,
+              j.imported_items, j.message, j.started_at, j.finished_at;
 END;
 $$;
 
@@ -1386,4 +1409,59 @@ LANGUAGE sql AS $$
         second_factor = p_second_factor,
         updated_at = p_updated_at
     WHERE company_id = p_company AND username = p_username;
+$$;
+
+CREATE OR REPLACE FUNCTION sp_signup_create_company(
+    p_company_id text, p_company_name text, p_tagline text,
+    p_email text, p_plan text,
+    p_create_ads boolean, p_publish_ads boolean, p_change_price boolean,
+    p_edit_identity boolean, p_edit_banner boolean,
+    p_edit_margin boolean, p_edit_photo_limit boolean,
+    p_edit_ai_index boolean, p_validate_price boolean,
+    p_view_reports boolean, p_answer_questions boolean,
+    p_use_answer_suggestion boolean, p_connect_mercado_livre boolean,
+    p_use_barcode_lookup boolean, p_use_catalog_dispute boolean,
+    p_use_ai_photo boolean, p_connection_method text,
+    p_second_factor text, p_password_hash text, p_now timestamptz)
+RETURNS boolean
+LANGUAGE plpgsql AS $$
+BEGIN
+    IF sp_signup_email_taken(p_email) THEN
+        RETURN false;
+    END IF;
+    IF EXISTS (SELECT 1 FROM companies WHERE id = p_company_id) THEN
+        RETURN false;
+    END IF;
+    INSERT INTO companies (
+        id, name, tagline, theme, logo, custom_logo_key,
+        super_user_username, super_user_email, super_user_disabled,
+        active, inactive_reason, photos_per_ad_limit, max_photos_limit,
+        ai_confidence_index, updated_at, plan)
+    VALUES (
+        p_company_id, p_company_name, p_tagline, 'preto', 'sem-logo', NULL,
+        p_email, p_email, false, true, NULL, 50, 50, 0.65, p_now,
+        COALESCE(NULLIF(p_plan, ''), 'basic'));
+    INSERT INTO user_permissions (
+        company_id, username, email, can_create_ads, can_publish_ads,
+        can_change_price, can_edit_identity, can_edit_banner, can_edit_margin,
+        can_edit_photo_limit, can_edit_ai_index, can_validate_price,
+        can_view_reports, can_answer_questions,
+        can_use_answer_suggestion, can_connect_mercado_livre,
+        can_use_barcode_lookup, can_use_catalog_dispute,
+        can_use_ai_photo, connection_method, second_factor, updated_at)
+    VALUES (
+        p_company_id, p_email, p_email, p_create_ads, p_publish_ads,
+        p_change_price, p_edit_identity, p_edit_banner,
+        p_edit_margin, p_edit_photo_limit, p_edit_ai_index,
+        p_validate_price, p_view_reports, p_answer_questions,
+        p_use_answer_suggestion, p_connect_mercado_livre,
+        p_use_barcode_lookup, p_use_catalog_dispute,
+        p_use_ai_photo,
+        COALESCE(NULLIF(p_connection_method, ''), 'password'),
+        COALESCE(NULLIF(p_second_factor, ''), 'none'), p_now);
+    INSERT INTO credentials (
+        username, company_id, role, password_hash, updated_at)
+    VALUES (p_email, p_company_id, 'comum', p_password_hash, p_now);
+    RETURN true;
+END;
 $$;

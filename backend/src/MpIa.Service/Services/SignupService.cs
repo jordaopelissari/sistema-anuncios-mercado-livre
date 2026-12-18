@@ -11,12 +11,30 @@ namespace MpIa.Service.Services;
 
 public sealed class SignupService(
     ICompanyRepository companies,
-    IUserRepository users,
+    ISignupRepository signup,
     IKeycloakProvisioningService keycloak,
     IPaymentVerificationService payment,
     ICacheService cache,
     IConfiguration config) : ISignupService
 {
+
+    private bool PublicEnabled =>
+        config.GetValue("Signup:PublicEnabled", true);
+
+    private string EffectivePlan(string requested)
+    {
+        var forced = (config["Signup:ForcedPlan"] ?? "")
+            .Trim().ToLowerInvariant();
+        return forced.Length > 0 ? forced : requested;
+    }
+
+    private void EnsurePublicEnabled()
+    {
+        if (!PublicEnabled)
+            throw new AppException(
+                "O cadastro público está temporariamente fechado. " +
+                "Fale com a equipe do FarolML para assinar.");
+    }
 
     private bool GoogleSsoAvailable =>
         (config["Auth:Google:ClientId"] ?? "").Length > 0;
@@ -26,9 +44,11 @@ public sealed class SignupService(
     public Task<PaymentVerificationDto> VerifyPaymentAsync(
         string email, string plan, CancellationToken ct = default)
     {
+        EnsurePublicEnabled();
         ValidateEmail(email);
-        ValidatePlan(plan);
-        return payment.VerifyAsync(email, plan, ct);
+        var effectivePlan = EffectivePlan(plan.Trim().ToLowerInvariant());
+        ValidatePlan(effectivePlan);
+        return payment.VerifyAsync(email, effectivePlan, ct);
     }
 
     public async Task<SignupResponseDto> SignupAsync(
@@ -37,7 +57,8 @@ public sealed class SignupService(
         var companyName = dto.CompanyName.Trim();
         var ownerName = dto.OwnerName.Trim();
         var email = dto.Email.Trim().ToLowerInvariant();
-        var plan = dto.Plan.Trim().ToLowerInvariant();
+        EnsurePublicEnabled();
+        var plan = EffectivePlan(dto.Plan.Trim().ToLowerInvariant());
         var connection = dto.ConnectionMethod.Trim().ToLowerInvariant();
         var secondFactor = dto.SecondFactor.Trim().ToLowerInvariant();
 
@@ -65,46 +86,49 @@ public sealed class SignupService(
             throw new AppException(
                 "O pagamento está registrado para outro e-mail — cadastre com ele.");
 
-        if (await companies.IsSignupEmailTakenAsync(email, ct))
-            throw new AppException(
-                "Este e-mail já tem uma conta no FarolML — acesse o sistema.");
-
-        var companyId = await UniqueCompanyIdAsync(companyName, ct);
         var now = DateTime.UtcNow;
-        var company = new Company
-        {
-            Id = companyId,
-            Name = companyName,
-            Tagline = "Painel de anúncios · Mercado Livre",
-            SuperUserUsername = email,
-            SuperUserEmail = email,
-            Plan = plan,
-            UpdatedAt = now,
-        };
-        await companies.CreateAsync(company, ct);
-
-        var permission = new UserPermission
-        {
-            CompanyId = companyId,
-            Username = email,
-            Email = email,
-            ConnectionMethod = connection,
-            SecondFactor = connection == "google" ? "none" : secondFactor,
-        };
-        DomainRules.GrantPlanPermissions(permission, plan);
-        await users.SavePermissionAsync(permission, ct);
-
         var credentialPassword = connection == "google"
             ? PasswordService.GeneratePassword(32)
             : dto.Password;
-        await users.SaveCredentialAsync(new Credential
+        var passwordHash = PasswordService.Hash(credentialPassword);
+        var slug = Slugify(companyName);
+        if (slug.Length < 2) slug = "loja";
+        var companyId = "";
+        for (var suffix = 1; suffix <= 20; suffix++)
         {
-            Username = email,
-            CompanyId = companyId,
-            Role = "comum",
-            PasswordHash = PasswordService.Hash(credentialPassword),
-            UpdatedAt = now,
-        }, ct);
+            var candidate = suffix == 1 ? slug : $"{slug}-{suffix}";
+            var company = new Company
+            {
+                Id = candidate,
+                Name = companyName,
+                Tagline = "Painel de anúncios · Mercado Livre",
+                SuperUserUsername = email,
+                SuperUserEmail = email,
+                Plan = plan,
+                UpdatedAt = now,
+            };
+            var permission = new UserPermission
+            {
+                CompanyId = candidate,
+                Username = email,
+                Email = email,
+                ConnectionMethod = connection,
+                SecondFactor = connection == "google" ? "none" : secondFactor,
+            };
+            DomainRules.GrantPlanPermissions(permission, plan);
+            if (await signup.CreateCompanyAsync(
+                    company, permission, passwordHash, now, ct))
+            {
+                companyId = candidate;
+                break;
+            }
+            if (await companies.IsSignupEmailTakenAsync(email, ct))
+                throw new AppException(
+                    "Este e-mail já tem uma conta no FarolML — acesse o sistema.");
+        }
+        if (companyId.Length == 0)
+            throw new AppException(
+                "Não foi possível criar a loja agora. Tente de novo.");
 
         var requiredActions = connection == "google"
             ? Array.Empty<string>()
@@ -122,21 +146,8 @@ public sealed class SignupService(
         await cache.InvalidateAsync(CacheService.CompaniesKey, ct);
         return new SignupResponseDto(
             true, companyId, companyName, email, email, plan,
-            connection, permission.SecondFactor,
+            connection, connection == "google" ? "none" : secondFactor,
             provisioned, GoogleSsoAvailable);
-    }
-
-    private async Task<string> UniqueCompanyIdAsync(
-        string companyName, CancellationToken ct)
-    {
-        var slug = Slugify(companyName);
-        if (slug.Length < 2) slug = "loja";
-        var candidate = slug;
-        for (var suffix = 2;
-             await companies.GetAsync(candidate, ct) is not null;
-             suffix++)
-            candidate = $"{slug}-{suffix}";
-        return candidate;
     }
 
     private static string Slugify(string text)

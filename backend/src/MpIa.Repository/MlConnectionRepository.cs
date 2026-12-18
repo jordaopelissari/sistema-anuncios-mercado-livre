@@ -152,6 +152,12 @@ public sealed class MlConnectionRepository(IDbConnectionFactory factory)
                 p_finished_at = job.FinishedAt,
             }, ct);
 
+    public Task<MlImportJob?> ClaimNextImportJobAsync(
+        DateTime now, CancellationToken ct = default) =>
+        QueryFunctionSingleOrDefaultAsync<MlImportJob>(
+            "SELECT * FROM sp_ml_import_job_claim_next(@p_now)",
+            new { p_now = now }, ct);
+
     public Task<MlImportJob?> GetLatestImportJobAsync(
         string companyId, CancellationToken ct = default) =>
         QueryFunctionSingleOrDefaultAsync<MlImportJob>(

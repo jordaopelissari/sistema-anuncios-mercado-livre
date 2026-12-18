@@ -1,6 +1,5 @@
 using System.Text.Json;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using MpIa.Domain;
 
@@ -16,7 +15,6 @@ public sealed class MercadoLivreConnectionService(
     IMercadoLivreTokenCrypto crypto,
     IHttpClientFactory httpFactory,
     IConfiguration config,
-    IServiceScopeFactory scopes,
     ILogger<MercadoLivreConnectionService> log)
     : IMercadoLivreConnectionService
 {
@@ -154,31 +152,14 @@ public sealed class MercadoLivreConnectionService(
             throw new AppException(
                 "Conexão com o Mercado Livre expirada: reconecte a loja.");
         var latest = await connections.GetLatestImportJobAsync(companyId, ct);
-        if (latest is { Status: "running" }
+        if (latest is { Status: "queued" or "running" }
             && DateTime.UtcNow - latest.StartedAt < TimeSpan.FromHours(2))
             return ToDto(latest);
         var jobId = await connections.CreateImportJobAsync(
             companyId, DateTime.UtcNow, ct);
-
-        _ = Task.Run(async () =>
-        {
-            try
-            {
-                using var scope = scopes.CreateScope();
-                var service = scope.ServiceProvider
-                    .GetRequiredService<IMercadoLivreConnectionService>();
-                await service.RunImportAsync(companyId, jobId);
-            }
-            catch (Exception ex)
-            {
-                log.LogWarning(ex,
-                    "Importação do Mercado Livre falhou (company {CompanyId}).",
-                    companyId);
-            }
-        });
         var job = await connections.GetLatestImportJobAsync(companyId, ct);
         return job is null
-            ? new MlImportStatusDto(jobId, "running", 0, 0, "",
+            ? new MlImportStatusDto(jobId, "queued", 0, 0, "",
                 DateTime.UtcNow, null)
             : ToDto(job);
     }
@@ -226,34 +207,123 @@ public sealed class MercadoLivreConnectionService(
         }
     }
 
+    public async Task RunNextImportAsync(CancellationToken ct = default)
+    {
+        if (IsLocal) return;
+        var job = await connections.ClaimNextImportJobAsync(
+            DateTime.UtcNow, ct);
+        if (job is null) return;
+        try
+        {
+            await RunImportAsync(job.CompanyId, job.Id, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            log.LogWarning(ex,
+                "Importação do Mercado Livre falhou (company {CompanyId}).",
+                job.CompanyId);
+        }
+    }
+
+    public async Task RefreshTokensAsync(CancellationToken ct = default)
+    {
+        if (IsLocal) return;
+        foreach (var connection in await connections.ListConnectedAsync(ct))
+        {
+            try
+            {
+                await tokens.GetSellerTokenAsync(connection.CompanyId, ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                log.LogWarning(ex,
+                    "Renovação de token falhou (company {CompanyId}).",
+                    connection.CompanyId);
+            }
+        }
+    }
+
+    private static readonly HashSet<string> AllowedWebhookTopics =
+    [
+        "items", "catalog_item_competition", "item_competition",
+        "prices", "items_prices", "questions", "orders", "orders_v2",
+    ];
+
+    private static bool IsAllowedWebhookResource(string resource)
+    {
+        if (resource.Length is 0 or > 200 || resource.Contains(".."))
+            return false;
+        var parts = resource.Trim('/').Split('/');
+        return parts.Length >= 2
+            && parts[0] is "items" or "questions" or "orders" or "catalog"
+            && parts.All(part => part.Length > 0
+                && part.All(c => char.IsAsciiLetterOrDigit(c)
+                    || c is '-' or '_'));
+    }
+
     public async Task ReceiveWebhookAsync(
         string payload, CancellationToken ct = default)
     {
-
-        var eventId = "";
-        var topic = "";
-        var resource = "";
-        long? mlUserId = null;
+        string eventId;
+        string topic;
+        string resource;
+        long mlUserId;
         try
         {
             using var json = JsonDocument.Parse(payload);
             var root = json.RootElement;
             eventId = root.TryGetProperty("_id", out var id)
                 ? id.ToString() : "";
-            topic = root.TryGetProperty("topic", out var t)
-                ? t.GetString() ?? "" : "";
-            resource = root.TryGetProperty("resource", out var r)
-                ? r.GetString() ?? "" : "";
-            if (root.TryGetProperty("user_id", out var user)
-                && user.ValueKind == JsonValueKind.Number)
-                mlUserId = user.GetInt64();
+            topic = root.TryGetProperty("topic", out var topicElement)
+                ? topicElement.GetString() ?? "" : "";
+            resource = root.TryGetProperty("resource", out var resourceElement)
+                ? resourceElement.GetString() ?? "" : "";
+            if (!root.TryGetProperty("user_id", out var user)
+                || user.ValueKind != JsonValueKind.Number)
+            {
+                log.LogWarning("Webhook do Mercado Livre sem user_id ignorado.");
+                return;
+            }
+            mlUserId = user.GetInt64();
+            var applicationId = root.TryGetProperty(
+                    "application_id", out var application)
+                && application.ValueKind == JsonValueKind.Number
+                    ? application.GetInt64().ToString()
+                    : "";
+            if (tokens.ClientId.Length > 0
+                && applicationId != tokens.ClientId)
+            {
+                log.LogWarning(
+                    "Webhook do Mercado Livre de outra aplicação ignorado.");
+                return;
+            }
         }
         catch (JsonException)
         {
-            log.LogWarning("Webhook do Mercado Livre com payload ilegível.");
+            log.LogWarning("Webhook do Mercado Livre com payload ilegível ignorado.");
+            return;
+        }
+        if (!AllowedWebhookTopics.Contains(topic)
+            || !IsAllowedWebhookResource(resource))
+        {
+            log.LogWarning(
+                "Webhook do Mercado Livre fora da allowlist ignorado: {Topic} {Resource}.",
+                topic, resource);
+            return;
+        }
+        var connection = await connections.GetConnectionByMlUserAsync(
+            mlUserId, ct);
+        if (connection is null)
+        {
+            log.LogWarning(
+                "Webhook de vendedor sem loja conectada ignorado: {MlUserId}.",
+                mlUserId);
+            return;
         }
         if (eventId.Length == 0)
-            eventId = "sem-id-" + Guid.NewGuid().ToString("N");
+            eventId = Convert.ToHexString(
+                System.Security.Cryptography.SHA256.HashData(
+                    System.Text.Encoding.UTF8.GetBytes(payload)));
         var inserted = await connections.InsertWebhookEventAsync(
             new MlWebhookEvent
             {

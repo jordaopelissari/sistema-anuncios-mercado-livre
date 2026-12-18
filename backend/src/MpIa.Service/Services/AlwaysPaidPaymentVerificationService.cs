@@ -1,19 +1,18 @@
-using System.Globalization;
-using System.Text;
 using Microsoft.Extensions.Configuration;
 using MpIa.Domain;
-
 using MpIa.Domain.Interfaces;
-
-using MpIa.Service.ExternalServices;
 
 namespace MpIa.Service.Services;
 
-public sealed class AlwaysPaidPaymentVerificationService
+public sealed class AlwaysPaidPaymentVerificationService(IConfiguration config)
     : IPaymentVerificationService
 {
     public Task<PaymentVerificationDto> VerifyAsync(
-        string email, string plan, CancellationToken ct = default) =>
-        Task.FromResult(new PaymentVerificationDto(
-            true, email.Trim().ToLowerInvariant(), plan));
+        string email, string plan, CancellationToken ct = default)
+    {
+        var paid = config.GetValue("MercadoLivre:UseLocalIntegration", true)
+            || config.GetValue("Signup:AllowUnverifiedPayment", false);
+        return Task.FromResult(new PaymentVerificationDto(
+            paid, email.Trim().ToLowerInvariant(), plan));
+    }
 }

@@ -37,6 +37,8 @@ public interface IMlConnectionRepository
         string companyId, DateTime now, CancellationToken ct = default);
     Task UpdateImportJobAsync(
         MlImportJob job, CancellationToken ct = default);
+    Task<MlImportJob?> ClaimNextImportJobAsync(
+        DateTime now, CancellationToken ct = default);
     Task<MlImportJob?> GetLatestImportJobAsync(
         string companyId, CancellationToken ct = default);
 

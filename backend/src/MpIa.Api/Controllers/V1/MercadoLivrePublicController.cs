@@ -42,7 +42,7 @@ public sealed class MercadoLivrePublicController(
     [HttpPost("webhook")]
 
     [EnableRateLimiting(SecurityHardening.Webhook)]
-    [RequestSizeLimit(1024 * 1024)]
+    [RequestSizeLimit(64 * 1024)]
     public async Task<IActionResult> Webhook(CancellationToken ct)
     {
         using var reader = new StreamReader(Request.Body);
