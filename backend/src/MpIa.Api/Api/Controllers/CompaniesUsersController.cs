@@ -14,6 +14,22 @@ public sealed class CompaniesController(ICompanyService service) : ControllerBas
     public async Task<ActionResult<object>> List(CancellationToken ct)
     {
         var companies = await service.ListAsync(ct);
+        // A store user sees ONLY his own store, without platform-
+        // internal fields (the super user's e-mail and the Mercado
+        // Livre rate-limit override are the platform admin's). The
+        // super-user indication itself (manager_username) stays: it
+        // is how the store knows who its super admin is.
+        var username = ControllerUtil.Username(User);
+        if (!ControllerUtil.IsPlatformAdmin(User) && username.Length > 0)
+            companies = companies
+                .Where(c => c.Members.Contains(username))
+                .Select(c => c with
+                {
+                    ManagerEmail = "",
+                    MlRequestsPerSecondOverride = null,
+                    MlMaxConcurrentOverride = null,
+                })
+                .ToList();
         return Ok(new { stores = companies });
     }
 
@@ -51,9 +67,14 @@ public sealed class CompaniesController(ICompanyService service) : ControllerBas
     /// also created in Keycloak (keycloak_provisioned says whether it worked).
     /// </summary>
     [HttpPost("{id}/manager")]
-    public async Task<SaveManagerResponseDto> SaveManager(
+    public async Task<ActionResult<SaveManagerResponseDto>> SaveManager(
         string id, [FromBody] JsonElement body, CancellationToken ct)
     {
+        // Registering/replacing a store's super user, (in)activating
+        // the account and disabling the super user's access are the
+        // platform admin's commercial acts — never the store's.
+        if (!ControllerUtil.IsPlatformAdmin(User))
+            return ControllerUtil.PlatformAdminOnly(this);
         var username = ControllerUtil.Str(body, "username");
         if (string.IsNullOrWhiteSpace(username))
             throw new AppException("Campo 'username' é obrigatório.");
@@ -68,6 +89,8 @@ public sealed class CompaniesController(ICompanyService service) : ControllerBas
     public async Task<ActionResult<object>> ReplaceManager(
         string id, [FromBody] JsonElement body, CancellationToken ct)
     {
+        if (!ControllerUtil.IsPlatformAdmin(User))
+            return ControllerUtil.PlatformAdminOnly(this);
         var next = ControllerUtil.Str(body, "new_manager_username");
         if (string.IsNullOrWhiteSpace(next))
             throw new AppException("Campo 'newManagerUsername' é obrigatório.");
@@ -85,6 +108,8 @@ public sealed class CompaniesController(ICompanyService service) : ControllerBas
     public async Task<ActionResult<object>> SetActive(
         string id, [FromBody] JsonElement body, CancellationToken ct)
     {
+        if (!ControllerUtil.IsPlatformAdmin(User))
+            return ControllerUtil.PlatformAdminOnly(this);
         var active = ControllerUtil.Bool(body, "active") ?? true;
         await service.SetActiveAsync(id, active, ControllerUtil.Str(body, "reason"), ct);
         return Ok(new { ok = true });
@@ -95,6 +120,8 @@ public sealed class CompaniesController(ICompanyService service) : ControllerBas
     public async Task<ActionResult<object>> SetManagerDisabled(
         string id, [FromBody] JsonElement body, CancellationToken ct)
     {
+        if (!ControllerUtil.IsPlatformAdmin(User))
+            return ControllerUtil.PlatformAdminOnly(this);
         var disabled = ControllerUtil.Bool(body, "disabled") ?? false;
         await service.SetManagerDisabledAsync(id, disabled, ct);
         return Ok(new { ok = true });
@@ -103,17 +130,48 @@ public sealed class CompaniesController(ICompanyService service) : ControllerBas
 
 /// <summary>Users/permissions of a company and credential requests.</summary>
 [ApiController]
-public sealed class UsersController(IUserService service) : ControllerBase
+public sealed class UsersController(
+    IUserService service, ICompanyRepository companies) : ControllerBase
 {
+    // Who may manage a store's people: the platform admin, or that
+    // store's own super user of control (and only while enabled).
+    private async Task<bool> CanManagePeopleAsync(
+        string companyId, CancellationToken ct)
+    {
+        if (ControllerUtil.IsPlatformAdmin(User)) return true;
+        var company = await companies.GetAsync(companyId, ct);
+        return company is not null
+            && !company.SuperUserDisabled
+            && company.SuperUserUsername == ControllerUtil.Username(User);
+    }
+
     [HttpGet("api/companies/{companyId}/users")]
-    public async Task<UserPermissionsResponseDto> ListPermissions(
-        string companyId, CancellationToken ct) =>
-        await service.ListPermissionsAsync(companyId, ct);
+    public async Task<ActionResult<UserPermissionsResponseDto>> ListPermissions(
+        string companyId, CancellationToken ct)
+    {
+        // The store's own users read their releases; another store's
+        // people are not theirs to see. Membership is the permissions
+        // row itself (sp_company_get does not carry the member list).
+        var permissions = await service.ListPermissionsAsync(companyId, ct);
+        if (!await CanManagePeopleAsync(companyId, ct)
+            && permissions.Users.All(
+                u => u.Username != ControllerUtil.Username(User)))
+            return StatusCode(403, new
+            {
+                error = "Você não faz parte desta conta.",
+            });
+        return permissions;
+    }
 
     [HttpPost("api/companies/{companyId}/users")]
     public async Task<ActionResult<object>> CreateUser(
         string companyId, [FromBody] JsonElement body, CancellationToken ct)
     {
+        if (!await CanManagePeopleAsync(companyId, ct))
+            return StatusCode(403, new
+            {
+                error = "Só o super usuário desta conta cadastra usuários nela.",
+            });
         var username = ControllerUtil.Str(body, "username");
         if (string.IsNullOrWhiteSpace(username))
             throw new AppException("Campo 'username' é obrigatório.");
@@ -134,6 +192,11 @@ public sealed class UsersController(IUserService service) : ControllerBase
     public async Task<ActionResult<object>> UpdatePermissions(
         string companyId, string username, [FromBody] JsonElement body, CancellationToken ct)
     {
+        if (!await CanManagePeopleAsync(companyId, ct))
+            return StatusCode(403, new
+            {
+                error = "Só o super usuário desta conta faz as liberações nela.",
+            });
         var dto = new UpdatePermissionsDto
         {
             CreateAds = ControllerUtil.Bool(body, "create_ads"),
@@ -158,6 +221,13 @@ public sealed class UsersController(IUserService service) : ControllerBase
     public async Task<ActionResult<object>> ListRequests(CancellationToken ct)
     {
         var requests = await service.ListRequestsAsync(ct);
+        // A store user only ever sees requests about HIMSELF (the
+        // approval card); the platform admin sees them all.
+        if (!ControllerUtil.IsPlatformAdmin(User))
+        {
+            var username = ControllerUtil.Username(User);
+            requests = requests.Where(r => r.Username == username).ToList();
+        }
         return Ok(new { requests });
     }
 
@@ -165,6 +235,10 @@ public sealed class UsersController(IUserService service) : ControllerBase
     public async Task<ActionResult<object>> CreateRequest(
         [FromBody] JsonElement body, CancellationToken ct)
     {
+        // Asking to reset/rename a super user's credential is the
+        // platform admin's exceptional act; the super user approves.
+        if (!ControllerUtil.IsPlatformAdmin(User))
+            return ControllerUtil.PlatformAdminOnly(this);
         var companyId = ControllerUtil.Str(body, "store_id");
         if (string.IsNullOrWhiteSpace(companyId))
             throw new AppException("Campo 'storeId' é obrigatório.");
@@ -183,6 +257,17 @@ public sealed class UsersController(IUserService service) : ControllerBase
     public async Task<ActionResult<object>> ResolveRequest(
         int id, [FromBody] JsonElement body, CancellationToken ct)
     {
+        // Only the user the request is ABOUT approves/refuses it —
+        // nobody approves a password change for someone else.
+        var requests = await service.ListRequestsAsync(ct);
+        var request = requests.FirstOrDefault(r => r.Id == id);
+        if (request is null)
+            throw new AppException("Solicitação não encontrada.");
+        if (request.Username != ControllerUtil.Username(User))
+            return StatusCode(403, new
+            {
+                error = "Só o próprio usuário responde a esta solicitação.",
+            });
         var approve = ControllerUtil.Bool(body, "approve") ?? false;
         var newPassword = await service.ResolveRequestAsync(id, approve, ct);
         return Ok(new { ok = true, nova_senha = newPassword });

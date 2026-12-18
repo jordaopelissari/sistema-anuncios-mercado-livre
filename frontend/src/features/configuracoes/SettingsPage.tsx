@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowLeft, ClipboardList, FileCode2, Link2, ListChecks, LogOut, ShieldCheck, SlidersHorizontal, Store, Users } from "lucide-react";
+import { ArrowLeft, ClipboardList, FileCode2, GraduationCap, Link2, ListChecks, LogOut, ShieldCheck, SlidersHorizontal, Store, Users } from "lucide-react";
 import { type PaginationConfig } from "../../components/shared";
 import { AdTemplateSettings } from "./AdTemplateSettings";
 import { BannerSettings } from "./BannerSettings";
@@ -11,6 +11,8 @@ import { SettingsSection } from "./SettingsSection";
 import { UsersSettings } from "./UsersSettings";
 import { PaginationSettings } from "./PaginacaoSettings";
 import { MercadoLivreConnectionCard } from "../integracao/MercadoLivreConnectionCard";
+import { TutorialSettings } from "./TutorialSettings";
+import { ScreenTutorial } from "../tutorial/ScreenTutorial";
 import { permissionsFor, type AdTemplate, type Banner, type Page, type SessionUser, type StartField, type UserPermissions } from "../../lib/app-helpers";
 
 export function SettingsPage(props: {
@@ -313,8 +315,19 @@ export function SettingsPage(props: {
               <MyPermissionsCard permissions={myPerms} />
             </SettingsSection>
           ) : null}
+
+          <SettingsSection
+            icon={<GraduationCap size={17} aria-hidden />}
+            title="Mensagens de tutorial"
+            summary="Reabilite as explicações de cada tela para ver de novo como tudo funciona."
+            open={openSection === "tutoriais"}
+            onToggle={() => toggle("tutoriais")}
+          >
+            <TutorialSettings storeId={props.storeId} />
+          </SettingsSection>
         </div>
       </main>
+      <ScreenTutorial storeId={props.storeId} tutorial="configuracoes" />
     </>
   );
 }

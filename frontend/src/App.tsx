@@ -15,7 +15,8 @@ import { SettingsPage } from "./features/configuracoes/SettingsPage";
 import { LandingPage } from "./features/inicio/LandingPage";
 import { ThemeToggle, useAppearance } from "./components/ThemeToggle";
 import { FarolAnimated } from "./components/FarolAnimated";
-import { IntegrationBadge, preloadSessionImage } from "./features/integracao/IntegrationPage";
+import { preloadSessionImage } from "./features/integracao/IntegrationPage";
+import { ScreenTutorial } from "./features/tutorial/ScreenTutorial";
 import { PriceAnalysisPage } from "./features/precos/PriceAnalysisPage";
 import { QuestionsPage } from "./features/perguntas/QuestionsPage";
 import { RepublishPage } from "./features/republicar/RepublishPage";
@@ -82,13 +83,10 @@ export function App() {
     !currentStore.manager_disabled;
 
 
-  // A config do ambiente (base URL da API, Keycloak, Redis), vinda do
-  // servidor: o front só a lê para mostrar a base URL em uso.
-  const integrationQuery = useQuery({
-    queryKey: ["integration"],
-    queryFn: () => api.getIntegration(),
-    enabled: !!session,
-  });
+  // A config do ambiente (base URL da API, Keycloak, Redis) é só do
+  // admin da plataforma, na tela Integração dele: o usuário da loja
+  // (mesmo o super) não vê onde está o backend nem detalhe de infra,
+  // então o painel nem busca essa informação.
 
   const bannerQuery = useQuery({
     queryKey: ["banner", storeId],
@@ -709,7 +707,6 @@ export function App() {
   const bootPending =
     storesQuery.isPending ||
     settingsQuery.isPending ||
-    (!!session && integrationQuery.isPending) ||
     (!!session &&
       session.role === "comum" &&
       !storeId &&
@@ -933,6 +930,7 @@ export function App() {
       >
         {!cadastroAd && cadastroMode === null ? (
           <CadastroModePicker
+            storeId={effectiveStoreId}
             defaultMode={startField}
             onChoose={setCadastroMode}
             onBack={() => setPage("painel")}
@@ -1278,13 +1276,6 @@ export function App() {
                 : ""}
             </p>
           ) : null}
-          {integrationQuery.data ? (
-            <p className="mt-2">
-              <IntegrationBadge
-                apiBaseUrl={integrationQuery.data.api_base_url}
-              />
-            </p>
-          ) : null}
           {session && isStoreManager ? (
             <p className="mt-2 flex items-start gap-1.5 text-xs font-semibold text-[var(--accent-strong)]">
               <ShieldCheck size={14} aria-hidden className="mt-px shrink-0" />
@@ -1509,6 +1500,10 @@ export function App() {
         )}
 
       </main>
+
+      {storeId ? (
+        <ScreenTutorial storeId={storeId} tutorial="painel" />
+      ) : null}
 
       {confirmDelete !== null ? (
         <BodyPortal>

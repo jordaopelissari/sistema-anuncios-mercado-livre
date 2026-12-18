@@ -1,5 +1,6 @@
 import { ArrowLeft, ArrowRight, Barcode, Camera, Hash, LogOut, Trophy } from "lucide-react";
 import { START_FIELDS, type StartField } from "../../lib/app-helpers";
+import { ScreenTutorial } from "../tutorial/ScreenTutorial";
 
 // Opening step of a NEW ad: the user picks how the part enters the
 // cadastro right here, instead of depending only on the configured
@@ -18,6 +19,7 @@ const MODE_ICONS: Record<StartField, typeof Camera> = {
 };
 
 export function CadastroModePicker(props: {
+  storeId: string;
   defaultMode: StartField;
   onChoose: (mode: CadastroMode) => void;
   onBack: () => void;
@@ -146,6 +148,7 @@ export function CadastroModePicker(props: {
           </div>
         </div>
       </main>
+      <ScreenTutorial storeId={props.storeId} tutorial="novo-anuncio" />
     </>
   );
 }

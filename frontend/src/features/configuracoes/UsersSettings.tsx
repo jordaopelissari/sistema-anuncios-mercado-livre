@@ -7,6 +7,7 @@ import { AdminStoreDetail } from "../admin/AdminStoreDetail";
 import { UserPermissionsOverlay } from "./UserPermissionsOverlay";
 import { PERMISSION_DEFS, permissionSummary } from "./permission-defs";
 import { FIELDS, type PermissionPatch, type UserPermissions } from "../../lib/app-helpers";
+import { ScreenTutorial } from "../tutorial/ScreenTutorial";
 
 // The users of ONE account (store) of the publishing tool, and what
 // each one may do there — used INSIDE the account, on its
@@ -72,8 +73,8 @@ export function UsersSettings(props: {
       setCreateError(null);
       setCreatedNote(
         data.senha_gerada
-          ? `Usuário ${data.username} cadastrado. A senha gerada dele (mock) é: ${data.senha_gerada} — avise para ele anotar agora: ela só aparece desta vez, só o hash dela fica guardado e nada foi enviado por e-mail.`
-          : `Usuário ${data.username} cadastrado. Quem gera e entrega a senha dele é o endpoint do backend real.`,
+          ? `Usuário ${data.username} cadastrado. A senha gerada dele é: ${data.senha_gerada} — avise para ele anotar agora: ela só aparece desta vez e nada foi enviado por e-mail.`
+          : `Usuário ${data.username} cadastrado. Ele recebe as instruções de acesso pelo e-mail cadastrado.`,
       );
       invalidate();
       // Open the new user's releases right away so the releases can be
@@ -195,7 +196,7 @@ export function UsersSettings(props: {
         A liberação é por usuário: um pode só olhar, o outro pode cadastrar
         e publicar, por exemplo. O banner da loja e a margem dos
         relatórios também são liberações; a cor (aparência) é liberada para
-        todos. Por enquanto é um mock: quem aplica as liberações é o front.
+        todos.
       </p>
 
       <div className="mt-4 rounded-lg bg-[var(--bg)] px-3 py-3">
@@ -311,8 +312,8 @@ export function UsersSettings(props: {
               <strong>
                 Limite de {props.userLimit} usuários atingido nesta conta.
               </strong>{" "}
-              Para cadastrar outro usuário, é preciso aumentar o limite da
-              conta (mock: o limite é fixo no MVP).
+              Para cadastrar outro usuário, é preciso aumentar o limite
+              desta conta — fale com o administrador da ferramenta.
             </span>
           </p>
         ) : (
@@ -355,9 +356,9 @@ export function UsersSettings(props: {
             </button>
             <p className="mt-1.5 text-xs leading-relaxed text-[var(--dim)]">
               O e-mail é obrigatório em todo cadastro. Ao cadastrar, uma
-              senha é gerada para o usuário: no mock ela aparece aqui,
-              uma única vez, para você avisar a ele — só o hash dela
-              fica guardado, e nada é enviado por e-mail. Ele começa só
+              senha é gerada para o usuário: ela aparece aqui, uma
+              única vez, para você avisar a ele — e nada é enviado por
+              e-mail. Ele começa só
               vendo os anúncios — as liberações são com o super usuário
               de controle desta conta.
             </p>
@@ -375,6 +376,7 @@ export function UsersSettings(props: {
         )
       ) : null}
 
+      <ScreenTutorial storeId={props.storeId} tutorial="usuarios" />
       {selectedUser ? (
         <UserPermissionsOverlay
           user={selectedUser}

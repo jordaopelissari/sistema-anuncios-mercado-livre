@@ -153,7 +153,7 @@ body {
   transition: background-color 0.25s ease, color 0.25s ease;
 }
 
-/* Phone tap targets: at least 32px tall. */
+/* Phone tap targets: at least 44px tall (UI/UX Pro Max). */
 @layer base {
   button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) {
     min-height: 2.75rem;
@@ -731,4 +731,56 @@ a[href]:not([class*="rounded"]) {
     animation: none;
   }
   .sales-chart .chart-sweep { opacity: 0; }
+}
+
+/* ── Tutorial de cada tela + validação mobile (2026-12-17) ──────
+   O popup de tutorial sobe como folha no celular (de baixo, com
+   safe-area) e centra no desktop; só transform/opacity, e some
+   sob reduced-motion. */
+@keyframes tutorial-enter {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.tutorial-enter {
+  animation: tutorial-enter 0.32s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tutorial-enter {
+    animation: none;
+  }
+}
+
+/* Largura de celular (360–430px): nada vaza para o lado, o alvo de
+   toque de botão só-ícone tem 44px também na largura, e campo de
+   formulário usa 16px para o iOS não dar zoom ao focar. */
+@media (max-width: 640px) {
+  html,
+  body {
+    overflow-x: clip;
+  }
+
+  .btn-icon {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  input:not([type="checkbox"], [type="radio"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  input[type="checkbox"],
+  input[type="radio"] {
+    min-width: 1.25rem;
+    min-height: 1.25rem;
+  }
 }

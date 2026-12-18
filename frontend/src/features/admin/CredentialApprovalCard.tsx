@@ -35,11 +35,11 @@ export function CredentialApprovalCard(props: { username: string }) {
         // The generated password is shown ONCE, right here: only its
         // hash was kept (in the credential and in the mock JSON).
         setDone(
-          `Nova senha gerada (mock): ${data.nova_senha} — anote agora. Ela não será mostrada de novo, a sua senha antiga não funciona mais e nada foi enviado por e-mail.`,
+          `Nova senha gerada: ${data.nova_senha} — anote agora. Ela não será mostrada de novo, a sua senha antiga não funciona mais e nada foi enviado por e-mail.`,
         );
       } else {
         setDone(
-          "Solicitação aprovada e concluída. A nova senha foi gerada pelo endpoint do backend — no modo real é ele quem gera e entrega a senha.",
+          "Solicitação aprovada e concluída. A nova senha foi gerada e entregue pelo canal cadastrado.",
         );
       }
     },
@@ -84,11 +84,10 @@ export function CredentialApprovalCard(props: { username: string }) {
                 <>
                   O administrador pediu para <strong>gerar uma nova senha</strong>{" "}
                   para o seu usuário. A senha atual não é trocada por ele: se
-                  você aprovar, uma nova senha é gerada na hora, o hash da
-                  sua senha é trocado (a senha atual para de funcionar) e —
-                  no mock — a senha gerada aparece aqui na sua tela,
-                  temporariamente, para você anotar. Nada é enviado por
-                  e-mail.
+                  você aprovar, uma nova senha é gerada na hora (a senha
+                  atual para de funcionar) e ela aparece aqui na sua
+                  tela, uma única vez, para você anotar. Nada é enviado
+                  por e-mail.
                 </>
               ) : (
                 <>

@@ -25,6 +25,7 @@ import {
 } from "../../components/shared";
 import { parsePriceInput } from "../anuncios/ad-helpers";
 import { photoSrc } from "../../lib/photos";
+import { ScreenTutorial } from "../tutorial/ScreenTutorial";
 
 // Análise de preços redesenhada (2026-12-17): a API do Mercado Livre
 // não entrega preço de concorrente nem mediana. Produto novo em
@@ -200,8 +201,7 @@ export function PriceAnalysisPage(props: {
                 Análise de preços
               </h1>
               <p className="truncate text-xs opacity-70">
-                Disputa de catálogo e revisão de preço — sem mediana de
-                concorrente, a API não entrega esse dado.
+                Disputa de catálogo e revisão do próprio anúncio.
               </p>
             </div>
             <button
@@ -231,7 +231,7 @@ export function PriceAnalysisPage(props: {
               avulso não tem disputa — o diagnóstico vem do próprio
               anúncio: dias publicado, visitas, perguntas e vendas.
               {queuesQuery.data?.local_integration
-                ? " Integração local ativa: dados de demonstração do backend, sem chamada ao Mercado Livre."
+                ? " Você está vendo dados de exemplo, sem consulta ao Mercado Livre agora."
                 : ""}
             </p>
             <div className="mt-3">
@@ -412,6 +412,10 @@ export function PriceAnalysisPage(props: {
           )}
         </div>
       </main>
+      <ScreenTutorial
+        storeId={props.storeId}
+        tutorial={queue === "catalog" ? "precos-catalogo" : "precos-revisao"}
+      />
     </>
   );
 }

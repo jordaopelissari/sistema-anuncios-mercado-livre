@@ -8,6 +8,7 @@ import { parsePriceInput, priceStockErrors } from "../anuncios/ad-helpers";
 import { FIELDS, buildAdHtml, suggestedAdText, type AdTemplate, type Page, type StartField } from "../../lib/app-helpers";
 import { PHOTOS } from "../../lib/photos";
 import { CatalogSheetPicker } from "./CatalogSheetPicker";
+import { ScreenTutorial } from "../tutorial/ScreenTutorial";
 import type { CatalogSheet } from "../../api/types";
 
 export function CadastroPage(props: {
@@ -311,7 +312,7 @@ export function CadastroPage(props: {
                 {editing ? "Editar anúncio" : "Novo anúncio"}
               </h1>
               <p className="truncate text-xs opacity-70">
-                Da foto ao publicado em 6 etapas — demonstração visual do fluxo.
+                Da foto ao publicado, em 6 etapas.
               </p>
             </div>
             <button
@@ -532,8 +533,8 @@ export function CadastroPage(props: {
               {staged.length === 0 ? (
                 <p className="mt-2 flex items-start gap-1.5 text-xs text-[var(--warning)] ">
                   <AlertTriangle size={14} aria-hidden className="mt-0.5 shrink-0" />
-                  Sem fotos na Etapa 1 — a identificação abaixo é só uma
-                  demonstração de como os campos chegam preenchidos.
+                  Sem fotos na Etapa 1, a identificação abaixo é só um
+                  exemplo de como os campos chegam preenchidos.
                 </p>
               ) : null}
 
@@ -664,9 +665,8 @@ export function CadastroPage(props: {
                 Etapa 3 — Preço do anúncio
               </h2>
               <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
-                A API do Mercado Livre não entrega preço de concorrente
-                nem mediana — então quem define o preço é você, e o
-                sistema acompanha o resultado depois de publicar.
+                Quem define o preço é você — e o sistema acompanha o
+                resultado depois de publicar, na Análise de preços.
               </p>
 
               <div className="mt-4 flex flex-col gap-3.5">
@@ -941,7 +941,7 @@ export function CadastroPage(props: {
                     )}
                     {generatingText
                       ? "Gerando texto…"
-                      : "Gerar texto com IA (demonstração)"}
+                      : "Gerar texto com IA"}
                   </button>
                 </div>
                 <textarea
@@ -954,8 +954,7 @@ export function CadastroPage(props: {
                 <p className="mt-1.5 text-xs leading-relaxed text-[var(--dim)]">
                   É este texto que vai no meio do HTML da identidade visual,
                   entre o cabeçalho e o rodapé padrão. O botão de gerar monta
-                  uma versão mais completa a partir dos dados da peça
-                  (demonstração — no sistema real, quem gera é o backend) e
+                  uma versão mais completa a partir dos dados da peça, e
                   você pode editar tudo antes de publicar.
                 </p>
               </div>
@@ -1101,18 +1100,14 @@ export function CadastroPage(props: {
               ) : (
                 <p className="flex flex-1 items-center justify-center gap-1.5 rounded-[var(--radius)] bg-[var(--bg)] px-4 py-2.5 text-center text-sm font-semibold text-[var(--dim)]">
                   <Lock size={15} aria-hidden className="shrink-0" />
-                  Sem permissão para publicar — o admin libera nas Configurações
+                  Sem permissão para publicar — o super usuário da conta libera nas Configurações
                 </p>
               )}
             </div>
           ) : null}
         </div>
-        <p className="mx-auto mt-3 w-full max-w-2xl text-center text-xs text-[var(--dim)]">
-          Demonstração visual do fluxo: a identificação, a pesquisa de preço e
-          o número da peça usam dados de exemplo para mostrar como cada etapa
-          vai funcionar.
-        </p>
       </main>
+      <ScreenTutorial storeId={props.storeId} tutorial="cadastro-fotos" />
     </>
   );
 }

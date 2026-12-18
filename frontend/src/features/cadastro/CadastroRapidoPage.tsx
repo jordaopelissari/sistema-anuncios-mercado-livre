@@ -8,6 +8,7 @@ import { parsePriceInput, priceStockErrors } from "../anuncios/ad-helpers";
 import { FIELDS, buildAdHtml, suggestedAdText, type AdTemplate, type LookupProduct } from "../../lib/app-helpers";
 import { PHOTOS } from "../../lib/photos";
 import { CatalogSheetPicker } from "./CatalogSheetPicker";
+import { ScreenTutorial } from "../tutorial/ScreenTutorial";
 import type { CatalogSheet } from "../../api/types";
 
 // Short cadastro flow used when the cadastro receives the part by SKU
@@ -522,7 +523,7 @@ export function CadastroRapidoPage(props: {
 
               <div className="mt-3 flex flex-wrap items-center gap-1.5">
                 <span className="text-xs text-[var(--dim)]">
-                  Códigos de demonstração:
+                  Códigos de exemplo para testar:
                 </span>
                 {demoCodes.map((demo) => (
                   <button
@@ -577,7 +578,7 @@ export function CadastroRapidoPage(props: {
                 <div className="mt-4 rounded-lg border border-[var(--warning-border)] bg-[var(--warning-soft)] px-3 py-3 ">
                   <p className="flex items-center gap-1.5 text-sm font-bold text-[var(--warning)] ">
                     <AlertTriangle size={16} aria-hidden />
-                    Código não encontrado na base de demonstração
+                    Código não encontrado nesta consulta
                   </p>
                   <p className="mt-1 text-sm text-[var(--dim)]">
                     Sem problema: continue e preencha os dados manualmente na
@@ -917,7 +918,7 @@ export function CadastroRapidoPage(props: {
                     )}
                     {generatingText
                       ? "Gerando texto…"
-                      : "Gerar texto com IA (demonstração)"}
+                      : "Gerar texto com IA"}
                   </button>
                 </div>
                 <textarea
@@ -1075,18 +1076,17 @@ export function CadastroRapidoPage(props: {
               ) : (
                 <p className="flex flex-1 items-center justify-center gap-1.5 rounded-[var(--radius)] bg-[var(--bg)] px-4 py-2.5 text-center text-sm font-semibold text-[var(--dim)]">
                   <Lock size={15} aria-hidden className="shrink-0" />
-                  Sem permissão para publicar — o admin libera nas Configurações
+                  Sem permissão para publicar — o super usuário da conta libera nas Configurações
                 </p>
               )}
             </div>
           ) : null}
         </div>
-        <p className="mx-auto mt-3 w-full max-w-2xl text-center text-xs text-[var(--dim)]">
-          {isCatalog
-            ? "Demonstração visual do fluxo: a busca de ficha usa o mock local da integração, nos mesmos formatos da API do Mercado Livre."
-            : "Demonstração visual do fluxo: a consulta pelo código usa uma base de exemplo para mostrar como o cadastro curto vai funcionar, sem análise da foto."}
-        </p>
       </main>
+      <ScreenTutorial
+        storeId={props.storeId}
+        tutorial={isCatalog ? "cadastro-catalogo" : "cadastro-rapido"}
+      />
     </>
   );
 }

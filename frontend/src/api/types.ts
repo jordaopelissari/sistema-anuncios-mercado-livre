@@ -157,6 +157,8 @@ export interface AppSettings {
     republish_page_size: number;
     catalog_page_size: number;
   };
+  // Só o admin da plataforma recebe os limites de consultas ao
+  // Mercado Livre; para o usuário da loja vem null.
   ml_rate_limits: {
     requests_per_second_per_company: number | null;
     max_concurrent_per_company: number | null;
@@ -164,7 +166,7 @@ export interface AppSettings {
     default_requests_per_second_per_company: number;
     default_max_concurrent_per_company: number;
     default_max_concurrent_requests: number;
-  };
+  } | null;
 }
 
 export interface Integration {
