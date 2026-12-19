@@ -13,9 +13,8 @@ import { PaginationSettings } from "./PaginationSettings";
 import { MercadoLivreConnectionCard } from "../integration/MercadoLivreConnectionCard";
 import { TutorialSettings } from "./TutorialSettings";
 import { ConnectionSettings } from "./ConnectionSettings";
-import { planName } from "../plans/plans";
 import { ScreenTutorial } from "../tutorial/ScreenTutorial";
-import { permissionsFor, type AdTemplate, type Banner, type Page, type SessionUser, type StartField, type UserPermissions } from "../../lib/app-helpers";
+import { permissionsFor, type AdTemplate, type Banner, type SessionUser, type StartField, type UserPermissions } from "../../lib/app-helpers";
 
 export function SettingsPage(props: {
   banner: Banner;

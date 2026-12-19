@@ -17,9 +17,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Remove="Extensions/**/*.cs" />
-    <Content Remove="Extensions/**/*" />
-    <None Remove="Extensions/**/*" />
   </ItemGroup>
 
 </Project>

@@ -9,9 +9,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Remove="Entities/**/*.cs" />
-    <Content Remove="Entities/**/*" />
-    <None Remove="Entities/**/*" />
   </ItemGroup>
 
 </Project>

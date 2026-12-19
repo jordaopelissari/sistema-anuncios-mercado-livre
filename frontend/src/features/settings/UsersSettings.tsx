@@ -3,7 +3,6 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Search, UserPlus } from "lucide-react";
 import { api } from "../../api/client";
 import { openPopupAtTop } from "../../components/shared";
-import { AdminStoreDetail } from "../admin/AdminStoreDetail";
 import { UserPermissionsOverlay } from "./UserPermissionsOverlay";
 import { PERMISSION_DEFS, permissionSummary } from "./permission-defs";
 import { FIELDS, type PermissionPatch, type UserPermissions } from "../../lib/app-helpers";
