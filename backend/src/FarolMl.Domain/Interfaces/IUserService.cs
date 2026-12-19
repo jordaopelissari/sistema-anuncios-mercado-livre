@@ -5,7 +5,7 @@ public interface IUserService
     Task<UserPermissionsResponseDto> ListPermissionsAsync(
         Guid companyId, CancellationToken ct = default);
     Task<(string Username, string GeneratedPassword, bool KeycloakProvisioned)> CreateUserAsync(
-        Guid companyId, string username, string email, CancellationToken ct = default);
+        Guid companyId, string username, string email, string connectionMethod, CancellationToken ct = default);
     Task UpdatePermissionsAsync(
         Guid companyId, string username, UpdatePermissionsDto dto, CancellationToken ct = default);
     Task<Guid> CreateRequestAsync(

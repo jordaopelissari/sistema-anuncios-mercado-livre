@@ -84,7 +84,9 @@ services:
     # ou reimporte o realm pelo console do Keycloak.
     command: start-dev --import-realm --health-enabled=true --spi-theme--welcome-theme=mpia
     environment:
-      FAROLML_KEYCLOAK_CONFIG_HASH: "d157667451a8e29b5770f7efe090dd09c08273eea1f3ad45d4eeb58368284496"
+      FAROLML_KEYCLOAK_CONFIG_HASH: "passkey-rp-farolml-2"
+      KC_SPI_THEME__WELCOME_THEME: mpia
+      KC_SPI_THEME_WELCOME_THEME: mpia
       KEYCLOAK_ADMIN: admin
       KEYCLOAK_ADMIN_PASSWORD: &kc-admin-password <redacted>
       # Do NOT set KC_HOSTNAME here: with KC_HOSTNAME=localhost the
@@ -373,12 +375,18 @@ services:
           -s otpPolicyDigits=6 \
           -s otpPolicyPeriod=30 \
           -s webAuthnPolicyRpEntityName=FarolML \
+          -s webAuthnPolicyRpId=farolml.com.br \
+          -s 'webAuthnPolicyExtraOrigins=["https://www.farolml.com.br","https://farolml.com.br"]' \
+          -s webAuthnPolicyCreateTimeout=120 \
           -s 'webAuthnPolicySignatureAlgorithms=["ES256","RS256"]' \
           -s webAuthnPolicyUserVerificationRequirement=required \
           -s webAuthnPolicyRequireResidentKey=required \
           -s webAuthnPolicyAttestationConveyancePreference=none \
           -s webAuthnPolicyAvoidSameAuthenticatorRegister=true \
           -s webAuthnPolicyPasswordlessRpEntityName=FarolML \
+          -s webAuthnPolicyPasswordlessRpId=farolml.com.br \
+          -s 'webAuthnPolicyPasswordlessExtraOrigins=["https://www.farolml.com.br","https://farolml.com.br"]' \
+          -s webAuthnPolicyPasswordlessCreateTimeout=120 \
           -s 'webAuthnPolicyPasswordlessSignatureAlgorithms=["ES256","RS256"]' \
           -s webAuthnPolicyPasswordlessRequireResidentKey=required \
           -s webAuthnPolicyPasswordlessUserVerificationRequirement=required \

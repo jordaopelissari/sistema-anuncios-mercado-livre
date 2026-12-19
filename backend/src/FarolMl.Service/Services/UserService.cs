@@ -25,7 +25,7 @@ public sealed class UserService(
     }
 
     public async Task<(string Username, string GeneratedPassword, bool KeycloakProvisioned)> CreateUserAsync(
-        Guid companyId, string username, string email, CancellationToken ct = default)
+        Guid companyId, string username, string email, string connectionMethod, CancellationToken ct = default)
     {
         username = username.Trim().ToLowerInvariant();
         email = email.Trim();
@@ -38,7 +38,7 @@ public sealed class UserService(
         if ((await users.ListPermissionsAsync(companyId, ct)).Count >= UsersPerCompanyLimit)
             throw new AppException("Limite de usuários da loja atingido.", "conflict", 409);
 
-        var permission = new UserPermissionDto { CompanyId = companyId, Username = username, Email = email };
+        var permission = new UserPermissionDto { CompanyId = companyId, Username = username, Email = email, ConnectionMethod = connectionMethod, SecondFactor = "none" };
         DomainRules.GrantDefaultPermissionsForNewUser(permission);
         await users.SavePermissionAsync(permission, ct);
 

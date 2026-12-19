@@ -355,7 +355,7 @@ export function SignupPage(props: {
                         </span>
                         <span className="mt-1 block text-sm leading-relaxed text-[var(--dim)]">
                           Sem senha nova para lembrar: você entra com a
-                          conta Google, com a proteção que ela já tem.
+                          conta Google. Esta escolha fica fixa depois do cadastro.
                         </span>
                       </span>
                     </button>
@@ -379,7 +379,7 @@ export function SignupPage(props: {
                       </span>
                       <span className="mt-1 block text-sm leading-relaxed text-[var(--dim)]">
                         Você cria a senha aqui e, se quiser, liga um
-                        duplo fator — sem obrigação.
+                        duplo fator. Esta escolha fica fixa depois do cadastro.
                       </span>
                     </span>
                   </button>
@@ -413,13 +413,13 @@ export function SignupPage(props: {
                             id: "totp",
                             icon: Smartphone,
                             title: "Autenticador",
-                            text: "Código de 6 dígitos no Google Authenticator.",
+                            text: "Código de 6 dígitos no Google Authenticator, Authy, 1Password ou outro autenticador.",
                           },
                           {
                             id: "passkey",
                             icon: Fingerprint,
                             title: "Biometria",
-                            text: "Digital ou rosto do celular/computador.",
+                            text: "Face ID, digital ou chave do aparelho, sem digitar código.",
                           },
                           {
                             id: "none",

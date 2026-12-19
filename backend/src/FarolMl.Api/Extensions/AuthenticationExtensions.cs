@@ -493,7 +493,7 @@ public static class AuthenticationExtensions
             context.ProtocolMessage.SetParameter("max_age", "0");
         if (context.Properties.Items.TryGetValue(
                 "kc_action", out var action)
-            && action is "webauthn-register" or "CONFIGURE_TOTP")
+            && action is "webauthn-register" or "CONFIGURE_TOTP" or "UPDATE_PASSWORD")
             context.ProtocolMessage.SetParameter("kc_action", action);
     }
 

@@ -120,6 +120,22 @@ export function SettingsPage(props: {
           ) : null}
 
           <SettingsSection
+            icon={<ShieldCheck size={17} aria-hidden />}
+            title="Segurança"
+            summary="Como você entra, biometria, autenticador, senha e sessões."
+            open={openSection === "connection"}
+            onToggle={() => toggle("connection")}
+          >
+            <ConnectionSettings
+              key={`${props.session?.username ?? ""}|${myPerms?.connection_method ?? ""}|${myPerms?.second_factor ?? ""}`}
+              storeId={props.storeId}
+              username={props.session?.username ?? ""}
+              plan={props.plan}
+              permissions={myPerms}
+            />
+          </SettingsSection>
+
+          <SettingsSection
             icon={<Store size={17} aria-hidden />}
             title="Loja e banner"
             summary={
@@ -307,22 +323,6 @@ export function SettingsPage(props: {
               <MyPermissionsCard permissions={myPerms} />
             </SettingsSection>
           ) : null}
-
-          <SettingsSection
-            icon={<ShieldCheck size={17} aria-hidden />}
-            title="Plano e forma de conexão"
-            summary={`Plano ${planName(props.plan)} · como você entra e o duplo fator.`}
-            open={openSection === "connection"}
-            onToggle={() => toggle("connection")}
-          >
-            <ConnectionSettings
-              key={`${props.session?.username ?? ""}|${myPerms?.connection_method ?? ""}|${myPerms?.second_factor ?? ""}`}
-              storeId={props.storeId}
-              username={props.session?.username ?? ""}
-              plan={props.plan}
-              permissions={myPerms}
-            />
-          </SettingsSection>
 
           <SettingsSection
             icon={<GraduationCap size={17} aria-hidden />}

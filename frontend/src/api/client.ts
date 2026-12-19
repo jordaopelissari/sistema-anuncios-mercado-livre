@@ -58,6 +58,12 @@ export const api = {
   getMe: () => rest<Me>("GET", "/api/v1/auth/me"),
   getSession: () =>
     rest<SessionStatus>("GET", "/api/v1/auth/session", { public: true }),
+  getPasskeyStatus: () =>
+    rest<{ registered: boolean }>("GET", "/api/v1/auth/passkey-status"),
+  revokeSessions: (args: { username: string }) =>
+    rest<{ ok: boolean }>("POST", "/api/v1/auth/sessions/revoke", {
+      body: args,
+    }),
 
   getSignupOptions: () =>
     rest<SignupOptions>("GET", "/api/v1/signup/options", { public: true }),
@@ -258,13 +264,14 @@ export const api = {
       "GET",
       `/api/v1/companies/${args.storeId}/users`,
     ),
-  createUser: (args: { storeId: string; username: string; email: string }) => {
+  createUser: (args: { storeId: string; username: string; email: string; connectionMethod: string }) => {
     const { storeId, ...body } = args;
     return rest<{
       ok: boolean;
       username: string;
       senha_gerada: string;
       keycloak_provisioned: boolean;
+      connection_method: string;
     }>("POST", `/api/v1/companies/${storeId}/users`, { body });
   },
   updateUserPermissions: (args: {
