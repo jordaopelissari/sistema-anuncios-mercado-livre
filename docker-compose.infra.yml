@@ -82,7 +82,7 @@ services:
     # vazio) — quem já tem o realm criado não recebe mudanças do
     # MP-IA-realm.json; nesse caso recrie o banco do Keycloak (down -v)
     # ou reimporte o realm pelo console do Keycloak.
-    command: start-dev --import-realm --health-enabled=true
+    command: start-dev --import-realm --health-enabled=true --spi-theme--welcome-theme=mpia
     environment:
       KEYCLOAK_ADMIN: admin
       KEYCLOAK_ADMIN_PASSWORD: &kc-admin-password <redacted>
