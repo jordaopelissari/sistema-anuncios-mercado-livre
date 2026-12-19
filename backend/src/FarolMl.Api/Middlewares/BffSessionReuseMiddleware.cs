@@ -33,15 +33,19 @@ public sealed class BffSessionReuseMiddleware(
                     await sessions.RevokeUserSessionsAsync(
                         reuse.Username, http.RequestAborted);
                 }
-                http.Response.Cookies.Delete(cookieName, new CookieOptions
+                if (age > grace
+                    && http.Request.Path != "/api/v1/auth/callback")
                 {
-                    HttpOnly = true,
-                    SameSite = SameSiteMode.Lax,
-                    Secure = AuthenticationExtensions.CookieSecure(config)
-                        == CookieSecurePolicy.Always,
-                    Path = "/",
-                    IsEssential = true,
-                });
+                    http.Response.Cookies.Delete(cookieName, new CookieOptions
+                    {
+                        HttpOnly = true,
+                        SameSite = SameSiteMode.Lax,
+                        Secure = AuthenticationExtensions.CookieSecure(config)
+                            == CookieSecurePolicy.Always,
+                        Path = "/",
+                        IsEssential = true,
+                    });
+                }
                 if (age > grace
                     && http.Request.Path != "/api/v1/auth/session"
                     && http.Request.Path != "/api/v1/auth/login")

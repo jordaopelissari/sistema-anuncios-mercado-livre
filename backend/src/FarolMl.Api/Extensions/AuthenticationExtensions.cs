@@ -204,11 +204,13 @@ public static class AuthenticationExtensions
                         properties.Items[RotatedAtItem] = now;
                         var oldKey = BffSessionKeyResolver.Resolve(
                             context.HttpContext, config);
-                        if (oldKey.Length > 0)
+                        if (oldKey.Length > 0
+                            && context.Principal is not null)
                         {
                             var store = context.HttpContext.RequestServices
                                 .GetRequiredService<BffSessionTicketStore>();
-                            await store.RemoveAsync(oldKey);
+                            await store.RenewAsync(oldKey,
+                                AliasTicket(context.Principal, properties));
                         }
                         properties.IsPersistent = true;
                         properties.ExpiresUtc =
@@ -324,7 +326,8 @@ public static class AuthenticationExtensions
         var ticket = new AuthenticationTicket(
             context.Principal, context.Properties, CookieScheme);
         var newKey = await store.StoreAsync(ticket);
-        await store.RemoveAsync(oldKey);
+        await store.RenewAsync(oldKey,
+            AliasTicket(context.Principal, context.Properties));
         context.HttpContext.Response.Cookies.Append(
             CookieName(config),
             BffSessionKeyResolver.Protect(context.HttpContext, newKey),
@@ -357,32 +360,16 @@ public static class AuthenticationExtensions
         {
             var currentRefresh =
                 context.Properties.GetTokenValue("refresh_token") ?? "";
-            if (cookieKey.Length > 0)
-            {
-                var store = context.HttpContext.RequestServices
-                    .GetRequiredService<BffSessionTicketStore>();
-                var latest = await store.RetrieveAsync(cookieKey);
-                var latestRefresh = latest?.Properties
-                    .GetTokenValue("refresh_token") ?? "";
-                if (latest is not null
-                    && latestRefresh.Length > 0
-                    && latestRefresh != currentRefresh)
-                {
-                    context.ReplacePrincipal(latest.Principal);
-                    context.Properties.Items.Clear();
-                    foreach (var item in latest.Properties.Items)
-                        context.Properties.Items[item.Key] = item.Value;
-                    context.Properties.StoreTokens(
-                        latest.Properties.GetTokens());
-                    context.ShouldRenew = true;
-                    return true;
-                }
-            }
+            if (await AdoptLatestTicketAsync(
+                    context, cookieKey, currentRefresh))
+                return true;
             var bff = context.HttpContext.RequestServices
                 .GetRequiredService<IKeycloakBffService>();
             var tokens = await bff.RefreshAsync(
                 currentRefresh, context.HttpContext.RequestAborted);
-            if (tokens is null) return false;
+            if (tokens is null)
+                return await AdoptLatestTicketAsync(
+                    context, cookieKey, currentRefresh);
             var expiresAt = DateTimeOffset.UtcNow
                 .AddSeconds(tokens.ExpiresIn);
             context.Properties.StoreTokens(
@@ -418,12 +405,57 @@ public static class AuthenticationExtensions
             context.ShouldRenew = true;
             if (PrivilegeFingerprint(context.Principal) != before)
                 context.Properties.Items[RotatedAtItem] = "0";
+            if (cookieKey.Length > 0 && context.Principal is not null)
+            {
+                var store = context.HttpContext.RequestServices
+                    .GetRequiredService<BffSessionTicketStore>();
+                await store.RenewAsync(cookieKey,
+                    new AuthenticationTicket(
+                        context.Principal, context.Properties,
+                        CookieScheme));
+            }
             return true;
         }
         finally
         {
             gate.Release();
         }
+    }
+
+    private static AuthenticationTicket AliasTicket(
+        ClaimsPrincipal principal, AuthenticationProperties properties)
+    {
+        var aliasProperties = new AuthenticationProperties(properties.Items)
+        {
+            IsPersistent = true,
+            ExpiresUtc = DateTimeOffset.UtcNow.AddSeconds(60),
+        };
+        aliasProperties.StoreTokens(properties.GetTokens());
+        return new AuthenticationTicket(
+            principal, aliasProperties, CookieScheme);
+    }
+
+    private static async Task<bool> AdoptLatestTicketAsync(
+        CookieValidatePrincipalContext context, string cookieKey,
+        string currentRefresh)
+    {
+        if (cookieKey.Length == 0) return false;
+        var store = context.HttpContext.RequestServices
+            .GetRequiredService<BffSessionTicketStore>();
+        var latest = await store.RetrieveAsync(cookieKey);
+        var latestRefresh = latest?.Properties
+            .GetTokenValue("refresh_token") ?? "";
+        if (latest is null
+            || latestRefresh.Length == 0
+            || latestRefresh == currentRefresh)
+            return false;
+        context.ReplacePrincipal(latest.Principal);
+        context.Properties.Items.Clear();
+        foreach (var item in latest.Properties.Items)
+            context.Properties.Items[item.Key] = item.Value;
+        context.Properties.StoreTokens(latest.Properties.GetTokens());
+        context.ShouldRenew = true;
+        return true;
     }
 
     private static string PrivilegeFingerprint(

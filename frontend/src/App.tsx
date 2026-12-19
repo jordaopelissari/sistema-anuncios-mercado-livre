@@ -45,6 +45,7 @@ export function App() {
   const [confirmDelete, setConfirmDelete] = useState<Ad | null>(null);
 
   const [signupPlan, setSignupPlan] = useState<PlanId>("medium");
+  const [loginError, setLoginError] = useState(false);
 
   const [descriptionAd, setDescriptionAd] = useState<Ad | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -101,16 +102,28 @@ export function App() {
   useEffect(() => {
     clearLegacySession();
     let cancelled = false;
+    const params = new URLSearchParams(window.location.search);
+    const returningFromLogin = params.get("login") === "1";
+    const failedLogin = params.get("login_error") === "1";
     (async () => {
       try {
-        const status = await api.getSession();
-        if (cancelled) return;
-        if (status.authenticated && status.user) {
-          setSession(sessionFromMe(status.user));
-          setPage("dashboard");
+        const attempts = returningFromLogin ? 4 : 1;
+        for (let attempt = 0; attempt < attempts; attempt++) {
+          const status = await api.getSession();
+          if (cancelled) return;
+          if (status.authenticated && status.user) {
+            setSession(sessionFromMe(status.user));
+            setPage("dashboard");
+            if (returningFromLogin || failedLogin)
+              window.history.replaceState(null, "", "/");
+            return;
+          }
+          if (attempt + 1 < attempts)
+            await new Promise((resolve) => window.setTimeout(resolve, 700));
         }
+        if (returningFromLogin || failedLogin) setLoginError(true);
       } catch {
-
+        if (returningFromLogin || failedLogin) setLoginError(true);
       } finally {
         if (!cancelled) setSessionChecked(true);
       }
@@ -564,6 +577,7 @@ export function App() {
           appearance={appearance}
           onToggleAppearance={toggleAppearance}
           onAdminClick={handleEnterSystem}
+          loginError={loginError}
           onSubscribe={(plan) => {
             setSignupPlan(plan);
             setPage("signup");

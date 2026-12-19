@@ -23,7 +23,7 @@ export async function startKeycloakLogin(options?: {
   clearLegacySession();
   const base = await getApiBaseUrl();
   const params = new URLSearchParams({
-    return_url: window.location.origin + "/",
+    return_url: window.location.origin + "/?login=1",
     theme: themeParam(),
   });
   if (options?.identityProvider)
@@ -37,7 +37,7 @@ export async function startKeycloakAction(
 ): Promise<void> {
   const base = await getApiBaseUrl();
   const params = new URLSearchParams({
-    return_url: window.location.origin + "/",
+    return_url: window.location.origin + "/?login=1",
     theme: themeParam(),
     action,
   });
