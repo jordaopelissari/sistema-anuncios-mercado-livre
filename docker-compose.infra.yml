@@ -84,6 +84,7 @@ services:
     # ou reimporte o realm pelo console do Keycloak.
     command: start-dev --import-realm --health-enabled=true --spi-theme--welcome-theme=mpia
     environment:
+      FAROLML_KEYCLOAK_CONFIG_HASH: "d157667451a8e29b5770f7efe090dd09c08273eea1f3ad45d4eeb58368284496"
       KEYCLOAK_ADMIN: admin
       KEYCLOAK_ADMIN_PASSWORD: &kc-admin-password <redacted>
       # Do NOT set KC_HOSTNAME here: with KC_HOSTNAME=localhost the

@@ -8,7 +8,7 @@ namespace FarolMl.Api.Controllers.V1;
 
 [ApiController]
 [AllowAnonymous]
-[EnableRateLimiting(SecurityHardening.PublicRead)]
+[EnableRateLimiting(SecurityHardening.Health)]
 public sealed class HealthController : ControllerBase
 {
     [HttpGet("api/v1/health")]

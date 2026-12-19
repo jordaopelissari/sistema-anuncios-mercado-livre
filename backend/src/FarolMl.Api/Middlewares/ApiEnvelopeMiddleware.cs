@@ -82,7 +82,8 @@ public sealed class ApiEnvelopeMiddleware(
     {
         if (http.GetEndpoint() is not null
             || HttpMethods.IsOptions(http.Request.Method)
-            || !http.Request.Path.StartsWithSegments("/api")
+            || (!http.Request.Path.StartsWithSegments("/api")
+                && !http.Request.Path.StartsWithSegments("/health"))
             || http.Request.Path == "/api/v1/auth/callback"
             || http.Request.Path == "/api/v1/auth/signed-out")
             return false;

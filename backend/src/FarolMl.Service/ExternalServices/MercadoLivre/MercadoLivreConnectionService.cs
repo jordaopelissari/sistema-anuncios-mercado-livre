@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Diagnostics.Metrics;
 using System.Text.Json;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
@@ -18,6 +20,20 @@ public sealed class MercadoLivreConnectionService(
     ILogger<MercadoLivreConnectionService> log)
     : IMercadoLivreConnectionService
 {
+    private static readonly Meter WebhookMeter = new("FarolMl.MercadoLivre");
+
+    private static readonly Counter<long> WebhookDiscardedCounter =
+        WebhookMeter.CreateCounter<long>("mercadolivre_webhook_discarded");
+
+    private void DiscardWebhook(string reason)
+    {
+        WebhookDiscardedCounter.Add(1,
+            new TagList { { "reason", reason } });
+        log.LogWarning(
+            "Webhook do Mercado Livre descartado. Motivo: {Reason}.",
+            reason);
+    }
+
     private bool IsLocal =>
         config.GetValue("MercadoLivre:UseLocalIntegration", true);
 
@@ -281,7 +297,7 @@ public sealed class MercadoLivreConnectionService(
             if (!root.TryGetProperty("user_id", out var user)
                 || user.ValueKind != JsonValueKind.Number)
             {
-                log.LogWarning("Webhook do Mercado Livre sem user_id ignorado.");
+                DiscardWebhook("missing_user_id");
                 return;
             }
             mlUserId = user.GetInt64();
@@ -293,31 +309,30 @@ public sealed class MercadoLivreConnectionService(
             if (tokens.ClientId.Length > 0
                 && applicationId != tokens.ClientId)
             {
-                log.LogWarning(
-                    "Webhook do Mercado Livre de outra aplicação ignorado.");
+                DiscardWebhook("application_mismatch");
                 return;
             }
         }
         catch (JsonException)
         {
-            log.LogWarning("Webhook do Mercado Livre com payload ilegível ignorado.");
+            DiscardWebhook("invalid_payload");
             return;
         }
-        if (!AllowedWebhookTopics.Contains(topic)
-            || !IsAllowedWebhookResource(resource))
+        if (!AllowedWebhookTopics.Contains(topic))
         {
-            log.LogWarning(
-                "Webhook do Mercado Livre fora da allowlist ignorado: {Topic} {Resource}.",
-                topic, resource);
+            DiscardWebhook("topic_not_allowed");
+            return;
+        }
+        if (!IsAllowedWebhookResource(resource))
+        {
+            DiscardWebhook("resource_not_allowed");
             return;
         }
         var connection = await connections.GetConnectionByMlUserAsync(
             mlUserId, ct);
         if (connection is null)
         {
-            log.LogWarning(
-                "Webhook de vendedor sem loja conectada ignorado: {MlUserId}.",
-                mlUserId);
+            DiscardWebhook("store_not_connected");
             return;
         }
         if (eventId.Length == 0)
@@ -336,8 +351,7 @@ public sealed class MercadoLivreConnectionService(
                 NextAttemptAt = DateTime.UtcNow,
             }, ct);
         if (!inserted)
-            log.LogInformation(
-                "Webhook duplicado ignorado: {EventId}.", eventId);
+            DiscardWebhook("duplicate");
     }
 
     public async Task ProcessWebhookEventsAsync(
@@ -381,9 +395,7 @@ public sealed class MercadoLivreConnectionService(
         if (connection is null)
         {
 
-            log.LogInformation(
-                "Webhook de vendedor sem loja conectada ignorado: {MlUserId}.",
-                webhookEvent.MlUserId);
+            DiscardWebhook("store_not_connected");
             return null;
         }
         var companyId = connection.CompanyId;
@@ -418,9 +430,7 @@ public sealed class MercadoLivreConnectionService(
                 break;
             default:
 
-                log.LogInformation(
-                    "Webhook de tópico sem tratamento: {Topic}.",
-                    webhookEvent.Topic);
+                DiscardWebhook("topic_not_allowed");
                 break;
         }
         return companyId;
