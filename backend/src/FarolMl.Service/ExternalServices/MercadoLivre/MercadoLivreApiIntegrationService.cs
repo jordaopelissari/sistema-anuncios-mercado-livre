@@ -99,7 +99,7 @@ public sealed class MercadoLivreApiIntegrationService(
     }
 
     private async Task<(int Status, string Body)> SellerCallAsync(
-        string companyId,
+        Guid companyId,
         Func<string, HttpRequestMessage> build, CancellationToken ct)
     {
         var token = await tokens.GetSellerTokenAsync(companyId, ct);
@@ -138,7 +138,7 @@ public sealed class MercadoLivreApiIntegrationService(
             ? v.GetInt32() : 0;
 
     public async Task<CatalogSheetSearchResultDto> SearchCatalogSheetsAsync(
-        string companyId, string query, int offset, int limit,
+        Guid companyId, string query, int offset, int limit,
         CancellationToken ct = default)
     {
         CatalogSheetSearchRules.ValidateAndTokenize(query);
@@ -156,7 +156,7 @@ public sealed class MercadoLivreApiIntegrationService(
         if (json.RootElement.TryGetProperty("results", out var results))
             foreach (var item in results.EnumerateArray())
                 sheets.Add(new CatalogSheetDto(
-                    Str(item, "id"), Str(item, "name"), "", "novo", "", "",
+                    Str(item, "id"), Str(item, "name"), null, "novo", "", "",
                     Str(item, "domain_id"), true));
         var total = pageOffset + sheets.Count;
         if (json.RootElement.TryGetProperty("paging", out var paging)
@@ -227,7 +227,7 @@ public sealed class MercadoLivreApiIntegrationService(
     }
 
     public async Task<IReadOnlyList<QuestionRow>> FetchQuestionsAsync(
-        string companyId, IReadOnlyList<SyncAdRow> ads,
+        Guid companyId, IReadOnlyList<SyncAdRow> ads,
         CancellationToken ct = default)
     {
 
@@ -252,7 +252,7 @@ public sealed class MercadoLivreApiIntegrationService(
                 || !adByMlId.TryGetValue(snapshot.MlItemId, out var ad))
                 continue;
             rows.Add(new QuestionRow(
-                0, companyId, ad.Id, ad.Title, "", snapshot.MlQuestionId,
+                Guid.Empty, companyId, ad.Id, ad.Title, null, snapshot.MlQuestionId,
                 snapshot.BuyerUsername, snapshot.QuestionText,
                 snapshot.Status, snapshot.CreatedAt, DateTime.UtcNow,
                 "", "", "", null));
@@ -286,7 +286,7 @@ public sealed class MercadoLivreApiIntegrationService(
     }
 
     public async Task<MlQuestionSnapshot?> GetQuestionAsync(
-        string companyId, string mlQuestionId, CancellationToken ct = default)
+        Guid companyId, string mlQuestionId, CancellationToken ct = default)
     {
         var url = $"{tokens.ApiBaseUrl}/questions/{mlQuestionId}";
         var result = await SellerCallAsync(
@@ -298,7 +298,7 @@ public sealed class MercadoLivreApiIntegrationService(
     }
 
     public async Task AnswerQuestionAsync(
-        string companyId, string mlQuestionId, string answerText,
+        Guid companyId, string mlQuestionId, string answerText,
         CancellationToken ct = default)
     {
         var payload = JsonSerializer.Serialize(new
@@ -384,7 +384,7 @@ public sealed class MercadoLivreApiIntegrationService(
     }
 
     private async Task SendDescriptionAsync(
-        string companyId, string mlId, string description,
+        Guid companyId, string mlId, string description,
         CancellationToken ct)
     {
 
@@ -411,7 +411,7 @@ public sealed class MercadoLivreApiIntegrationService(
     }
 
     public async Task<PublishResult> PauseAdAsync(
-        string companyId, string mlId, CancellationToken ct = default)
+        Guid companyId, string mlId, CancellationToken ct = default)
     {
         var payload = JsonSerializer.Serialize(new { status = "paused" });
         var result = await SellerCallAsync(
@@ -425,12 +425,12 @@ public sealed class MercadoLivreApiIntegrationService(
     }
 
     public Task<(decimal, int)> ComparePriceAsync(
-        int adId, decimal currentPrice, decimal? savedMarketPrice,
+        Guid adId, decimal currentPrice, decimal? savedMarketPrice,
         CancellationToken ct = default) =>
         Task.FromResult((savedMarketPrice ?? currentPrice, 0));
 
     public async Task<IReadOnlyList<string>> ListSellerItemIdsAsync(
-        string companyId, CancellationToken ct = default)
+        Guid companyId, CancellationToken ct = default)
     {
 
         var me = await SellerCallAsync(
@@ -468,7 +468,7 @@ public sealed class MercadoLivreApiIntegrationService(
     }
 
     public async Task<IReadOnlyList<MlItemSnapshot>> GetItemsAsync(
-        string companyId, IReadOnlyList<string> mlIds,
+        Guid companyId, IReadOnlyList<string> mlIds,
         CancellationToken ct = default)
     {
 
@@ -496,7 +496,7 @@ public sealed class MercadoLivreApiIntegrationService(
     }
 
     public async Task<MlItemSnapshot?> GetItemAsync(
-        string companyId, string mlId, CancellationToken ct = default)
+        Guid companyId, string mlId, CancellationToken ct = default)
     {
         if (mlId.Length == 0) return null;
         var url = $"{tokens.ApiBaseUrl}/items/{mlId}";

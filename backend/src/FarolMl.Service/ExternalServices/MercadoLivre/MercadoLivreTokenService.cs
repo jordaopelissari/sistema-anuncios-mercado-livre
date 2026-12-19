@@ -16,9 +16,9 @@ public sealed class MercadoLivreTokenService(
     IMercadoLivreTokenCrypto crypto,
     ILogger<MercadoLivreTokenService> log) : IMercadoLivreTokenService
 {
-    private readonly ConcurrentDictionary<string, (string Token, DateTime ExpiresAt)>
+    private readonly ConcurrentDictionary<Guid, (string Token, DateTime ExpiresAt)>
         _cache = new();
-    private readonly ConcurrentDictionary<string, SemaphoreSlim> _locks = new();
+    private readonly ConcurrentDictionary<Guid, SemaphoreSlim> _locks = new();
 
     public string ClientId => config["MercadoLivre:ClientId"] ?? "";
     public string ClientSecret => config["MercadoLivre:ClientSecret"] ?? "";
@@ -88,7 +88,7 @@ public sealed class MercadoLivreTokenService(
     }
 
     public async Task<string> GetSellerTokenAsync(
-        string companyId, CancellationToken ct = default)
+        Guid companyId, CancellationToken ct = default)
     {
         if (_cache.TryGetValue(companyId, out var cached)
             && DateTime.UtcNow < cached.ExpiresAt)
@@ -153,6 +153,6 @@ public sealed class MercadoLivreTokenService(
         }
     }
 
-    public void Invalidate(string companyId) =>
+    public void Invalidate(Guid companyId) =>
         _cache.TryRemove(companyId, out _);
 }

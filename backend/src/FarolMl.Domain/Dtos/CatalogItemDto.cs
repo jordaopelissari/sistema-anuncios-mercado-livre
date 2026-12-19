@@ -2,7 +2,7 @@ namespace FarolMl.Domain;
 
 public class CatalogItemDto
 {
-    public int Id { get; set; }
+    public Guid Id { get; set; }
     public string Sku { get; set; } = "";
     public string Barcode { get; set; } = "";
     public string Title { get; set; } = "";
@@ -14,5 +14,5 @@ public class CatalogItemDto
     public string Oem { get; set; } = "";
     public decimal Price { get; set; }
     public int Stock { get; set; }
-    public string PhotoKey { get; set; } = "";
+    public Guid? PhotoKey { get; set; }
 }

@@ -18,7 +18,7 @@ public sealed class CompanyRepository(IDbConnectionFactory factory, IMapper mapp
         return rows.ToList();
     }
 
-    public Task<CompanyDto?> GetAsync(string id, CancellationToken ct = default) =>
+    public Task<CompanyDto?> GetAsync(Guid id, CancellationToken ct = default) =>
         QueryDtoAsync<Company, CompanyDto>(
             "SELECT * FROM sp_company_get(@p_id)", new { p_id = id }, ct);
 
@@ -27,7 +27,7 @@ public sealed class CompanyRepository(IDbConnectionFactory factory, IMapper mapp
             "CALL sp_company_update(@p_id, @p_name, @p_tagline, @p_theme, @p_logo, @p_custom_logo_key, @p_super_user_username, @p_super_user_email, @p_super_user_disabled, @p_active, @p_inactive_reason, @p_photos_per_ad_limit, @p_max_photos_limit, @p_ai_confidence_index, @p_updated_at, @p_ml_requests_per_second_override, @p_ml_max_concurrent_override, @p_plan)",
             new
             {
-                p_id = company.Id, p_name = company.Name, p_tagline = company.Tagline,
+                p_id = company.Id, p_slug = company.Slug, p_name = company.Name, p_tagline = company.Tagline,
                 p_theme = company.Theme, p_logo = company.Logo,
                 p_custom_logo_key = company.CustomLogoKey,
                 p_super_user_username = company.SuperUserUsername,
@@ -47,17 +47,17 @@ public sealed class CompanyRepository(IDbConnectionFactory factory, IMapper mapp
 
     public Task CreateAsync(CompanyDto company, CancellationToken ct = default) =>
         ExecuteProcedureAsync(
-            "CALL sp_company_create(@p_id, @p_name, @p_tagline, @p_super_user_username, @p_super_user_email, @p_plan, @p_updated_at)",
+            "CALL sp_company_create(@p_id, @p_slug, @p_name, @p_tagline, @p_super_user_username, @p_super_user_email, @p_plan, @p_updated_at)",
             new
             {
-                p_id = company.Id, p_name = company.Name,
+                p_id = company.Id, p_slug = company.Slug, p_name = company.Name,
                 p_tagline = company.Tagline,
                 p_super_user_username = company.SuperUserUsername,
                 p_super_user_email = company.SuperUserEmail,
                 p_plan = company.Plan, p_updated_at = company.UpdatedAt,
             }, ct);
 
-    public Task SetPlanAsync(string companyId, string plan, DateTime now,
+    public Task SetPlanAsync(Guid companyId, string plan, DateTime now,
         CancellationToken ct = default) =>
         ExecuteProcedureAsync(
             "CALL sp_company_set_plan(@p_id, @p_plan, @p_updated_at)",
@@ -71,7 +71,7 @@ public sealed class CompanyRepository(IDbConnectionFactory factory, IMapper mapp
             new { p_email = email }, ct);
     }
 
-    public Task DeletePermissionsAsync(string companyId, CancellationToken ct = default) =>
+    public Task DeletePermissionsAsync(Guid companyId, CancellationToken ct = default) =>
         ExecuteProcedureAsync(
             "CALL sp_company_delete_permissions(@p_company)", new { p_company = companyId }, ct);
 }

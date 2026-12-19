@@ -2,12 +2,12 @@ namespace FarolMl.Repository.Entities;
 
 public class MlWebhookEvent
 {
-    public long Id { get; set; }
+    public Guid Id { get; set; }
     public string EventId { get; set; } = "";
     public string Topic { get; set; } = "";
     public string Resource { get; set; } = "";
     public long? MlUserId { get; set; }
-    public string CompanyId { get; set; } = "";
+    public Guid? CompanyId { get; set; }
     public string Payload { get; set; } = "";
     public string Status { get; set; } = "pending";
     public int Attempts { get; set; }

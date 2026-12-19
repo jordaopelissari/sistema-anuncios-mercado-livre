@@ -2,9 +2,9 @@ namespace FarolMl.Domain;
 
 public class PriceDiagnosticDto
 {
-    public int Id { get; set; }
-    public string CompanyId { get; set; } = "";
-    public int AdId { get; set; }
+    public Guid Id { get; set; }
+    public Guid CompanyId { get; set; }
+    public Guid AdId { get; set; }
     public string Kind { get; set; } = "review";
 
     public string Severity { get; set; } = "ok";

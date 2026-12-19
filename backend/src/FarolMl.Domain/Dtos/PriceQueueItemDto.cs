@@ -3,9 +3,9 @@ using System.Text.Json.Serialization;
 namespace FarolMl.Domain;
 
 public record PriceQueueItemDto(
-    int Id,
+    Guid Id,
     string Title,
-    string PhotoKey,
+    Guid? PhotoKey,
     string MlId,
     string Condition,
     bool CatalogListing,

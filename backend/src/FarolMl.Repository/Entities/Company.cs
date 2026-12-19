@@ -2,12 +2,13 @@ namespace FarolMl.Repository.Entities;
 
 public class Company
 {
-    public string Id { get; set; } = "";
+    public Guid Id { get; set; }
+    public string Slug { get; set; } = "";
     public string Name { get; set; } = "";
     public string Tagline { get; set; } = "";
     public string Theme { get; set; } = "preto";
     public string Logo { get; set; } = "exemplo";
-    public string CustomLogoKey { get; set; } = "";
+    public Guid? CustomLogoKey { get; set; }
 
     public string SuperUserUsername { get; set; } = "";
     public string SuperUserEmail { get; set; } = "";

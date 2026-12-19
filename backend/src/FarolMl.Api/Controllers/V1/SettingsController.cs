@@ -13,7 +13,7 @@ public sealed class SettingsController(ISettingsService service) : ControllerBas
 {
     [HttpGet]
     public async Task<ActionResult<object>> Get(
-        [FromQuery(Name = "store_id")] string storeId = "", CancellationToken ct = default)
+        [FromQuery(Name = "store_id")] Guid storeId = default, CancellationToken ct = default)
     {
         var settings = await service.GetAsync(storeId, ct);
 
@@ -38,7 +38,7 @@ public sealed class SettingsController(ISettingsService service) : ControllerBas
             SalesFeePercent = ControllerUtil.Dec(body, "sales_fee_percent"),
             AdTemplateEnabled = ControllerUtil.Bool(body, "ad_template_enabled"),
             AdTemplateHtml = ControllerUtil.Str(body, "ad_template_html"),
-            CompanyId = ControllerUtil.Str(body, "store_id"),
+            CompanyId = ControllerUtil.Guid(body, "store_id"),
             PhotoLimitPerAd = ControllerUtil.Int(body, "photo_limit_per_ad"),
             PhotoLimitMax = ControllerUtil.Int(body, "photo_limit_max"),
             AiConfidenceThreshold = ControllerUtil.Double(body, "ai_confidence_threshold"),

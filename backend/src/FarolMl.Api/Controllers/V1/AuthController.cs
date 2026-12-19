@@ -28,7 +28,11 @@ public sealed class AuthController(
         return new MeDto(
             username,
             role,
-            User.FindFirst("store_id")?.Value ?? User.FindFirst("loja")?.Value ?? "",
+            Guid.TryParse(
+                User.FindFirst("store_id")?.Value
+                    ?? User.FindFirst("loja")?.Value,
+                out var storeId) && storeId != Guid.Empty
+                ? storeId : null,
             User.FindFirst("email")?.Value ?? User.FindFirst(ClaimTypes.Email)?.Value ?? "");
     }
 

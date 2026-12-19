@@ -2,8 +2,8 @@ namespace FarolMl.Repository.Entities;
 
 public class UserPermission
 {
-    public int Id { get; set; }
-    public string CompanyId { get; set; } = "";
+    public Guid Id { get; set; }
+    public Guid CompanyId { get; set; }
     public string Username { get; set; } = "";
     public string Email { get; set; } = "";
 

@@ -50,8 +50,8 @@ public sealed class DtoMappingProfile : Profile
 
         CreateMap<CompanyDto, CompanyResponseDto>()
             .ConstructUsing(s => new CompanyResponseDto(
-                s.Id, s.Name, s.Tagline, s.Theme, s.Logo,
-                s.CustomLogoKey.Length == 0
+                s.Id, s.Slug, s.Name, s.Tagline, s.Theme, s.Logo,
+                s.CustomLogoKey == null
                     ? "" : "/api/v1/files/" + s.CustomLogoKey,
                 s.SuperUserUsername, s.SuperUserEmail,
                 s.SuperUserDisabled, s.Active, s.InactiveReason,
@@ -59,7 +59,7 @@ public sealed class DtoMappingProfile : Profile
                 s.MlRequestsPerSecondOverride,
                 s.MlMaxConcurrentOverride, s.Plan))
             .ForMember(d => d.CustomLogoUrl, o => o.MapFrom(s =>
-                s.CustomLogoKey.Length == 0
+                s.CustomLogoKey == null
                     ? "" : "/api/v1/files/" + s.CustomLogoKey))
             .ForMember(d => d.UserCount, o => o.MapFrom(s => s.Members.Length))
             .ForMember(d => d.UserLimit, o => o.MapFrom(_ => 10));

@@ -13,7 +13,7 @@ public sealed class ReportsController(IReportService service) : ControllerBase
 
     [HttpGet("api/v1/reports")]
     public async Task<ReportResponseDto> Report(
-        [FromQuery(Name = "store_id")] string storeId,
+        [FromQuery(Name = "store_id")] Guid storeId,
         [FromQuery] string report,
         [FromQuery] string sort = "",
         [FromQuery] int offset = 0,
@@ -24,7 +24,7 @@ public sealed class ReportsController(IReportService service) : ControllerBase
 
     [HttpGet("api/v1/republish/queue")]
     public async Task<ReportResponseDto> Queue(
-        [FromQuery(Name = "store_id")] string storeId,
+        [FromQuery(Name = "store_id")] Guid storeId,
         [FromQuery] string sort = "",
         [FromQuery] int offset = 0,
         [FromQuery] int limit = 10,
@@ -34,7 +34,7 @@ public sealed class ReportsController(IReportService service) : ControllerBase
 
     [HttpGet("api/v1/republish/count")]
     public async Task<ActionResult<object>> Count(
-        [FromQuery(Name = "store_id")] string storeId, CancellationToken ct)
+        [FromQuery(Name = "store_id")] Guid storeId, CancellationToken ct)
     {
         var count = await service.GetRepublishCountAsync(storeId, ct);
         return Ok(new { count });
@@ -44,13 +44,13 @@ public sealed class ReportsController(IReportService service) : ControllerBase
     public async Task<RepublishResponseDto> Republish(
         [FromBody] JsonElement body, CancellationToken ct)
     {
-        var companyId = ControllerUtil.Str(body, "store_id");
-        if (string.IsNullOrWhiteSpace(companyId))
+        var companyId = ControllerUtil.Guid(body, "store_id");
+        if (companyId == Guid.Empty)
             throw new AppException("Campo 'store_id' é obrigatório.");
         if (!body.TryGetProperty("ids", out var list)
             || list.ValueKind != JsonValueKind.Array)
             throw new AppException("Nenhum anúncio enviado.");
-        var ids = list.EnumerateArray().Select(e => e.GetInt32()).ToList();
+        var ids = list.EnumerateArray().Select(e => e.GetGuid()).ToList();
         return await service.RepublishAdsWithNewIdentityAsync(companyId, ids, ct);
     }
 }

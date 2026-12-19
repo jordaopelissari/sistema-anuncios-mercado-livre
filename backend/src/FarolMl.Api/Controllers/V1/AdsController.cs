@@ -14,7 +14,7 @@ public sealed class AdsController(IAdService service) : ControllerBase
 
     [HttpGet]
     public async Task<ListAdsResponseDto> List(
-        [FromQuery(Name = "store_id")] string storeId,
+        [FromQuery(Name = "store_id")] Guid storeId,
         [FromQuery] string stage = "",
         [FromQuery] string search = "",
         [FromQuery] string sort = "",
@@ -24,8 +24,8 @@ public sealed class AdsController(IAdService service) : ControllerBase
         await service.ListAsync(storeId, stage, search, sort,
             Math.Max(0, offset), limit, ct);
 
-    [HttpGet("{id:int}")]
-    public async Task<AdResponseDto> Get(int id, CancellationToken ct) =>
+    [HttpGet("{id:guid}")]
+    public async Task<AdResponseDto> Get(Guid id, CancellationToken ct) =>
         await service.GetAsync(id, ct);
 
     [HttpPost]
@@ -33,23 +33,23 @@ public sealed class AdsController(IAdService service) : ControllerBase
         [FromBody] JsonElement body, CancellationToken ct)
     {
         var dto = ReadUpsert(body);
-        if (string.IsNullOrWhiteSpace(dto.CompanyId))
+        if (dto.CompanyId == Guid.Empty)
             throw new AppException("A loja do anúncio é obrigatória.");
         var id = await service.CreateAsync(dto, ct);
         return CreatedAtAction(nameof(Get), new { id }, new { id });
     }
 
-    [HttpPut("{id:int}")]
+    [HttpPut("{id:guid}")]
     public async Task<ActionResult<object>> Update(
-        int id, [FromBody] JsonElement body, CancellationToken ct)
+        Guid id, [FromBody] JsonElement body, CancellationToken ct)
     {
         await service.UpdateAsync(id, ReadUpsert(body), ct);
         return Ok(new { ok = true });
     }
 
-    [HttpPatch("{id:int}/stage")]
+    [HttpPatch("{id:guid}/stage")]
     public async Task<ActionResult<object>> ChangeStage(
-        int id, [FromBody] JsonElement body, CancellationToken ct)
+        Guid id, [FromBody] JsonElement body, CancellationToken ct)
     {
         var stage = ControllerUtil.Str(body, "stage");
         if (string.IsNullOrWhiteSpace(stage))
@@ -60,8 +60,8 @@ public sealed class AdsController(IAdService service) : ControllerBase
         return Ok(new { ok = true });
     }
 
-    [HttpDelete("{id:int}")]
-    public async Task<ActionResult<object>> Delete(int id, CancellationToken ct)
+    [HttpDelete("{id:guid}")]
+    public async Task<ActionResult<object>> Delete(Guid id, CancellationToken ct)
     {
         await service.DeleteAsync(id, ct);
         return Ok(new { ok = true });
@@ -72,8 +72,8 @@ public sealed class AdsController(IAdService service) : ControllerBase
     public async Task<ActionResult<object>> SeedExample(
         [FromBody] JsonElement body, CancellationToken ct)
     {
-        var companyId = ControllerUtil.Str(body, "store_id");
-        if (string.IsNullOrWhiteSpace(companyId)) companyId = "uniao";
+        var companyId = ControllerUtil.Guid(body, "store_id");
+        if (companyId == Guid.Empty) companyId = SeedIds.ExampleStoreId;
         var seeded = await service.SeedExampleAsync(companyId, ct);
         return Ok(new { seeded });
     }
@@ -85,15 +85,15 @@ public sealed class AdsController(IAdService service) : ControllerBase
 
         if (!ControllerUtil.IsPlatformAdmin(User))
             return ControllerUtil.PlatformAdminOnly(this);
-        var (added, total) = await service.SeedUnionCatalog300Async(ct);
+        var (added, total) = await service.SeedUnionCatalog300Async(SeedIds.ExampleStoreId, ct);
         return Ok(new { added, total });
     }
 
     private static AdUpsertDto ReadUpsert(JsonElement body) => new()
     {
-        CompanyId = ControllerUtil.Str(body, "store_id"),
+        CompanyId = ControllerUtil.Guid(body, "store_id"),
         Title = ControllerUtil.Str(body, "title"),
-        PhotoKey = ControllerUtil.Str(body, "photo_key"),
+        PhotoKey = ControllerUtil.NullableGuid(body, "photo_key"),
         Price = ControllerUtil.Dec(body, "price"),
         Stock = ControllerUtil.Int(body, "stock"),
         Sku = ControllerUtil.Str(body, "sku"),

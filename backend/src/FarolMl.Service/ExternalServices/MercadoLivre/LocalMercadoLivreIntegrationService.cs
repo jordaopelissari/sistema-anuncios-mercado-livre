@@ -91,35 +91,35 @@ public sealed class LocalMercadoLivreIntegrationService
         {
             new("MLB-CATALOG-MONROE-ONIX",
                 "Amortecedor Traseiro Monroe Onix / Prisma 2013 a 2019",
-                "amortecedor", "novo", "MONROE-ONIX-TR", "",
+                SeedIds.Photo("amortecedor"), "novo", "MONROE-ONIX-TR", "",
                 "Marca: Monroe · Posição: traseiro · Tipo: a gás", true),
             new("MLB-CATALOG-MONROE-DIREITO",
                 "Amortecedor Dianteiro Direito Monroe Gol / Voyage G5 a G8",
-                "amortecedor-diant", "novo", "MONROE-GOL-DD", "",
+                SeedIds.Photo("amortecedor-diant"), "novo", "MONROE-GOL-DD", "",
                 "Marca: Monroe · Posição: dianteiro direito · Tipo: a gás", true),
             new("MLB-CATALOG-MONROE-ESQUERDO",
                 "Amortecedor Dianteiro Esquerdo Monroe Gol / Voyage G5 a G8",
-                "amortecedor-diant", "novo", "MONROE-GOL-DE", "",
+                SeedIds.Photo("amortecedor-diant"), "novo", "MONROE-GOL-DE", "",
                 "Marca: Monroe · Posição: dianteiro esquerdo · Tipo: a gás", true),
             new("MLB-CATALOG-BATERIA-BOSCH-60",
                 "Bateria Bosch S6X 60D 12V 60Ah Livre de Manutenção",
-                "bateria", "novo", "BOSCH-S6X-60D", "",
+                SeedIds.Photo("bateria"), "novo", "BOSCH-S6X-60D", "",
                 "Marca: Bosch · Capacidade: 60Ah · Tensão: 12V", true),
             new("MLB-CATALOG-PASTILHA-FREIO",
                 "Pastilha de Freio Dianteira — jogo com 4 peças",
-                "pastilha", "novo", "PST-FRT-JG4", "",
+                SeedIds.Photo("pastilha"), "novo", "PST-FRT-JG4", "",
                 "Posição: dianteira · Jogo com 4 peças", true),
             new("MLB-CATALOG-BOMBA-UNIVERSAL",
                 "Bomba de Combustível Elétrica Universal 3 Bar",
-                "bomba", "novo", "BMB-UNV-3BAR", "",
+                SeedIds.Photo("bomba"), "novo", "BMB-UNV-3BAR", "",
                 "Pressão: 3 bar · Universal flex", true),
             new("MLB-CATALOG-FILTRO-OLEO",
                 "Filtro de Óleo Fram PH4967 — linha leve",
-                "", "novo", "FRAM-PH4967", "",
+                null, "novo", "FRAM-PH4967", "",
                 "Marca: Fram · Rosca: 3/4-16", true),
             new("MLB-CATALOG-KIT-EMBREAGEM-LUK",
                 "Kit Embreagem Luk Palio / Siena 1.0 Fire",
-                "embreagem", "novo", "LUK-PALIO-FIRE", "",
+                SeedIds.Photo("embreagem"), "novo", "LUK-PALIO-FIRE", "",
                 "Marca: Luk · Com atuador hidráulico", true),
         };
 
@@ -135,7 +135,7 @@ public sealed class LocalMercadoLivreIntegrationService
             sheets.Add(new CatalogSheetDto(
                 "MLB-CATALOG-" + CatalogSheetSearchRules.Slug(title)
                     .ToUpperInvariant(),
-                title, photoKey, "novo", partNumber, "", attributes, true));
+                title, SeedIds.Photo(photoKey), "novo", partNumber, "", attributes, true));
 
         string Part(string brand, string category) =>
             $"{CatalogSheetSearchRules.Slug(brand).ToUpperInvariant()}-" +
@@ -234,7 +234,7 @@ public sealed class LocalMercadoLivreIntegrationService
     }
 
     public Task<CatalogSheetSearchResultDto> SearchCatalogSheetsAsync(
-        string companyId, string query, int offset, int limit,
+        Guid companyId, string query, int offset, int limit,
         CancellationToken ct = default)
     {
         var tokens = CatalogSheetSearchRules.ValidateAndTokenize(query);
@@ -287,19 +287,19 @@ public sealed class LocalMercadoLivreIntegrationService
         SyncAdRow ad, CancellationToken ct = default)
     {
 
-        var visits = ad.Visits + 3 + ad.Id % 7;
-        var sales = ad.SalesCount + (ad.SalesCount > 0 && ad.Id % 3 == 0 ? 1 : 0);
+        var visits = ad.Visits + 3 + Math.Abs(ad.Id.GetHashCode()) % 7;
+        var sales = ad.SalesCount + (ad.SalesCount > 0 && Math.Abs(ad.Id.GetHashCode()) % 3 == 0 ? 1 : 0);
         return Task.FromResult((visits, sales));
     }
 
     public Task<IReadOnlyList<QuestionRow>> FetchQuestionsAsync(
-        string companyId, IReadOnlyList<SyncAdRow> ads,
+        Guid companyId, IReadOnlyList<SyncAdRow> ads,
         CancellationToken ct = default) =>
 
         Task.FromResult<IReadOnlyList<QuestionRow>>([]);
 
     public Task AnswerQuestionAsync(
-        string companyId, string mlQuestionId, string answerText,
+        Guid companyId, string mlQuestionId, string answerText,
         CancellationToken ct = default) =>
         Task.CompletedTask;
 
@@ -307,7 +307,7 @@ public sealed class LocalMercadoLivreIntegrationService
         SyncAdRow ad, CancellationToken ct = default)
     {
 
-        if (!ad.CatalogListing && ad.Id % 3 == 0)
+        if (!ad.CatalogListing && Math.Abs(ad.Id.GetHashCode()) % 3 == 0)
             return Task.FromResult<decimal?>(null);
         return Task.FromResult<decimal?>(Math.Round(ad.Price * 0.9m, 2));
     }
@@ -320,33 +320,33 @@ public sealed class LocalMercadoLivreIntegrationService
             "Mercado Livre: publicação atualizada (integração local — sem chamada real)."));
 
     public Task<PublishResult> PauseAdAsync(
-        string companyId, string mlId, CancellationToken ct = default) =>
+        Guid companyId, string mlId, CancellationToken ct = default) =>
         Task.FromResult(new PublishResult(true, mlId,
             "Mercado Livre: anúncio pausado (integração local — sem chamada real)."));
 
     public Task<(decimal, int)> ComparePriceAsync(
-        int adId, decimal currentPrice, decimal? savedMarketPrice,
+        Guid adId, decimal currentPrice, decimal? savedMarketPrice,
         CancellationToken ct = default)
     {
         var market = savedMarketPrice ?? Math.Round(currentPrice * 1.03m, 2);
-        return Task.FromResult((market, 5 + adId % 12));
+        return Task.FromResult((market, 5 + Math.Abs(adId.GetHashCode()) % 12));
     }
 
     public Task<IReadOnlyList<string>> ListSellerItemIdsAsync(
-        string companyId, CancellationToken ct = default) =>
+        Guid companyId, CancellationToken ct = default) =>
         Task.FromResult<IReadOnlyList<string>>([]);
 
     public Task<IReadOnlyList<MlItemSnapshot>> GetItemsAsync(
-        string companyId, IReadOnlyList<string> mlIds,
+        Guid companyId, IReadOnlyList<string> mlIds,
         CancellationToken ct = default) =>
         Task.FromResult<IReadOnlyList<MlItemSnapshot>>([]);
 
     public Task<MlItemSnapshot?> GetItemAsync(
-        string companyId, string mlId, CancellationToken ct = default) =>
+        Guid companyId, string mlId, CancellationToken ct = default) =>
         Task.FromResult<MlItemSnapshot?>(null);
 
     public Task<MlQuestionSnapshot?> GetQuestionAsync(
-        string companyId, string mlQuestionId,
+        Guid companyId, string mlQuestionId,
         CancellationToken ct = default) =>
         Task.FromResult<MlQuestionSnapshot?>(null);
 }

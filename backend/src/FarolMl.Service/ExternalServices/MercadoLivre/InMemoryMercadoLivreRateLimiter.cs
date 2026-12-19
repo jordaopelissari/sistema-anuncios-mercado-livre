@@ -11,7 +11,7 @@ namespace FarolMl.Service.ExternalServices.MercadoLivre;
 
 internal static class RateLimitQueue
 {
-    public static AppException Full(ILogger log, string companyId)
+    public static AppException Full(ILogger log, Guid companyId)
     {
         log.LogWarning(
             "Mercado Livre rate limiter: queue wait limit reached for " +
@@ -104,19 +104,18 @@ public sealed class InMemoryMercadoLivreRateLimiter(
         public DateTimeOffset NextSlot = DateTimeOffset.MinValue;
     }
 
-    private readonly ConcurrentDictionary<string, CompanyGate> _companies =
-        new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<Guid, CompanyGate> _companies = new();
     private readonly AdjustableSemaphore _global = new();
 
     public async Task<T> ExecuteAsync<T>(
-        string companyId,
+        Guid companyId,
         Func<CancellationToken, Task<T>> operation,
         CancellationToken ct = default)
     {
         var limits = await options.GetAsync(ct);
         var (rps, maxConcurrent) = limits.ForCompany(companyId);
         var gate = _companies.GetOrAdd(
-            string.IsNullOrWhiteSpace(companyId) ? "(sem-loja)" : companyId,
+            companyId,
             _ => new CompanyGate());
         var deadline = DateTimeOffset.UtcNow + limits.MaxQueueWait;
 
@@ -169,7 +168,7 @@ public sealed class InMemoryMercadoLivreRateLimiter(
     }
 
     public Task ExecuteAsync(
-        string companyId,
+        Guid companyId,
         Func<CancellationToken, Task> operation,
         CancellationToken ct = default) =>
         ExecuteAsync<object?>(

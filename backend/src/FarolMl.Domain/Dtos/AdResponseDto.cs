@@ -3,9 +3,9 @@ using System.Text.Json.Serialization;
 namespace FarolMl.Domain;
 
 public record AdResponseDto(
-    int Id,
+    Guid Id,
     string Title,
-    string PhotoKey,
+    Guid? PhotoKey,
     decimal? Price,
     int? Stock,
     string Sku,

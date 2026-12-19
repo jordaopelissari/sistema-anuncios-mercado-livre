@@ -2,7 +2,7 @@ namespace FarolMl.Domain;
 
 public class SettingsDto
 {
-    public int Id { get; set; } = 1;
+    public Guid Id { get; set; } = SeedIds.SettingsId;
     public string InitialRegistrationField { get; set; } = "fotos";
     public string Appearance { get; set; } = "preto";
 

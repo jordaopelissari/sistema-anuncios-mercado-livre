@@ -14,26 +14,34 @@ BEGIN
 END
 $$;
 
-DROP FUNCTION IF EXISTS sp_ad_get(integer);
-CREATE OR REPLACE FUNCTION sp_ad_get(p_id integer)
-RETURNS SETOF ads
+CREATE OR REPLACE FUNCTION sp_ad_get(p_id uuid)
+RETURNS TABLE (
+    id uuid, company_id uuid, title text, photo_key uuid,
+    price numeric, stock integer, sku text, barcode text,
+    part_number text, oem_code text, ml_id text, stage text,
+    notes text, template_version integer, template_active boolean,
+    template_republished_at timestamptz, market_price numeric,
+    ml_sync_status text, ml_sync_message text,
+    created_at timestamptz, updated_at timestamptz,
+    condition text, catalog_product_id text, catalog_listing boolean,
+    visits integer, sales_count integer, published_at timestamptz)
 LANGUAGE sql STABLE AS $$
-    SELECT id, company_id, title, COALESCE(photo_key, ''), price, stock,
+    SELECT id, company_id, title, photo_key, price, stock,
            COALESCE(sku, ''), COALESCE(barcode, ''), COALESCE(part_number, ''),
            COALESCE(oem_code, ''), COALESCE(ml_id, ''), stage, COALESCE(notes, ''),
            template_version, template_active, template_republished_at,
            market_price, COALESCE(ml_sync_status, ''), COALESCE(ml_sync_message, ''),
            created_at, updated_at,
-           condition, catalog_product_id, catalog_listing,
+           condition, COALESCE(catalog_product_id, ''), catalog_listing,
            visits, sales_count, published_at
     FROM ads WHERE id = p_id;
 $$;
 
 CREATE OR REPLACE FUNCTION sp_ads_list(
-    p_company text, p_stage text, p_search text, p_sort text,
+    p_company uuid, p_stage text, p_search text, p_sort text,
     p_offset integer, p_limit integer)
 RETURNS TABLE (
-    id integer, company_id text, title text, photo_key text,
+    id uuid, company_id uuid, title text, photo_key uuid,
     price numeric, stock integer, sku text, barcode text,
     part_number text, oem_code text, ml_id text, stage text,
     notes text, template_version integer, template_active boolean,
@@ -42,7 +50,7 @@ RETURNS TABLE (
     created_at timestamptz, updated_at timestamptz,
     template_outdated boolean)
 LANGUAGE sql STABLE AS $$
-    SELECT a.id, a.company_id, a.title, COALESCE(a.photo_key, ''), a.price,
+    SELECT a.id, a.company_id, a.title, a.photo_key, a.price,
            a.stock, COALESCE(a.sku, ''), COALESCE(a.barcode, ''),
            COALESCE(a.part_number, ''), COALESCE(a.oem_code, ''),
            COALESCE(a.ml_id, ''), a.stage, COALESCE(a.notes, ''),
@@ -55,7 +63,7 @@ LANGUAGE sql STABLE AS $$
            AS template_outdated
     FROM ads a
     CROSS JOIN settings c
-    WHERE c.id = 1
+    WHERE c.id = '01a28b99-2801-7001-8000-000000000001'
       AND a.company_id = p_company
       AND (p_stage IS NULL OR p_stage = '' OR a.stage = p_stage)
       AND (p_search IS NULL OR p_search = '' OR
@@ -74,7 +82,7 @@ LANGUAGE sql STABLE AS $$
 $$;
 
 CREATE OR REPLACE FUNCTION sp_ads_counts(
-    p_company text, p_stage text, p_search text)
+    p_company uuid, p_stage text, p_search text)
 RETURNS TABLE (
     photos bigint, registration bigint, review bigint, published bigint,
     paused bigint, finished bigint, total bigint, filtered bigint)
@@ -99,10 +107,10 @@ LANGUAGE sql STABLE AS $$
 $$;
 
 CREATE OR REPLACE FUNCTION sp_ads_report(
-    p_company text, p_report text, p_sort text,
+    p_company uuid, p_report text, p_sort text,
     p_offset integer, p_limit integer)
 RETURNS TABLE (
-    id integer, company_id text, title text, photo_key text,
+    id uuid, company_id uuid, title text, photo_key uuid,
     price numeric, stock integer, sku text, barcode text,
     part_number text, oem_code text, ml_id text, stage text,
     notes text, template_version integer, template_active boolean,
@@ -111,7 +119,7 @@ RETURNS TABLE (
     created_at timestamptz, updated_at timestamptz,
     template_outdated boolean)
 LANGUAGE sql STABLE AS $$
-    SELECT a.id, a.company_id, a.title, COALESCE(a.photo_key, ''), a.price,
+    SELECT a.id, a.company_id, a.title, a.photo_key, a.price,
            a.stock, COALESCE(a.sku, ''), COALESCE(a.barcode, ''),
            COALESCE(a.part_number, ''), COALESCE(a.oem_code, ''),
            COALESCE(a.ml_id, ''), a.stage, COALESCE(a.notes, ''),
@@ -124,7 +132,7 @@ LANGUAGE sql STABLE AS $$
            AS template_outdated
     FROM ads a
     CROSS JOIN settings c
-    WHERE c.id = 1
+    WHERE c.id = '01a28b99-2801-7001-8000-000000000001'
       AND a.company_id = p_company
       AND a.stage = ANY (CASE p_report
             WHEN 'abertos' THEN ARRAY['fotos', 'cadastro', 'revisao']
@@ -142,7 +150,7 @@ LANGUAGE sql STABLE AS $$
 $$;
 
 CREATE OR REPLACE FUNCTION sp_ads_report_total(
-    p_company text, p_report text)
+    p_company uuid, p_report text)
 RETURNS bigint
 LANGUAGE sql STABLE AS $$
     SELECT COUNT(*) FROM ads
@@ -155,9 +163,9 @@ LANGUAGE sql STABLE AS $$
 $$;
 
 CREATE OR REPLACE FUNCTION sp_ads_republish_queue(
-    p_company text, p_sort text, p_offset integer, p_limit integer)
+    p_company uuid, p_sort text, p_offset integer, p_limit integer)
 RETURNS TABLE (
-    id integer, company_id text, title text, photo_key text,
+    id uuid, company_id uuid, title text, photo_key uuid,
     price numeric, stock integer, sku text, barcode text,
     part_number text, oem_code text, ml_id text, stage text,
     notes text, template_version integer, template_active boolean,
@@ -166,7 +174,7 @@ RETURNS TABLE (
     created_at timestamptz, updated_at timestamptz,
     template_outdated boolean)
 LANGUAGE sql STABLE AS $$
-    SELECT a.id, a.company_id, a.title, COALESCE(a.photo_key, ''), a.price,
+    SELECT a.id, a.company_id, a.title, a.photo_key, a.price,
            a.stock, COALESCE(a.sku, ''), COALESCE(a.barcode, ''),
            COALESCE(a.part_number, ''), COALESCE(a.oem_code, ''),
            COALESCE(a.ml_id, ''), a.stage, COALESCE(a.notes, ''),
@@ -176,7 +184,7 @@ LANGUAGE sql STABLE AS $$
            true AS template_outdated
     FROM ads a
     CROSS JOIN settings c
-    WHERE c.id = 1
+    WHERE c.id = '01a28b99-2801-7001-8000-000000000001'
       AND a.company_id = p_company
       AND a.stage IN ('publicado', 'pausado')
       AND (COALESCE(a.template_version, 1) <> c.template_version
@@ -191,31 +199,31 @@ LANGUAGE sql STABLE AS $$
     LIMIT p_limit;
 $$;
 
-CREATE OR REPLACE FUNCTION sp_ads_republish_queue_total(p_company text)
+CREATE OR REPLACE FUNCTION sp_ads_republish_queue_total(p_company uuid)
 RETURNS bigint
 LANGUAGE sql STABLE AS $$
     SELECT COUNT(*) FROM ads a
     CROSS JOIN settings c
-    WHERE c.id = 1
+    WHERE c.id = '01a28b99-2801-7001-8000-000000000001'
       AND a.company_id = p_company
       AND a.stage IN ('publicado', 'pausado')
       AND (COALESCE(a.template_version, 1) <> c.template_version
            OR COALESCE(a.template_active, true) <> c.template_active);
 $$;
 
-CREATE OR REPLACE FUNCTION sp_ads_count_republish(p_company text)
+CREATE OR REPLACE FUNCTION sp_ads_count_republish(p_company uuid)
 RETURNS bigint
 LANGUAGE sql STABLE AS $$
     SELECT sp_ads_republish_queue_total(p_company);
 $$;
 
 CREATE OR REPLACE FUNCTION sp_ads_republish_batch(
-    p_company text, p_ids integer[], p_version integer, p_active boolean,
+    p_company uuid, p_ids uuid[], p_version integer, p_active boolean,
     p_now timestamptz)
-RETURNS TABLE (id integer, republished boolean, message text)
+RETURNS TABLE (id uuid, republished boolean, message text)
 LANGUAGE plpgsql AS $$
 DECLARE
-    v_id integer;
+    v_id uuid;
     v_ad record;
 BEGIN
     FOREACH v_id IN ARRAY p_ids LOOP
@@ -243,17 +251,16 @@ BEGIN
 END;
 $$;
 
-DROP FUNCTION IF EXISTS sp_prices_analysis(text);
-CREATE OR REPLACE FUNCTION sp_prices_analysis(p_company text)
+CREATE OR REPLACE FUNCTION sp_prices_analysis(p_company uuid)
 RETURNS TABLE (
-    id integer, title text, photo_key text, ml_id text, stage text,
+    id uuid, title text, photo_key uuid, ml_id text, stage text,
     price numeric, market_price numeric,
     ml_sync_status text, ml_sync_message text, updated_at timestamptz,
     condition text, catalog_product_id text, catalog_listing boolean,
     visits integer, sales_count integer, published_at timestamptz,
     created_at timestamptz)
 LANGUAGE sql STABLE AS $$
-    SELECT id, title, COALESCE(photo_key, ''), COALESCE(ml_id, ''), stage,
+    SELECT id, title, photo_key, COALESCE(ml_id, ''), stage,
            price, market_price, COALESCE(ml_sync_status, ''),
            COALESCE(ml_sync_message, ''), updated_at,
            condition, COALESCE(catalog_product_id, ''), catalog_listing,
@@ -265,8 +272,8 @@ $$;
 
 CREATE OR REPLACE FUNCTION sp_companies_list()
 RETURNS TABLE (
-    id text, name text, tagline text, theme text, logo text,
-    custom_logo_key text, super_user_username text,
+    id uuid, slug text, name text, tagline text, theme text, logo text,
+    custom_logo_key uuid, super_user_username text,
     super_user_email text, super_user_disabled boolean,
     active boolean, inactive_reason text,
     photos_per_ad_limit integer, max_photos_limit integer,
@@ -275,8 +282,8 @@ RETURNS TABLE (
     ml_requests_per_second_override double precision,
     ml_max_concurrent_override integer, plan text)
 LANGUAGE sql STABLE AS $$
-    SELECT l.id, l.name, l.tagline, l.theme, l.logo,
-           COALESCE(l.custom_logo_key, ''), l.super_user_username,
+    SELECT l.id, l.slug, l.name, l.tagline, l.theme, l.logo,
+           l.custom_logo_key, l.super_user_username,
            COALESCE(l.super_user_email, ''), l.super_user_disabled, l.active,
            COALESCE(l.inactive_reason, ''), l.photos_per_ad_limit,
            l.max_photos_limit, l.ai_confidence_index, l.updated_at,
@@ -289,10 +296,18 @@ LANGUAGE sql STABLE AS $$
     ORDER BY l.id;
 $$;
 
-CREATE OR REPLACE FUNCTION sp_company_get(p_id text)
-RETURNS SETOF companies
+CREATE OR REPLACE FUNCTION sp_company_get(p_id uuid)
+RETURNS TABLE (
+    id uuid, slug text, name text, tagline text, theme text, logo text,
+    custom_logo_key uuid, super_user_username text,
+    super_user_email text, super_user_disabled boolean,
+    active boolean, inactive_reason text,
+    photos_per_ad_limit integer, max_photos_limit integer,
+    ai_confidence_index double precision, updated_at timestamptz,
+    ml_requests_per_second_override double precision,
+    ml_max_concurrent_override integer, plan text)
 LANGUAGE sql STABLE AS $$
-    SELECT id, name, tagline, theme, logo, COALESCE(custom_logo_key, ''),
+    SELECT id, slug, name, tagline, theme, logo, custom_logo_key,
            super_user_username, COALESCE(super_user_email, ''),
            super_user_disabled, active, COALESCE(inactive_reason, ''),
            photos_per_ad_limit, max_photos_limit, ai_confidence_index,
@@ -301,9 +316,20 @@ LANGUAGE sql STABLE AS $$
     FROM companies WHERE id = p_id;
 $$;
 
-DROP FUNCTION IF EXISTS sp_users_list(text);
-CREATE OR REPLACE FUNCTION sp_users_list(p_company text)
-RETURNS SETOF user_permissions
+CREATE OR REPLACE FUNCTION sp_users_list(p_company uuid)
+RETURNS TABLE (
+    id uuid, company_id uuid, username text, email text,
+    can_create_ads boolean, can_publish_ads boolean,
+    can_change_price boolean, can_edit_identity boolean,
+    can_edit_banner boolean, can_edit_margin boolean,
+    can_edit_photo_limit boolean, can_edit_ai_index boolean,
+    can_validate_price boolean, can_view_reports boolean,
+    updated_at timestamptz, can_answer_questions boolean,
+    can_use_answer_suggestion boolean,
+    can_connect_mercado_livre boolean,
+    can_use_barcode_lookup boolean, can_use_catalog_dispute boolean,
+    can_use_ai_photo boolean, connection_method text,
+    second_factor text)
 LANGUAGE sql STABLE AS $$
     SELECT id, company_id, username, COALESCE(email, ''),
            can_create_ads, can_publish_ads, can_change_price,
@@ -318,15 +344,19 @@ LANGUAGE sql STABLE AS $$
 $$;
 
 CREATE OR REPLACE FUNCTION sp_credential_get(p_username text)
-RETURNS SETOF credentials
+RETURNS TABLE (
+    id uuid, username text, company_id uuid, role text,
+    password_hash text, updated_at timestamptz)
 LANGUAGE sql STABLE AS $$
-    SELECT id, username, COALESCE(company_id, ''), role, password_hash,
+    SELECT id, username, company_id, role, password_hash,
            updated_at
     FROM credentials WHERE username = p_username;
 $$;
 
 CREATE OR REPLACE FUNCTION sp_credential_requests_list()
-RETURNS SETOF credential_requests
+RETURNS TABLE (
+    id uuid, company_id uuid, username text, type text,
+    new_username text, status text, created_at timestamptz)
 LANGUAGE sql STABLE AS $$
     SELECT id, company_id, username, type, COALESCE(new_username, ''),
            status, created_at
@@ -334,7 +364,16 @@ LANGUAGE sql STABLE AS $$
 $$;
 
 CREATE OR REPLACE FUNCTION sp_settings_get()
-RETURNS SETOF settings
+RETURNS TABLE (
+    id uuid, initial_registration_field text, appearance text,
+    template_active boolean, template_html text,
+    template_version integer, sale_fee_percent numeric,
+    items_per_page integer, items_per_page_prices integer,
+    items_per_page_reports integer, items_per_page_republish integer,
+    updated_at timestamptz, items_per_page_catalog integer,
+    ml_requests_per_second_per_company double precision,
+    ml_max_concurrent_per_company integer,
+    ml_max_concurrent_requests integer, identity_version integer)
 LANGUAGE sql STABLE AS $$
     SELECT id, initial_registration_field, appearance, template_active,
            COALESCE(template_html, ''), template_version, sale_fee_percent,
@@ -343,25 +382,31 @@ LANGUAGE sql STABLE AS $$
            ml_requests_per_second_per_company,
            ml_max_concurrent_per_company, ml_max_concurrent_requests,
            identity_version
-    FROM settings WHERE id = 1;
+    FROM settings WHERE id = '01a28b99-2801-7001-8000-000000000001';
 $$;
 
 CREATE OR REPLACE FUNCTION sp_catalog_search(p_mode text, p_code text)
-RETURNS SETOF catalog_lookup
+RETURNS TABLE (
+    id uuid, sku text, barcode text, title text, vehicle text,
+    years text, side text, condition text, part_number text,
+    oem text, price numeric, stock integer, photo_key uuid)
 LANGUAGE sql STABLE AS $$
     SELECT id, sku, barcode, title, vehicle, years, side, condition,
-           part_number, oem, price, stock, COALESCE(photo_key, '')
+           part_number, oem, price, stock, photo_key
     FROM catalog_lookup
     WHERE (p_mode = 'sku' AND sku = p_code)
-       OR (p_mode = 'foto' AND photo_key = p_code)
+       OR (p_mode = 'foto' AND photo_key::text = p_code)
        OR (p_mode <> 'sku' AND p_mode <> 'foto' AND barcode = p_code)
     LIMIT 1;
 $$;
 
-CREATE OR REPLACE FUNCTION sp_file_get(p_key text)
-RETURNS SETOF files
+CREATE OR REPLACE FUNCTION sp_file_get(p_key uuid)
+RETURNS TABLE (
+    key uuid, mime_type text, content_base64 text,
+    updated_at timestamptz)
 LANGUAGE sql STABLE AS $$
-    SELECT * FROM files WHERE key = p_key;
+    SELECT key, mime_type, content_base64, updated_at
+    FROM files WHERE key = p_key;
 $$;
 
 CREATE OR REPLACE FUNCTION sp_counts()
@@ -378,12 +423,9 @@ LANGUAGE sql STABLE AS $$
            (SELECT COUNT(*) FROM files);
 $$;
 
-DROP PROCEDURE IF EXISTS sp_ad_create(
-    integer, text, text, text, numeric, integer, text, text, text,
-    text, text, text, text, timestamptz, timestamptz);
 CREATE OR REPLACE PROCEDURE sp_ad_create(
-    INOUT p_id integer,
-    p_company text, p_title text, p_photo_key text, p_price numeric,
+    INOUT p_id uuid,
+    p_company uuid, p_title text, p_photo_key uuid, p_price numeric,
     p_stock integer, p_sku text, p_barcode text,
     p_part_number text, p_oem_code text, p_ml_id text,
     p_stage text, p_notes text,
@@ -393,11 +435,13 @@ CREATE OR REPLACE PROCEDURE sp_ad_create(
 LANGUAGE plpgsql AS $$
 BEGIN
     INSERT INTO ads (
-        company_id, title, photo_key, price, stock, sku, barcode,
+        id, company_id, title, photo_key, price, stock, sku, barcode,
         part_number, oem_code, ml_id, stage, notes,
         created_at, updated_at,
         condition, catalog_product_id, catalog_listing, published_at)
     VALUES (
+        COALESCE(NULLIF(p_id, '00000000-0000-0000-0000-000000000000'::uuid),
+                 fn_uuid_v7()),
         p_company, p_title, p_photo_key, p_price, p_stock, p_sku,
         p_barcode, p_part_number, p_oem_code, p_ml_id,
         p_stage, p_notes, p_created_at, p_updated_at,
@@ -409,13 +453,9 @@ BEGIN
 END;
 $$;
 
-DROP PROCEDURE IF EXISTS sp_ad_update(
-    integer, text, text, text, numeric, integer, text, text, text,
-    text, text, text, text, integer, boolean, timestamptz, numeric,
-    text, text, timestamptz);
 CREATE OR REPLACE PROCEDURE sp_ad_update(
-    p_id integer,
-    p_company text, p_title text, p_photo_key text, p_price numeric,
+    p_id uuid,
+    p_company uuid, p_title text, p_photo_key uuid, p_price numeric,
     p_stock integer, p_sku text, p_barcode text,
     p_part_number text, p_oem_code text, p_ml_id text,
     p_stage text, p_notes text,
@@ -448,19 +488,19 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE PROCEDURE sp_ad_delete(p_id integer)
+CREATE OR REPLACE PROCEDURE sp_ad_delete(p_id uuid)
 LANGUAGE sql AS $$
     DELETE FROM ads WHERE id = p_id;
 $$;
 
 CREATE OR REPLACE PROCEDURE sp_ad_set_market_price(
-    p_id integer, p_market_price numeric)
+    p_id uuid, p_market_price numeric)
 LANGUAGE sql AS $$
     UPDATE ads SET market_price = p_market_price WHERE id = p_id;
 $$;
 
 CREATE OR REPLACE PROCEDURE sp_ad_set_price(
-    p_id integer, p_price numeric,
+    p_id uuid, p_price numeric,
     p_ml_sync_status text, p_ml_sync_message text,
     p_updated_at timestamptz)
 LANGUAGE sql AS $$
@@ -473,8 +513,8 @@ LANGUAGE sql AS $$
 $$;
 
 CREATE OR REPLACE PROCEDURE sp_company_update(
-    p_id text, p_name text, p_tagline text, p_theme text, p_logo text,
-    p_custom_logo_key text, p_super_user_username text, p_super_user_email text,
+    p_id uuid, p_name text, p_tagline text, p_theme text, p_logo text,
+    p_custom_logo_key uuid, p_super_user_username text, p_super_user_email text,
     p_super_user_disabled boolean, p_active boolean, p_inactive_reason text,
     p_photos_per_ad_limit integer, p_max_photos_limit integer, p_ai_confidence_index double precision,
     p_updated_at timestamptz,
@@ -501,16 +541,13 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE PROCEDURE sp_company_delete_permissions(p_company text)
+CREATE OR REPLACE PROCEDURE sp_company_delete_permissions(p_company uuid)
 LANGUAGE sql AS $$
     DELETE FROM user_permissions WHERE company_id = p_company;
 $$;
 
-DROP PROCEDURE IF EXISTS sp_permission_save(
-    text, text, text, boolean, boolean, boolean, boolean, boolean,
-    boolean, boolean, boolean, boolean, boolean, timestamptz);
 CREATE OR REPLACE PROCEDURE sp_permission_save(
-    p_company text, p_username text, p_email text,
+    p_company uuid, p_username text, p_email text,
     p_create_ads boolean, p_publish_ads boolean, p_change_price boolean,
     p_edit_identity boolean, p_edit_banner boolean,
     p_edit_margin boolean, p_edit_photo_limit boolean,
@@ -564,7 +601,7 @@ END;
 $$;
 
 CREATE OR REPLACE PROCEDURE sp_permission_cascade_super_user(
-    p_company text, p_username text)
+    p_company uuid, p_username text)
 LANGUAGE plpgsql AS $$
 DECLARE
     v record;
@@ -598,7 +635,7 @@ END;
 $$;
 
 CREATE OR REPLACE PROCEDURE sp_credential_save(
-    p_username text, p_company_id text, p_role text, p_password_hash text,
+    p_username text, p_company_id uuid, p_role text, p_password_hash text,
     p_updated_at timestamptz)
 LANGUAGE plpgsql AS $$
 BEGIN
@@ -632,7 +669,7 @@ LANGUAGE sql AS $$
         items_per_page_reports, items_per_page_republish,
         updated_at, items_per_page_catalog)
     VALUES (
-        1, 'fotos', 'preto', true, NULL, 1, 17,
+        '01a28b99-2801-7001-8000-000000000001', 'fotos', 'preto', true, NULL, 1, 17,
         10, 10, 10, 10, now(), 5)
     ON CONFLICT (id) DO NOTHING;
 $$;
@@ -667,25 +704,28 @@ BEGIN
         ml_max_concurrent_per_company = p_ml_max_concurrent_per_company,
         ml_max_concurrent_requests = p_ml_max_concurrent_requests,
         updated_at = p_updated_at
-    WHERE id = 1;
+    WHERE id = '01a28b99-2801-7001-8000-000000000001';
 END;
 $$;
 
 CREATE OR REPLACE PROCEDURE sp_credential_request_create(
-    INOUT p_id integer,
-    p_company text, p_username text, p_type text, p_new_username text,
+    INOUT p_id uuid,
+    p_company uuid, p_username text, p_type text, p_new_username text,
     p_status text, p_created_at timestamptz)
 LANGUAGE plpgsql AS $$
 BEGIN
     INSERT INTO credential_requests (
-        company_id, username, type, new_username, status, created_at)
-    VALUES (p_company, p_username, p_type, p_new_username, p_status, p_created_at)
+        id, company_id, username, type, new_username, status, created_at)
+    VALUES (
+        COALESCE(NULLIF(p_id, '00000000-0000-0000-0000-000000000000'::uuid),
+                 fn_uuid_v7()),
+        p_company, p_username, p_type, p_new_username, p_status, p_created_at)
     RETURNING id INTO p_id;
 END;
 $$;
 
 CREATE OR REPLACE PROCEDURE sp_credential_request_resolve(
-    p_id integer, p_status text, p_username text)
+    p_id uuid, p_status text, p_username text)
 LANGUAGE sql AS $$
     UPDATE credential_requests
     SET status = p_status, username = p_username
@@ -693,7 +733,7 @@ LANGUAGE sql AS $$
 $$;
 
 CREATE OR REPLACE PROCEDURE sp_file_save(
-    p_key text, p_mime text, p_base64 text, p_updated_at timestamptz)
+    p_key uuid, p_mime text, p_base64 text, p_updated_at timestamptz)
 LANGUAGE plpgsql AS $$
 BEGIN
     INSERT INTO files (key, mime_type, content_base64, updated_at)
@@ -705,9 +745,9 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION sp_ads_for_sync(p_company text)
+CREATE OR REPLACE FUNCTION sp_ads_for_sync(p_company uuid)
 RETURNS TABLE (
-    id integer, company_id text, title text, ml_id text, stage text,
+    id uuid, company_id uuid, title text, ml_id text, stage text,
     price numeric, condition text, catalog_product_id text,
     catalog_listing boolean, visits integer, sales_count integer,
     published_at timestamptz, created_at timestamptz)
@@ -721,14 +761,14 @@ LANGUAGE sql STABLE AS $$
 $$;
 
 CREATE OR REPLACE PROCEDURE sp_ad_set_metrics(
-    p_id integer, p_visits integer, p_sales_count integer)
+    p_id uuid, p_visits integer, p_sales_count integer)
 LANGUAGE sql AS $$
     UPDATE ads SET visits = p_visits, sales_count = p_sales_count
     WHERE id = p_id;
 $$;
 
 CREATE OR REPLACE PROCEDURE sp_question_upsert(
-    p_company text, p_ad_id integer, p_ml_question_id text,
+    p_company uuid, p_ad_id uuid, p_ml_question_id text,
     p_buyer text, p_text text, p_status text,
     p_created_at timestamptz, p_updated_at timestamptz)
 LANGUAGE plpgsql AS $$
@@ -747,15 +787,15 @@ END;
 $$;
 
 CREATE OR REPLACE FUNCTION sp_questions_list(
-    p_company text, p_status text, p_offset integer, p_limit integer)
+    p_company uuid, p_status text, p_offset integer, p_limit integer)
 RETURNS TABLE (
-    id integer, company_id text, ad_id integer, ad_title text,
-    photo_key text, ml_question_id text, buyer_username text,
+    id uuid, company_id uuid, ad_id uuid, ad_title text,
+    photo_key uuid, ml_question_id text, buyer_username text,
     question_text text, status text, created_at timestamptz,
     updated_at timestamptz, answer_text text, answered_by text,
     answer_source text, answered_at timestamptz)
 LANGUAGE sql STABLE AS $$
-    SELECT q.id, q.company_id, q.ad_id, a.title, COALESCE(a.photo_key, ''),
+    SELECT q.id, q.company_id, q.ad_id, a.title, a.photo_key,
            q.ml_question_id, q.buyer_username, q.question_text, q.status,
            q.created_at, q.updated_at,
            COALESCE(ans.answer_text, ''), COALESCE(ans.answered_by, ''),
@@ -774,7 +814,7 @@ LANGUAGE sql STABLE AS $$
     OFFSET p_offset LIMIT p_limit;
 $$;
 
-CREATE OR REPLACE FUNCTION sp_questions_counts(p_company text, p_status text)
+CREATE OR REPLACE FUNCTION sp_questions_counts(p_company uuid, p_status text)
 RETURNS TABLE (total bigint, pending bigint)
 LANGUAGE sql STABLE AS $$
     SELECT
@@ -785,15 +825,15 @@ LANGUAGE sql STABLE AS $$
          WHERE company_id = p_company AND status = 'pending');
 $$;
 
-CREATE OR REPLACE FUNCTION sp_question_get(p_id integer)
+CREATE OR REPLACE FUNCTION sp_question_get(p_id uuid)
 RETURNS TABLE (
-    id integer, company_id text, ad_id integer, ad_title text,
-    photo_key text, ml_question_id text, buyer_username text,
+    id uuid, company_id uuid, ad_id uuid, ad_title text,
+    photo_key uuid, ml_question_id text, buyer_username text,
     question_text text, status text, created_at timestamptz,
     updated_at timestamptz, answer_text text, answered_by text,
     answer_source text, answered_at timestamptz)
 LANGUAGE sql STABLE AS $$
-    SELECT q.id, q.company_id, q.ad_id, a.title, COALESCE(a.photo_key, ''),
+    SELECT q.id, q.company_id, q.ad_id, a.title, a.photo_key,
            q.ml_question_id, q.buyer_username, q.question_text, q.status,
            q.created_at, q.updated_at,
            COALESCE(ans.answer_text, ''), COALESCE(ans.answered_by, ''),
@@ -810,15 +850,15 @@ LANGUAGE sql STABLE AS $$
 $$;
 
 CREATE OR REPLACE FUNCTION sp_questions_history(
-    p_company text, p_ad_id integer, p_buyer text)
+    p_company uuid, p_ad_id uuid, p_buyer text)
 RETURNS TABLE (
-    id integer, company_id text, ad_id integer, ad_title text,
-    photo_key text, ml_question_id text, buyer_username text,
+    id uuid, company_id uuid, ad_id uuid, ad_title text,
+    photo_key uuid, ml_question_id text, buyer_username text,
     question_text text, status text, created_at timestamptz,
     updated_at timestamptz, answer_text text, answered_by text,
     answer_source text, answered_at timestamptz)
 LANGUAGE sql STABLE AS $$
-    SELECT q.id, q.company_id, q.ad_id, a.title, COALESCE(a.photo_key, ''),
+    SELECT q.id, q.company_id, q.ad_id, a.title, a.photo_key,
            q.ml_question_id, q.buyer_username, q.question_text, q.status,
            q.created_at, q.updated_at,
            COALESCE(ans.answer_text, ''), COALESCE(ans.answered_by, ''),
@@ -836,22 +876,25 @@ LANGUAGE sql STABLE AS $$
     ORDER BY q.created_at ASC;
 $$;
 
-CREATE OR REPLACE FUNCTION sp_questions_count_by_ad(p_ad_id integer)
+CREATE OR REPLACE FUNCTION sp_questions_count_by_ad(p_ad_id uuid)
 RETURNS bigint
 LANGUAGE sql STABLE AS $$
     SELECT COUNT(*) FROM ad_questions WHERE ad_id = p_ad_id;
 $$;
 
 CREATE OR REPLACE PROCEDURE sp_question_answer_create(
-    INOUT p_id integer,
-    p_question_id integer, p_answer_text text, p_answered_by text,
+    INOUT p_id uuid,
+    p_question_id uuid, p_answer_text text, p_answered_by text,
     p_source text, p_created_at timestamptz)
 LANGUAGE plpgsql AS $$
 BEGIN
     INSERT INTO ad_question_answers (
-        question_id, answer_text, answered_by, source, created_at)
-    VALUES (p_question_id, p_answer_text, p_answered_by, p_source,
-            p_created_at)
+        id, question_id, answer_text, answered_by, source, created_at)
+    VALUES (
+        COALESCE(NULLIF(p_id, '00000000-0000-0000-0000-000000000000'::uuid),
+                 fn_uuid_v7()),
+        p_question_id, p_answer_text, p_answered_by, p_source,
+        p_created_at)
     RETURNING id INTO p_id;
     UPDATE ad_questions
     SET status = 'answered', updated_at = p_created_at
@@ -860,7 +903,7 @@ END;
 $$;
 
 CREATE OR REPLACE PROCEDURE sp_competition_reading_create(
-    p_company text, p_ad_id integer, p_catalog_product_id text,
+    p_company uuid, p_ad_id uuid, p_catalog_product_id text,
     p_status text, p_price_to_win numeric, p_current_price numeric,
     p_visit_share double precision, p_competitors integer,
     p_boosts text, p_winner_seller text, p_winner_price numeric,
@@ -875,17 +918,26 @@ LANGUAGE sql AS $$
             p_boosts, p_winner_seller, p_winner_price, p_read_at);
 $$;
 
-CREATE OR REPLACE FUNCTION sp_competition_latest(p_company text)
-RETURNS SETOF competition_readings
+CREATE OR REPLACE FUNCTION sp_competition_latest(p_company uuid)
+RETURNS TABLE (
+    id uuid, company_id uuid, ad_id uuid, catalog_product_id text,
+    status text, price_to_win numeric, current_price numeric,
+    visit_share double precision,
+    competitors_sharing_first_place integer, boosts text,
+    winner_seller text, winner_price numeric, read_at timestamptz)
 LANGUAGE sql STABLE AS $$
-    SELECT DISTINCT ON (ad_id) *
+    SELECT DISTINCT ON (ad_id)
+        id, company_id, ad_id, catalog_product_id, status,
+        price_to_win, current_price, visit_share,
+        competitors_sharing_first_place, boosts, winner_seller,
+        winner_price, read_at
     FROM competition_readings
     WHERE company_id = p_company
     ORDER BY ad_id, read_at DESC, id DESC;
 $$;
 
 CREATE OR REPLACE PROCEDURE sp_price_diagnostic_replace(
-    p_company text, p_ad_id integer, p_kind text, p_severity text,
+    p_company uuid, p_ad_id uuid, p_kind text, p_severity text,
     p_reason text, p_suggested_price numeric, p_created_at timestamptz)
 LANGUAGE plpgsql AS $$
 BEGIN
@@ -903,16 +955,20 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION sp_price_diagnostics_list(p_company text)
-RETURNS SETOF price_diagnostics
+CREATE OR REPLACE FUNCTION sp_price_diagnostics_list(p_company uuid)
+RETURNS TABLE (
+    id uuid, company_id uuid, ad_id uuid, kind text, severity text,
+    reason text, suggested_price numeric, created_at timestamptz)
 LANGUAGE sql STABLE AS $$
-    SELECT * FROM price_diagnostics
+    SELECT id, company_id, ad_id, kind, severity, reason,
+           suggested_price, created_at
+    FROM price_diagnostics
     WHERE company_id = p_company
     ORDER BY ad_id;
 $$;
 
 CREATE OR REPLACE FUNCTION sp_user_preference_get(
-    p_company text, p_username text, p_key text)
+    p_company uuid, p_username text, p_key text)
 RETURNS text
 LANGUAGE sql STABLE AS $$
     SELECT COALESCE((
@@ -922,7 +978,7 @@ LANGUAGE sql STABLE AS $$
 $$;
 
 CREATE OR REPLACE PROCEDURE sp_user_preference_set(
-    p_company text, p_username text, p_key text, p_value text,
+    p_company uuid, p_username text, p_key text, p_value text,
     p_updated_at timestamptz)
 LANGUAGE plpgsql AS $$
 BEGIN
@@ -938,13 +994,8 @@ $$;
 CREATE OR REPLACE PROCEDURE sp_ml_local_seed_demo()
 LANGUAGE plpgsql AS $$
 DECLARE
-    v_ad integer;
+    v_ad uuid;
 BEGIN
-    -- Internal lookup entries for the four NEW catalog/buy-box demo
-    -- products, so the quick registration step 1 returns the same
-    -- product whose catalog sheet step 2 searches (titles match the
-    -- local sheets). Existing databases get them here, idempotently,
-    -- without destroying the volume.
     INSERT INTO catalog_lookup (sku, barcode, title, vehicle, years,
         side, condition, part_number, oem, price, stock, photo_key)
     SELECT v.sku, v.barcode, v.title, v.vehicle, v.years, v.side,
@@ -954,114 +1005,108 @@ BEGIN
          'Amortecedor Traseiro Monroe Onix / Prisma 2013 a 2019',
          'Chevrolet Onix / Prisma', '2013 a 2019', 'Não se aplica',
          'Novo', 'MONROE-ONIX-TR', 'Monroe MONROE-ONIX-TR',
-         259.9, 7, 'amortecedor'),
+         259.9, 7, '01a28b99-2865-7065-8006-000000000065'),
         ('BAT-BSH-60D', '7894004004048',
          'Bateria Bosch S6X 60D 12V 60Ah Livre de Manutenção',
          'Universal', '—', 'Não se aplica',
-         'Novo', 'S6X60D', 'Bosch S6X 60D', 549.9, 10, 'bateria'),
+         'Novo', 'S6X60D', 'Bosch S6X 60D', 549.9, 10, '01a28b99-2867-7067-8006-000000000067'),
         ('PST-FRT-JG4', '7892002002024',
          'Pastilha de Freio Dianteira — jogo com 4 peças',
          'Aplicação universal (conferir na descrição)', '—',
          'Não se aplica', 'Novo', 'N-1234', 'Cobreq N-1234',
-         119.9, 30, 'pastilha'),
+         119.9, 30, '01a28b99-286c-706c-8006-00000000006c'),
         ('BMB-UNV-3BAR', '7893003003031',
          'Bomba de Combustível Elétrica Universal 3 Bar',
          'Universal', '—', 'Não se aplica',
          'Novo', '0580454001', 'OEM Bosch 0580454001',
-         189.9, 20, 'bomba')
+         189.9, 20, '01a28b99-2868-7068-8006-000000000068')
     ) AS v(sku, barcode, title, vehicle, years, side, condition,
            part_number, oem, price, stock, photo_key)
     WHERE NOT EXISTS (
         SELECT 1 FROM catalog_lookup c WHERE c.sku = v.sku);
-
-    -- Catalog ads (new): losing, winning, sharing first place, listed.
     UPDATE ads SET condition = 'novo', catalog_listing = true,
         catalog_product_id = 'MLB-CATALOG-MONROE-ONIX',
         visits = 1240, sales_count = 18,
         published_at = now() - interval '40 days'
-    WHERE company_id = 'uniao' AND sku = 'AMT-TRS-MNR' AND visits = 0;
+    WHERE company_id = '01a28b99-2802-7002-8000-000000000002' AND sku = 'AMT-TRS-MNR' AND visits = 0;
     UPDATE ads SET condition = 'novo', catalog_listing = true,
         catalog_product_id = 'MLB-CATALOG-BATERIA-BOSCH-60',
         visits = 980, sales_count = 31,
         published_at = now() - interval '55 days'
-    WHERE company_id = 'uniao' AND sku = 'BAT-BSH-60D' AND visits = 0;
+    WHERE company_id = '01a28b99-2802-7002-8000-000000000002' AND sku = 'BAT-BSH-60D' AND visits = 0;
     UPDATE ads SET condition = 'novo', catalog_listing = true,
         catalog_product_id = 'MLB-CATALOG-PASTILHA-FREIO',
         visits = 640, sales_count = 22,
         published_at = now() - interval '30 days'
-    WHERE company_id = 'uniao' AND sku = 'PST-FRT-JG4' AND visits = 0;
+    WHERE company_id = '01a28b99-2802-7002-8000-000000000002' AND sku = 'PST-FRT-JG4' AND visits = 0;
     UPDATE ads SET condition = 'novo', catalog_listing = true,
         catalog_product_id = 'MLB-CATALOG-BOMBA-UNIVERSAL',
         visits = 150, sales_count = 1,
         published_at = now() - interval '18 days'
-    WHERE company_id = 'uniao' AND sku = 'BMB-UNV-3BAR' AND visits = 0;
-    -- Used ads stuck: many visits and questions, zero sales.
+    WHERE company_id = '01a28b99-2802-7002-8000-000000000002' AND sku = 'BMB-UNV-3BAR' AND visits = 0;
     UPDATE ads SET condition = 'usado', catalog_listing = false,
         visits = 480, sales_count = 0,
         published_at = now() - interval '32 days'
-    WHERE company_id = 'uniao' AND sku = 'ALT-130A-SON' AND visits = 0;
+    WHERE company_id = '01a28b99-2802-7002-8000-000000000002' AND sku = 'ALT-130A-SON' AND visits = 0;
     UPDATE ads SET condition = 'usado', catalog_listing = false,
         visits = 690, sales_count = 0,
         published_at = now() - interval '47 days'
-    WHERE company_id = 'uniao' AND sku = 'AMT-DNT-CFP' AND visits = 0;
+    WHERE company_id = '01a28b99-2802-7002-8000-000000000002' AND sku = 'AMT-DNT-CFP' AND visits = 0;
     UPDATE ads SET condition = 'usado', catalog_listing = false,
         visits = 210, sales_count = 0,
         published_at = now() - interval '21 days'
-    WHERE company_id = 'uniao' AND sku = 'FAR-MC-LD' AND visits = 0;
-    -- Standalone new ad selling normally (control case).
+    WHERE company_id = '01a28b99-2802-7002-8000-000000000002' AND sku = 'FAR-MC-LD' AND visits = 0;
     UPDATE ads SET condition = 'novo', catalog_listing = false,
         visits = 95, sales_count = 2,
         published_at = now() - interval '12 days'
-    WHERE company_id = 'uniao' AND sku = 'BMB-FLX-BSH' AND visits = 0;
+    WHERE company_id = '01a28b99-2802-7002-8000-000000000002' AND sku = 'BMB-FLX-BSH' AND visits = 0;
 
     IF NOT EXISTS (SELECT 1 FROM ad_questions) THEN
-        -- Super users start able to answer and use the AI suggestion;
-        -- they grant the same to their users (cascade rule applies).
         UPDATE user_permissions
         SET can_answer_questions = true, can_use_answer_suggestion = true
-        WHERE (company_id = 'uniao' AND username = 'otavio')
-           OR (company_id = 'istranhu' AND username = 'douglas');
+        WHERE (company_id = '01a28b99-2802-7002-8000-000000000002' AND username = 'otavio')
+           OR (company_id = '01a28b99-2803-7003-8000-000000000003' AND username = 'douglas');
 
         SELECT id INTO v_ad FROM ads
-        WHERE company_id = 'uniao' AND sku = 'ALT-130A-SON' LIMIT 1;
+        WHERE company_id = '01a28b99-2802-7002-8000-000000000002' AND sku = 'ALT-130A-SON' LIMIT 1;
         IF v_ad IS NOT NULL THEN
             INSERT INTO ad_questions (company_id, ad_id, ml_question_id,
                 buyer_username, question_text, status, created_at, updated_at)
             VALUES
-              ('uniao', v_ad, 'LOCAL-Q-1001', 'comprador_marcio',
+              ('01a28b99-2802-7002-8000-000000000002', v_ad, 'LOCAL-Q-1001', 'comprador_marcio',
                'Serve no Sonata 2008? O alternador é original ou recondicionado?',
                'pending', now() - interval '2 days', now() - interval '2 days'),
-              ('uniao', v_ad, 'LOCAL-Q-1002', 'oficina_do_ze',
+              ('01a28b99-2802-7002-8000-000000000002', v_ad, 'LOCAL-Q-1002', 'oficina_do_ze',
                'Faz desconto se eu buscar na loja? Preciso pra hoje.',
                'pending', now() - interval '1 day', now() - interval '1 day'),
-              ('uniao', v_ad, 'LOCAL-Q-1003', 'comprador_marcio',
+              ('01a28b99-2802-7002-8000-000000000002', v_ad, 'LOCAL-Q-1003', 'comprador_marcio',
                'Tem garantia? Quanto tempo?',
                'pending', now() - interval '5 hours', now() - interval '5 hours')
             ON CONFLICT (ml_question_id) DO NOTHING;
         END IF;
 
         SELECT id INTO v_ad FROM ads
-        WHERE company_id = 'uniao' AND sku = 'AMT-DNT-CFP' LIMIT 1;
+        WHERE company_id = '01a28b99-2802-7002-8000-000000000002' AND sku = 'AMT-DNT-CFP' LIMIT 1;
         IF v_ad IS NOT NULL THEN
             INSERT INTO ad_questions (company_id, ad_id, ml_question_id,
                 buyer_username, question_text, status, created_at, updated_at)
             VALUES
-              ('uniao', v_ad, 'LOCAL-Q-2001', 'gol_g5_2011',
+              ('01a28b99-2802-7002-8000-000000000002', v_ad, 'LOCAL-Q-2001', 'gol_g5_2011',
                'É o dianteiro esquerdo ou direito? Vende o par?',
                'pending', now() - interval '3 days', now() - interval '3 days'),
-              ('uniao', v_ad, 'LOCAL-Q-2002', 'gol_g5_2011',
+              ('01a28b99-2802-7002-8000-000000000002', v_ad, 'LOCAL-Q-2002', 'gol_g5_2011',
                'O frete pra Campinas fica quanto?',
                'pending', now() - interval '2 days', now() - interval '2 days')
             ON CONFLICT (ml_question_id) DO NOTHING;
         END IF;
 
         SELECT id INTO v_ad FROM ads
-        WHERE company_id = 'uniao' AND sku = 'AMT-TRS-MNR' LIMIT 1;
+        WHERE company_id = '01a28b99-2802-7002-8000-000000000002' AND sku = 'AMT-TRS-MNR' LIMIT 1;
         IF v_ad IS NOT NULL THEN
             INSERT INTO ad_questions (company_id, ad_id, ml_question_id,
                 buyer_username, question_text, status, created_at, updated_at)
             VALUES
-              ('uniao', v_ad, 'LOCAL-Q-3001', 'onix_lt_2017',
+              ('01a28b99-2802-7002-8000-000000000002', v_ad, 'LOCAL-Q-3001', 'onix_lt_2017',
                'Serve no Onix LT 2017? É Monroe original?',
                'answered', now() - interval '6 days', now() - interval '6 days')
             ON CONFLICT (ml_question_id) DO NOTHING;
@@ -1078,16 +1123,16 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION sp_questions_counts_by_ad(p_company text)
-RETURNS TABLE (ad_id integer, total bigint)
+CREATE OR REPLACE FUNCTION sp_questions_counts_by_ad(p_company uuid)
+RETURNS TABLE (ad_id uuid, total bigint)
 LANGUAGE sql STABLE AS $$
     SELECT ad_id, count(*) FROM ad_questions
     WHERE company_id = p_company GROUP BY ad_id
 $$;
 
-CREATE OR REPLACE FUNCTION sp_ml_connection_get(p_company text)
+CREATE OR REPLACE FUNCTION sp_ml_connection_get(p_company uuid)
 RETURNS TABLE (
-    id integer, company_id text, ml_user_id bigint, nickname text,
+    id uuid, company_id uuid, ml_user_id bigint, nickname text,
     scopes text, status text, refresh_token_encrypted text,
     connected_by text, connected_at timestamptz,
     last_sync_at timestamptz, last_error text, updated_at timestamptz)
@@ -1100,7 +1145,7 @@ $$;
 
 CREATE OR REPLACE FUNCTION sp_ml_connection_get_by_ml_user(p_ml_user_id bigint)
 RETURNS TABLE (
-    id integer, company_id text, ml_user_id bigint, nickname text,
+    id uuid, company_id uuid, ml_user_id bigint, nickname text,
     scopes text, status text, refresh_token_encrypted text,
     connected_by text, connected_at timestamptz,
     last_sync_at timestamptz, last_error text, updated_at timestamptz)
@@ -1113,7 +1158,7 @@ $$;
 
 CREATE OR REPLACE FUNCTION sp_ml_connections_list_connected()
 RETURNS TABLE (
-    id integer, company_id text, ml_user_id bigint, nickname text,
+    id uuid, company_id uuid, ml_user_id bigint, nickname text,
     scopes text, status text, refresh_token_encrypted text,
     connected_by text, connected_at timestamptz,
     last_sync_at timestamptz, last_error text, updated_at timestamptz)
@@ -1125,7 +1170,7 @@ LANGUAGE sql STABLE AS $$
 $$;
 
 CREATE OR REPLACE PROCEDURE sp_ml_connection_upsert(
-    p_company text, p_ml_user_id bigint, p_nickname text, p_scopes text,
+    p_company uuid, p_ml_user_id bigint, p_nickname text, p_scopes text,
     p_refresh_token_encrypted text, p_connected_by text, p_now timestamptz)
 LANGUAGE plpgsql AS $$
 BEGIN
@@ -1150,7 +1195,7 @@ END;
 $$;
 
 CREATE OR REPLACE PROCEDURE sp_ml_connection_update_refresh(
-    p_company text, p_refresh_token_encrypted text, p_now timestamptz)
+    p_company uuid, p_refresh_token_encrypted text, p_now timestamptz)
 LANGUAGE sql AS $$
     UPDATE ml_connections
     SET refresh_token_encrypted = p_refresh_token_encrypted,
@@ -1159,7 +1204,7 @@ LANGUAGE sql AS $$
 $$;
 
 CREATE OR REPLACE PROCEDURE sp_ml_connection_set_status(
-    p_company text, p_status text, p_last_error text, p_now timestamptz)
+    p_company uuid, p_status text, p_last_error text, p_now timestamptz)
 LANGUAGE sql AS $$
     UPDATE ml_connections
     SET status = p_status, last_error = p_last_error, updated_at = p_now
@@ -1167,14 +1212,14 @@ LANGUAGE sql AS $$
 $$;
 
 CREATE OR REPLACE PROCEDURE sp_ml_connection_touch_sync(
-    p_company text, p_now timestamptz)
+    p_company uuid, p_now timestamptz)
 LANGUAGE sql AS $$
     UPDATE ml_connections
     SET last_sync_at = p_now, last_error = '', updated_at = p_now
     WHERE company_id = p_company;
 $$;
 
-CREATE OR REPLACE PROCEDURE sp_ml_connection_delete(p_company text)
+CREATE OR REPLACE PROCEDURE sp_ml_connection_delete(p_company uuid)
 LANGUAGE sql AS $$
     DELETE FROM ml_connections WHERE company_id = p_company;
 $$;
@@ -1191,7 +1236,7 @@ BEGIN
         event_id, topic, resource, ml_user_id, company_id, payload,
         status, attempts, last_error, received_at, next_attempt_at,
         processed_at)
-    VALUES (p_event_id, p_topic, p_resource, p_ml_user_id, '', p_payload,
+    VALUES (p_event_id, p_topic, p_resource, p_ml_user_id, NULL, p_payload,
             'pending', 0, '', p_now, p_now, NULL)
     ON CONFLICT (event_id) DO NOTHING;
     GET DIAGNOSTICS v_inserted = ROW_COUNT;
@@ -1202,8 +1247,8 @@ $$;
 CREATE OR REPLACE FUNCTION sp_ml_webhook_events_claim(
     p_limit integer, p_now timestamptz)
 RETURNS TABLE (
-    id bigint, event_id text, topic text, resource text,
-    ml_user_id bigint, company_id text, payload text, status text,
+    id uuid, event_id text, topic text, resource text,
+    ml_user_id bigint, company_id uuid, payload text, status text,
     attempts integer, last_error text, received_at timestamptz,
     next_attempt_at timestamptz, processed_at timestamptz)
 LANGUAGE plpgsql AS $$
@@ -1225,7 +1270,7 @@ END;
 $$;
 
 CREATE OR REPLACE PROCEDURE sp_ml_webhook_event_complete(
-    p_id bigint, p_company text, p_now timestamptz)
+    p_id uuid, p_company uuid, p_now timestamptz)
 LANGUAGE sql AS $$
     UPDATE ml_webhook_events
     SET status = 'done', company_id = p_company, processed_at = p_now,
@@ -1234,7 +1279,7 @@ LANGUAGE sql AS $$
 $$;
 
 CREATE OR REPLACE PROCEDURE sp_ml_webhook_event_fail(
-    p_id bigint, p_error text, p_next_attempt_at timestamptz,
+    p_id uuid, p_error text, p_next_attempt_at timestamptz,
     p_dead boolean)
 LANGUAGE sql AS $$
     UPDATE ml_webhook_events
@@ -1246,20 +1291,23 @@ LANGUAGE sql AS $$
 $$;
 
 CREATE OR REPLACE PROCEDURE sp_ml_import_job_create(
-    INOUT p_id integer, p_company text, p_now timestamptz)
+    INOUT p_id uuid, p_company uuid, p_now timestamptz)
 LANGUAGE plpgsql AS $$
 BEGIN
     INSERT INTO ml_import_jobs (
-        company_id, status, total_items, imported_items, message,
+        id, company_id, status, total_items, imported_items, message,
         started_at, finished_at)
-    VALUES (p_company, 'queued', 0, 0, '', p_now, NULL)
+    VALUES (
+        COALESCE(NULLIF(p_id, '00000000-0000-0000-0000-000000000000'::uuid),
+                 fn_uuid_v7()),
+        p_company, 'queued', 0, 0, '', p_now, NULL)
     RETURNING id INTO p_id;
 END;
 $$;
 
 CREATE OR REPLACE FUNCTION sp_ml_import_job_claim_next(p_now timestamptz)
 RETURNS TABLE (
-    id integer, company_id text, status text, total_items integer,
+    id uuid, company_id uuid, status text, total_items integer,
     imported_items integer, message text, started_at timestamptz,
     finished_at timestamptz)
 LANGUAGE plpgsql AS $$
@@ -1281,7 +1329,7 @@ END;
 $$;
 
 CREATE OR REPLACE PROCEDURE sp_ml_import_job_update(
-    p_id integer, p_status text, p_total integer, p_imported integer,
+    p_id uuid, p_status text, p_total integer, p_imported integer,
     p_message text, p_finished_at timestamptz)
 LANGUAGE sql AS $$
     UPDATE ml_import_jobs
@@ -1291,9 +1339,9 @@ LANGUAGE sql AS $$
     WHERE id = p_id;
 $$;
 
-CREATE OR REPLACE FUNCTION sp_ml_import_job_latest(p_company text)
+CREATE OR REPLACE FUNCTION sp_ml_import_job_latest(p_company uuid)
 RETURNS TABLE (
-    id integer, company_id text, status text, total_items integer,
+    id uuid, company_id uuid, status text, total_items integer,
     imported_items integer, message text, started_at timestamptz,
     finished_at timestamptz)
 LANGUAGE sql STABLE AS $$
@@ -1304,20 +1352,17 @@ LANGUAGE sql STABLE AS $$
 $$;
 
 CREATE OR REPLACE FUNCTION sp_ml_ad_upsert(
-    p_company text, p_ml_id text, p_title text, p_price numeric,
+    p_company uuid, p_ml_id text, p_title text, p_price numeric,
     p_stock integer, p_sku text, p_condition text,
     p_catalog_product_id text, p_catalog_listing boolean,
     p_stage text, p_published_at timestamptz, p_now timestamptz)
-RETURNS integer
+RETURNS uuid
 LANGUAGE plpgsql AS $$
 DECLARE
-    v_id integer;
+    v_id uuid;
 BEGIN
-    -- Serializa upserts do mesmo anúncio (importação + webhook ao
-    -- mesmo tempo não duplicam). Sem índice único em ads.ml_id:
-    -- volumes antigos têm ml_id repetido do seed demo.
     PERFORM pg_advisory_xact_lock(
-        hashtext(p_company || '|' || p_ml_id));
+        hashtext(p_company::text || '|' || p_ml_id));
     SELECT id INTO v_id FROM ads
     WHERE company_id = p_company AND ml_id = p_ml_id
     ORDER BY id LIMIT 1;
@@ -1355,13 +1400,14 @@ END;
 $$;
 
 CREATE OR REPLACE FUNCTION sp_ml_ad_id_by_ml_id(
-    p_company text, p_ml_id text)
-RETURNS integer
+    p_company uuid, p_ml_id text)
+RETURNS uuid
 LANGUAGE sql STABLE AS $$
     SELECT COALESCE((
         SELECT id FROM ads
         WHERE company_id = p_company AND ml_id = p_ml_id
-        ORDER BY id LIMIT 1), 0);
+        ORDER BY id LIMIT 1),
+        '00000000-0000-0000-0000-000000000000'::uuid);
 $$;
 
 CREATE OR REPLACE FUNCTION sp_signup_email_taken(p_email text)
@@ -1376,31 +1422,33 @@ LANGUAGE sql STABLE AS $$
 $$;
 
 CREATE OR REPLACE PROCEDURE sp_company_create(
-    p_id text, p_name text, p_tagline text,
+    p_id uuid, p_slug text, p_name text, p_tagline text,
     p_super_user_username text, p_super_user_email text,
     p_plan text, p_updated_at timestamptz)
 LANGUAGE sql AS $$
     INSERT INTO companies (
-        id, name, tagline, theme, logo, custom_logo_key,
+        id, slug, name, tagline, theme, logo, custom_logo_key,
         super_user_username, super_user_email, super_user_disabled,
         active, inactive_reason, photos_per_ad_limit, max_photos_limit,
         ai_confidence_index, updated_at, plan)
     VALUES (
-        p_id, p_name, p_tagline, 'preto', 'sem-logo', NULL,
+        COALESCE(NULLIF(p_id, '00000000-0000-0000-0000-000000000000'::uuid),
+                 fn_uuid_v7()),
+        p_slug, p_name, p_tagline, 'preto', 'sem-logo', NULL,
         p_super_user_username, p_super_user_email, false,
         true, NULL, 50, 50, 0.65, p_updated_at,
         COALESCE(NULLIF(p_plan, ''), 'basic'));
 $$;
 
 CREATE OR REPLACE PROCEDURE sp_company_set_plan(
-    p_id text, p_plan text, p_updated_at timestamptz)
+    p_id uuid, p_plan text, p_updated_at timestamptz)
 LANGUAGE sql AS $$
     UPDATE companies SET plan = p_plan, updated_at = p_updated_at
     WHERE id = p_id;
 $$;
 
 CREATE OR REPLACE PROCEDURE sp_user_connection_save(
-    p_company text, p_username text,
+    p_company uuid, p_username text,
     p_connection_method text, p_second_factor text,
     p_updated_at timestamptz)
 LANGUAGE sql AS $$
@@ -1412,7 +1460,7 @@ LANGUAGE sql AS $$
 $$;
 
 CREATE OR REPLACE FUNCTION sp_signup_create_company(
-    p_company_id text, p_company_name text, p_tagline text,
+    p_company_id uuid, p_slug text, p_company_name text, p_tagline text,
     p_email text, p_plan text,
     p_create_ads boolean, p_publish_ads boolean, p_change_price boolean,
     p_edit_identity boolean, p_edit_banner boolean,
@@ -1429,16 +1477,16 @@ BEGIN
     IF sp_signup_email_taken(p_email) THEN
         RETURN false;
     END IF;
-    IF EXISTS (SELECT 1 FROM companies WHERE id = p_company_id) THEN
+    IF EXISTS (SELECT 1 FROM companies WHERE id = p_company_id OR slug = p_slug) THEN
         RETURN false;
     END IF;
     INSERT INTO companies (
-        id, name, tagline, theme, logo, custom_logo_key,
+        id, slug, name, tagline, theme, logo, custom_logo_key,
         super_user_username, super_user_email, super_user_disabled,
         active, inactive_reason, photos_per_ad_limit, max_photos_limit,
         ai_confidence_index, updated_at, plan)
     VALUES (
-        p_company_id, p_company_name, p_tagline, 'preto', 'sem-logo', NULL,
+        p_company_id, p_slug, p_company_name, p_tagline, 'preto', 'sem-logo', NULL,
         p_email, p_email, false, true, NULL, 50, 50, 0.65, p_now,
         COALESCE(NULLIF(p_plan, ''), 'basic'));
     INSERT INTO user_permissions (

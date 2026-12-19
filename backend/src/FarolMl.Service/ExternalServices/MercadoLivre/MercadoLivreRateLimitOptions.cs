@@ -14,9 +14,9 @@ public sealed record MercadoLivreRateLimitOptions(
     int MaxConcurrentPerCompany,
     int MaxConcurrentRequests,
     TimeSpan MaxQueueWait,
-    IReadOnlyDictionary<string, (double? Rps, int? Concurrent)> Overrides)
+    IReadOnlyDictionary<Guid, (double? Rps, int? Concurrent)> Overrides)
 {
-    public (double Rps, int Concurrent) ForCompany(string companyId)
+    public (double Rps, int Concurrent) ForCompany(Guid companyId)
     {
         if (Overrides.TryGetValue(companyId, out var o))
             return (o.Rps ?? RequestsPerSecondPerCompany,
@@ -36,7 +36,7 @@ public sealed class MercadoLivreRateLimitOptionsProvider(
     private DateTimeOffset _cachedAt = DateTimeOffset.MinValue;
 
     private MercadoLivreRateLimitOptions FromAppSettings(
-        IReadOnlyDictionary<string, (double?, int?)>? overrides = null) =>
+        IReadOnlyDictionary<Guid, (double?, int?)>? overrides = null) =>
         new(
             Math.Clamp(config.GetValue(
                 "MercadoLivre:MaxRequestsPerSecondPerCompany", 2.0), 0.1, 20.0),
@@ -46,7 +46,7 @@ public sealed class MercadoLivreRateLimitOptionsProvider(
                 "MercadoLivre:MaxConcurrentRequests", 4), 1, 32),
             TimeSpan.FromSeconds(Math.Clamp(config.GetValue(
                 "MercadoLivre:MaxQueueWaitSeconds", 10.0), 1.0, 120.0)),
-            overrides ?? new Dictionary<string, (double?, int?)>());
+            overrides ?? new Dictionary<Guid, (double?, int?)>());
 
     public async Task<MercadoLivreRateLimitOptions> GetAsync(
         CancellationToken ct = default)

@@ -66,9 +66,9 @@ export function PriceAnalysisPage(props: {
   const queryClient = useQueryClient();
   const [queue, setQueue] = useState<QueueKind>("catalog");
   const [page, setPage] = useState(0);
-  const [edits, setEdits] = useState<Record<number, string>>({});
+  const [edits, setEdits] = useState<Record<string, string>>({});
   const [results, setResults] = useState<
-    Record<number, { ml_updated: boolean; message: string }>
+    Record<string, { ml_updated: boolean; message: string }>
   >({});
   const listRef = useRef<HTMLDivElement | null>(null);
   const pageSize = props.pageSize;
@@ -79,7 +79,7 @@ export function PriceAnalysisPage(props: {
   });
 
   const applyMutation = useMutation({
-    mutationFn: async (corrections: Array<{ id: number; price: number }>) =>
+    mutationFn: async (corrections: Array<{ id: string; price: number }>) =>
       await api.applyPriceCorrections({ corrections }),
     onSuccess: (data) => {
       setResults((prev) => {
@@ -156,8 +156,8 @@ export function PriceAnalysisPage(props: {
 
   function correctionsFor(
     list: PriceQueueItem[],
-  ): Array<{ id: number; price: number }> {
-    const out: Array<{ id: number; price: number }> = [];
+  ): Array<{ id: string; price: number }> {
+    const out: Array<{ id: string; price: number }> = [];
     for (const item of list) {
       const value = parsePriceInput(edits[item.id] ?? "");
       if (value != null && value > 0 && value !== item.price)

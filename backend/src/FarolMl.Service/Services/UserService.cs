@@ -15,7 +15,7 @@ public sealed class UserService(
     private const int UsersPerCompanyLimit = 10;
 
     public async Task<UserPermissionsResponseDto> ListPermissionsAsync(
-        string companyId, CancellationToken ct = default)
+        Guid companyId, CancellationToken ct = default)
     {
         var rows = await users.ListPermissionsAsync(companyId, ct);
         return new UserPermissionsResponseDto(
@@ -25,7 +25,7 @@ public sealed class UserService(
     }
 
     public async Task<(string Username, string GeneratedPassword, bool KeycloakProvisioned)> CreateUserAsync(
-        string companyId, string username, string email, CancellationToken ct = default)
+        Guid companyId, string username, string email, CancellationToken ct = default)
     {
         username = username.Trim().ToLowerInvariant();
         email = email.Trim();
@@ -48,7 +48,7 @@ public sealed class UserService(
     }
 
     public async Task UpdatePermissionsAsync(
-        string companyId, string username, UpdatePermissionsDto dto, CancellationToken ct = default)
+        Guid companyId, string username, UpdatePermissionsDto dto, CancellationToken ct = default)
     {
         username = username.Trim().ToLowerInvariant();
         var rows = await users.ListPermissionsAsync(companyId, ct);
@@ -108,8 +108,8 @@ public sealed class UserService(
             await users.CascadeSuperUserAsync(companyId, username, ct);
     }
 
-    public async Task<int> CreateRequestAsync(
-        string companyId, string username, string kind, string newUsername,
+    public async Task<Guid> CreateRequestAsync(
+        Guid companyId, string username, string kind, string newUsername,
         CancellationToken ct = default)
     {
         var request = new CredentialRequestDto
@@ -130,7 +130,7 @@ public sealed class UserService(
     }
 
     public async Task<string> ResolveRequestAsync(
-        int id, bool approve, CancellationToken ct = default)
+        Guid id, bool approve, CancellationToken ct = default)
     {
         var rows = await users.ListRequestsAsync(ct);
         var request = rows.FirstOrDefault(r => r.Id == id)

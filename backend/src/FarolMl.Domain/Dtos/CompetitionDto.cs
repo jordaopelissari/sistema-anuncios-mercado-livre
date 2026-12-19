@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace FarolMl.Domain;
 
 public record CompetitionDto(
-    int AdId,
+    Guid AdId,
     string CatalogProductId,
     string Status,
     decimal? PriceToWin,

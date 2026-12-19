@@ -12,7 +12,7 @@ namespace FarolMl.Repository;
 public sealed class FileRepository(IDbConnectionFactory factory, IMapper mapper)
     : RepositoryBase(factory, mapper), IFileRepository
 {
-    public Task<StoredFileDto?> GetAsync(string key, CancellationToken ct = default) =>
+    public Task<StoredFileDto?> GetAsync(Guid key, CancellationToken ct = default) =>
         QueryDtoAsync<StoredFile, StoredFileDto>(
             "SELECT * FROM sp_file_get(@p_key)", new { p_key = key }, ct);
 

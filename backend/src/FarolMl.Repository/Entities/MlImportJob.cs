@@ -2,8 +2,8 @@ namespace FarolMl.Repository.Entities;
 
 public class MlImportJob
 {
-    public int Id { get; set; }
-    public string CompanyId { get; set; } = "";
+    public Guid Id { get; set; }
+    public Guid CompanyId { get; set; }
     public string Status { get; set; } = "running";
     public int TotalItems { get; set; }
     public int ImportedItems { get; set; }

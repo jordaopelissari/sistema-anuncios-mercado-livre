@@ -378,10 +378,10 @@ services:
               -s "attributes.store_id=[\"$$store\"]" \
               -s "attributes.loja=[\"$$store\"]"
           }
-          ensure_example_user otavio otavio@asd.com super_usuario uniao
-          ensure_example_user jordao jordao@asd.com comum uniao
-          ensure_example_user douglas douglas@istranhu.com super_usuario istranhu
-          ensure_example_user joao joao@istranhu.com comum istranhu
+          ensure_example_user otavio otavio@asd.com super_usuario 01a28b99-2802-7002-8000-000000000002
+          ensure_example_user jordao jordao@asd.com comum 01a28b99-2802-7002-8000-000000000002
+          ensure_example_user douglas douglas@istranhu.com super_usuario 01a28b99-2803-7003-8000-000000000003
+          ensure_example_user joao joao@istranhu.com comum 01a28b99-2803-7003-8000-000000000003
         fi
         # Entrada com Google: só com as credenciais no ambiente.
         # trustEmail + fluxo de vínculo automático: o primeiro login

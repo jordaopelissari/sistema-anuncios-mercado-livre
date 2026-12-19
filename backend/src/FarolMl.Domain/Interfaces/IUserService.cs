@@ -3,14 +3,14 @@ namespace FarolMl.Domain.Interfaces;
 public interface IUserService
 {
     Task<UserPermissionsResponseDto> ListPermissionsAsync(
-        string companyId, CancellationToken ct = default);
+        Guid companyId, CancellationToken ct = default);
     Task<(string Username, string GeneratedPassword, bool KeycloakProvisioned)> CreateUserAsync(
-        string companyId, string username, string email, CancellationToken ct = default);
+        Guid companyId, string username, string email, CancellationToken ct = default);
     Task UpdatePermissionsAsync(
-        string companyId, string username, UpdatePermissionsDto dto, CancellationToken ct = default);
-    Task<int> CreateRequestAsync(
-        string companyId, string username, string kind, string newUsername,
+        Guid companyId, string username, UpdatePermissionsDto dto, CancellationToken ct = default);
+    Task<Guid> CreateRequestAsync(
+        Guid companyId, string username, string kind, string newUsername,
         CancellationToken ct = default);
     Task<IReadOnlyList<CredentialRequestResponseDto>> ListRequestsAsync(CancellationToken ct = default);
-    Task<string> ResolveRequestAsync(int id, bool approve, CancellationToken ct = default);
+    Task<string> ResolveRequestAsync(Guid id, bool approve, CancellationToken ct = default);
 }

@@ -46,7 +46,7 @@ public sealed class RedisMercadoLivreRateLimiter(
     private DateTimeOffset _redisDownUntil = DateTimeOffset.MinValue;
 
     public async Task<T> ExecuteAsync<T>(
-        string companyId,
+        Guid companyId,
         Func<CancellationToken, Task<T>> operation,
         CancellationToken ct = default)
     {
@@ -57,8 +57,7 @@ public sealed class RedisMercadoLivreRateLimiter(
 
         var limits = await options.GetAsync(ct);
         var (rps, maxConcurrent) = limits.ForCompany(companyId);
-        var key = string.IsNullOrWhiteSpace(companyId)
-            ? "(sem-loja)" : companyId;
+        var key = companyId == Guid.Empty ? "(sem-loja)" : companyId.ToString();
         var deadline = DateTimeOffset.UtcNow + limits.MaxQueueWait;
         var db = redis.GetDatabase();
         var companyKey = $"ml:rl:inflight:company:{key}";
@@ -134,7 +133,7 @@ public sealed class RedisMercadoLivreRateLimiter(
     }
 
     public Task ExecuteAsync(
-        string companyId,
+        Guid companyId,
         Func<CancellationToken, Task> operation,
         CancellationToken ct = default) =>
         ExecuteAsync<object?>(

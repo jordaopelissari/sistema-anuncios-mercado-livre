@@ -2,8 +2,8 @@ namespace FarolMl.Domain;
 
 public class MlConnectionDto
 {
-    public int Id { get; set; }
-    public string CompanyId { get; set; } = "";
+    public Guid Id { get; set; }
+    public Guid CompanyId { get; set; }
     public long MlUserId { get; set; }
     public string Nickname { get; set; } = "";
     public string Scopes { get; set; } = "";

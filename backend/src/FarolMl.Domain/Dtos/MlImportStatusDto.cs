@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace FarolMl.Domain;
 
 public record MlImportStatusDto(
-    int Id,
+    Guid Id,
     string Status,
     int TotalItems,
     int ImportedItems,

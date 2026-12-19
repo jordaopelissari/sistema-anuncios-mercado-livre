@@ -1,8 +1,10 @@
+using FarolMl.Domain;
+
 namespace FarolMl.Repository.Entities;
 
 public class Settings
 {
-    public int Id { get; set; } = 1;
+    public Guid Id { get; set; } = SeedIds.SettingsId;
     public string InitialRegistrationField { get; set; } = "fotos";
     public string Appearance { get; set; } = "preto";
 

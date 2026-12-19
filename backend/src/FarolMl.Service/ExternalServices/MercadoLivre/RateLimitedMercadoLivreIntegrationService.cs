@@ -16,7 +16,7 @@ public sealed class RateLimitedMercadoLivreIntegrationService(
     public bool IsLocal => inner.IsLocal;
 
     public Task<CatalogSheetSearchResultDto> SearchCatalogSheetsAsync(
-        string companyId, string query, int offset, int limit,
+        Guid companyId, string query, int offset, int limit,
         CancellationToken ct = default) =>
         limiter.ExecuteAsync(
             companyId,
@@ -39,7 +39,7 @@ public sealed class RateLimitedMercadoLivreIntegrationService(
             ct);
 
     public Task<IReadOnlyList<QuestionRow>> FetchQuestionsAsync(
-        string companyId, IReadOnlyList<SyncAdRow> ads,
+        Guid companyId, IReadOnlyList<SyncAdRow> ads,
         CancellationToken ct = default) =>
         limiter.ExecuteAsync(
             companyId,
@@ -47,7 +47,7 @@ public sealed class RateLimitedMercadoLivreIntegrationService(
             ct);
 
     public Task AnswerQuestionAsync(
-        string companyId, string mlQuestionId, string answerText,
+        Guid companyId, string mlQuestionId, string answerText,
         CancellationToken ct = default) =>
         limiter.ExecuteAsync(
             companyId,
@@ -70,26 +70,26 @@ public sealed class RateLimitedMercadoLivreIntegrationService(
             ct);
 
     public Task<(decimal Market, int Comparables)> ComparePriceAsync(
-        int adId, decimal currentPrice, decimal? savedMarketPrice,
+        Guid adId, decimal currentPrice, decimal? savedMarketPrice,
         CancellationToken ct = default) =>
         inner.ComparePriceAsync(adId, currentPrice, savedMarketPrice, ct);
 
     public Task<PublishResult> PauseAdAsync(
-        string companyId, string mlId, CancellationToken ct = default) =>
+        Guid companyId, string mlId, CancellationToken ct = default) =>
         limiter.ExecuteAsync(
             companyId,
             token => inner.PauseAdAsync(companyId, mlId, token),
             ct);
 
     public Task<IReadOnlyList<string>> ListSellerItemIdsAsync(
-        string companyId, CancellationToken ct = default) =>
+        Guid companyId, CancellationToken ct = default) =>
         limiter.ExecuteAsync(
             companyId,
             token => inner.ListSellerItemIdsAsync(companyId, token),
             ct);
 
     public Task<IReadOnlyList<MlItemSnapshot>> GetItemsAsync(
-        string companyId, IReadOnlyList<string> mlIds,
+        Guid companyId, IReadOnlyList<string> mlIds,
         CancellationToken ct = default) =>
         limiter.ExecuteAsync(
             companyId,
@@ -97,14 +97,14 @@ public sealed class RateLimitedMercadoLivreIntegrationService(
             ct);
 
     public Task<MlItemSnapshot?> GetItemAsync(
-        string companyId, string mlId, CancellationToken ct = default) =>
+        Guid companyId, string mlId, CancellationToken ct = default) =>
         limiter.ExecuteAsync(
             companyId,
             token => inner.GetItemAsync(companyId, mlId, token),
             ct);
 
     public Task<MlQuestionSnapshot?> GetQuestionAsync(
-        string companyId, string mlQuestionId,
+        Guid companyId, string mlQuestionId,
         CancellationToken ct = default) =>
         limiter.ExecuteAsync(
             companyId,

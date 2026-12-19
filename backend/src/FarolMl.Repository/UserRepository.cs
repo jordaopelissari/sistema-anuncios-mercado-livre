@@ -14,7 +14,7 @@ public sealed class UserRepository(IDbConnectionFactory factory, IMapper mapper)
     : RepositoryBase(factory, mapper), IUserRepository
 {
     public async Task<IReadOnlyList<UserPermissionDto>> ListPermissionsAsync(
-        string companyId, CancellationToken ct = default)
+        Guid companyId, CancellationToken ct = default)
     {
         var rows = await QueryDtosAsync<UserPermission, UserPermissionDto>(
             "SELECT * FROM sp_users_list(@p_company)", new { p_company = companyId }, ct);
@@ -47,12 +47,12 @@ public sealed class UserRepository(IDbConnectionFactory factory, IMapper mapper)
                 p_updated_at = permission.UpdatedAt ?? DateTime.UtcNow,
             }, ct);
 
-    public Task CascadeSuperUserAsync(string companyId, string username, CancellationToken ct = default) =>
+    public Task CascadeSuperUserAsync(Guid companyId, string username, CancellationToken ct = default) =>
         ExecuteProcedureAsync(
             "CALL sp_permission_cascade_super_user(@p_company, @p_username)",
             new { p_company = companyId, p_username = username }, ct);
 
-    public Task SaveConnectionAsync(string companyId, string username,
+    public Task SaveConnectionAsync(Guid companyId, string username,
         string connectionMethod, string secondFactor,
         CancellationToken ct = default) =>
         ExecuteProcedureAsync(
@@ -90,10 +90,10 @@ public sealed class UserRepository(IDbConnectionFactory factory, IMapper mapper)
         return rows.ToList();
     }
 
-    public async Task<int> CreateRequestAsync(CredentialRequestDto request, CancellationToken ct = default)
+    public async Task<Guid> CreateRequestAsync(CredentialRequestDto request, CancellationToken ct = default)
     {
         var p = new DynamicParameters();
-        p.Add("p_id", 0, System.Data.DbType.Int32,
+        p.Add("p_id", Guid.CreateVersion7(), System.Data.DbType.Guid,
             System.Data.ParameterDirection.InputOutput);
         p.Add("p_company", request.CompanyId);
         p.Add("p_username", request.Username);
@@ -104,10 +104,10 @@ public sealed class UserRepository(IDbConnectionFactory factory, IMapper mapper)
         await ExecuteProcedureAsync(
             "CALL sp_credential_request_create(@p_id, @p_company, @p_username, @p_type, @p_new_username, @p_status, @p_created_at)",
             p, ct);
-        return p.Get<int>("p_id");
+        return p.Get<Guid>("p_id");
     }
 
-    public Task ResolveRequestAsync(int id, string status, string username, CancellationToken ct = default) =>
+    public Task ResolveRequestAsync(Guid id, string status, string username, CancellationToken ct = default) =>
         ExecuteProcedureAsync(
             "CALL sp_credential_request_resolve(@p_id, @p_status, @p_username)",
             new { p_id = id, p_status = status, p_username = username }, ct);

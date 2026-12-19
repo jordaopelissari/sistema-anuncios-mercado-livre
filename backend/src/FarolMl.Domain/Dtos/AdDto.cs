@@ -2,10 +2,10 @@ namespace FarolMl.Domain;
 
 public class AdDto
 {
-    public int Id { get; set; }
-    public string CompanyId { get; set; } = "";
+    public Guid Id { get; set; }
+    public Guid CompanyId { get; set; }
     public string Title { get; set; } = "";
-    public string PhotoKey { get; set; } = "";
+    public Guid? PhotoKey { get; set; }
     public decimal? Price { get; set; }
     public int? Stock { get; set; }
     public string Sku { get; set; } = "";

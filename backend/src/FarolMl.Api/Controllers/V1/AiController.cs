@@ -19,9 +19,9 @@ public sealed class AiController(
     {
         var photoKey = ControllerUtil.Str(body, "foto_key");
         var sku = ControllerUtil.Str(body, "sku");
-        var storeId = ControllerUtil.Str(body, "store_id");
+        var storeId = ControllerUtil.Guid(body, "store_id");
         var username = ControllerUtil.Username(User);
-        if (photoKey.Length > 0 && storeId.Length > 0
+        if (photoKey.Length > 0 && storeId != Guid.Empty
             && username.Length > 0
             && !ControllerUtil.IsPlatformAdmin(User))
         {

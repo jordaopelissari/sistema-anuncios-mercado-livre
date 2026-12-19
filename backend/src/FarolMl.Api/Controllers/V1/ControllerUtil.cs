@@ -31,6 +31,14 @@ public static class ControllerUtil
         body.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String
             ? v.GetString() ?? "" : "";
 
+    public static Guid Guid(JsonElement body, string name) =>
+        System.Guid.TryParse(Str(body, name), out var value)
+            ? value : System.Guid.Empty;
+
+    public static Guid? NullableGuid(JsonElement body, string name) =>
+        System.Guid.TryParse(Str(body, name), out var value)
+            && value != System.Guid.Empty ? value : null;
+
     public static bool? Bool(JsonElement body, string name) =>
         body.TryGetProperty(name, out var v)
             && v.ValueKind is JsonValueKind.True or JsonValueKind.False

@@ -14,7 +14,7 @@ public sealed class CatalogController(
 {
     [HttpGet("sheets")]
     public async Task<IActionResult> Sheets(
-        [FromQuery(Name = "store_id")] string storeId = "",
+        [FromQuery(Name = "store_id")] Guid storeId = default,
         [FromQuery] string q = "",
         [FromQuery] int offset = 0,
         [FromQuery] int limit = 5,
@@ -22,7 +22,7 @@ public sealed class CatalogController(
     {
 
         var username = ControllerUtil.Username(User);
-        if (storeId.Length > 0 && username.Length > 0
+        if (storeId != Guid.Empty && username.Length > 0
             && !ControllerUtil.IsPlatformAdmin(User))
         {
             var caller = await permissions.GetPermissionAsync(
