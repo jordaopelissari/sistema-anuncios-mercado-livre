@@ -30,32 +30,32 @@ public sealed class CompaniesController(ICompanyService service) : ControllerBas
         return Ok(new { stores = companies });
     }
 
-    [HttpGet("{id}/banner")]
-    public async Task<ActionResult<object>> GetBanner(string id, CancellationToken ct)
+    [HttpGet("{id:guid}/banner")]
+    public async Task<ActionResult<object>> GetBanner(Guid id, CancellationToken ct)
     {
         var banner = await service.GetBannerAsync(id, ct);
         return Ok(new { banner });
     }
 
-    [HttpPut("{id}/banner")]
+    [HttpPut("{id:guid}/banner")]
     public async Task<ActionResult<object>> UpdateBanner(
-        string id, [FromBody] UpdateBannerDto dto, CancellationToken ct)
+        Guid id, [FromBody] UpdateBannerDto dto, CancellationToken ct)
     {
         await service.UpdateBannerAsync(id, dto, ct);
         return Ok(new { ok = true });
     }
 
-    [HttpPost("{id}/logo")]
+    [HttpPost("{id:guid}/logo")]
     public async Task<ActionResult<object>> UploadLogo(
-        string id, [FromBody] UploadLogoDto dto, CancellationToken ct)
+        Guid id, [FromBody] UploadLogoDto dto, CancellationToken ct)
     {
         await service.UploadLogoAsync(id, dto, ct);
         return Ok(new { ok = true });
     }
 
-    [HttpPost("{id}/manager")]
+    [HttpPost("{id:guid}/manager")]
     public async Task<ActionResult<SaveManagerResponseDto>> SaveManager(
-        string id, [FromBody] JsonElement body, CancellationToken ct)
+        Guid id, [FromBody] JsonElement body, CancellationToken ct)
     {
 
         if (!ControllerUtil.IsPlatformAdmin(User))
@@ -69,9 +69,9 @@ public sealed class CompaniesController(ICompanyService service) : ControllerBas
         return await service.SaveManagerAsync(id, username, email, ct);
     }
 
-    [HttpPost("{id}/manager/replace")]
+    [HttpPost("{id:guid}/manager/replace")]
     public async Task<ActionResult<object>> ReplaceManager(
-        string id, [FromBody] JsonElement body, CancellationToken ct)
+        Guid id, [FromBody] JsonElement body, CancellationToken ct)
     {
         if (!ControllerUtil.IsPlatformAdmin(User))
             return ControllerUtil.PlatformAdminOnly(this);
@@ -88,9 +88,9 @@ public sealed class CompaniesController(ICompanyService service) : ControllerBas
         });
     }
 
-    [HttpPatch("{id}/plan")]
+    [HttpPatch("{id:guid}/plan")]
     public async Task<ActionResult<object>> SetPlan(
-        string id, [FromBody] JsonElement body, CancellationToken ct)
+        Guid id, [FromBody] JsonElement body, CancellationToken ct)
     {
         if (!ControllerUtil.IsPlatformAdmin(User))
             return ControllerUtil.PlatformAdminOnly(this);
@@ -98,9 +98,9 @@ public sealed class CompaniesController(ICompanyService service) : ControllerBas
         return Ok(new { ok = true });
     }
 
-    [HttpPatch("{id}/active")]
+    [HttpPatch("{id:guid}/active")]
     public async Task<ActionResult<object>> SetActive(
-        string id, [FromBody] JsonElement body, CancellationToken ct)
+        Guid id, [FromBody] JsonElement body, CancellationToken ct)
     {
         if (!ControllerUtil.IsPlatformAdmin(User))
             return ControllerUtil.PlatformAdminOnly(this);
@@ -109,9 +109,9 @@ public sealed class CompaniesController(ICompanyService service) : ControllerBas
         return Ok(new { ok = true });
     }
 
-    [HttpPatch("{id}/manager/access")]
+    [HttpPatch("{id:guid}/manager/access")]
     public async Task<ActionResult<object>> SetManagerDisabled(
-        string id, [FromBody] JsonElement body, CancellationToken ct)
+        Guid id, [FromBody] JsonElement body, CancellationToken ct)
     {
         if (!ControllerUtil.IsPlatformAdmin(User))
             return ControllerUtil.PlatformAdminOnly(this);

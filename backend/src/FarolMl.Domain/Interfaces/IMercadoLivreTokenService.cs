@@ -12,6 +12,6 @@ public interface IMercadoLivreTokenService
         string Scope, long UserId)> RequestTokenAsync(
         Dictionary<string, string> form, CancellationToken ct = default);
     Task<string> GetSellerTokenAsync(
-        string companyId, CancellationToken ct = default);
-    void Invalidate(string companyId);
+        Guid companyId, CancellationToken ct = default);
+    void Invalidate(Guid companyId);
 }

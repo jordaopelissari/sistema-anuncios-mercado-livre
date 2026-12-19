@@ -96,7 +96,7 @@ public sealed class MercadoLivreTokenCrypto(IConfiguration config) : IMercadoLiv
         return Encoding.UTF8.GetString(plain);
     }
 
-    public string SignState(string companyId, string username)
+    public string SignState(Guid companyId, string username)
     {
         var nonce = Convert.ToBase64String(
             RandomNumberGenerator.GetBytes(16));
@@ -109,7 +109,7 @@ public sealed class MercadoLivreTokenCrypto(IConfiguration config) : IMercadoLiv
                Base64Url(signature);
     }
 
-    public (string CompanyId, string Username) VerifyState(string state)
+    public (Guid CompanyId, string Username) VerifyState(string state)
     {
         var parts = (state ?? "").Split('.');
         if (parts.Length != 2)
@@ -136,7 +136,9 @@ public sealed class MercadoLivreTokenCrypto(IConfiguration config) : IMercadoLiv
             throw new AppException(
                 "Link de conexão expirado: comece de novo pela tela " +
                 "de conexão do Mercado Livre.");
-        return (fields[0], fields[1]);
+        if (!Guid.TryParse(fields[0], out var companyId))
+            throw new AppException("State do OAuth inválido.");
+        return (companyId, fields[1]);
     }
 
     private static string Base64Url(byte[] bytes) =>

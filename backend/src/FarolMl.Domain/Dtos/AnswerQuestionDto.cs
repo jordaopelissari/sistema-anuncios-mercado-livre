@@ -5,8 +5,7 @@ namespace FarolMl.Domain;
 
 public class AnswerQuestionDto
 {
-    [StringLength(128)]
-    public string CompanyId { get; set; } = "";
+    public Guid CompanyId { get; set; }
     [StringLength(5000)]
     public string AnswerText { get; set; } = "";
 

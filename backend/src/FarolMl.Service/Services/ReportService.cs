@@ -13,7 +13,7 @@ public sealed class ReportService(
     ICacheService cache) : IReportService
 {
     public async Task<ReportResponseDto> GetReportAdsAsync(
-        string companyId, string report, string sort,
+        Guid companyId, string report, string sort,
         int offset, int limit, CancellationToken ct = default)
     {
         var (rows, total) = await ads.GetReportAsync(companyId, report, sort, offset, limit, ct);
@@ -21,24 +21,24 @@ public sealed class ReportService(
     }
 
     public async Task<ReportResponseDto> GetRepublishQueueAsync(
-        string companyId, string sort, int offset, int limit, CancellationToken ct = default)
+        Guid companyId, string sort, int offset, int limit, CancellationToken ct = default)
     {
         var (rows, total) = await ads.GetRepublishQueueAsync(companyId, sort, offset, limit, ct);
         return new ReportResponseDto(mapper.Map<IReadOnlyList<AdResponseDto>>(rows), total);
     }
 
-    public Task<long> GetRepublishCountAsync(string companyId, CancellationToken ct = default) =>
+    public Task<long> GetRepublishCountAsync(Guid companyId, CancellationToken ct = default) =>
         cache.GetOrCreateAsync(
             CacheService.RepublishCountKey(companyId),
             () => ads.CountRepublishAsync(companyId, ct),
             TimeSpan.FromSeconds(60), ct);
 
     public async Task<RepublishResponseDto> RepublishAdsWithNewIdentityAsync(
-        string companyId, IReadOnlyList<int> ids, CancellationToken ct = default)
+        Guid companyId, IReadOnlyList<Guid> ids, CancellationToken ct = default)
     {
         if (ids.Count is < 1 or > 500)
             throw new AppException("Envie de 1 a 500 anúncios por vez.");
-        var cfg = await settings.GetAsync(ct) ?? new SettingsDto { Id = 1 };
+        var cfg = await settings.GetAsync(ct) ?? new SettingsDto { Id = SeedIds.SettingsId };
         var results = await ads.RepublishBatchAsync(
             companyId, ids, cfg.TemplateVersion, cfg.TemplateActive, DateTime.UtcNow, ct);
         await cache.InvalidateAsync(CacheService.RepublishCountKey(companyId), ct);

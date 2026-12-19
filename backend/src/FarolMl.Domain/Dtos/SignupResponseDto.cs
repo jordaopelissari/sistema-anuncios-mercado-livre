@@ -4,7 +4,7 @@ namespace FarolMl.Domain;
 
 public record SignupResponseDto(
     bool Ok,
-    string CompanyId,
+    Guid CompanyId,
     string CompanyName,
     string Username,
     string Email,

@@ -11,7 +11,7 @@ public sealed class SettingsService(
     ICacheService cache,
     IConfiguration config) : ISettingsService
 {
-    public async Task<SettingsResponseDto> GetAsync(string companyId, CancellationToken ct = default)
+    public async Task<SettingsResponseDto> GetAsync(Guid companyId, CancellationToken ct = default)
     {
         var cfg = await cache.GetOrCreateAsync(CacheService.SettingsKey, async () =>
         {
@@ -19,12 +19,12 @@ public sealed class SettingsService(
             if (current is null)
             {
                 await settings.EnsureAsync(ct);
-                current = await settings.GetAsync(ct) ?? new SettingsDto { Id = 1 };
+                current = await settings.GetAsync(ct) ?? new SettingsDto { Id = SeedIds.SettingsId };
             }
             return current;
         }, TimeSpan.FromMinutes(10), ct);
 
-        var company = companyId.Length == 0 ? null : await companies.GetAsync(companyId, ct);
+        var company = companyId == Guid.Empty ? null : await companies.GetAsync(companyId, ct);
         return new SettingsResponseDto(
             cfg.InitialRegistrationField,
             cfg.Appearance,
@@ -58,7 +58,7 @@ public sealed class SettingsService(
         if (cfg is null)
         {
             await settings.EnsureAsync(ct);
-            cfg = await settings.GetAsync(ct) ?? new SettingsDto { Id = 1 };
+            cfg = await settings.GetAsync(ct) ?? new SettingsDto { Id = SeedIds.SettingsId };
         }
         var templateChanged = false;
         var sent = dto.SentFields;
@@ -106,7 +106,7 @@ public sealed class SettingsService(
         }
         if (templateChanged) cfg.TemplateVersion++;
 
-        if (sent.Contains("store_id") && dto.CompanyId.Length > 0)
+        if (sent.Contains("store_id") && dto.CompanyId != Guid.Empty)
         {
             var company = await companies.GetAsync(dto.CompanyId, ct)
                 ?? throw new AppException("Loja não encontrada.", "not_found", 404);
@@ -133,7 +133,7 @@ public sealed class SettingsService(
         cfg.UpdatedAt = DateTime.UtcNow;
         await settings.UpdateAsync(cfg, ct);
         await cache.InvalidateAsync(CacheService.SettingsKey, ct);
-        if (templateChanged && dto.CompanyId.Length > 0)
+        if (templateChanged && dto.CompanyId != Guid.Empty)
             await cache.InvalidateAsync(CacheService.RepublishCountKey(dto.CompanyId), ct);
         return new UpdateSettingsResponseDto(true, templateChanged, cfg.TemplateVersion);
     }

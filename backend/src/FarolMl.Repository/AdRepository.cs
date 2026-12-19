@@ -13,12 +13,12 @@ namespace FarolMl.Repository;
 public sealed class AdRepository(IDbConnectionFactory factory, IMapper mapper)
     : RepositoryBase(factory, mapper), IAdRepository
 {
-    public Task<AdDto?> GetAsync(int id, CancellationToken ct = default) =>
+    public Task<AdDto?> GetAsync(Guid id, CancellationToken ct = default) =>
         QueryDtoAsync<Ad, AdDto>(
             "SELECT * FROM sp_ad_get(@id)", new { id }, ct);
 
     public async Task<(IReadOnlyList<AdDto> Ads, AdCounts Counts)> ListAsync(
-        string companyId, string stage, string search, string sort,
+        Guid companyId, string stage, string search, string sort,
         int offset, int? limit, CancellationToken ct = default)
     {
         var ads = await QueryDtosAsync<Ad, AdDto>(
@@ -32,7 +32,7 @@ public sealed class AdRepository(IDbConnectionFactory factory, IMapper mapper)
     }
 
     public async Task<(IReadOnlyList<AdDto> Ads, long Total)> GetReportAsync(
-        string companyId, string report, string sort,
+        Guid companyId, string report, string sort,
         int offset, int limit, CancellationToken ct = default)
     {
         var ads = await QueryDtosAsync<Ad, AdDto>(
@@ -45,7 +45,7 @@ public sealed class AdRepository(IDbConnectionFactory factory, IMapper mapper)
     }
 
     public async Task<(IReadOnlyList<AdDto> Ads, long Total)> GetRepublishQueueAsync(
-        string companyId, string sort, int offset, int limit,
+        Guid companyId, string sort, int offset, int limit,
         CancellationToken ct = default)
     {
         var ads = await QueryDtosAsync<Ad, AdDto>(
@@ -57,13 +57,13 @@ public sealed class AdRepository(IDbConnectionFactory factory, IMapper mapper)
         return (ads, total);
     }
 
-    public Task<long> CountRepublishAsync(string companyId, CancellationToken ct = default) =>
+    public Task<long> CountRepublishAsync(Guid companyId, CancellationToken ct = default) =>
         QueryFunctionScalarAsync<long>(
             "SELECT sp_ads_count_republish(@company)",
             new { company = companyId }, ct);
 
     public async Task<IReadOnlyList<RepublishItem>> RepublishBatchAsync(
-        string companyId, IReadOnlyList<int> ids, int version, bool active,
+        Guid companyId, IReadOnlyList<Guid> ids, int version, bool active,
         DateTime now, CancellationToken ct = default)
     {
         var rows = await QueryFunctionAsync<RepublishItem>(
@@ -73,17 +73,17 @@ public sealed class AdRepository(IDbConnectionFactory factory, IMapper mapper)
     }
 
     public async Task<IReadOnlyList<PriceAnalysisRow>> GetPriceAnalysisAsync(
-        string companyId, CancellationToken ct = default)
+        Guid companyId, CancellationToken ct = default)
     {
         var rows = await QueryFunctionAsync<PriceAnalysisRow>(
             "SELECT * FROM sp_prices_analysis(@company)", new { company = companyId }, ct);
         return rows.ToList();
     }
 
-    public async Task<int> CreateAsync(AdDto ad, CancellationToken ct = default)
+    public async Task<Guid> CreateAsync(AdDto ad, CancellationToken ct = default)
     {
         var p = new DynamicParameters();
-        p.Add("p_id", 0, System.Data.DbType.Int32,
+        p.Add("p_id", Guid.CreateVersion7(), System.Data.DbType.Guid,
             System.Data.ParameterDirection.InputOutput);
         p.Add("p_company", ad.CompanyId);
         p.Add("p_title", ad.Title);
@@ -105,7 +105,7 @@ public sealed class AdRepository(IDbConnectionFactory factory, IMapper mapper)
         await ExecuteProcedureAsync(
             "CALL sp_ad_create(@p_id, @p_company, @p_title, @p_photo_key, @p_price, @p_stock, @p_sku, @p_barcode, @p_part_number, @p_oem_code, @p_ml_id, @p_stage, @p_notes, @p_created_at, @p_updated_at, @p_condition, @p_catalog_product_id, @p_catalog_listing)",
             p, ct);
-        return p.Get<int>("p_id");
+        return p.Get<Guid>("p_id");
     }
 
     public Task UpdateAsync(AdDto ad, CancellationToken ct = default) =>
@@ -132,15 +132,15 @@ public sealed class AdRepository(IDbConnectionFactory factory, IMapper mapper)
                 p_published_at = ad.PublishedAt,
             }, ct);
 
-    public Task DeleteAsync(int id, CancellationToken ct = default) =>
+    public Task DeleteAsync(Guid id, CancellationToken ct = default) =>
         ExecuteProcedureAsync("CALL sp_ad_delete(@p_id)", new { p_id = id }, ct);
 
-    public Task SetMarketPriceAsync(int id, decimal marketPrice, CancellationToken ct = default) =>
+    public Task SetMarketPriceAsync(Guid id, decimal marketPrice, CancellationToken ct = default) =>
         ExecuteProcedureAsync(
             "CALL sp_ad_set_market_price(@p_id, @p_market_price)",
             new { p_id = id, p_market_price = marketPrice }, ct);
 
-    public Task SetPriceAsync(int id, decimal price, string mlSyncStatus,
+    public Task SetPriceAsync(Guid id, decimal price, string mlSyncStatus,
         string mlSyncMessage, DateTime now, CancellationToken ct = default) =>
         ExecuteProcedureAsync(
             "CALL sp_ad_set_price(@p_id, @p_price, @p_ml_sync_status, @p_ml_sync_message, @p_updated_at)",

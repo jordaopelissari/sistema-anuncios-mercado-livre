@@ -2,8 +2,8 @@ namespace FarolMl.Domain;
 
 public class AdQuestionAnswerDto
 {
-    public int Id { get; set; }
-    public int QuestionId { get; set; }
+    public Guid Id { get; set; }
+    public Guid QuestionId { get; set; }
     public string AnswerText { get; set; } = "";
     public string AnsweredBy { get; set; } = "";
 

@@ -24,23 +24,23 @@ public sealed class CompanyService(
             return mapper.Map<IReadOnlyList<CompanyResponseDto>>(rows);
         }, TimeSpan.FromMinutes(10), ct);
 
-    private async Task<CompanyDto> GetCompanyAsync(string companyId, CancellationToken ct = default) =>
+    private async Task<CompanyDto> GetCompanyAsync(Guid companyId, CancellationToken ct = default) =>
         await companies.GetAsync(companyId, ct)
         ?? throw new AppException("Loja não encontrada.", "not_found", 404);
 
-    public async Task<BannerDto> GetBannerAsync(string companyId, CancellationToken ct = default)
+    public async Task<BannerDto> GetBannerAsync(Guid companyId, CancellationToken ct = default)
     {
         var banner = await cache.GetAsync<BannerDto>(CacheService.BannerKey(companyId), ct);
         if (banner is not null) return banner;
         var company = await GetCompanyAsync(companyId, ct);
         banner = new BannerDto(
             company.Id, company.Name, company.Tagline, company.Theme, company.Logo,
-            company.CustomLogoKey.Length == 0 ? "" : "/api/v1/files/" + company.CustomLogoKey);
+            company.CustomLogoKey is null ? "" : "/api/v1/files/" + company.CustomLogoKey);
         await cache.SetAsync(CacheService.BannerKey(companyId), banner, TimeSpan.FromMinutes(10), ct);
         return banner;
     }
 
-    public async Task UpdateBannerAsync(string companyId, UpdateBannerDto dto, CancellationToken ct = default)
+    public async Task UpdateBannerAsync(Guid companyId, UpdateBannerDto dto, CancellationToken ct = default)
     {
         var company = await GetCompanyAsync(companyId, ct);
         company.Name = dto.CompanyName;
@@ -52,13 +52,13 @@ public sealed class CompanyService(
         await InvalidateCompanyAsync(companyId, ct);
     }
 
-    public async Task UploadLogoAsync(string companyId, UploadLogoDto dto, CancellationToken ct = default)
+    public async Task UploadLogoAsync(Guid companyId, UploadLogoDto dto, CancellationToken ct = default)
     {
         var company = await GetCompanyAsync(companyId, ct);
         if (!dto.MimeType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
             throw new AppException("O logo precisa ser uma imagem.");
         _ = Convert.FromBase64String(dto.DataBase64);
-        var key = $"logos/{company.Id}";
+        var key = Guid.CreateVersion7();
         await files.SaveAsync(new StoredFileDto
         {
             Key = key,
@@ -74,7 +74,7 @@ public sealed class CompanyService(
     }
 
     public async Task<SaveManagerResponseDto> SaveManagerAsync(
-        string companyId, string username, string email, CancellationToken ct = default)
+        Guid companyId, string username, string email, CancellationToken ct = default)
     {
         var company = await GetCompanyAsync(companyId, ct);
         username = username.Trim().ToLowerInvariant();
@@ -108,7 +108,7 @@ public sealed class CompanyService(
     }
 
     public async Task<(int WipedUsers, string GeneratedPassword, bool KeycloakProvisioned)> ReplaceManagerAsync(
-        string companyId, string newUsername, CancellationToken ct = default)
+        Guid companyId, string newUsername, CancellationToken ct = default)
     {
         var company = await GetCompanyAsync(companyId, ct);
         newUsername = newUsername.Trim().ToLowerInvariant();
@@ -132,7 +132,7 @@ public sealed class CompanyService(
         return (oldUsers.Count, password, provisioned);
     }
 
-    public async Task SetActiveAsync(string companyId, bool active, string reason, CancellationToken ct = default)
+    public async Task SetActiveAsync(Guid companyId, bool active, string reason, CancellationToken ct = default)
     {
         var company = await GetCompanyAsync(companyId, ct);
         company.Active = active;
@@ -143,7 +143,7 @@ public sealed class CompanyService(
     }
 
     public async Task SetPlanAsync(
-        string companyId, string plan, CancellationToken ct = default)
+        Guid companyId, string plan, CancellationToken ct = default)
     {
         plan = plan.Trim().ToLowerInvariant();
         if (!DomainRules.IsValidPlan(plan))
@@ -163,7 +163,7 @@ public sealed class CompanyService(
         await InvalidateCompanyAsync(companyId, ct);
     }
 
-    public async Task SetManagerDisabledAsync(string companyId, bool disabled, CancellationToken ct = default)
+    public async Task SetManagerDisabledAsync(Guid companyId, bool disabled, CancellationToken ct = default)
     {
         var company = await GetCompanyAsync(companyId, ct);
 
@@ -174,7 +174,7 @@ public sealed class CompanyService(
     }
 
     public async Task<string> GenerateNewPasswordAsync(
-        string username, string companyId, string role, CancellationToken ct = default)
+        string username, Guid companyId, string role, CancellationToken ct = default)
     {
         var password = PasswordService.GeneratePassword(GeneratedPasswordLength);
         var cred = await users.GetCredentialAsync(username, ct)
@@ -185,7 +185,7 @@ public sealed class CompanyService(
         return password;
     }
 
-    private async Task InvalidateCompanyAsync(string companyId, CancellationToken ct)
+    private async Task InvalidateCompanyAsync(Guid companyId, CancellationToken ct)
     {
         await cache.InvalidateAsync(CacheService.CompaniesKey, ct);
         await cache.InvalidateAsync(CacheService.BannerKey(companyId), ct);

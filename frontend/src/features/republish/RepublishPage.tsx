@@ -51,12 +51,12 @@ export function RepublishPage(props: {
       setPage(safePage);
   }, [started, page, safePage, queueQuery.isPlaceholderData]);
 
-  const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
-  const [previewId, setPreviewId] = useState<number | null>(null);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [previewId, setPreviewId] = useState<string | null>(null);
   const [done, setDone] = useState<{
     count: number;
     version: number;
-    skipped: Array<{ id: number; message: string }>;
+    skipped: Array<{ id: string; message: string }>;
   } | null>(null);
 
   const pageSignature = rows.map((ad) => ad.id).join(",");
@@ -95,7 +95,7 @@ export function RepublishPage(props: {
   }
 
   const republishMutation = useMutation({
-    mutationFn: async (ids: number[]) =>
+    mutationFn: async (ids: string[]) =>
       await api.republishAdsWithNewIdentity({
         storeId: props.storeId,
         ids,
@@ -131,7 +131,7 @@ export function RepublishPage(props: {
     });
   }
 
-  function toggleOne(id: number) {
+  function toggleOne(id: string) {
     setSelected((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);

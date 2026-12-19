@@ -12,7 +12,7 @@ public sealed class PriceQueuesController(IPriceService prices) : ControllerBase
 {
     [HttpGet("queues")]
     public async Task<IActionResult> Queues(
-        [FromQuery(Name = "store_id")] string storeId, CancellationToken ct)
+        [FromQuery(Name = "store_id")] Guid storeId, CancellationToken ct)
     {
         var queues = await prices.GetPriceQueuesAsync(storeId, ct);
         return Ok(queues);

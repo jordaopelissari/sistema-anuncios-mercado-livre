@@ -47,7 +47,7 @@ public sealed class MercadoLivreSyncService(
     }
 
     private async Task SyncCompanyIsolatedAsync(
-        string companyId, CancellationToken ct)
+        Guid companyId, CancellationToken ct)
     {
         try
         {
@@ -84,7 +84,7 @@ public sealed class MercadoLivreSyncService(
     }
 
     public async Task SyncCompanyAsync(
-        string companyId, CancellationToken ct = default)
+        Guid companyId, CancellationToken ct = default)
     {
         if (integration.IsLocal)
             await ml.SeedLocalDemoAsync(ct);
@@ -130,7 +130,7 @@ public sealed class MercadoLivreSyncService(
     }
 
     private async Task<PriceDiagnosticDto> CatalogDiagnosticAsync(
-        string companyId, SyncAdRow ad, CancellationToken ct)
+        Guid companyId, SyncAdRow ad, CancellationToken ct)
     {
         var competition = await integration.GetCompetitionAsync(ad, ct);
         await ml.CreateCompetitionReadingAsync(new CompetitionReadingDto
@@ -188,7 +188,7 @@ public sealed class MercadoLivreSyncService(
     }
 
     private async Task<PriceDiagnosticDto> ReviewDiagnosticAsync(
-        string companyId, SyncAdRow ad, CancellationToken ct)
+        Guid companyId, SyncAdRow ad, CancellationToken ct)
     {
         var days = Math.Max(0,
             (DateTime.UtcNow - (ad.PublishedAt ?? ad.CreatedAt)).Days);

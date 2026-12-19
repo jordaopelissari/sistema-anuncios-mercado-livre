@@ -14,10 +14,11 @@ public sealed class SignupRepository(IDbConnectionFactory factory, IMapper mappe
         CompanyDto company, UserPermissionDto permission, string passwordHash,
         DateTime now, CancellationToken ct = default) =>
         QueryFunctionScalarAsync<bool>(
-            "SELECT sp_signup_create_company(@p_company_id, @p_company_name, @p_tagline, @p_email, @p_plan, @p_create_ads, @p_publish_ads, @p_change_price, @p_edit_identity, @p_edit_banner, @p_edit_margin, @p_edit_photo_limit, @p_edit_ai_index, @p_validate_price, @p_view_reports, @p_answer_questions, @p_use_answer_suggestion, @p_connect_mercado_livre, @p_use_barcode_lookup, @p_use_catalog_dispute, @p_use_ai_photo, @p_connection_method, @p_second_factor, @p_password_hash, @p_now)",
+            "SELECT sp_signup_create_company(@p_company_id, @p_slug, @p_company_name, @p_tagline, @p_email, @p_plan, @p_create_ads, @p_publish_ads, @p_change_price, @p_edit_identity, @p_edit_banner, @p_edit_margin, @p_edit_photo_limit, @p_edit_ai_index, @p_validate_price, @p_view_reports, @p_answer_questions, @p_use_answer_suggestion, @p_connect_mercado_livre, @p_use_barcode_lookup, @p_use_catalog_dispute, @p_use_ai_photo, @p_connection_method, @p_second_factor, @p_password_hash, @p_now)",
             new
             {
                 p_company_id = company.Id,
+                p_slug = company.Slug,
                 p_company_name = company.Name,
                 p_tagline = company.Tagline,
                 p_email = company.SuperUserEmail,

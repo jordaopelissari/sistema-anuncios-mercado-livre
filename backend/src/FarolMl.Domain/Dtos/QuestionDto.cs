@@ -3,10 +3,10 @@ using System.Text.Json.Serialization;
 namespace FarolMl.Domain;
 
 public record QuestionDto(
-    int Id,
-    int AdId,
+    Guid Id,
+    Guid AdId,
     string AdTitle,
-    string PhotoKey,
+    Guid? PhotoKey,
     string BuyerUsername,
     string QuestionText,
     string Status,

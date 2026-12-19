@@ -2,8 +2,8 @@ namespace FarolMl.Domain;
 
 public class CredentialRequestDto
 {
-    public int Id { get; set; }
-    public string CompanyId { get; set; } = "";
+    public Guid Id { get; set; }
+    public Guid CompanyId { get; set; }
     public string Username { get; set; } = "";
     public string Type { get; set; } = "senha";
     public string NewUsername { get; set; } = "";

@@ -109,21 +109,21 @@ export const api = {
         sort: args.sort,
       },
     }),
-  getAd: (args: { id: number }) =>
+  getAd: (args: { id: string }) =>
     rest<import("./types").Ad>("GET", `/api/v1/ads/${args.id}`),
   createAd: (args: AdUpsertArgs & { storeId: string }) =>
-    rest<{ id: number }>("POST", "/api/v1/ads", {
+    rest<{ id: string }>("POST", "/api/v1/ads", {
       body: { ...args, store_id: args.storeId },
     }),
-  updateAd: (args: AdUpsertArgs & { id: number }) => {
+  updateAd: (args: AdUpsertArgs & { id: string }) => {
     const { id, ...body } = args;
     return rest<{ ok: boolean }>("PUT", `/api/v1/ads/${id}`, { body });
   },
-  setAdStage: (args: { id: number; stage: string }) =>
+  setAdStage: (args: { id: string; stage: string }) =>
     rest<{ ok: boolean }>("PATCH", `/api/v1/ads/${args.id}/stage`, {
       body: { stage: args.stage },
     }),
-  deleteAd: (args: { id: number }) =>
+  deleteAd: (args: { id: string }) =>
     rest<{ ok: boolean }>("DELETE", `/api/v1/ads/${args.id}`),
   seedExampleAds: (args: { storeId: string }) =>
     rest<{ seeded: number }>("POST", "/api/v1/ads/seed-example", {
@@ -175,7 +175,7 @@ export const api = {
     rest<{ count: number }>("GET", "/api/v1/republish/count", {
       query: { store_id: args.storeId },
     }),
-  republishAdsWithNewIdentity: (args: { storeId: string; ids: number[] }) =>
+  republishAdsWithNewIdentity: (args: { storeId: string; ids: string[] }) =>
     rest<RepublishResponse>("POST", "/api/v1/republish", {
       body: { ...args, store_id: args.storeId },
     }),
@@ -296,7 +296,7 @@ export const api = {
     kind: string;
     newUsername?: string | null;
   }) =>
-    rest<{ ok: boolean; id: number }>("POST", "/api/v1/credentials/requests", {
+    rest<{ ok: boolean; id: string }>("POST", "/api/v1/credentials/requests", {
       body: { ...args, store_id: args.storeId },
     }),
   listCredentialRequests: () =>
@@ -304,7 +304,7 @@ export const api = {
       "GET",
       "/api/v1/credentials/requests",
     ),
-  resolveCredentialRequest: (args: { id: number; approve: boolean }) =>
+  resolveCredentialRequest: (args: { id: string; approve: boolean }) =>
     rest<{ ok: boolean; nova_senha: string | null }>(
       "POST",
       `/api/v1/credentials/requests/${args.id}/resolve`,
@@ -395,12 +395,12 @@ export const api = {
         limit: args.limit,
       },
     }),
-  questionHistory: (args: { storeId: string; adId: number; buyer: string }) =>
+  questionHistory: (args: { storeId: string; adId: string; buyer: string }) =>
     rest<{ questions: BuyerQuestion[] }>("GET", "/api/v1/questions/history", {
       query: { store_id: args.storeId, adId: args.adId, buyer: args.buyer },
     }),
   answerQuestion: (args: {
-    id: number;
+    id: string;
     companyId: string;
     answerText: string;
     source: string;
@@ -410,7 +410,7 @@ export const api = {
       body,
     });
   },
-  suggestAnswer: (args: { id: number; storeId: string }) =>
+  suggestAnswer: (args: { id: string; storeId: string }) =>
     rest<AnswerSuggestion>("POST", `/api/v1/questions/${args.id}/suggestion`, {
       query: { store_id: args.storeId },
       body: {},
@@ -428,10 +428,10 @@ export const api = {
       { query: { store_id: args.storeId }, body: { key: args.key, value: args.value } },
     ),
   applyPriceCorrections: (args: {
-    corrections: Array<{ id: number; price: number }>;
+    corrections: Array<{ id: string; price: number }>;
   }) =>
     rest<{
-      results: Array<{ id: number; ml_updated: boolean; message: string }>;
+      results: Array<{ id: string; ml_updated: boolean; message: string }>;
     }>("POST", "/api/v1/prices/corrections", { body: args }),
 
   getMlConnection: (args: { storeId: string }) =>

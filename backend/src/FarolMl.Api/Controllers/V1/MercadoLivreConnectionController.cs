@@ -17,18 +17,18 @@ public sealed class MercadoLivreConnectionController(
         ?? User.Identity?.Name ?? "";
 
     private Task<bool> CanManageAsync(
-        string companyId, CancellationToken ct) =>
+        Guid companyId, CancellationToken ct) =>
         permissions.CanManageMercadoLivreConnectionAsync(
             companyId, Username, User.IsInRole("admin"), ct);
 
     [HttpGet]
     public async Task<IActionResult> Status(
-        [FromQuery(Name = "store_id")] string storeId, CancellationToken ct) =>
+        [FromQuery(Name = "store_id")] Guid storeId, CancellationToken ct) =>
         Ok(await connection.GetStatusAsync(storeId, ct));
 
     [HttpPost("start")]
     public async Task<IActionResult> Start(
-        [FromQuery(Name = "store_id")] string storeId, CancellationToken ct)
+        [FromQuery(Name = "store_id")] Guid storeId, CancellationToken ct)
     {
         if (!await CanManageAsync(storeId, ct))
             return StatusCode(403, new
@@ -42,7 +42,7 @@ public sealed class MercadoLivreConnectionController(
 
     [HttpPost("disconnect")]
     public async Task<IActionResult> Disconnect(
-        [FromQuery(Name = "store_id")] string storeId, CancellationToken ct)
+        [FromQuery(Name = "store_id")] Guid storeId, CancellationToken ct)
     {
         if (!await CanManageAsync(storeId, ct))
             return StatusCode(403, new
@@ -56,7 +56,7 @@ public sealed class MercadoLivreConnectionController(
 
     [HttpPost("import")]
     public async Task<IActionResult> Import(
-        [FromQuery(Name = "store_id")] string storeId, CancellationToken ct)
+        [FromQuery(Name = "store_id")] Guid storeId, CancellationToken ct)
     {
         if (!await CanManageAsync(storeId, ct))
             return StatusCode(403, new

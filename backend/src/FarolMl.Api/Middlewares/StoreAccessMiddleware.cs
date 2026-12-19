@@ -14,19 +14,19 @@ public sealed class StoreAccessMiddleware(RequestDelegate next)
             await next(context);
             return;
         }
-        var storeIds = await RequestedStoreIdsAsync(context);
-        if (storeIds.Count == 0)
+        var (storeIds, invalid) = await RequestedStoreIdsAsync(context);
+        if (storeIds.Count == 0 && !invalid)
         {
             await next(context);
             return;
         }
         var claimStore = context.User.FindFirst("store_id")?.Value
             ?? context.User.FindFirst("loja")?.Value;
-        HashSet<string> mine;
-        if (!string.IsNullOrWhiteSpace(claimStore))
+        HashSet<Guid> mine;
+        if (Guid.TryParse(claimStore, out var claimId)
+            && claimId != Guid.Empty)
         {
-            mine = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-                { claimStore.Trim() };
+            mine = [claimId];
         }
         else
         {
@@ -35,9 +35,9 @@ public sealed class StoreAccessMiddleware(RequestDelegate next)
             mine = (await companies.ListAsync(context.RequestAborted))
                 .Where(c => c.Members.Contains(username))
                 .Select(c => c.Id)
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                .ToHashSet();
         }
-        if (storeIds.All(mine.Contains))
+        if (!invalid && storeIds.All(mine.Contains))
         {
             await next(context);
             return;
@@ -54,33 +54,34 @@ public sealed class StoreAccessMiddleware(RequestDelegate next)
         context.User.IsInRole("admin")
         || context.User.FindFirst("papel")?.Value == "admin";
 
-    private static async Task<HashSet<string>> RequestedStoreIdsAsync(
-        HttpContext context)
+    private static async Task<(HashSet<Guid> Ids, bool Invalid)>
+        RequestedStoreIdsAsync(HttpContext context)
     {
-        var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var ids = new HashSet<Guid>();
+        var invalid = false;
         foreach (var value in context.Request.Query["store_id"])
-            Add(ids, value);
+            invalid |= !Add(ids, value);
         var segments = context.Request.Path.Value?
             .Split('/', StringSplitOptions.RemoveEmptyEntries) ?? [];
         if (segments.Length >= 4
             && segments[0] == "api"
             && segments[1] == "v1"
             && segments[2] == "companies")
-            Add(ids, Uri.UnescapeDataString(segments[3]));
+            invalid |= !Add(ids, Uri.UnescapeDataString(segments[3]));
         if (HttpMethods.IsPost(context.Request.Method)
             || HttpMethods.IsPut(context.Request.Method)
             || HttpMethods.IsPatch(context.Request.Method))
-            await AddBodyStoreIdsAsync(context, ids);
-        return ids;
+            invalid |= !await AddBodyStoreIdsAsync(context, ids);
+        return (ids, invalid);
     }
 
-    private static async Task AddBodyStoreIdsAsync(
-        HttpContext context, HashSet<string> ids)
+    private static async Task<bool> AddBodyStoreIdsAsync(
+        HttpContext context, HashSet<Guid> ids)
     {
-        if (context.Request.ContentLength is null or 0) return;
+        if (context.Request.ContentLength is null or 0) return true;
         var contentType = context.Request.ContentType ?? "";
         if (!contentType.Contains("json", StringComparison.OrdinalIgnoreCase))
-            return;
+            return true;
         context.Request.EnableBuffering();
         try
         {
@@ -88,14 +89,17 @@ public sealed class StoreAccessMiddleware(RequestDelegate next)
                 context.Request.Body,
                 cancellationToken: context.RequestAborted);
             if (document.RootElement.ValueKind != JsonValueKind.Object)
-                return;
+                return true;
+            var valid = true;
             foreach (var name in new[] { "store_id", "company_id" })
                 if (document.RootElement.TryGetProperty(name, out var value)
                     && value.ValueKind == JsonValueKind.String)
-                    Add(ids, value.GetString());
+                    valid &= Add(ids, value.GetString());
+            return valid;
         }
         catch (JsonException)
         {
+            return true;
         }
         finally
         {
@@ -103,8 +107,13 @@ public sealed class StoreAccessMiddleware(RequestDelegate next)
         }
     }
 
-    private static void Add(HashSet<string> ids, string? value)
+    private static bool Add(HashSet<Guid> ids, string? value)
     {
-        if (!string.IsNullOrWhiteSpace(value)) ids.Add(value.Trim());
+        if (string.IsNullOrWhiteSpace(value)) return true;
+        if (!Guid.TryParse(value.Trim(), out var id)
+            || id == Guid.Empty)
+            return false;
+        ids.Add(id);
+        return true;
     }
 }

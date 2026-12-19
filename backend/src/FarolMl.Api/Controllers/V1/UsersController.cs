@@ -12,14 +12,14 @@ public sealed class UsersController(
     IUserService service, IPermissionService permissions) : ControllerBase
 {
     private Task<bool> CanManagePeopleAsync(
-        string companyId, CancellationToken ct) =>
+        Guid companyId, CancellationToken ct) =>
         permissions.CanManagePeopleAsync(
             companyId, ControllerUtil.Username(User),
             ControllerUtil.IsPlatformAdmin(User), ct);
 
-    [HttpGet("api/v1/companies/{companyId}/users")]
+    [HttpGet("api/v1/companies/{companyId:guid}/users")]
     public async Task<ActionResult<UserPermissionsResponseDto>> ListPermissions(
-        string companyId, CancellationToken ct)
+        Guid companyId, CancellationToken ct)
     {
 
         var permissions = await service.ListPermissionsAsync(companyId, ct);
@@ -33,9 +33,9 @@ public sealed class UsersController(
         return permissions;
     }
 
-    [HttpPost("api/v1/companies/{companyId}/users")]
+    [HttpPost("api/v1/companies/{companyId:guid}/users")]
     public async Task<ActionResult<object>> CreateUser(
-        string companyId, [FromBody] JsonElement body, CancellationToken ct)
+        Guid companyId, [FromBody] JsonElement body, CancellationToken ct)
     {
         if (!await CanManagePeopleAsync(companyId, ct))
             return StatusCode(403, new
@@ -58,9 +58,9 @@ public sealed class UsersController(
         });
     }
 
-    [HttpPatch("api/v1/companies/{companyId}/users/{username}/permissions")]
+    [HttpPatch("api/v1/companies/{companyId:guid}/users/{username}/permissions")]
     public async Task<ActionResult<object>> UpdatePermissions(
-        string companyId, string username, [FromBody] JsonElement body, CancellationToken ct)
+        Guid companyId, string username, [FromBody] JsonElement body, CancellationToken ct)
     {
         if (!await CanManagePeopleAsync(companyId, ct))
             return StatusCode(403, new
@@ -90,9 +90,9 @@ public sealed class UsersController(
         return Ok(new { ok = true });
     }
 
-    [HttpPatch("api/v1/companies/{companyId}/users/{username}/connection")]
+    [HttpPatch("api/v1/companies/{companyId:guid}/users/{username}/connection")]
     public async Task<ActionResult<object>> SaveConnection(
-        string companyId, string username,
+        Guid companyId, string username,
         [FromBody] JsonElement body, CancellationToken ct)
     {
         if (!ControllerUtil.IsPlatformAdmin(User)
@@ -132,8 +132,8 @@ public sealed class UsersController(
 
         if (!ControllerUtil.IsPlatformAdmin(User))
             return ControllerUtil.PlatformAdminOnly(this);
-        var companyId = ControllerUtil.Str(body, "store_id");
-        if (string.IsNullOrWhiteSpace(companyId))
+        var companyId = ControllerUtil.Guid(body, "store_id");
+        if (companyId == Guid.Empty)
             throw new AppException("Campo 'store_id' é obrigatório.");
         var username = User.FindFirst("preferred_username")?.Value
             ?? User.Identity?.Name
@@ -146,9 +146,9 @@ public sealed class UsersController(
         return Ok(new { ok = true, id });
     }
 
-    [HttpPost("api/v1/credentials/requests/{id:int}/resolve")]
+    [HttpPost("api/v1/credentials/requests/{id:guid}/resolve")]
     public async Task<ActionResult<object>> ResolveRequest(
-        int id, [FromBody] JsonElement body, CancellationToken ct)
+        Guid id, [FromBody] JsonElement body, CancellationToken ct)
     {
 
         var requests = await service.ListRequestsAsync(ct);

@@ -5,7 +5,7 @@ namespace FarolMl.Domain;
 public record CatalogSheetDto(
     string CatalogProductId,
     string Title,
-    string PhotoKey,
+    Guid? PhotoKey,
     string Condition,
     string PartNumber,
     string Oem,

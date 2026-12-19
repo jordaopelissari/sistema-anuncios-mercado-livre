@@ -187,7 +187,7 @@ export function suggestedAdText(f: {
 }
 
 export const DEFAULT_BANNER: Banner = {
-  store_id: "uniao",
+  store_id: "01a28b99-2802-7002-8000-000000000002",
   store_name: "União Auto Peças",
   tagline: "Painel de anúncios · Mercado Livre",
   theme: "preto",
@@ -196,7 +196,7 @@ export const DEFAULT_BANNER: Banner = {
 };
 
 export function storeDefaultLogo(storeId: string): string {
-  return storeId === "istranhu" ? logoIstranhu : logoUniao;
+  return storeId === "01a28b99-2803-7003-8000-000000000003" ? logoIstranhu : logoUniao;
 }
 
 export const BANNER_BAR_CLASS =

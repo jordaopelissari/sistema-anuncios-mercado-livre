@@ -38,12 +38,12 @@ export function QuestionsPage(props: {
     "pending",
   );
   const [page, setPage] = useState(0);
-  const [drafts, setDrafts] = useState<Record<number, string>>({});
-  const [sources, setSources] = useState<Record<number, string>>({});
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [sources, setSources] = useState<Record<string, string>>({});
   const [suggestions, setSuggestions] = useState<
-    Record<number, AnswerSuggestion>
+    Record<string, AnswerSuggestion>
   >({});
-  const [historyFor, setHistoryFor] = useState<number | null>(null);
+  const [historyFor, setHistoryFor] = useState<string | null>(null);
   const [notice, setNotice] = useState<string>("");
 
   const questionsQuery = useQuery({
