@@ -20,7 +20,15 @@ public sealed class CacheService(IDistributedCache cache, IConfiguration config)
     {
         var bytes = await cache.GetAsync(key, ct);
         if (bytes is null) return default;
-        return JsonSerializer.Deserialize<T>(bytes, Json);
+        try
+        {
+            return JsonSerializer.Deserialize<T>(bytes, Json);
+        }
+        catch (Exception ex) when (ex is JsonException or FormatException)
+        {
+            await cache.RemoveAsync(key, ct);
+            return default;
+        }
     }
 
     public async Task SetAsync<T>(string key, T value,
@@ -47,9 +55,9 @@ public sealed class CacheService(IDistributedCache cache, IConfiguration config)
     public Task InvalidateAsync(string key, CancellationToken ct = default) =>
         cache.RemoveAsync(key, ct);
 
-    public static string SettingsKey => "settings:global";
-    public static string CompaniesKey => "companies:all";
-    public static string BannerKey(Guid companyId) => $"banner:{companyId}";
+    public static string SettingsKey => "settings:global:v2";
+    public static string CompaniesKey => "companies:all:v2";
+    public static string BannerKey(Guid companyId) => "banner:v2:" + companyId;
     public static string RepublishCountKey(Guid companyId) =>
-        $"republish:count:{companyId}";
+        "republish:count:v2:" + companyId;
 }

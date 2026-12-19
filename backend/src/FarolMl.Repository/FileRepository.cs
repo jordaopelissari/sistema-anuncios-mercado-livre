@@ -24,4 +24,14 @@ public sealed class FileRepository(IDbConnectionFactory factory, IMapper mapper)
                 p_key = file.Key, p_mime = file.MimeType, p_base64 = file.ContentBase64,
                 p_updated_at = file.UpdatedAt,
             }, ct);
+
+    public Task SetExternalUrlAsync(
+        Guid key, string externalUrl, CancellationToken ct = default) =>
+        ExecuteProcedureAsync(
+            "CALL sp_file_set_external_url(@p_key, @p_external_url, @p_updated_at)",
+            new
+            {
+                p_key = key, p_external_url = externalUrl,
+                p_updated_at = DateTime.UtcNow,
+            }, ct);
 }

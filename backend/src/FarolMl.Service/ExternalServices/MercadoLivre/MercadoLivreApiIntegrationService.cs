@@ -14,6 +14,7 @@ public sealed class MercadoLivreApiIntegrationService(
     IHttpClientFactory httpFactory,
     IConfiguration config,
     IMercadoLivreTokenService tokens,
+    IFileRepository files,
     ILogger<MercadoLivreApiIntegrationService> log)
     : IMercadoLivreIntegrationService
 {
@@ -353,6 +354,7 @@ public sealed class MercadoLivreApiIntegrationService(
                 ["catalog_product_id"] = ad.CatalogListing
                     && ad.CatalogProductId.Length > 0
                     ? ad.CatalogProductId : null,
+                ["pictures"] = await PictureSourcesAsync(ad, ct),
             });
             var result = await SellerCallAsync(
                 ad.CompanyId,
@@ -361,6 +363,7 @@ public sealed class MercadoLivreApiIntegrationService(
                     token, payload), ct);
             using var json = ParseOk(result, "a publicação do anúncio");
             var mlId = Str(json.RootElement, "id");
+            await CapturePictureUrlAsync(ad, mlId, ct);
             await SendDescriptionAsync(ad.CompanyId, mlId, description, ct);
             return new PublishResult(true, mlId,
                 "Mercado Livre: anúncio publicado.");
@@ -371,6 +374,7 @@ public sealed class MercadoLivreApiIntegrationService(
             ["price"] = ad.Price ?? 0,
             ["available_quantity"] = ad.Stock ?? 1,
             ["status"] = "active",
+            ["pictures"] = await PictureSourcesAsync(ad, ct),
         });
         var updated = await SellerCallAsync(
             ad.CompanyId,
@@ -378,9 +382,62 @@ public sealed class MercadoLivreApiIntegrationService(
                 HttpMethod.Put, $"{tokens.ApiBaseUrl}/items/{ad.MlId}",
                 token, update), ct);
         using var updateJson = ParseOk(updated, "a atualização do anúncio");
+        await CapturePictureUrlAsync(ad, ad.MlId, ct);
         await SendDescriptionAsync(ad.CompanyId, ad.MlId, description, ct);
         return new PublishResult(true, ad.MlId,
             "Mercado Livre: anúncio atualizado.");
+    }
+
+
+    private async Task<object?> PictureSourcesAsync(
+        AdDto ad, CancellationToken ct)
+    {
+        if (ad.PhotoKey is not { } key || key == Guid.Empty) return null;
+        var file = await files.GetAsync(key, ct);
+        if (file is null) return null;
+        if (file.ExternalUrl.Length > 0)
+            return new[] { new { source = file.ExternalUrl } };
+        if (file.ContentBase64.Length == 0) return null;
+        var baseUrl = (config["Api:BaseUrl"]
+            ?? "https://api.farolml.com.br").TrimEnd('/');
+        return new[] { new { source = $"{baseUrl}/api/v1/files/{key}" } };
+    }
+
+    private async Task CapturePictureUrlAsync(
+        AdDto ad, string mlId, CancellationToken ct)
+    {
+        if (ad.PhotoKey is not { } key || key == Guid.Empty
+            || mlId.Length == 0) return;
+        try
+        {
+            var file = await files.GetAsync(key, ct);
+            if (file is null || file.ContentBase64.Length == 0) return;
+            var result = await SellerCallAsync(
+                ad.CompanyId,
+                token => JsonRequest(
+                    HttpMethod.Get,
+                    $"{tokens.ApiBaseUrl}/items/{mlId}?attributes=pictures",
+                    token), ct);
+            using var json = ParseOk(result, "a leitura das fotos");
+            if (!json.RootElement.TryGetProperty("pictures", out var pictures)
+                || pictures.ValueKind != JsonValueKind.Array
+                || pictures.GetArrayLength() == 0) return;
+            var first = pictures[0];
+            var url = Str(first, "secure_url");
+            if (url.Length == 0) url = Str(first, "url");
+            if (url.Length == 0) return;
+            await files.SetExternalUrlAsync(key, url, ct);
+            log.LogInformation(
+                "Foto do anúncio {MlId} agora vem do Mercado Livre; "
+                + "base64 descartado do banco.", mlId);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            log.LogWarning(ex,
+                "Foto do anúncio {MlId} publicada, mas a URL do "
+                + "Mercado Livre não foi capturada; base64 mantido.",
+                mlId);
+        }
     }
 
     private async Task SendDescriptionAsync(

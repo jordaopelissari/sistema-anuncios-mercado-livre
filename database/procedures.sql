@@ -400,13 +400,47 @@ LANGUAGE sql STABLE AS $$
     LIMIT 1;
 $$;
 
+DROP FUNCTION IF EXISTS sp_file_get(uuid);
 CREATE OR REPLACE FUNCTION sp_file_get(p_key uuid)
 RETURNS TABLE (
     key uuid, mime_type text, content_base64 text,
-    updated_at timestamptz)
+    external_url text, updated_at timestamptz)
 LANGUAGE sql STABLE AS $$
-    SELECT key, mime_type, content_base64, updated_at
+    SELECT key, mime_type, content_base64,
+           COALESCE(external_url, ''), updated_at
     FROM files WHERE key = p_key;
+$$;
+
+CREATE OR REPLACE PROCEDURE sp_file_set_external_url(
+    p_key uuid, p_external_url text, p_updated_at timestamptz)
+LANGUAGE sql AS $$
+    UPDATE files
+    SET external_url = p_external_url, content_base64 = '',
+        updated_at = p_updated_at
+    WHERE key = p_key;
+$$;
+
+CREATE OR REPLACE FUNCTION sp_mock_companies_count()
+RETURNS bigint
+LANGUAGE sql STABLE AS $$
+    SELECT COUNT(*) FROM companies WHERE is_mock;
+$$;
+
+CREATE OR REPLACE PROCEDURE sp_mock_cleanup()
+LANGUAGE plpgsql AS $$
+BEGIN
+    DELETE FROM catalog_lookup;
+    DELETE FROM credentials
+    WHERE company_id IN (SELECT id FROM companies WHERE is_mock);
+    DELETE FROM companies WHERE is_mock;
+    DELETE FROM files
+    WHERE key NOT IN (
+        SELECT custom_logo_key FROM companies
+        WHERE custom_logo_key IS NOT NULL
+        UNION SELECT photo_key FROM ads WHERE photo_key IS NOT NULL
+        UNION SELECT photo_key FROM catalog_lookup
+        WHERE photo_key IS NOT NULL);
+END;
 $$;
 
 CREATE OR REPLACE FUNCTION sp_counts()

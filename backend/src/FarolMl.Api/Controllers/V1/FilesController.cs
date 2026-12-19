@@ -18,6 +18,9 @@ public sealed class FilesController(IFileService files) : ControllerBase
     {
         var file = await files.GetAsync(key, ct);
         if (file is null) return NotFound();
+        if (file.ContentBase64.Length == 0
+            && file.ExternalUrl.Length > 0)
+            return Redirect(file.ExternalUrl);
         var bytes = Convert.FromBase64String(file.ContentBase64);
         return File(bytes, file.MimeType);
     }
