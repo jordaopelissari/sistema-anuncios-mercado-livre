@@ -31,6 +31,7 @@ public sealed class CatalogController(
                 return StatusCode(403, new
                 {
                     error = "A disputa de catálogo entra no plano Médio — suba de plano para usar.",
+                    code = "plan_required",
                 });
         }
 

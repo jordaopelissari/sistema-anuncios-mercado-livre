@@ -56,6 +56,7 @@ public static class SecurityHardening
                 {
                     error = "Muitas tentativas em pouco tempo. " +
                             "Aguarde um pouco e tente de novo.",
+                    code = "rate_limited",
                 }, ct);
             };
 

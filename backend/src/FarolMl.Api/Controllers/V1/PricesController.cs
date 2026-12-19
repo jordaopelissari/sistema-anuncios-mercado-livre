@@ -24,9 +24,15 @@ public sealed class PricesController(
         if (!body.TryGetProperty("corrections", out var list)
             || list.ValueKind != JsonValueKind.Array)
             throw new AppException("Nenhuma correção enviada.");
-        var corrections = list.EnumerateArray().Select(c => new PriceCorrectionDto(
-            c.GetProperty("id").GetInt32(),
-            c.GetProperty("price").GetDecimal())).ToList();
+        if (list.GetArrayLength() > 50)
+            throw new AppException("Envie de 1 a 50 correções por vez.");
+        var corrections = list.EnumerateArray().Select(c =>
+            new PriceCorrectionDto(
+                ControllerUtil.IntValue(
+                    ControllerUtil.RequiredField(c, "id"), "id"),
+                ControllerUtil.DecValue(
+                    ControllerUtil.RequiredField(c, "price"), "price")))
+            .ToList();
         var results = await service.ApplyPriceCorrectionsAsync(corrections, ct);
         return Ok(new { results });
     }
@@ -60,6 +66,7 @@ public sealed class PricesController(
                 return StatusCode(403, new
                 {
                     error = "O cadastro por código de barras/EAN entra no plano Médio — suba de plano para usar.",
+                    code = "plan_required",
                 });
         }
         return await service.LookupByCodeAsync(mode, code, ct);

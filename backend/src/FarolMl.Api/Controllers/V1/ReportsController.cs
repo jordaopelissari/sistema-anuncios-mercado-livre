@@ -50,7 +50,10 @@ public sealed class ReportsController(IReportService service) : ControllerBase
         if (!body.TryGetProperty("ids", out var list)
             || list.ValueKind != JsonValueKind.Array)
             throw new AppException("Nenhum anúncio enviado.");
-        var ids = list.EnumerateArray().Select(e => e.GetInt32()).ToList();
+        if (list.GetArrayLength() > 500)
+            throw new AppException("Envie de 1 a 500 anúncios por vez.");
+        var ids = list.EnumerateArray()
+            .Select(e => ControllerUtil.IntValue(e, "ids")).ToList();
         return await service.RepublishAdsWithNewIdentityAsync(companyId, ids, ct);
     }
 }

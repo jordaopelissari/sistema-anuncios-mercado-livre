@@ -31,6 +31,7 @@ public sealed class AiController(
                 return StatusCode(403, new
                 {
                     error = "O cadastro por foto com IA entra no plano Completo — suba de plano para usar.",
+                    code = "plan_required",
                 });
         }
         var result = await ai.IdentifyAsync(photoKey, sku);
