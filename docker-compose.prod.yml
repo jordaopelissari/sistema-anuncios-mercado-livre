@@ -44,6 +44,7 @@ services:
     # cloudflared injeta, para gerar URLs https corretas.
     command: start --import-realm --health-enabled=true --spi-theme--welcome-theme=mpia
     environment:
+      FAROLML_KEYCLOAK_CONFIG_HASH: "d157667451a8e29b5770f7efe090dd09c08273eea1f3ad45d4eeb58368284496"
       KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?defina KEYCLOAK_ADMIN_PASSWORD no .env da VPS}
       KC_DB_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env da VPS}
       KC_HOSTNAME: https://auth.farolml.com.br
