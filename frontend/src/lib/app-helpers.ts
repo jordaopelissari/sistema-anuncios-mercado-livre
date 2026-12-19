@@ -37,6 +37,7 @@ export type UserRole = "admin" | "comum";
 
 export type SessionUser = {
   username: string;
+  firstName?: string | null;
   role: UserRole;
   storeId: string | null;
 
@@ -55,6 +56,7 @@ export function readSession(): SessionUser | null {
 
   return {
     username: stored.username,
+    firstName: stored.firstName ?? null,
     role: stored.role,
     storeId: stored.storeId,
     token: stored.token,

@@ -6,4 +6,5 @@ public record MeDto(
     string Username,
     string Role,
     [property: JsonPropertyName("store_id")] Guid? CompanyId,
-    string Email);
+    string Email,
+    [property: JsonPropertyName("first_name")] string FirstName);
