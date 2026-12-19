@@ -1,14 +1,11 @@
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
   CheckCircle2,
-  Fingerprint,
   KeyRound,
-  Keyboard,
   LockKeyhole,
   LogOut,
-  ScanFace,
   ShieldCheck,
   Smartphone,
 } from "lucide-react";
@@ -17,7 +14,7 @@ import type { UserPermissions } from "../../lib/app-helpers";
 import { PLANS, planName } from "../plans/plans";
 import { startKeycloakAction } from "../../lib/keycloak";
 
-type SecondFactor = "none" | "totp" | "passkey";
+type SecondFactor = "none" | "totp";
 
 function totpPendingKey(username: string) {
   return `farolml-totp-pending:${username}`;
@@ -40,13 +37,6 @@ function writeTotpPending(username: string, pending: boolean) {
   }
 }
 
-function deviceKind() {
-  const agent = navigator.userAgent;
-  if (/iPhone|iPad|iPod/i.test(agent)) return "iphone";
-  if (/Android/i.test(agent)) return "android";
-  return "computer";
-}
-
 export function ConnectionSettings(props: {
   storeId: string;
   username: string;
@@ -56,7 +46,7 @@ export function ConnectionSettings(props: {
   const queryClient = useQueryClient();
   const method = props.permissions?.connection_method ?? "password";
   const [second, setSecond] = useState<SecondFactor>(
-    props.permissions?.second_factor ?? "none",
+    props.permissions?.second_factor === "totp" ? "totp" : "none",
   );
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -65,30 +55,6 @@ export function ConnectionSettings(props: {
   const [totpPending, setTotpPending] = useState(() =>
     readTotpPending(props.username),
   );
-  const device = deviceKind();
-  const DeviceIcon =
-    device === "iphone" ? ScanFace : device === "android" ? Fingerprint : Keyboard;
-  const deviceTitle =
-    device === "iphone"
-      ? "Face ID neste aparelho"
-      : device === "android"
-        ? "Digital neste Android"
-        : "Chave deste computador";
-  const deviceText =
-    device === "iphone"
-      ? "Um toque, Face ID e pronto. A chave fica salva no iCloud e o FarolML nunca vê seu rosto."
-      : device === "android"
-        ? "Um toque, sua digital e pronto. A chave fica no aparelho e o FarolML nunca vê sua digital."
-        : "Confirme com Windows Hello, Touch ID ou uma chave de segurança. Nada de código digitado.";
-
-  const passkeyQuery = useQuery({
-    queryKey: ["passkey-status", props.username],
-    queryFn: () => api.getPasskeyStatus(),
-    enabled: method === "password",
-  });
-  const passkeyRegistered = passkeyQuery.data?.registered ?? false;
-  const passkeyPending =
-    second === "passkey" && passkeyQuery.isSuccess && !passkeyRegistered;
   const totpRegistrationPending = second === "totp" && totpPending;
 
   const mutation = useMutation({
@@ -107,13 +73,9 @@ export function ConnectionSettings(props: {
       queryClient.invalidateQueries({ queryKey: ["user-permissions"] });
       setError(null);
       setNotice(
-        next === "passkey"
-          ? passkeyRegistered
-            ? "Biometria é seu segundo fator e já está cadastrada."
-            : "Biometria escolhida. Falta concluir o cadastro para ela valer."
-          : next === "totp"
-            ? "Autenticador escolhido. Falta ligar o aplicativo para ele valer."
-            : "Segundo fator removido. Você entra só com e-mail e senha.",
+        next === "totp"
+          ? "Autenticador escolhido. Falta ligar o aplicativo para ele valer."
+          : "Segundo fator removido. Você entra só com e-mail e senha.",
       );
     },
     onError: (e) =>
@@ -181,30 +143,6 @@ export function ConnectionSettings(props: {
 
       {method === "password" ? (
         <>
-          {passkeyPending ? (
-            <section
-              aria-label="Cadastro pendente da biometria"
-              className="rounded-[var(--radius)] border border-[var(--warning-border)] bg-[var(--warning-soft)] p-4"
-            >
-              <p className="flex items-center gap-2 text-base font-extrabold text-[var(--warning)]">
-                <AlertTriangle size={20} aria-hidden />
-                Cadastro pendente: biometria
-              </p>
-              <p className="mt-1 text-sm leading-relaxed text-[var(--warning)]">
-                Você escolheu a biometria como segundo fator, mas ainda não há
-                biometria cadastrada na sua conta. Enquanto não concluir, ela
-                não protege a sua entrada.
-              </p>
-              <button
-                type="button"
-                onClick={() => void startKeycloakAction("webauthn-register")}
-                className="mt-3 flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius)] bg-[var(--accent)] px-4 py-2.5 text-sm font-extrabold text-[var(--accent-ink)]"
-              >
-                <DeviceIcon size={18} aria-hidden />
-                Concluir cadastro da biometria
-              </button>
-            </section>
-          ) : null}
           {totpRegistrationPending ? (
             <section
               aria-label="Cadastro pendente do autenticador"
@@ -245,62 +183,6 @@ export function ConnectionSettings(props: {
               </div>
             </section>
           ) : null}
-          {second !== "totp" ? (
-            <section
-              aria-label="Biometria"
-              className="overflow-hidden rounded-[calc(var(--radius)*1.25)] border border-[var(--accent-strong)]/40 bg-[var(--accent)]/10 p-4 sm:p-5"
-            >
-              <div className="flex items-start gap-3.5">
-                <span className="flex shrink-0 items-center justify-center rounded-2xl bg-[var(--accent)] p-3 text-[var(--accent-ink)] shadow-sm">
-                  <DeviceIcon size={26} aria-hidden />
-                </span>
-                <div className="min-w-0">
-                  <h3 className="text-lg leading-tight font-extrabold">
-                    {passkeyQuery.isPending
-                      ? "Biometria"
-                      : passkeyRegistered
-                        ? "Biometria já cadastrada"
-                        : deviceTitle}
-                  </h3>
-                  <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
-                    {passkeyQuery.isPending
-                      ? "Conferindo se este aparelho já tem biometria…"
-                      : passkeyQuery.isError
-                        ? "Não deu para conferir agora. Se já cadastrou neste aparelho, ela continua valendo; para cadastrar, toque abaixo."
-                        : passkeyRegistered
-                          ? "Sua conta já tem biometria. Neste aparelho, se ela já foi salva, é só confirmar quando o FarolML pedir. Para outro aparelho, cadastre nele."
-                          : deviceText}
-                  </p>
-                </div>
-                {passkeyRegistered ? (
-                  <CheckCircle2
-                    size={22}
-                    aria-hidden
-                    className="ml-auto shrink-0 text-[var(--success)]"
-                  />
-                ) : null}
-              </div>
-              <button
-                type="button"
-                onClick={() => void startKeycloakAction("webauthn-register")}
-                className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-[var(--radius)] bg-[var(--accent)] px-5 py-3 text-base font-extrabold text-[var(--accent-ink)] shadow-sm transition duration-200 hover:-translate-y-0.5 sm:w-auto"
-              >
-                <DeviceIcon size={20} aria-hidden />
-                {passkeyRegistered
-                  ? "Cadastrar em outro aparelho"
-                  : device === "iphone"
-                    ? "Cadastrar com Face ID"
-                    : device === "android"
-                      ? "Cadastrar com minha digital"
-                      : "Cadastrar neste computador"}
-              </button>
-              <p className="mt-2.5 text-xs leading-relaxed text-[var(--dim)]">
-                Opcional. Você continua podendo entrar com e-mail e senha. Em
-                operação sensível, o FarolML pede esta confirmação.
-              </p>
-            </section>
-          ) : null}
-
           <fieldset>
             <legend className="text-xs font-bold tracking-wide uppercase text-[var(--dim)]">
               Segundo fator: escolha um
@@ -308,22 +190,17 @@ export function ConnectionSettings(props: {
             <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
               Atual:{" "}
               <strong className="text-[var(--text)]">
-                {second === "passkey"
-                  ? passkeyPending
-                    ? "biometria (cadastro pendente)"
-                    : "biometria"
-                  : second === "totp"
-                    ? totpRegistrationPending
-                      ? "autenticador (cadastro pendente)"
-                      : "autenticador"
-                    : "nenhum"}
+                {second === "totp"
+                  ? totpRegistrationPending
+                    ? "autenticador (cadastro pendente)"
+                    : "autenticador"
+                  : "nenhum"}
               </strong>
               . Trocar ou remover pede confirmação da sua identidade.
             </p>
-            <div className="mt-2 grid gap-2.5 sm:grid-cols-3">
+            <div className="mt-2 grid gap-2.5 sm:grid-cols-2">
               {(
                 [
-                  { id: "passkey", icon: Fingerprint, title: "Biometria" },
                   { id: "totp", icon: Smartphone, title: "Autenticador" },
                   { id: "none", icon: KeyRound, title: "Remover" },
                 ] as const
@@ -344,34 +221,15 @@ export function ConnectionSettings(props: {
             {pendingSecond ? (
               <div className="mt-3 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4">
                 <h4 className="text-sm font-extrabold">
-                  {pendingSecond === "passkey"
-                    ? "Biometria: o jeito mais simples"
-                    : pendingSecond === "totp"
-                      ? "Autenticador: código de 6 dígitos"
-                      : "Sem segundo fator"}
+                  {pendingSecond === "totp"
+                    ? "Autenticador: código de 6 dígitos"
+                    : "Sem segundo fator"}
                 </h4>
                 <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
-                  {pendingSecond === "passkey"
-                    ? "É a chave que já mora no seu aparelho: Face ID, digital, Windows Hello ou Touch ID. Você confirma olhando ou tocando, sem digitar código e sem pagar nada. Se trocar de aparelho, cadastra a biometria nele."
-                    : pendingSecond === "totp"
-                      ? "Um aplicativo gratuito, como Google Authenticator, Authy ou 1Password, mostra um código de 6 dígitos que muda a cada 30 segundos. Funciona sem SMS, sem e-mail e sem custo. Guarde o celular com o aplicativo."
-                      : "Você entra só com e-mail e senha. É o mais rápido, mas quem descobrir sua senha entra direto. Dá para ligar biometria ou autenticador quando quiser."}
+                  {pendingSecond === "totp"
+                    ? "Um aplicativo gratuito, como Google Authenticator, Authy ou 1Password, mostra um código de 6 dígitos que muda a cada 30 segundos. Funciona sem SMS, sem e-mail e sem custo. Guarde o celular com o aplicativo."
+                    : "Você entra só com e-mail e senha. É o mais rápido, mas quem descobrir sua senha entra direto. Dá para ligar o autenticador quando quiser."}
                 </p>
-                {second !== "none" &&
-                pendingSecond !== "none" &&
-                second !== pendingSecond ? (
-                  <p className="mt-2 text-sm leading-relaxed font-semibold text-[var(--warning)]">
-                    Troca, não soma: ao confirmar,{" "}
-                    {second === "passkey" ? "a biometria" : "o autenticador"}{" "}
-                    deixa de ser seu segundo fator e entra{" "}
-                    {pendingSecond === "passkey"
-                      ? "a biometria"
-                      : "o autenticador"}{" "}
-                    no lugar. Depois, conclua o cadastro{" "}
-                    {pendingSecond === "passkey" ? "dela" : "dele"} aqui nesta
-                    tela.
-                  </p>
-                ) : null}
                 <button
                   type="button"
                   disabled={mutation.isPending || second === pendingSecond}
@@ -382,30 +240,24 @@ export function ConnectionSettings(props: {
                     ? "Já é seu segundo fator"
                     : pendingSecond === "none"
                       ? "Remover segundo fator"
-                      : second !== "none"
-                        ? pendingSecond === "passkey"
-                          ? "Trocar para biometria"
-                          : "Trocar para autenticador"
-                        : "Usar este segundo fator"}
+                      : "Usar este segundo fator"}
                 </button>
               </div>
             ) : null}
             <p className="mt-3 text-sm leading-relaxed text-[var(--dim)]">
-              Custo zero: nada de SMS ou e-mail como segundo fator. Um ou outro, sem empilhar os dois. Autenticador aceita Google
+              Custo zero: nada de SMS ou e-mail como segundo fator. O autenticador aceita Google
               Authenticator, Authy, 1Password e qualquer aplicativo de código
               de 6 dígitos.
             </p>
             <div className="mt-3 flex flex-col gap-2.5 sm:flex-row">
-              {second !== "passkey" ? (
-                <button
-                  type="button"
-                  onClick={() => void startKeycloakAction("CONFIGURE_TOTP")}
-                  className="flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-sm font-extrabold"
-                >
-                  <Smartphone size={18} aria-hidden />
-                  Ligar autenticador
-                </button>
-              ) : null}
+              <button
+                type="button"
+                onClick={() => void startKeycloakAction("CONFIGURE_TOTP")}
+                className="flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-sm font-extrabold"
+              >
+                <Smartphone size={18} aria-hidden />
+                Ligar autenticador
+              </button>
               <button
                 type="button"
                 onClick={() => void startKeycloakAction("UPDATE_PASSWORD")}
@@ -419,7 +271,7 @@ export function ConnectionSettings(props: {
         </>
       ) : (
         <p className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4 text-sm leading-relaxed text-[var(--dim)]">
-          Senha, biometria e autenticador ficam na sua conta Google. O FarolML
+          Senha e autenticador ficam na sua conta Google. O FarolML
           não guarda uma senha sua.
         </p>
       )}

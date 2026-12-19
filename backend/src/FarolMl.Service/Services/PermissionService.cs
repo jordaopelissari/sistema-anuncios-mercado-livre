@@ -41,5 +41,6 @@ public sealed class PermissionService(
         Guid companyId, string username, string connectionMethod,
         string secondFactor, CancellationToken ct = default) =>
         users.SaveConnectionAsync(
-            companyId, username, connectionMethod, secondFactor, ct);
+            companyId, username, connectionMethod,
+            secondFactor == "totp" ? "totp" : "none", ct);
 }

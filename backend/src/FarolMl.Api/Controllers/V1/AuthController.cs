@@ -42,7 +42,7 @@ public sealed class AuthController(
             properties.Items["kc_idp_hint"] = identityProvider.Trim();
         if (!string.IsNullOrWhiteSpace(loginHint))
             properties.Items["login_hint"] = loginHint.Trim();
-        if (action is "webauthn-register" or "CONFIGURE_TOTP" or "UPDATE_PASSWORD")
+        if (action is "CONFIGURE_TOTP" or "UPDATE_PASSWORD")
             properties.Items["kc_action"] = action;
         return Challenge(properties,
             AuthenticationExtensions.OpenIdConnectScheme);
@@ -61,10 +61,9 @@ public sealed class AuthController(
 
     [HttpGet("step-up")]
     [Authorize]
-    public async Task<IActionResult> StepUp(
+    public IActionResult StepUp(
         [FromQuery(Name = "return_url")] string returnUrl = "",
-        [FromQuery] string theme = "",
-        CancellationToken ct = default)
+        [FromQuery] string theme = "")
     {
         var properties = new AuthenticationProperties
         {
@@ -73,26 +72,11 @@ public sealed class AuthController(
         properties.Items["step_up"] = "true";
         var username = CurrentMe()?.Username ?? "";
         if (username.Length > 0)
-        {
             properties.Items["login_hint"] = username;
-            if (await provisioning.HasPasskeyAsync(username, ct))
-                properties.Items["step_up_passkey"] = "true";
-        }
         if (theme is "claro" or "escuro")
             properties.Items["farolml_theme"] = theme;
         return Challenge(properties,
             AuthenticationExtensions.OpenIdConnectScheme);
-    }
-
-    [HttpGet("passkey-status")]
-    [Authorize]
-    public async Task<ActionResult<PasskeyStatusDto>> PasskeyStatus(
-        CancellationToken ct = default)
-    {
-        var username = CurrentMe()?.Username ?? "";
-        var registered = username.Length > 0
-            && await provisioning.HasPasskeyAsync(username, ct);
-        return new PasskeyStatusDto(registered);
     }
 
     [HttpGet("me")]

@@ -112,7 +112,7 @@ public sealed class UsersController(
         var method = ControllerUtil.Str(body, "connection_method");
         var second = ControllerUtil.Str(body, "second_factor");
         if (method is not ("google" or "password")
-            || second is not ("none" or "totp" or "passkey"))
+            || second is not ("none" or "totp"))
             throw new AppException("Forma de conexão inválida.");
         var current = await permissions.GetPermissionAsync(
             companyId, username, ct);
@@ -127,10 +127,7 @@ public sealed class UsersController(
         await permissions.SaveConnectionAsync(
             companyId, username, current.ConnectionMethod,
             current.ConnectionMethod == "google" ? "none" : second, ct);
-        if (current.ConnectionMethod == "password" && second == "passkey")
-            await provisioning.AddRequiredActionAsync(
-                username, "webauthn-register", ct);
-        else if (current.ConnectionMethod == "password" && second == "totp")
+        if (current.ConnectionMethod == "password" && second == "totp")
             await provisioning.AddRequiredActionAsync(
                 username, "CONFIGURE_TOTP", ct);
         return Ok(new { ok = true });

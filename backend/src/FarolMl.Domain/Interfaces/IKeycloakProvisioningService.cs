@@ -12,6 +12,4 @@ public interface IKeycloakProvisioningService
         string username, CancellationToken ct = default);
     Task<bool> AddRequiredActionAsync(
         string username, string action, CancellationToken ct = default);
-    Task<bool> HasPasskeyAsync(
-        string username, CancellationToken ct = default);
 }

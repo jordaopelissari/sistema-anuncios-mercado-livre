@@ -36,8 +36,8 @@ Se o sinal muda no meio da sessão, ela continua válida, mas marcada como
 risco elevado. Ações sensíveis (conectar/desconectar/importar Mercado Livre
 e revogar sessões) respondem `403 step_up_required` e o front redireciona
 para `GET /api/v1/auth/step-up`, que força reautenticação no Keycloak com
-`max_age=0`. Passkey/WebAuthn e TOTP continuam como segundo fator opcional
-do usuário, sem trava por dispositivo.
+`max_age=0`. O TOTP de qualquer autenticador continua como segundo fator
+opcional do usuário, sem trava por dispositivo.
 
 ## Configuração
 
@@ -79,27 +79,20 @@ Proof-of-possession avaliado: DPoP e mTLS não se aplicam ao cookie de
 navegador comum. Chave WebCrypto não exportável assinando requisições é
 possível, mas XSS na origem usa a chave enquanto a sessão vive, então ela
 prova posse do navegador, não identidade da pessoa, ao custo de
-complexidade alta no front e na API. A prova de posse prática aqui é
-passkey/WebAuthn no step-up: a chave privada fica no autenticador do
-usuário e a reautenticação é exigida justamente nas operações sensíveis.
+complexidade alta no front e na API. A mitigação prática aqui é a
+reautenticação no step-up justamente nas operações sensíveis, com senha
+e, para quem cadastrou, o código TOTP do autenticador.
 
-## Passkey opcional
+## Segundo fator TOTP opcional
 
-Passkey/WebAuthn é opcional e nunca trava o acesso: e-mail/senha e Google
-continuam valendo, e nenhum required action nasce como padrão. O usuário
-cadastra de três jeitos: escolhendo Biometria no cadastro ou nas
-configurações (a API grava o required action `webauthn-register` no
-Keycloak para o próximo login) ou pelo botão "Cadastrar passkey agora",
-que passa pelo BFF com `kc_action=webauthn-register`.
-
-Política do realm: resident key obrigatória na credencial, verificação do
-usuário obrigatória, attestation `none` e mesmo autenticador não cadastra
-duas vezes, tanto para WebAuthn quanto para passwordless. TOTP segue como
-alternativa opcional.
+O segundo fator é opcional e nunca trava o acesso: e-mail/senha e Google
+continuam valendo, e nenhum required action nasce como padrão. Quem escolhe
+o autenticador no cadastro ou nas configurações recebe o required action
+`CONFIGURE_TOTP` no Keycloak para o próximo login e cadastra qualquer
+aplicativo autenticador TOTP (código de 6 dígitos, período de 30 segundos).
+Quem não escolhe fica sem segundo fator (`second_factor = none`); valor
+legado fora de `none`/`totp` é normalizado para `none` no banco e na API.
 
 Operação sensível exige reautenticação recente; o step-up manda
-`max_age=0` e `login_hint` para o Keycloak oferecer a passkey de quem tem
-credencial cadastrada. Forçar somente passkey, sem alternativa de senha,
-exigiria fluxo condicional de nível de autenticação (LoA) no Keycloak, que
-não está configurado: a reautenticação aceita o método que o usuário tem,
-com passkey disponível para quem cadastrou.
+`max_age=0` e `login_hint`, e o Keycloak pede senha e, para quem tem TOTP
+cadastrado, o código do autenticador.

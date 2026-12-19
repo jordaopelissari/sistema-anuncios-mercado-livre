@@ -3,7 +3,6 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import {
   ArrowLeft,
   CheckCircle2,
-  Fingerprint,
   KeyRound,
   Lock,
   ShieldCheck,
@@ -20,7 +19,7 @@ import { startKeycloakLogin } from "../../lib/keycloak";
 import { PLANS, planName, type PlanId } from "./plans";
 
 type Connection = "google" | "password";
-type SecondFactor = "none" | "totp" | "passkey";
+type SecondFactor = "none" | "totp";
 
 function isGoogleEmail(email: string): boolean {
   const domain = email.trim().toLowerCase().split("@")[1] ?? "";
@@ -190,9 +189,7 @@ export function SignupPage(props: {
                 ? " Entre com a sua conta Google — é a mesma do cadastro."
                 : done.second_factor === "totp"
                   ? " No primeiro acesso, o sistema pede para ligar o autenticador que você escolheu."
-                  : done.second_factor === "passkey"
-                    ? " No primeiro acesso, o sistema pede para cadastrar a sua biometria."
-                    : " Entre com o seu e-mail e a senha que você criou."}
+                  : " Entre com o seu e-mail e a senha que você criou."}
             </p>
             {!done.keycloak_provisioned ? (
               <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-[var(--dim)]">
@@ -406,7 +403,7 @@ export function SignupPage(props: {
                     <legend className={labelClass}>
                       Duplo fator (opcional)
                     </legend>
-                    <div className="mt-2 grid gap-3 sm:grid-cols-3">
+                    <div className="mt-2 grid gap-3 sm:grid-cols-2">
                       {(
                         [
                           {
@@ -414,12 +411,6 @@ export function SignupPage(props: {
                             icon: Smartphone,
                             title: "Autenticador",
                             text: "Código de 6 dígitos no Google Authenticator, Authy, 1Password ou outro autenticador.",
-                          },
-                          {
-                            id: "passkey",
-                            icon: Fingerprint,
-                            title: "Biometria",
-                            text: "Face ID, digital ou chave do aparelho, sem digitar código.",
                           },
                           {
                             id: "none",

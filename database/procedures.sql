@@ -609,7 +609,7 @@ BEGIN
         p_use_answer_suggestion, p_connect_mercado_livre,
         p_use_barcode_lookup, p_use_catalog_dispute, p_use_ai_photo,
         COALESCE(NULLIF(p_connection_method, ''), 'password'),
-        COALESCE(NULLIF(p_second_factor, ''), 'none'), p_updated_at)
+        CASE WHEN p_second_factor = 'totp' THEN 'totp' ELSE 'none' END, p_updated_at)
     ON CONFLICT (company_id, username) DO UPDATE SET
         email = EXCLUDED.email,
         can_create_ads = EXCLUDED.can_create_ads,
@@ -1488,7 +1488,8 @@ CREATE OR REPLACE PROCEDURE sp_user_connection_save(
 LANGUAGE sql AS $$
     UPDATE user_permissions SET
         connection_method = p_connection_method,
-        second_factor = p_second_factor,
+        second_factor = CASE WHEN p_second_factor = 'totp'
+            THEN 'totp' ELSE 'none' END,
         updated_at = p_updated_at
     WHERE company_id = p_company AND username = p_username;
 $$;
@@ -1540,7 +1541,7 @@ BEGIN
         p_use_barcode_lookup, p_use_catalog_dispute,
         p_use_ai_photo,
         COALESCE(NULLIF(p_connection_method, ''), 'password'),
-        COALESCE(NULLIF(p_second_factor, ''), 'none'), p_now);
+        CASE WHEN p_second_factor = 'totp' THEN 'totp' ELSE 'none' END, p_now);
     INSERT INTO credentials (
         username, company_id, role, password_hash, updated_at)
     VALUES (p_email, p_company_id, 'comum', p_password_hash, p_now);
