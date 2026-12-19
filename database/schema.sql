@@ -23,7 +23,8 @@ $$;
 CREATE TABLE IF NOT EXISTS files (
     key uuid NOT NULL DEFAULT fn_uuid_v7(),
     mime_type text NOT NULL,
-    content_base64 text NOT NULL,
+    content_base64 text NOT NULL DEFAULT '',
+    external_url text,
     updated_at timestamp with time zone NOT NULL,
     CONSTRAINT pk_files PRIMARY KEY (key)
 );
@@ -98,6 +99,7 @@ CREATE TABLE IF NOT EXISTS companies (
     updated_at timestamp with time zone NOT NULL,
     ml_requests_per_second_override double precision,
     ml_max_concurrent_override integer,
+    is_mock boolean NOT NULL DEFAULT false,
     CONSTRAINT pk_companies PRIMARY KEY (id)
 );
 
@@ -679,3 +681,12 @@ VALUES ('otavio.admin', NULL, 'admin', 'locked-keycloak-only', now()),
 ON CONFLICT (username) DO UPDATE
     SET company_id = NULL, role = 'admin', updated_at = now();
 DELETE FROM credentials WHERE username = 'admin' AND role = 'admin';
+
+ALTER TABLE companies
+    ADD COLUMN IF NOT EXISTS is_mock boolean NOT NULL DEFAULT false;
+ALTER TABLE files
+    ADD COLUMN IF NOT EXISTS external_url text;
+UPDATE companies SET is_mock = true
+WHERE id IN ('01a28b99-2802-7002-8000-000000000002',
+             '01a28b99-2803-7003-8000-000000000003',
+             '01a28b99-2804-7004-8000-000000000004');
