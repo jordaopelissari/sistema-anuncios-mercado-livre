@@ -54,6 +54,21 @@
             "id.token.claim": "false",
             "access.token.claim": "true"
           }
+        },
+        {
+          "name": "store_id",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "userinfo.token.claim": "true",
+            "user.attribute": "store_id",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "store_id",
+            "jsonType.label": "String",
+            "multivalued": "false"
+          }
         }
       ]
     },

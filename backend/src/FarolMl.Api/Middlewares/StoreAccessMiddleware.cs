@@ -20,12 +20,23 @@ public sealed class StoreAccessMiddleware(RequestDelegate next)
             await next(context);
             return;
         }
-        var username = context.User.FindFirst("preferred_username")?.Value
-            ?? context.User.Identity?.Name ?? "";
-        var mine = (await companies.ListAsync(context.RequestAborted))
-            .Where(c => c.Members.Contains(username))
-            .Select(c => c.Id)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var claimStore = context.User.FindFirst("store_id")?.Value
+            ?? context.User.FindFirst("loja")?.Value;
+        HashSet<string> mine;
+        if (!string.IsNullOrWhiteSpace(claimStore))
+        {
+            mine = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+                { claimStore.Trim() };
+        }
+        else
+        {
+            var username = context.User.FindFirst("preferred_username")?.Value
+                ?? context.User.Identity?.Name ?? "";
+            mine = (await companies.ListAsync(context.RequestAborted))
+                .Where(c => c.Members.Contains(username))
+                .Select(c => c.Id)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        }
         if (storeIds.All(mine.Contains))
         {
             await next(context);

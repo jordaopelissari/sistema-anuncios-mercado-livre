@@ -46,7 +46,7 @@ public sealed class KeycloakProvisioningService(
                 lastName = nameParts.Length > 1 ? nameParts[1] : "",
                 attributes = companyId.Length == 0
                     ? new Dictionary<string, string[]>()
-                    : new Dictionary<string, string[]> { ["loja"] = [companyId] },
+                    : new Dictionary<string, string[]> { ["store_id"] = [companyId], ["loja"] = [companyId] },
                 requiredActions = requiredActions ?? [],
                 credentials = password.Length == 0
                     ? Array.Empty<object>()

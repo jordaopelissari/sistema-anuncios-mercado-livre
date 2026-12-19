@@ -351,7 +351,7 @@ services:
           done
         else
           ensure_example_user() {
-            username="$$1"; email="$$2"; role="$$3"
+            username="$$1"; email="$$2"; role="$$3"; store="$$4"
             existing=$$(/opt/keycloak/bin/kcadm.sh get users -r MP-IA \
               --config /tmp/kcadm.config -q "username=$$username" -q exact=true \
               --fields id,username --format csv --noquotes \
@@ -369,11 +369,19 @@ services:
             /opt/keycloak/bin/kcadm.sh add-roles -r MP-IA \
               --config /tmp/kcadm.config --uusername "$$username" \
               --rolename "$$role"
+            store_user_id=$$(/opt/keycloak/bin/kcadm.sh get users -r MP-IA \
+              --config /tmp/kcadm.config -q "username=$$username" -q exact=true \
+              --fields id,username --format csv --noquotes \
+              | awk -F, -v u="$$username" '$$2 == u {print $$1}')
+            /opt/keycloak/bin/kcadm.sh update "users/$$store_user_id" -r MP-IA \
+              --config /tmp/kcadm.config \
+              -s "attributes.store_id=[\"$$store\"]" \
+              -s "attributes.loja=[\"$$store\"]"
           }
-          ensure_example_user otavio otavio@asd.com super_usuario
-          ensure_example_user jordao jordao@asd.com comum
-          ensure_example_user douglas douglas@istranhu.com super_usuario
-          ensure_example_user joao joao@istranhu.com comum
+          ensure_example_user otavio otavio@asd.com super_usuario uniao
+          ensure_example_user jordao jordao@asd.com comum uniao
+          ensure_example_user douglas douglas@istranhu.com super_usuario istranhu
+          ensure_example_user joao joao@istranhu.com comum istranhu
         fi
         # Entrada com Google: só com as credenciais no ambiente.
         # trustEmail + fluxo de vínculo automático: o primeiro login
