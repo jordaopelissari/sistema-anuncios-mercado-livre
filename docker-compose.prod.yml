@@ -42,10 +42,9 @@ services:
     # comportamento de desenvolvimento. O hostname público é o do túnel;
     # KC_PROXY_HEADERS faz o Keycloak confiar no X-Forwarded-* que o
     # cloudflared injeta, para gerar URLs https corretas.
-    command: start --import-realm --health-enabled=true --spi-theme--welcome-theme=mpia
+    command: start --import-realm --health-enabled=true --spi-theme-welcome-theme=mpia
     environment:
-      FAROLML_KEYCLOAK_CONFIG_HASH: "passkey-rp-farolml-welcome-3"
-      KC_SPI_THEME__WELCOME_THEME: mpia
+      FAROLML_KEYCLOAK_CONFIG_HASH: "passkey-rp-farolml-welcome-4"
       KC_SPI_THEME_WELCOME_THEME: mpia
       KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?defina KEYCLOAK_ADMIN_PASSWORD no .env da VPS}
       KC_DB_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env da VPS}
