@@ -355,21 +355,45 @@ function showFailureNotice(error?: unknown): void {
     el.setAttribute("role", "alert");
     el.style.cssText =
       "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9999;" +
-      "background:#1a1a1e;color:#f5f4f0;padding:10px 16px;border-radius:10px;" +
+      "background:#1a1a1e;color:#f5f4f0;padding:12px 16px;border-radius:10px;" +
       "font:600 14px system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.35);" +
-      "max-width:min(92vw,560px);text-align:center;user-select:all";
+      "max-width:min(92vw,560px);text-align:center";
     document.body.appendChild(el);
   }
   const correlationId =
     error instanceof ActionCallError ? error.correlationId : "";
-  el.textContent = correlationId
+  el.replaceChildren();
+  const text = document.createElement("div");
+  text.style.cssText = "user-select:all;word-break:break-all";
+  text.textContent = correlationId
     ? `${failureNoticeText()} Se o problema continuar, entre em ` +
       `contato informando o código ${correlationId}.`
     : failureNoticeText();
+  el.appendChild(text);
+  if (correlationId) {
+    const copy = document.createElement("button");
+    copy.type = "button";
+    copy.textContent = "Copiar código";
+    copy.style.cssText =
+      "margin-top:10px;background:#ffcc00;color:#1a1a1e;border:0;" +
+      "border-radius:8px;padding:8px 14px;font:700 13px system-ui,sans-serif;" +
+      "cursor:pointer";
+    copy.onclick = () => {
+      void navigator.clipboard
+        ?.writeText(correlationId)
+        .then(() => {
+          copy.textContent = "Código copiado";
+        })
+        .catch(() => {
+          copy.textContent = "Selecione e copie o código acima";
+        });
+    };
+    el.appendChild(copy);
+  }
   el.style.display = "block";
   window.setTimeout(() => {
     if (el) el.style.display = "none";
-  }, 8000);
+  }, 12000);
 }
 
 export const spaceQueryClient = new QueryClient({
