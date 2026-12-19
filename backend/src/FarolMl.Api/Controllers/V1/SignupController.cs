@@ -39,6 +39,7 @@ public sealed class SignupController(
             return BadRequest(new
             {
                 error = "Confirme que você não é um robô e tente de novo.",
+                code = "captcha_failed",
             });
         return await service.SignupAsync(dto, ct);
     }

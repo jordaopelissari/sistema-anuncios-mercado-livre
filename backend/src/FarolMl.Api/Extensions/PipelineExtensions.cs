@@ -6,7 +6,9 @@ public static class PipelineExtensions
 {
     public static WebApplication UseFarolMlPipeline(this WebApplication app)
     {
-        app.UseMiddleware<ExceptionHandlingMiddleware>();
+        app.UseMiddleware<ApiEnvelopeMiddleware>();
+        app.UseExceptionHandler();
+        app.UseRouting();
         if (app.Configuration.GetValue(
                 "Security:TrustForwardedHeaders", false))
             app.UseForwardedHeaders();
