@@ -210,6 +210,7 @@ services:
         done
         /opt/keycloak/bin/kcadm.sh update realms/MP-IA \
           --config /tmp/kcadm.config \
+          -s accessTokenLifespan=900 \
           -s loginTheme=mpia \
           -s emailTheme=mpia \
           -s displayName=FarolML \
@@ -238,7 +239,7 @@ services:
           -s 'redirectUris=["http://localhost:5173/*","http://localhost:4173/*","https://farolml.com.br/*","https://www.farolml.com.br/*"]' \
           -s 'webOrigins=["http://localhost:5173","http://localhost:4173","https://farolml.com.br","https://www.farolml.com.br"]' \
           -s 'attributes."post.logout.redirect.uris"="http://localhost:5173/*##http://localhost:4173/*##https://farolml.com.br/*##https://www.farolml.com.br/*"'
-        echo "MP-IA realm: loginTheme=mpia, displayName=FarolML, locale pt-BR, mpia-front redirect/web/post-logout URLs reconciled (dev + farolml.com.br + www)"
+        echo "MP-IA realm: accessTokenLifespan=900s, loginTheme=mpia, displayName=FarolML, locale pt-BR, mpia-front redirect/web/post-logout URLs reconciled (dev + farolml.com.br + www)"
         # Production email via Resend (docs/email-resend.md): only when
         # RESEND_API_KEY and EMAIL_FROM are set in the environment.
         # Idempotent — reapplying the same SMTP every start is a no-op,
