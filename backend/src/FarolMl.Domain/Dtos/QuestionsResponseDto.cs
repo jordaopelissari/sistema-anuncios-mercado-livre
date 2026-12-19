@@ -5,4 +5,4 @@ namespace FarolMl.Domain;
 public record QuestionsResponseDto(
     IReadOnlyList<QuestionDto> Questions,
     long Total,
-    long PendingTotal);
+    long Pending);

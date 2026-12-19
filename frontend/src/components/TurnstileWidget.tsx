@@ -66,7 +66,7 @@ export function TurnstileWidget(props: {
           {
             sitekey: props.siteKey,
             theme: props.appearance === "branco" ? "light" : "dark",
-            language: "pt-BR",
+            language: "pt",
             callback: (token) => onTokenRef.current(token),
             "expired-callback": () => onTokenRef.current(""),
             "error-callback": () => onTokenRef.current(""),
