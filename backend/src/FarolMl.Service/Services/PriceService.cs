@@ -27,7 +27,7 @@ public sealed class PriceService(
     }
 
     public async Task<(int Added, int Assigned, int Total)> SeedPriceCatalogAsync(
-        string companyId, CancellationToken ct = default)
+        Guid companyId, CancellationToken ct = default)
     {
 
         if (!integration.IsLocal) return (0, 0, 0);
@@ -43,7 +43,7 @@ public sealed class PriceService(
     }
 
     public async Task<PriceAnalysisResponseDto> GetPriceAnalysisAsync(
-        string companyId, CancellationToken ct = default)
+        Guid companyId, CancellationToken ct = default)
     {
         var rows = await ads.GetPriceAnalysisAsync(companyId, ct);
         var items = new List<PriceAnalysisItemDto>();
@@ -71,7 +71,7 @@ public sealed class PriceService(
     }
 
     public async Task<PriceQueuesResponseDto> GetPriceQueuesAsync(
-        string companyId, CancellationToken ct = default)
+        Guid companyId, CancellationToken ct = default)
     {
         var diagnostics = await mlData.ListPriceDiagnosticsAsync(companyId, ct);
         if (diagnostics.Count == 0)

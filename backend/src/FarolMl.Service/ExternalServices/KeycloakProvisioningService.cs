@@ -22,7 +22,7 @@ public sealed class KeycloakProvisioningService(
 
     public async Task<bool> CreateUserAsync(
         string username, string email, string password, string role,
-        string companyId, CancellationToken ct = default,
+        Guid companyId, CancellationToken ct = default,
         string displayName = "", string[]? requiredActions = null)
     {
         if (!Enabled) return false;
@@ -44,9 +44,9 @@ public sealed class KeycloakProvisioningService(
                 emailVerified = true,
                 firstName = nameParts.Length > 0 ? nameParts[0] : "",
                 lastName = nameParts.Length > 1 ? nameParts[1] : "",
-                attributes = companyId.Length == 0
+                attributes = companyId == Guid.Empty
                     ? new Dictionary<string, string[]>()
-                    : new Dictionary<string, string[]> { ["store_id"] = [companyId], ["loja"] = [companyId] },
+                    : new Dictionary<string, string[]> { ["store_id"] = [companyId.ToString()], ["loja"] = [companyId.ToString()] },
                 requiredActions = requiredActions ?? [],
                 credentials = password.Length == 0
                     ? Array.Empty<object>()

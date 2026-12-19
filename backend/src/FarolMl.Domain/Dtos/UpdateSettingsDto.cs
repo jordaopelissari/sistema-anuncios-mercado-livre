@@ -16,7 +16,7 @@ public class UpdateSettingsDto
     public bool? AdTemplateEnabled { get; set; }
     public string AdTemplateHtml { get; set; } = "";
     [JsonPropertyName("store_id")]
-    public string CompanyId { get; set; } = "";
+    public Guid CompanyId { get; set; }
     public int? PhotoLimitPerAd { get; set; }
     public int? PhotoLimitMax { get; set; }
     public double? AiConfidenceThreshold { get; set; }

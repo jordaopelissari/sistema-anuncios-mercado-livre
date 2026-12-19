@@ -2,9 +2,9 @@ namespace FarolMl.Domain;
 
 public class AdQuestionDto
 {
-    public int Id { get; set; }
-    public string CompanyId { get; set; } = "";
-    public int AdId { get; set; }
+    public Guid Id { get; set; }
+    public Guid CompanyId { get; set; }
+    public Guid AdId { get; set; }
     public string MlQuestionId { get; set; } = "";
     public string BuyerUsername { get; set; } = "";
     public string QuestionText { get; set; } = "";

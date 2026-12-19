@@ -3,9 +3,9 @@ using System.Text.Json.Serialization;
 namespace FarolMl.Domain;
 
 public record PriceAnalysisItemDto(
-    int Id,
+    Guid Id,
     string Title,
-    string PhotoKey,
+    Guid? PhotoKey,
     string MlId,
     bool Active,
     decimal Price,

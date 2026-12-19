@@ -35,7 +35,7 @@
 | `credential_requests` | Password/login change requests waiting for admin approval. |
 | `settings` | Single row: initial registration field, appearance, HTML identity template (+version), sales fee and the five pagination sizes (cards 10/20/50, prices 5/10/15, reports 10/20/50, republish 10/20/50, catalog sheets 5/10/15). |
 | `catalog_lookup` | Simple lookup base by SKU/barcode. |
-| `files` | Files the backend sends to the front, **in base64**: the banner's custom logo (`logos/...`), the default logos (`logos-padrao/...`) and the **sample ad photos** (`fotos/<photo_key>`, with `mime_type`). The seed already brings the 18 images; the API serves each one at `GET /api/arquivos/<key>`. The front never writes a file. |
+| `files` | Files the backend sends to the front, **in base64**, keyed by GUID (`key uuid`): the banner's custom logo, the default logos and the **sample ad photos**. The seed already brings the 18 images with fixed UUIDv7 keys; the API serves each one at `GET /api/v1/files/{key:guid}`. |
 
 ## Seeded logins (Keycloak, realm MP-IA)
 
@@ -62,3 +62,27 @@ truth. Summary: `anuncios` → `ads`, `lojas` → `companies`,
 `configuracoes` → `settings`, `catalogo_consulta` → `catalog_lookup`,
 `arquivos` → `files`; routines `sp_anuncios_listar` → `sp_ads_list`,
 `sp_anuncio_criar` → `sp_ad_create`, and so on for all 35 routines.
+
+## Identifiers: GUID UUIDv7 everywhere
+
+Every internal id is a `uuid` in UUIDv7 form (time-ordered): primary
+keys, foreign keys (`company_id`, `ad_id`, `question_id`),
+`ads.photo_key`, `catalog_lookup.photo_key`,
+`companies.custom_logo_key` and `files.key`. New rows get their id
+from `Guid.CreateVersion7()` in the backend or from the
+`fn_uuid_v7()` column default in Postgres. The company slug
+(`uniao`, `istranhu`, ...) survives only as the display/unique
+`companies.slug` column — the id is the GUID, and the Keycloak
+`store_id` user attribute/claim carries that GUID. External Mercado
+Livre identifiers (`ml_id`, `ml_user_id`, `ml_question_id`,
+`catalog_product_id`, webhook `event_id`) and usernames keep the
+format their owners define. `schema.sql` migrates an existing
+database in place: it maps every old id (slug, integer, file key) to
+a new UUIDv7 — the seeded companies, settings and sample photos to
+their fixed seed GUIDs — preserving foreign keys, then recreates
+keys and indexes. Re-running it is a no-op. After the migration,
+update the `store_id`/`loja` attributes of pre-existing Keycloak
+users to the new company GUID (`SELECT slug, id FROM companies`);
+example users are refreshed automatically by
+`docker-compose.infra.yml`, and new provisioning already writes the
+GUID.

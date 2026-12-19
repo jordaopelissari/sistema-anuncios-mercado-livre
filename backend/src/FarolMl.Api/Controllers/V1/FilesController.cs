@@ -11,10 +11,10 @@ namespace FarolMl.Api.Controllers.V1;
 [Route("api/v1/files")]
 public sealed class FilesController(IFileService files) : ControllerBase
 {
-    [HttpGet("{**key}")]
+    [HttpGet("{key:guid}")]
     [Microsoft.AspNetCore.Authorization.AllowAnonymous]
     [EnableRateLimiting(SecurityHardening.PublicRead)]
-    public async Task<IActionResult> Get(string key, CancellationToken ct)
+    public async Task<IActionResult> Get(Guid key, CancellationToken ct)
     {
         var file = await files.GetAsync(key, ct);
         if (file is null) return NotFound();

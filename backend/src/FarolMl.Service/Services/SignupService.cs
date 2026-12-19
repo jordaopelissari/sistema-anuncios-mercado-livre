@@ -93,13 +93,15 @@ public sealed class SignupService(
         var passwordHash = PasswordService.Hash(credentialPassword);
         var slug = Slugify(companyName);
         if (slug.Length < 2) slug = "loja";
-        var companyId = "";
-        for (var suffix = 1; suffix <= 20; suffix++)
+        var companyId = Guid.CreateVersion7();
+        var created = false;
+        for (var suffix = 1; suffix <= 20 && !created; suffix++)
         {
             var candidate = suffix == 1 ? slug : $"{slug}-{suffix}";
             var company = new CompanyDto
             {
-                Id = candidate,
+                Id = companyId,
+                Slug = candidate,
                 Name = companyName,
                 Tagline = "Painel de anúncios · Mercado Livre",
                 SuperUserUsername = email,
@@ -109,24 +111,21 @@ public sealed class SignupService(
             };
             var permission = new UserPermissionDto
             {
-                CompanyId = candidate,
+                CompanyId = companyId,
                 Username = email,
                 Email = email,
                 ConnectionMethod = connection,
                 SecondFactor = connection == "google" ? "none" : secondFactor,
             };
             DomainRules.GrantPlanPermissions(permission, plan);
-            if (await signup.CreateCompanyAsync(
-                    company, permission, passwordHash, now, ct))
-            {
-                companyId = candidate;
-                break;
-            }
-            if (await companies.IsSignupEmailTakenAsync(email, ct))
+            created = await signup.CreateCompanyAsync(
+                company, permission, passwordHash, now, ct);
+            if (!created
+                && await companies.IsSignupEmailTakenAsync(email, ct))
                 throw new AppException(
                     "Este e-mail já tem uma conta no FarolML — acesse o sistema.");
         }
-        if (companyId.Length == 0)
+        if (!created)
             throw new AppException(
                 "Não foi possível criar a loja agora. Tente de novo.");
 

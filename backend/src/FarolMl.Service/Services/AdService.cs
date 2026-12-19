@@ -14,7 +14,7 @@ public sealed class AdService(
     ICacheService cache) : IAdService
 {
     public async Task<ListAdsResponseDto> ListAsync(
-        string companyId, string stage, string search, string sort,
+        Guid companyId, string stage, string search, string sort,
         int offset, int? limit, CancellationToken ct = default)
     {
         var (rows, counts) = await ads.ListAsync(
@@ -36,18 +36,18 @@ public sealed class AdService(
             limit ?? counts.Filtered);
     }
 
-    public async Task<AdResponseDto> GetAsync(int id, CancellationToken ct = default)
+    public async Task<AdResponseDto> GetAsync(Guid id, CancellationToken ct = default)
     {
         var ad = await ads.GetAsync(id, ct)
             ?? throw new AppException("Anúncio não encontrado.", "not_found", 404);
         return mapper.Map<AdResponseDto>(ad);
     }
 
-    public async Task<int> CreateAsync(AdUpsertDto dto, CancellationToken ct = default)
+    public async Task<Guid> CreateAsync(AdUpsertDto dto, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(dto.Title))
             throw new AppException("O título do anúncio é obrigatório.");
-        if (string.IsNullOrWhiteSpace(dto.CompanyId))
+        if (dto.CompanyId == Guid.Empty)
             throw new AppException("A loja do anúncio é obrigatória.");
         var now = DateTime.UtcNow;
         var ad = new AdDto
@@ -63,7 +63,7 @@ public sealed class AdService(
         return id;
     }
 
-    public async Task UpdateAsync(int id, AdUpsertDto dto, CancellationToken ct = default)
+    public async Task UpdateAsync(Guid id, AdUpsertDto dto, CancellationToken ct = default)
     {
         var ad = await ads.GetAsync(id, ct)
             ?? throw new AppException("Anúncio não encontrado.", "not_found", 404);
@@ -114,7 +114,7 @@ public sealed class AdService(
         ad.UpdatedAt = DateTime.UtcNow;
     }
 
-    public async Task ChangeStageAsync(int id, string stage, CancellationToken ct = default)
+    public async Task ChangeStageAsync(Guid id, string stage, CancellationToken ct = default)
     {
         var ad = await ads.GetAsync(id, ct)
             ?? throw new AppException("Anúncio não encontrado.", "not_found", 404);
@@ -158,7 +158,7 @@ public sealed class AdService(
         await cache.InvalidateAsync(CacheService.RepublishCountKey(ad.CompanyId), ct);
     }
 
-    public async Task DeleteAsync(int id, CancellationToken ct = default)
+    public async Task DeleteAsync(Guid id, CancellationToken ct = default)
     {
         var ad = await ads.GetAsync(id, ct);
         await ads.DeleteAsync(id, ct);
@@ -166,7 +166,7 @@ public sealed class AdService(
             await cache.InvalidateAsync(CacheService.RepublishCountKey(ad.CompanyId), ct);
     }
 
-    public async Task<int> SeedExampleAsync(string companyId, CancellationToken ct = default)
+    public async Task<int> SeedExampleAsync(Guid companyId, CancellationToken ct = default)
     {
 
         if (!integration.IsLocal) return 0;
@@ -181,7 +181,7 @@ public sealed class AdService(
         foreach (var (title, photo, price, stock, sku) in examples)
             await ads.CreateAsync(new AdDto
             {
-                CompanyId = companyId, Title = title, PhotoKey = photo, Price = price,
+                CompanyId = companyId, Title = title, PhotoKey = SeedIds.Photo(photo), Price = price,
                 Stock = stock, Sku = sku, Stage = "publicado",
                 Notes = "Anúncio exemplo — edite ou exclua quando quiser.",
                 CreatedAt = now, UpdatedAt = now,
@@ -235,11 +235,11 @@ public sealed class AdService(
         "publicado", "publicado", "finalizado", "fotos", "publicado",
     ];
 
-    public async Task<(int Added, int Total)> SeedUnionCatalog300Async(CancellationToken ct = default)
+    public async Task<(int Added, int Total)> SeedUnionCatalog300Async(Guid companyId, CancellationToken ct = default)
     {
         if (!integration.IsLocal) return (0, 0);
         const int target = 300;
-        var (existing, _) = await ads.ListAsync("uniao", "", "", "", 0, null, ct);
+        var (existing, _) = await ads.ListAsync(companyId, "", "", "", 0, null, ct);
 
         var used = new HashSet<string>(
             existing.Where(a => a.Sku.Length > 0).Select(a => a.Sku));
@@ -262,9 +262,9 @@ public sealed class AdService(
             var when = now.AddHours(-(i + 40));
             await ads.CreateAsync(new AdDto
             {
-                CompanyId = "uniao",
+                CompanyId = companyId,
                 Title = $"{part.Name} {vehicle}",
-                PhotoKey = part.Photo,
+                PhotoKey = SeedIds.Photo(part.Photo),
                 Price = price,
                 Stock = (i * 7) % 20 + 1,
                 Sku = sku,
@@ -284,7 +284,7 @@ public sealed class AdService(
         if (cfg is null)
         {
             await settings.EnsureAsync(ct);
-            cfg = await settings.GetAsync(ct) ?? new SettingsDto { Id = 1 };
+            cfg = await settings.GetAsync(ct) ?? new SettingsDto { Id = SeedIds.SettingsId };
         }
         return cfg;
     }

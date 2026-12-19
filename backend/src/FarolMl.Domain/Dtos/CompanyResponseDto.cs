@@ -3,7 +3,8 @@ using System.Text.Json.Serialization;
 namespace FarolMl.Domain;
 
 public record CompanyResponseDto(
-    string Id,
+    Guid Id,
+    string Slug,
     string Name,
     string Tagline,
     string Theme,

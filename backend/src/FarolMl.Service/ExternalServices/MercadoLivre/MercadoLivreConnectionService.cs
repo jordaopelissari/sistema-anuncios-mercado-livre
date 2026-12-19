@@ -25,7 +25,7 @@ public sealed class MercadoLivreConnectionService(
         config.GetValue("MercadoLivre:WebhookMaxAttempts", 5), 1, 10);
 
     public async Task<MlConnectionStatusDto> GetStatusAsync(
-        string companyId, CancellationToken ct = default)
+        Guid companyId, CancellationToken ct = default)
     {
         var connection = await connections.GetConnectionAsync(companyId, ct);
         var latest = await connections.GetLatestImportJobAsync(companyId, ct);
@@ -46,7 +46,7 @@ public sealed class MercadoLivreConnectionService(
         job.Id, job.Status, job.TotalItems, job.ImportedItems,
         job.Message, job.StartedAt, job.FinishedAt);
 
-    public string BuildAuthorizationUrl(string companyId, string username)
+    public string BuildAuthorizationUrl(Guid companyId, string username)
     {
         if (IsLocal)
             throw new AppException(
@@ -61,7 +61,7 @@ public sealed class MercadoLivreConnectionService(
             "&state=" + Uri.EscapeDataString(state);
     }
 
-    public async Task<string> HandleCallbackAsync(
+    public async Task<Guid> HandleCallbackAsync(
         string code, string state, CancellationToken ct = default)
     {
         if (IsLocal)
@@ -125,14 +125,14 @@ public sealed class MercadoLivreConnectionService(
     }
 
     public async Task DisconnectAsync(
-        string companyId, CancellationToken ct = default)
+        Guid companyId, CancellationToken ct = default)
     {
         await connections.DeleteConnectionAsync(companyId, ct);
         tokens.Invalidate(companyId);
     }
 
     public async Task<bool> IsConnectedAsync(
-        string companyId, CancellationToken ct = default)
+        Guid companyId, CancellationToken ct = default)
     {
         if (IsLocal) return false;
         var connection = await connections.GetConnectionAsync(companyId, ct);
@@ -140,7 +140,7 @@ public sealed class MercadoLivreConnectionService(
     }
 
     public async Task<MlImportStatusDto> StartImportAsync(
-        string companyId, CancellationToken ct = default)
+        Guid companyId, CancellationToken ct = default)
     {
         if (IsLocal)
             throw new AppException(
@@ -165,7 +165,7 @@ public sealed class MercadoLivreConnectionService(
     }
 
     public async Task RunImportAsync(
-        string companyId, int jobId, CancellationToken ct = default)
+        Guid companyId, Guid jobId, CancellationToken ct = default)
     {
         var job = new MlImportJobDto
         {
@@ -371,7 +371,7 @@ public sealed class MercadoLivreConnectionService(
         }
     }
 
-    private async Task<string> ProcessOneAsync(
+    private async Task<Guid?> ProcessOneAsync(
         MlWebhookEventDto webhookEvent, CancellationToken ct)
     {
         if (webhookEvent.MlUserId is null)
@@ -384,7 +384,7 @@ public sealed class MercadoLivreConnectionService(
             log.LogInformation(
                 "Webhook de vendedor sem loja conectada ignorado: {MlUserId}.",
                 webhookEvent.MlUserId);
-            return "";
+            return null;
         }
         var companyId = connection.CompanyId;
         var resource = webhookEvent.Resource.Trim('/');
@@ -427,14 +427,14 @@ public sealed class MercadoLivreConnectionService(
     }
 
     private async Task SyncQuestionAsync(
-        string companyId, string mlQuestionId, CancellationToken ct)
+        Guid companyId, string mlQuestionId, CancellationToken ct)
     {
         var question = await integration.GetQuestionAsync(
             companyId, mlQuestionId, ct);
         if (question is null) return;
         var adId = await connections.GetAdIdByMlIdAsync(
             companyId, question.MlItemId, ct);
-        if (adId == 0)
+        if (adId == Guid.Empty)
         {
 
             var item = await integration.GetItemAsync(

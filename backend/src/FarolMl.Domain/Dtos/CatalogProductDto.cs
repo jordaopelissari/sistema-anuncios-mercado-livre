@@ -14,4 +14,4 @@ public record CatalogProductDto(
     int Stock,
     string Sku,
     string Barcode,
-    string PhotoKey);
+    Guid? PhotoKey);

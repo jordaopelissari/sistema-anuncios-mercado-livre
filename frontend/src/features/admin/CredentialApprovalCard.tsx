@@ -13,7 +13,7 @@ export function CredentialApprovalCard(props: { username: string }) {
   const [error, setError] = useState<string | null>(null);
 
   const mutation = useMutation({
-    mutationFn: async (vars: { id: number; approve: boolean }) =>
+    mutationFn: async (vars: { id: string; approve: boolean }) =>
       await api.resolveCredentialRequest(vars),
     onSuccess: (data, vars) => {
       queryClient.invalidateQueries({ queryKey: ["credential-requests"] });

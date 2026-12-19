@@ -5,7 +5,7 @@ namespace FarolMl.Domain.Interfaces;
 public interface IMlConnectionRepository
 {
     Task<MlConnectionDto?> GetConnectionAsync(
-        string companyId, CancellationToken ct = default);
+        Guid companyId, CancellationToken ct = default);
     Task<MlConnectionDto?> GetConnectionByMlUserAsync(
         long mlUserId, CancellationToken ct = default);
     Task<IReadOnlyList<MlConnectionDto>> ListConnectedAsync(
@@ -13,38 +13,38 @@ public interface IMlConnectionRepository
     Task UpsertConnectionAsync(
         MlConnectionDto connection, CancellationToken ct = default);
     Task UpdateRefreshTokenAsync(
-        string companyId, string refreshTokenEncrypted, DateTime now,
+        Guid companyId, string refreshTokenEncrypted, DateTime now,
         CancellationToken ct = default);
     Task SetConnectionStatusAsync(
-        string companyId, string status, string lastError, DateTime now,
+        Guid companyId, string status, string lastError, DateTime now,
         CancellationToken ct = default);
     Task TouchSyncAsync(
-        string companyId, DateTime now, CancellationToken ct = default);
+        Guid companyId, DateTime now, CancellationToken ct = default);
     Task DeleteConnectionAsync(
-        string companyId, CancellationToken ct = default);
+        Guid companyId, CancellationToken ct = default);
 
     Task<bool> InsertWebhookEventAsync(
         MlWebhookEventDto webhookEvent, CancellationToken ct = default);
     Task<IReadOnlyList<MlWebhookEventDto>> ClaimWebhookEventsAsync(
         int limit, DateTime now, CancellationToken ct = default);
     Task CompleteWebhookEventAsync(
-        long id, string companyId, DateTime now,
+        Guid id, Guid? companyId, DateTime now,
         CancellationToken ct = default);
     Task FailWebhookEventAsync(
-        long id, string error, DateTime nextAttemptAt, bool dead,
+        Guid id, string error, DateTime nextAttemptAt, bool dead,
         CancellationToken ct = default);
-    Task<int> CreateImportJobAsync(
-        string companyId, DateTime now, CancellationToken ct = default);
+    Task<Guid> CreateImportJobAsync(
+        Guid companyId, DateTime now, CancellationToken ct = default);
     Task UpdateImportJobAsync(
         MlImportJobDto job, CancellationToken ct = default);
     Task<MlImportJobDto?> ClaimNextImportJobAsync(
         DateTime now, CancellationToken ct = default);
     Task<MlImportJobDto?> GetLatestImportJobAsync(
-        string companyId, CancellationToken ct = default);
+        Guid companyId, CancellationToken ct = default);
 
-    Task<int> UpsertImportedAdAsync(
-        string companyId, MlItemSnapshot item, DateTime now,
+    Task<Guid> UpsertImportedAdAsync(
+        Guid companyId, MlItemSnapshot item, DateTime now,
         CancellationToken ct = default);
-    Task<int> GetAdIdByMlIdAsync(
-        string companyId, string mlId, CancellationToken ct = default);
+    Task<Guid> GetAdIdByMlIdAsync(
+        Guid companyId, string mlId, CancellationToken ct = default);
 }

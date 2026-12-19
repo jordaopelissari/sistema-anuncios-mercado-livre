@@ -49,7 +49,7 @@ public sealed class CacheService(IDistributedCache cache, IConfiguration config)
 
     public static string SettingsKey => "settings:global";
     public static string CompaniesKey => "companies:all";
-    public static string BannerKey(string companyId) => $"banner:{companyId}";
-    public static string RepublishCountKey(string companyId) =>
+    public static string BannerKey(Guid companyId) => $"banner:{companyId}";
+    public static string RepublishCountKey(Guid companyId) =>
         $"republish:count:{companyId}";
 }

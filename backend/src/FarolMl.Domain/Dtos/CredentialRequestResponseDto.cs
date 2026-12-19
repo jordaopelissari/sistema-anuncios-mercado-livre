@@ -3,8 +3,8 @@ using System.Text.Json.Serialization;
 namespace FarolMl.Domain;
 
 public record CredentialRequestResponseDto(
-    int Id,
-    [property: JsonPropertyName("store_id")] string CompanyId,
+    Guid Id,
+    [property: JsonPropertyName("store_id")] Guid CompanyId,
     string Username,
     string Kind,
     string NewUsername,

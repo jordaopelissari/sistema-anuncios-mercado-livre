@@ -17,12 +17,12 @@ public sealed class QuestionsController(
         ?? User.Identity?.Name ?? "";
 
     private Task<UserPermissionDto?> CallerPermissionAsync(
-        string companyId, CancellationToken ct) =>
+        Guid companyId, CancellationToken ct) =>
         permissions.GetPermissionAsync(companyId, Username, ct);
 
     [HttpGet]
     public async Task<IActionResult> List(
-        [FromQuery(Name = "store_id")] string storeId,
+        [FromQuery(Name = "store_id")] Guid storeId,
         [FromQuery] string status = "all",
         [FromQuery] int offset = 0,
         [FromQuery] int limit = 20,
@@ -36,8 +36,8 @@ public sealed class QuestionsController(
 
     [HttpGet("history")]
     public async Task<IActionResult> History(
-        [FromQuery(Name = "store_id")] string storeId,
-        [FromQuery] int adId,
+        [FromQuery(Name = "store_id")] Guid storeId,
+        [FromQuery] Guid adId,
         [FromQuery] string buyer = "",
         CancellationToken ct = default)
     {
@@ -45,9 +45,9 @@ public sealed class QuestionsController(
         return Ok(new { questions = history });
     }
 
-    [HttpPost("{id:int}/answer")]
+    [HttpPost("{id:guid}/answer")]
     public async Task<IActionResult> Answer(
-        int id, [FromBody] AnswerQuestionDto dto, CancellationToken ct)
+        Guid id, [FromBody] AnswerQuestionDto dto, CancellationToken ct)
     {
         var caller = await CallerPermissionAsync(dto.CompanyId, ct);
         if (caller is null || !caller.CanAnswerQuestions)
@@ -64,9 +64,9 @@ public sealed class QuestionsController(
         return Ok(answered);
     }
 
-    [HttpPost("{id:int}/suggestion")]
+    [HttpPost("{id:guid}/suggestion")]
     public async Task<IActionResult> Suggestion(
-        int id, [FromQuery(Name = "store_id")] string storeId, CancellationToken ct)
+        Guid id, [FromQuery(Name = "store_id")] Guid storeId, CancellationToken ct)
     {
         var caller = await CallerPermissionAsync(storeId, ct);
         if (caller is null || !caller.CanUseAnswerSuggestion)

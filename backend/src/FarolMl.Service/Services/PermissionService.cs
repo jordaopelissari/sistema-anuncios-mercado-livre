@@ -8,14 +8,14 @@ public sealed class PermissionService(
     ICompanyRepository companies) : IPermissionService
 {
     public async Task<UserPermissionDto?> GetPermissionAsync(
-        string companyId, string username, CancellationToken ct = default)
+        Guid companyId, string username, CancellationToken ct = default)
     {
         var permissions = await users.ListPermissionsAsync(companyId, ct);
         return permissions.FirstOrDefault(u => u.Username == username);
     }
 
     public async Task<bool> CanManagePeopleAsync(
-        string companyId, string username, bool isPlatformAdmin,
+        Guid companyId, string username, bool isPlatformAdmin,
         CancellationToken ct = default)
     {
         if (isPlatformAdmin) return true;
@@ -26,7 +26,7 @@ public sealed class PermissionService(
     }
 
     public async Task<bool> CanManageMercadoLivreConnectionAsync(
-        string companyId, string username, bool isPlatformAdmin,
+        Guid companyId, string username, bool isPlatformAdmin,
         CancellationToken ct = default)
     {
         if (isPlatformAdmin) return true;
@@ -38,7 +38,7 @@ public sealed class PermissionService(
     }
 
     public Task SaveConnectionAsync(
-        string companyId, string username, string connectionMethod,
+        Guid companyId, string username, string connectionMethod,
         string secondFactor, CancellationToken ct = default) =>
         users.SaveConnectionAsync(
             companyId, username, connectionMethod, secondFactor, ct);

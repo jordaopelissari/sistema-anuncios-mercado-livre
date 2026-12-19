@@ -14,7 +14,7 @@ export type ListSort =
   | "nome_za";
 
 export interface Ad {
-  id: number;
+  id: string;
   title: string;
   photo_key: string | null;
   price: number | null;
@@ -57,7 +57,7 @@ export interface ReportResponse {
 }
 
 export interface RepublishResult {
-  id: number;
+  id: string;
   republished: boolean;
   message: string;
 }
@@ -70,6 +70,7 @@ export interface RepublishResponse {
 
 export interface Store {
   id: string;
+  slug: string;
   name: string;
   tagline: string;
   theme: "preto" | "amarelo" | "branco";
@@ -150,7 +151,7 @@ export interface UserPermissionsResponse {
 }
 
 export interface CredentialRequest {
-  id: number;
+  id: string;
   store_id: string;
   username: string;
   kind: string;
@@ -220,7 +221,7 @@ export interface LookupProduct {
 }
 
 export interface PriceAnalysisItem {
-  id: number;
+  id: string;
   title: string;
   photo_key: string | null;
   ml_id: string | null;
@@ -275,7 +276,7 @@ export interface CatalogSheetSearchResponse {
 }
 
 export interface Competition {
-  ad_id: number;
+  ad_id: string;
   catalog_product_id: string;
   status: "winning" | "competing" | "sharing_first_place" | "listed";
   price_to_win: number | null;
@@ -289,7 +290,7 @@ export interface Competition {
 }
 
 export interface PriceQueueItem {
-  id: number;
+  id: string;
   title: string;
   photo_key: string;
   ml_id: string;
@@ -313,8 +314,8 @@ export interface PriceQueuesResponse {
 }
 
 export interface BuyerQuestion {
-  id: number;
-  ad_id: number;
+  id: string;
+  ad_id: string;
   ad_title: string;
   photo_key: string;
   buyer_username: string;
@@ -342,7 +343,7 @@ export interface AnswerSuggestion {
 }
 
 export interface MlImportStatus {
-  id: number;
+  id: string;
   status: "running" | "done" | "error" | string;
   total_items: number;
   imported_items: number;

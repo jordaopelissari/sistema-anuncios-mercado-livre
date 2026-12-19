@@ -40,6 +40,26 @@ public static class ControllerUtil
         return text;
     }
 
+    public static Guid Guid(JsonElement body, string name)
+    {
+        if (!TryField(body, name, out var value)) return System.Guid.Empty;
+        return GuidValue(value, name);
+    }
+
+    public static Guid? NullableGuid(JsonElement body, string name)
+    {
+        var value = Guid(body, name);
+        return value == System.Guid.Empty ? null : value;
+    }
+
+    public static Guid GuidValue(JsonElement value, string name)
+    {
+        if (value.ValueKind != JsonValueKind.String
+            || !System.Guid.TryParse(value.GetString(), out var guid))
+            throw InvalidField(name);
+        return guid;
+    }
+
     public static bool? Bool(JsonElement body, string name)
     {
         if (!TryField(body, name, out var value)) return null;

@@ -3,18 +3,18 @@ namespace FarolMl.Domain.Interfaces;
 public interface IMercadoLivreConnectionService
 {
     Task<MlConnectionStatusDto> GetStatusAsync(
-        string companyId, CancellationToken ct = default);
+        Guid companyId, CancellationToken ct = default);
 
-    string BuildAuthorizationUrl(string companyId, string username);
+    string BuildAuthorizationUrl(Guid companyId, string username);
 
-    Task<string> HandleCallbackAsync(
+    Task<Guid> HandleCallbackAsync(
         string code, string state, CancellationToken ct = default);
-    Task DisconnectAsync(string companyId, CancellationToken ct = default);
+    Task DisconnectAsync(Guid companyId, CancellationToken ct = default);
 
     Task<MlImportStatusDto> StartImportAsync(
-        string companyId, CancellationToken ct = default);
+        Guid companyId, CancellationToken ct = default);
     Task RunImportAsync(
-        string companyId, int jobId, CancellationToken ct = default);
+        Guid companyId, Guid jobId, CancellationToken ct = default);
 
     Task RunNextImportAsync(CancellationToken ct = default);
     Task RefreshTokensAsync(CancellationToken ct = default);
@@ -23,5 +23,5 @@ public interface IMercadoLivreConnectionService
     Task ProcessWebhookEventsAsync(CancellationToken ct = default);
 
     Task<bool> IsConnectedAsync(
-        string companyId, CancellationToken ct = default);
+        Guid companyId, CancellationToken ct = default);
 }

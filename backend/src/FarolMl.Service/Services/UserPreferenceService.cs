@@ -13,12 +13,12 @@ public sealed class UserPreferenceService(IMercadoLivreRepository ml)
     : IUserPreferenceService
 {
     public Task<string> GetAsync(
-        string companyId, string username, string key,
+        Guid companyId, string username, string key,
         CancellationToken ct = default) =>
         ml.GetUserPreferenceAsync(companyId, username, key, ct);
 
     public Task SetAsync(
-        string companyId, string username, string key, string value,
+        Guid companyId, string username, string key, string value,
         CancellationToken ct = default) =>
         ml.SetUserPreferenceAsync(new UserPreferenceDto
         {

@@ -14,7 +14,7 @@ public sealed class MlConnectionRepository(IDbConnectionFactory factory, IMapper
     : RepositoryBase(factory, mapper), IMlConnectionRepository
 {
     public Task<MlConnectionDto?> GetConnectionAsync(
-        string companyId, CancellationToken ct = default) =>
+        Guid companyId, CancellationToken ct = default) =>
         QueryDtoAsync<MlConnection, MlConnectionDto>(
             "SELECT * FROM sp_ml_connection_get(@p_company)",
             new { p_company = companyId }, ct);
@@ -49,7 +49,7 @@ public sealed class MlConnectionRepository(IDbConnectionFactory factory, IMapper
             }, ct);
 
     public Task UpdateRefreshTokenAsync(
-        string companyId, string refreshTokenEncrypted, DateTime now,
+        Guid companyId, string refreshTokenEncrypted, DateTime now,
         CancellationToken ct = default) =>
         ExecuteProcedureAsync(
             "CALL sp_ml_connection_update_refresh(@p_company, @p_refresh_token_encrypted, @p_now)",
@@ -61,7 +61,7 @@ public sealed class MlConnectionRepository(IDbConnectionFactory factory, IMapper
             }, ct);
 
     public Task SetConnectionStatusAsync(
-        string companyId, string status, string lastError, DateTime now,
+        Guid companyId, string status, string lastError, DateTime now,
         CancellationToken ct = default) =>
         ExecuteProcedureAsync(
             "CALL sp_ml_connection_set_status(@p_company, @p_status, @p_last_error, @p_now)",
@@ -74,13 +74,13 @@ public sealed class MlConnectionRepository(IDbConnectionFactory factory, IMapper
             }, ct);
 
     public Task TouchSyncAsync(
-        string companyId, DateTime now, CancellationToken ct = default) =>
+        Guid companyId, DateTime now, CancellationToken ct = default) =>
         ExecuteProcedureAsync(
             "CALL sp_ml_connection_touch_sync(@p_company, @p_now)",
             new { p_company = companyId, p_now = now }, ct);
 
     public Task DeleteConnectionAsync(
-        string companyId, CancellationToken ct = default) =>
+        Guid companyId, CancellationToken ct = default) =>
         ExecuteProcedureAsync(
             "CALL sp_ml_connection_delete(@p_company)",
             new { p_company = companyId }, ct);
@@ -109,14 +109,14 @@ public sealed class MlConnectionRepository(IDbConnectionFactory factory, IMapper
     }
 
     public Task CompleteWebhookEventAsync(
-        long id, string companyId, DateTime now,
+        Guid id, Guid? companyId, DateTime now,
         CancellationToken ct = default) =>
         ExecuteProcedureAsync(
             "CALL sp_ml_webhook_event_complete(@p_id, @p_company, @p_now)",
             new { p_id = id, p_company = companyId, p_now = now }, ct);
 
     public Task FailWebhookEventAsync(
-        long id, string error, DateTime nextAttemptAt, bool dead,
+        Guid id, string error, DateTime nextAttemptAt, bool dead,
         CancellationToken ct = default) =>
         ExecuteProcedureAsync(
             "CALL sp_ml_webhook_event_fail(@p_id, @p_error, @p_next_attempt_at, @p_dead)",
@@ -128,17 +128,17 @@ public sealed class MlConnectionRepository(IDbConnectionFactory factory, IMapper
                 p_dead = dead,
             }, ct);
 
-    public async Task<int> CreateImportJobAsync(
-        string companyId, DateTime now, CancellationToken ct = default)
+    public async Task<Guid> CreateImportJobAsync(
+        Guid companyId, DateTime now, CancellationToken ct = default)
     {
         var p = new DynamicParameters();
-        p.Add("p_id", 0, System.Data.DbType.Int32,
+        p.Add("p_id", Guid.CreateVersion7(), System.Data.DbType.Guid,
             System.Data.ParameterDirection.InputOutput);
         p.Add("p_company", companyId);
         p.Add("p_now", now);
         await ExecuteProcedureAsync(
             "CALL sp_ml_import_job_create(@p_id, @p_company, @p_now)", p, ct);
-        return p.Get<int>("p_id");
+        return p.Get<Guid>("p_id");
     }
 
     public Task UpdateImportJobAsync(
@@ -162,15 +162,15 @@ public sealed class MlConnectionRepository(IDbConnectionFactory factory, IMapper
             new { p_now = now }, ct);
 
     public Task<MlImportJobDto?> GetLatestImportJobAsync(
-        string companyId, CancellationToken ct = default) =>
+        Guid companyId, CancellationToken ct = default) =>
         QueryDtoAsync<MlImportJob, MlImportJobDto>(
             "SELECT * FROM sp_ml_import_job_latest(@p_company)",
             new { p_company = companyId }, ct);
 
-    public Task<int> UpsertImportedAdAsync(
-        string companyId, MlItemSnapshot item, DateTime now,
+    public Task<Guid> UpsertImportedAdAsync(
+        Guid companyId, MlItemSnapshot item, DateTime now,
         CancellationToken ct = default) =>
-        QueryFunctionScalarAsync<int>(
+        QueryFunctionScalarAsync<Guid>(
             "SELECT sp_ml_ad_upsert(@p_company, @p_ml_id, @p_title, @p_price, @p_stock, @p_sku, @p_condition, @p_catalog_product_id, @p_catalog_listing, @p_stage, @p_published_at, @p_now)",
             new
             {
@@ -188,9 +188,9 @@ public sealed class MlConnectionRepository(IDbConnectionFactory factory, IMapper
                 p_now = now,
             }, ct);
 
-    public Task<int> GetAdIdByMlIdAsync(
-        string companyId, string mlId, CancellationToken ct = default) =>
-        QueryFunctionScalarAsync<int>(
+    public Task<Guid> GetAdIdByMlIdAsync(
+        Guid companyId, string mlId, CancellationToken ct = default) =>
+        QueryFunctionScalarAsync<Guid>(
             "SELECT sp_ml_ad_id_by_ml_id(@p_company, @p_ml_id)",
             new { p_company = companyId, p_ml_id = mlId }, ct);
 }

@@ -5,5 +5,5 @@ namespace FarolMl.Domain;
 public record MeDto(
     string Username,
     string Role,
-    [property: JsonPropertyName("store_id")] string CompanyId,
+    [property: JsonPropertyName("store_id")] Guid? CompanyId,
     string Email);

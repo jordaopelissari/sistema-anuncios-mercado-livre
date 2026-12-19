@@ -57,7 +57,7 @@ export function App() {
 
   const storeId = session?.storeId ?? null;
 
-  const effectiveStoreId = storeId ?? "uniao";
+  const effectiveStoreId = storeId ?? "01a28b99-2802-7002-8000-000000000002";
 
   const storesQuery = useQuery({
     queryKey: ["stores"],
@@ -497,14 +497,14 @@ export function App() {
   };
 
   const stageMutation = useMutation({
-    mutationFn: async (args: { id: number; stage: Stage }) =>
+    mutationFn: async (args: { id: string; stage: Stage }) =>
       await api.setAdStage(args),
     onSuccess: invalidate,
     onError: () => {},
   });
 
   const deleteMutation = useMutation({
-    mutationFn: async (id: number) => await api.deleteAd({ id }),
+    mutationFn: async (id: string) => await api.deleteAd({ id }),
     onSuccess: () => {
       setConfirmDelete(null);
       invalidate();
