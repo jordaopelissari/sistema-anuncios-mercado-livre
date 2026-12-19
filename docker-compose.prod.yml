@@ -86,10 +86,10 @@ services:
       Security__TrustForwardedHeaders: "true"
       Security__TrustCloudflareIpHeader: "true"
       Security__ExposeSwagger: "false"
-      Security__Turnstile__SecretKey: ""
-      Signup__PublicEnabled: "true"
+      Security__Turnstile__SecretKey: ${TURNSTILE_SECRET_KEY:-}
+      Signup__PublicEnabled: ${SIGNUP_PUBLIC_ENABLED:-false}
       Signup__ForcedPlan: ${SIGNUP_FORCED_PLAN:-}
-      Signup__AllowUnverifiedPayment: "true"
+      Signup__AllowUnverifiedPayment: ${SIGNUP_ALLOW_UNVERIFIED_PAYMENT:-false}
       AllowedHosts: api.farolml.com.br;localhost;127.0.0.1
       # Em produção, log de autenticação em Information (o Debug do dev
       # expõe detalhe de token no log sem necessidade).
