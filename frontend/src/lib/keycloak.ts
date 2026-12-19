@@ -42,19 +42,6 @@ export async function startPasskeyRegistration(): Promise<void> {
   window.location.assign(`${base}/api/v1/auth/login?${params}`);
 }
 
-export async function forgotPasswordUrl(): Promise<string> {
-  const cfg = await getRuntimeConfig();
-  const params = new URLSearchParams({
-    client_id: cfg.keycloakClientId,
-    redirect_uri: window.location.origin + "/",
-    farolml_theme: themeParam(),
-  });
-  return (
-    `${cfg.keycloakUrl}/realms/${cfg.keycloakRealm}` +
-    `/login-actions/reset-credentials?${params}`
-  );
-}
-
 export async function keycloakAccountUrl(): Promise<string> {
   const cfg = await getRuntimeConfig();
   return `${cfg.keycloakUrl}/realms/${cfg.keycloakRealm}/account/`;

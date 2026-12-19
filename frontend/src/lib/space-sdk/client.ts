@@ -4,7 +4,6 @@ export interface RuntimeConfig {
   apiBaseUrl: string;
   keycloakUrl: string;
   keycloakRealm: string;
-  keycloakClientId: string;
   sentryDsn?: string;
 
   turnstileSiteKey?: string;
@@ -42,7 +41,6 @@ export function getRuntimeConfig(): Promise<RuntimeConfig> {
           "",
         ),
         keycloakRealm: file.keycloakRealm ?? "MP-IA",
-        keycloakClientId: file.keycloakClientId ?? "mpia-front",
         sentryDsn: file.sentryDsn,
         turnstileSiteKey: file.turnstileSiteKey ?? envTurnstile,
       };

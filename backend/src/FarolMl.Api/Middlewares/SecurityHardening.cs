@@ -12,6 +12,7 @@ public static class SecurityHardening
     public const string LegacyLogin = "public-legacy-login";
     public const string Webhook = "public-ml-webhook";
     public const string PublicRead = "public-read";
+    public const string Health = "public-health";
 
     public static string ClientIp(HttpContext http, IConfiguration config)
     {
@@ -73,6 +74,9 @@ public static class SecurityHardening
                 permitLimit: 600, windowSeconds: 60);
 
             AddPolicy(o, config, PublicRead,
+                permitLimit: 60, windowSeconds: 60);
+
+            AddPolicy(o, config, Health,
                 permitLimit: 60, windowSeconds: 60);
         });
         return services;

@@ -304,6 +304,9 @@ export function App() {
     if (!session && page !== "home" && page !== "signup") {
       setPage("home");
     }
+    if (session && page === "home") {
+      setPage("dashboard");
+    }
   }, [session, page]);
 
   function persistSession(user: SessionUser) {
@@ -550,7 +553,7 @@ export function App() {
     );
   }
 
-  if (page === "home") {
+  if (page === "home" && !session) {
     return (
       <div
         key={pageAnim.key}
@@ -566,8 +569,6 @@ export function App() {
             setPage("signup");
             window.scrollTo({ top: 0 });
           }}
-          firstName={session ? (session.firstName ?? session.username) : null}
-          onOpenPanel={() => setPage("dashboard")}
         />
       </div>
     );
