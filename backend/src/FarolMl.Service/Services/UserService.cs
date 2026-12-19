@@ -34,9 +34,9 @@ public sealed class UserService(
         if (!email.Contains('@'))
             throw new AppException("Digite um e-mail válido para o usuário.");
         if (await users.GetCredentialAsync(username, ct) is not null)
-            throw new AppException("Esse usuário já existe.");
+            throw new AppException("Esse usuário já existe.", "conflict", 409);
         if ((await users.ListPermissionsAsync(companyId, ct)).Count >= UsersPerCompanyLimit)
-            throw new AppException("Limite de usuários da loja atingido.");
+            throw new AppException("Limite de usuários da loja atingido.", "conflict", 409);
 
         var permission = new UserPermissionDto { CompanyId = companyId, Username = username, Email = email };
         DomainRules.GrantDefaultPermissionsForNewUser(permission);
@@ -53,7 +53,7 @@ public sealed class UserService(
         username = username.Trim().ToLowerInvariant();
         var rows = await users.ListPermissionsAsync(companyId, ct);
         var user = rows.FirstOrDefault(x => x.Username == username)
-            ?? throw new AppException("Usuário não encontrado nesta loja.");
+            ?? throw new AppException("Usuário não encontrado nesta loja.", "not_found", 404);
 
         if (dto.CreateAds is not null) user.CanCreateAds = dto.CreateAds.Value;
         if (dto.PublishAds is not null) user.CanPublishAds = dto.PublishAds.Value;
@@ -79,7 +79,7 @@ public sealed class UserService(
             user.CanUseAiPhoto = dto.UseAiPhoto.Value;
 
         var company = await companies.GetAsync(companyId, ct)
-            ?? throw new AppException($"Loja '{companyId}' não encontrada.");
+            ?? throw new AppException("Loja não encontrada.", "not_found", 404);
         var ceiling = new UserPermissionDto();
         DomainRules.GrantPlanPermissions(ceiling, company.Plan);
         bool AbovePlan(bool granted, bool allowed) => granted && !allowed;
@@ -134,7 +134,7 @@ public sealed class UserService(
     {
         var rows = await users.ListRequestsAsync(ct);
         var request = rows.FirstOrDefault(r => r.Id == id)
-            ?? throw new AppException("Solicitação não encontrada.");
+            ?? throw new AppException("Solicitação não encontrada.", "not_found", 404);
         var newPassword = "";
         if (approve)
         {

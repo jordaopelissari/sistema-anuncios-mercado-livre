@@ -109,7 +109,7 @@ public sealed class SettingsService(
         if (sent.Contains("store_id") && dto.CompanyId != Guid.Empty)
         {
             var company = await companies.GetAsync(dto.CompanyId, ct)
-                ?? throw new AppException($"Loja '{dto.CompanyId}' não encontrada.");
+                ?? throw new AppException("Loja não encontrada.", "not_found", 404);
             if (sent.Contains("photo_limit_per_ad") && dto.PhotoLimitPerAd is not null)
                 company.PhotosPerAdLimit = Math.Min(dto.PhotoLimitPerAd.Value, company.MaxPhotosLimit);
             if (sent.Contains("photo_limit_max") && dto.PhotoLimitMax is not null)

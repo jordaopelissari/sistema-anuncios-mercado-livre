@@ -37,7 +37,7 @@ public sealed class SettingsController(ISettingsService service) : ControllerBas
             CatalogPageSize = ControllerUtil.Int(body, "catalog_page_size"),
             SalesFeePercent = ControllerUtil.Dec(body, "sales_fee_percent"),
             AdTemplateEnabled = ControllerUtil.Bool(body, "ad_template_enabled"),
-            AdTemplateHtml = ControllerUtil.Str(body, "ad_template_html"),
+            AdTemplateHtml = ControllerUtil.Str(body, "ad_template_html", 200000),
             CompanyId = ControllerUtil.Guid(body, "store_id"),
             PhotoLimitPerAd = ControllerUtil.Int(body, "photo_limit_per_ad"),
             PhotoLimitMax = ControllerUtil.Int(body, "photo_limit_max"),

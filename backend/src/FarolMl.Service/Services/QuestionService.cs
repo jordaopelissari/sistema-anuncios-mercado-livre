@@ -46,9 +46,9 @@ public sealed class QuestionService(
         if (text.Length == 0)
             throw new AppException("Escreva a resposta antes de enviar.");
         var question = await ml.GetQuestionAsync(questionId, ct)
-            ?? throw new AppException("Pergunta não encontrada.");
+            ?? throw new AppException("Pergunta não encontrada.", "not_found", 404);
         if (dto.CompanyId != Guid.Empty && dto.CompanyId != question.CompanyId)
-            throw new AppException("Pergunta de outra loja.");
+            throw new AppException("Pergunta de outra loja.", "forbidden", 403);
 
         await integration.AnswerQuestionAsync(
             question.CompanyId, question.MlQuestionId, text, ct);
@@ -61,7 +61,7 @@ public sealed class QuestionService(
             CreatedAt = DateTime.UtcNow,
         }, ct);
         var updated = await ml.GetQuestionAsync(questionId, ct)
-            ?? throw new AppException("Pergunta não encontrada.");
+            ?? throw new AppException("Pergunta não encontrada.", "not_found", 404);
         return ToDto(updated);
     }
 
@@ -69,7 +69,7 @@ public sealed class QuestionService(
         Guid questionId, CancellationToken ct = default)
     {
         var question = await ml.GetQuestionAsync(questionId, ct)
-            ?? throw new AppException("Pergunta não encontrada.");
+            ?? throw new AppException("Pergunta não encontrada.", "not_found", 404);
         var text = question.QuestionText.ToLowerInvariant();
 
         if (ContainsAny(text, "desconto", "negoci", "menor preço", "abaixa"))

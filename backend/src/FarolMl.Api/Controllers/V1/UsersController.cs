@@ -154,7 +154,7 @@ public sealed class UsersController(
         var requests = await service.ListRequestsAsync(ct);
         var request = requests.FirstOrDefault(r => r.Id == id);
         if (request is null)
-            throw new AppException("Solicitação não encontrada.");
+            throw new AppException("Solicitação não encontrada.", "not_found", 404);
         if (request.Username != ControllerUtil.Username(User))
             return StatusCode(403, new
             {

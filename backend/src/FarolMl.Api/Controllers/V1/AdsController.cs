@@ -55,7 +55,7 @@ public sealed class AdsController(IAdService service) : ControllerBase
         if (string.IsNullOrWhiteSpace(stage))
             throw new AppException("Campo 'stage' é obrigatório.");
         if (stage is not ("fotos" or "cadastro" or "revisao" or "publicado" or "pausado" or "finalizado"))
-            throw new AppException($"Estágio '{stage}' inválido.");
+            throw new AppException("Estágio inválido.");
         await service.ChangeStageAsync(id, stage, ct);
         return Ok(new { ok = true });
     }
