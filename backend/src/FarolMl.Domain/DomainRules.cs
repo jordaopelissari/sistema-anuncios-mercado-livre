@@ -2,16 +2,6 @@ namespace FarolMl.Domain;
 
 public static class DomainRules
 {
-    public static readonly string[] AllStages =
-        ["fotos", "cadastro", "revisao", "publicado", "pausado", "finalizado"];
-
-    public static bool IsIdentityOutdated(AdDto ad, SettingsDto currentSettings)
-    {
-        if (ad.Stage is not ("publicado" or "pausado")) return false;
-        return (ad.TemplateVersion ?? 1) != currentSettings.TemplateVersion
-            || (ad.TemplateActive ?? true) != currentSettings.TemplateActive;
-    }
-
     public static readonly string[] ExampleUsernames =
         ["otavio", "jordao", "douglas", "joao"];
 
@@ -24,9 +14,6 @@ public static class DomainRules
 
     public static bool IsValidPlan(string plan) =>
         plan is PlanBasic or PlanMedium or PlanComplete;
-
-    public static void GrantAllPermissions(UserPermissionDto user) =>
-        GrantPlanPermissions(user, PlanComplete);
 
     public static void GrantPlanPermissions(UserPermissionDto user, string plan)
     {
@@ -44,13 +31,6 @@ public static class DomainRules
         user.CanUseAiPhoto = user.CanUseAnswerSuggestion =
         user.CanEditAiIndex = user.CanEditPhotoLimit = complete;
         user.UpdatedAt = DateTime.UtcNow;
-    }
-
-    public static bool PlanAllows(string plan, Func<UserPermissionDto, bool> flag)
-    {
-        var probe = new UserPermissionDto();
-        GrantPlanPermissions(probe, plan);
-        return flag(probe);
     }
 
     public static void GrantDefaultPermissionsForNewUser(UserPermissionDto user)

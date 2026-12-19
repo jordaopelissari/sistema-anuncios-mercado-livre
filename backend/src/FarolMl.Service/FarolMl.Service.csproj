@@ -5,12 +5,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Remove="Service/**/*.cs" />
-    <Compile Remove="Extensions/**/*.cs" />
-    <Content Remove="Service/**/*" />
-    <Content Remove="Extensions/**/*" />
-    <None Remove="Service/**/*" />
-    <None Remove="Extensions/**/*" />
   </ItemGroup>
 
   <ItemGroup>
