@@ -38,6 +38,7 @@ public static class AuthenticationExtensions
             {
                 var key = config["Auth:DevSigningKey"]
                     ?? "dev-only-troque-esta-chave-em-producao-0123456789";
+                o.Events = JwtBearerEnvelopeEvents.Create();
                 o.TokenValidationParameters = new TokenValidationParameters
                 {
                     ValidateIssuer = true,
@@ -54,6 +55,7 @@ public static class AuthenticationExtensions
                 o.Authority = config["Auth:Keycloak:Authority"];
                 o.Audience = config["Auth:Keycloak:Audience"];
                 o.RequireHttpsMetadata = false;
+                o.Events = JwtBearerEnvelopeEvents.Create();
                 var authority = config["Auth:Keycloak:Authority"]
                     ?? "http://localhost:8080/realms/MP-IA";
                 o.TokenValidationParameters = new TokenValidationParameters

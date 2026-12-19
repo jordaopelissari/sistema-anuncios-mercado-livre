@@ -14,7 +14,7 @@ public sealed class RootController(
         var exposeSwagger = environment.IsDevelopment()
             || config.GetValue("Security:ExposeSwagger", false);
         if (exposeSwagger) return Redirect("/swagger");
-        return Ok(new { ok = true, service = "farolml-api" });
+        return Ok(new { ok = true });
     }
 
     [HttpGet("/debug-sentry")]

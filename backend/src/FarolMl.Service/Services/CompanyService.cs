@@ -26,7 +26,7 @@ public sealed class CompanyService(
 
     private async Task<CompanyDto> GetCompanyAsync(string companyId, CancellationToken ct = default) =>
         await companies.GetAsync(companyId, ct)
-        ?? throw new AppException($"Loja '{companyId}' não encontrada.");
+        ?? throw new AppException("Loja não encontrada.", "not_found", 404);
 
     public async Task<BannerDto> GetBannerAsync(string companyId, CancellationToken ct = default)
     {

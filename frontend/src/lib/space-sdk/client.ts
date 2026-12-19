@@ -177,8 +177,12 @@ export function fetchAntiforgeryToken(): Promise<string | null> {
           headers,
         });
         if (!res.ok) return null;
-        const body = (await res.json()) as { token?: unknown };
-        return typeof body.token === "string" ? body.token : null;
+        const body = (await res.json()) as {
+          data?: { token?: unknown };
+          token?: unknown;
+        };
+        const token = body.data?.token ?? body.token;
+        return typeof token === "string" ? token : null;
       } catch {
         return null;
       }
@@ -189,9 +193,18 @@ export function fetchAntiforgeryToken(): Promise<string | null> {
 
 export class ActionCallError extends Error {
   readonly status: number;
-  constructor(message: string, status: number) {
+  readonly code: string;
+  readonly correlationId: string;
+  constructor(
+    message: string,
+    status: number,
+    code = "",
+    correlationId = "",
+  ) {
     super(message);
     this.status = status;
+    this.code = code;
+    this.correlationId = correlationId;
   }
 }
 
@@ -291,14 +304,35 @@ export async function rest<T>(
 
     unauthorizedHandler?.();
   }
-  if (!res.ok) {
+  const envelope =
+    body && typeof body === "object" && "success" in body
+      ? (body as {
+          success: unknown;
+          data?: unknown;
+          error?: { code?: unknown; message?: unknown } | null;
+          correlationId?: unknown;
+        })
+      : null;
+  if (!res.ok || envelope?.success === false) {
     const message =
-      body && typeof body === "object" && "error" in body
-        ? String((body as { error: unknown }).error)
-        : `A chamada ${method} ${path} falhou (HTTP ${res.status}).`;
-    throw new ActionCallError(message, res.status);
+      typeof envelope?.error?.message === "string" &&
+      envelope.error.message
+        ? envelope.error.message
+        : body && typeof body === "object" && "error" in body
+          ? String((body as { error: unknown }).error)
+          : `A chamada ${method} ${path} falhou (HTTP ${res.status}).`;
+    throw new ActionCallError(
+      message,
+      res.status,
+      typeof envelope?.error?.code === "string"
+        ? envelope.error.code
+        : "",
+      typeof envelope?.correlationId === "string"
+        ? envelope.correlationId
+        : "",
+    );
   }
-  return body as T;
+  return (envelope ? envelope.data : body) as T;
 }
 
 type FailureNoticeText = () => string;

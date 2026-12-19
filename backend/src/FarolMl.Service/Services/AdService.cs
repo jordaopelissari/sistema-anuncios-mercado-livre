@@ -39,7 +39,7 @@ public sealed class AdService(
     public async Task<AdResponseDto> GetAsync(int id, CancellationToken ct = default)
     {
         var ad = await ads.GetAsync(id, ct)
-            ?? throw new AppException("Anúncio não encontrado.");
+            ?? throw new AppException("Anúncio não encontrado.", "not_found", 404);
         return mapper.Map<AdResponseDto>(ad);
     }
 
@@ -66,7 +66,7 @@ public sealed class AdService(
     public async Task UpdateAsync(int id, AdUpsertDto dto, CancellationToken ct = default)
     {
         var ad = await ads.GetAsync(id, ct)
-            ?? throw new AppException("Anúncio não encontrado.");
+            ?? throw new AppException("Anúncio não encontrado.", "not_found", 404);
         ApplyFields(ad, dto);
         ValidatePriceAndStock(ad);
         await ads.UpdateAsync(ad, ct);
@@ -117,7 +117,7 @@ public sealed class AdService(
     public async Task ChangeStageAsync(int id, string stage, CancellationToken ct = default)
     {
         var ad = await ads.GetAsync(id, ct)
-            ?? throw new AppException("Anúncio não encontrado.");
+            ?? throw new AppException("Anúncio não encontrado.", "not_found", 404);
 
         if (stage == "publicado")
         {
