@@ -249,6 +249,13 @@ export interface PriceAnalysisResponse {
   };
 }
 
+export interface SessionStatus {
+  authenticated: boolean;
+  user: Me | null;
+  risk_level: "normal" | "elevated";
+  step_up_required: boolean;
+}
+
 export interface Me {
   username: string;
   role: "admin" | "comum";

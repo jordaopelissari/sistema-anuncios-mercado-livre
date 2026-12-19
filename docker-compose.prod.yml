@@ -52,6 +52,7 @@ services:
 
   keycloak-realm-theme:
     environment:
+      BFF_CLIENT_SECRET: ${BFF_CLIENT_SECRET:?defina BFF_CLIENT_SECRET no .env da VPS}
       KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?defina KEYCLOAK_ADMIN_PASSWORD no .env da VPS}
 
   mailhog:
@@ -70,6 +71,12 @@ services:
       # usa para logar); a API valida contra ele. O provisionamento
       # continua falando com o Keycloak pela rede interna.
       Auth__Keycloak__Authority: https://auth.farolml.com.br/realms/MP-IA
+      Auth__Bff__Authority: https://auth.farolml.com.br/realms/MP-IA
+      Auth__Bff__PublicAuthority: https://auth.farolml.com.br/realms/MP-IA
+      Auth__Bff__ClientId: mpia-bff
+      Auth__Bff__ClientSecret: ${BFF_CLIENT_SECRET:?defina BFF_CLIENT_SECRET no .env da VPS}
+      Auth__Bff__CookieSecurePolicy: Always
+      Auth__Bff__FrontendUrl: https://www.farolml.com.br/
       Keycloak__Provisioning__AdminPassword: ${KEYCLOAK_ADMIN_PASSWORD:?defina KEYCLOAK_ADMIN_PASSWORD no .env da VPS}
       MercadoLivre__UseLocalIntegration: ${MERCADOLIVRE_USE_LOCAL:-true}
       MercadoLivre__RedirectUri: ${MERCADOLIVRE_REDIRECT_URI:-https://api.farolml.com.br/api/ml/callback}

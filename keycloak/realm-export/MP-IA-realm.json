@@ -1,5 +1,5 @@
 {
-  "accessTokenLifespan": 43200,
+  "accessTokenLifespan": 300,
   "bruteForceProtected": true,
   "clients": [
     {
@@ -8,7 +8,7 @@
         "post.logout.redirect.uris": "http://localhost:5173/*##http://localhost:4173/*##https://farolml.com.br/*##https://www.farolml.com.br/*"
       },
       "clientId": "mpia-front",
-      "directAccessGrantsEnabled": true,
+      "directAccessGrantsEnabled": false,
       "enabled": true,
       "implicitFlowEnabled": false,
       "name": "Front React (público)",
@@ -81,6 +81,74 @@
       "protocol": "openid-connect",
       "publicClient": false,
       "standardFlowEnabled": false
+    },
+    {
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:5173/*##http://localhost:4173/*##https://farolml.com.br/*##https://www.farolml.com.br/*",
+        "backchannel.logout.url": "https://api.farolml.com.br/api/v1/auth/backchannel-logout",
+        "backchannel.logout.session.required": "true",
+        "backchannel.logout.revoke.offline.tokens": "true"
+      },
+      "clientId": "mpia-bff",
+      "directAccessGrantsEnabled": false,
+      "enabled": true,
+      "implicitFlowEnabled": false,
+      "name": "FarolML BFF",
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "redirectUris": [
+        "http://localhost:5080/api/v1/auth/callback",
+        "https://api.farolml.com.br/api/v1/auth/callback"
+      ],
+      "serviceAccountsEnabled": false,
+      "standardFlowEnabled": true,
+      "webOrigins": [],
+      "protocolMappers": [
+        {
+          "name": "loja",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "userinfo.token.claim": "true",
+            "user.attribute": "loja",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "loja",
+            "jsonType.label": "String",
+            "multivalued": "false"
+          }
+        },
+        {
+          "name": "audience-mpia-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "mpia-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "store_id",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "userinfo.token.claim": "true",
+            "user.attribute": "store_id",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "store_id",
+            "jsonType.label": "String",
+            "multivalued": "false"
+          }
+        }
+      ],
+      "bearerOnly": false,
+      "authorizationServicesEnabled": false
     }
   ],
   "displayName": "FarolML",
@@ -173,12 +241,12 @@
     "ES256",
     "RS256"
   ],
-  "webAuthnPolicyAttestationConveyancePreference": "not specified",
+  "webAuthnPolicyAttestationConveyancePreference": "none",
   "webAuthnPolicyAuthenticatorAttachment": "not specified",
-  "webAuthnPolicyRequireResidentKey": "not specified",
-  "webAuthnPolicyUserVerificationRequirement": "preferred",
+  "webAuthnPolicyRequireResidentKey": "required",
+  "webAuthnPolicyUserVerificationRequirement": "required",
   "webAuthnPolicyCreateTimeout": 0,
-  "webAuthnPolicyAvoidSameAuthenticatorRegister": false,
+  "webAuthnPolicyAvoidSameAuthenticatorRegister": true,
   "webAuthnPolicyAcceptableAaguids": [],
   "webAuthnPolicyExtraOrigins": [],
   "requiredActions": [
@@ -243,5 +311,33 @@
         }
       ]
     }
-  ]
+  ],
+  "revokeRefreshToken": true,
+  "refreshTokenMaxReuse": 0,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 28800,
+  "clientSessionIdleTimeout": 1800,
+  "clientSessionMaxLifespan": 28800,
+  "offlineSessionIdleTimeout": 1800,
+  "offlineSessionMaxLifespanEnabled": true,
+  "offlineSessionMaxLifespan": 28800,
+  "accessCodeLifespan": 60,
+  "permanentLockout": false,
+  "maxTemporaryLockouts": 0,
+  "failureFactor": 30,
+  "waitIncrementSeconds": 60,
+  "minimumQuickLoginWaitSeconds": 60,
+  "maxFailureWaitSeconds": 900,
+  "quickLoginCheckMilliSeconds": 1000,
+  "maxDeltaTimeSeconds": 43200,
+  "webAuthnPolicyPasswordlessRpEntityName": "FarolML",
+  "webAuthnPolicyPasswordlessSignatureAlgorithms": [
+    "ES256",
+    "RS256"
+  ],
+  "webAuthnPolicyPasswordlessRequireResidentKey": "required",
+  "webAuthnPolicyPasswordlessUserVerificationRequirement": "required",
+  "webAuthnPolicyPasswordlessAttestationConveyancePreference": "none",
+  "webAuthnPolicyPasswordlessAvoidSameAuthenticatorRegister": true,
+  "webAuthnPolicyPasswordlessCreateTimeout": 0
 }

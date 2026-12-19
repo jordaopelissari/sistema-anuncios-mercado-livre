@@ -12,7 +12,8 @@ public sealed class AuthService(
     public async Task<LegacyLoginResponseDto?> LegacyLoginAsync(
         string username, string password, CancellationToken ct = default)
     {
-        if (!config.GetValue("Auth:LegacyLogin:Enabled", false))
+        if (!config.GetValue("Auth:LegacyLogin:Enabled", false)
+            || string.IsNullOrWhiteSpace(config["Auth:DevSigningKey"]))
             return null;
         var normalized = username.Trim().ToLowerInvariant();
         var credential = await users.GetCredentialAsync(normalized, ct);

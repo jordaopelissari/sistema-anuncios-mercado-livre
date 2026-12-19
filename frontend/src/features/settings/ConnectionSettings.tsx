@@ -4,6 +4,7 @@ import { Fingerprint, KeyRound, ShieldCheck, Smartphone } from "lucide-react";
 import { api } from "../../api/client";
 import type { UserPermissions } from "../../lib/app-helpers";
 import { PLANS, planName } from "../plans/plans";
+import { startPasskeyRegistration } from "../../lib/keycloak";
 
 export function ConnectionSettings(props: {
   storeId: string;
@@ -144,6 +145,19 @@ export function ConnectionSettings(props: {
               </button>
             ))}
           </div>
+          <p className="mt-3 text-sm leading-relaxed text-[var(--dim)]">
+            Passkey é opcional: você continua entrando com e-mail e senha
+            ou Google. Com passkey cadastrada, operações sensíveis pedem
+            confirmação com a sua biometria ou chave de segurança.
+          </p>
+          <button
+            type="button"
+            onClick={() => void startPasskeyRegistration()}
+            className="mt-3 flex items-center gap-2 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-sm font-extrabold transition duration-200 hover:-translate-y-0.5"
+          >
+            <Fingerprint size={18} aria-hidden />
+            Cadastrar passkey agora
+          </button>
         </fieldset>
       ) : null}
 

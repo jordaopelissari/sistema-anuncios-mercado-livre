@@ -26,6 +26,7 @@ public static class PipelineExtensions
                 o.DocumentTitle = "FarolMl.Api — Swagger";
             });
         }
+        app.UseMiddleware<BffSessionReuseMiddleware>();
         app.UseAuthentication();
         app.UseMiddleware<ExampleUserGuardMiddleware>();
         app.UseMiddleware<StoreAccessMiddleware>();

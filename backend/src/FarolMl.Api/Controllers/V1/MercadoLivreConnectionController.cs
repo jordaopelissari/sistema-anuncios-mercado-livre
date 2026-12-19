@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using FarolMl.Domain;
+using FarolMl.Api.Filters;
 using FarolMl.Api.Middlewares;
 using FarolMl.Domain.Interfaces;
 
@@ -27,6 +28,7 @@ public sealed class MercadoLivreConnectionController(
         Ok(await connection.GetStatusAsync(storeId, ct));
 
     [HttpPost("start")]
+    [RequireStepUp]
     public async Task<IActionResult> Start(
         [FromQuery(Name = "store_id")] Guid storeId, CancellationToken ct)
     {
@@ -41,6 +43,7 @@ public sealed class MercadoLivreConnectionController(
     }
 
     [HttpPost("disconnect")]
+    [RequireStepUp]
     public async Task<IActionResult> Disconnect(
         [FromQuery(Name = "store_id")] Guid storeId, CancellationToken ct)
     {
@@ -55,6 +58,7 @@ public sealed class MercadoLivreConnectionController(
     }
 
     [HttpPost("import")]
+    [RequireStepUp]
     public async Task<IActionResult> Import(
         [FromQuery(Name = "store_id")] Guid storeId, CancellationToken ct)
     {

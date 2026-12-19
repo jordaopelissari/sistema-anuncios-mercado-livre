@@ -27,6 +27,7 @@ public static class ServiceExtension
         services.AddScoped<ICacheService, CacheService>();
         services.AddScoped<ITokenService, TokenService>();
         services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IDeviceRiskService, DeviceRiskService>();
         services.AddScoped<IFileService, FileService>();
         services.AddScoped<IPermissionService, PermissionService>();
         services.AddScoped<ISeedService, SeedService>();
@@ -47,7 +48,9 @@ public static class ServiceExtension
         services.AddScoped<IKeycloakProvisioningService,
             KeycloakProvisioningService>();
         services.AddScoped<ITurnstileValidator, TurnstileValidator>();
+        services.AddScoped<IKeycloakBffService, KeycloakBffService>();
         services.AddHttpClient("keycloak-admin");
+        services.AddHttpClient("keycloak-bff");
         services.AddHttpClient("turnstile");
         services.AddMercadoLivre(config);
         return services;
