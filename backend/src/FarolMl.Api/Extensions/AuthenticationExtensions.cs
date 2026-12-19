@@ -491,6 +491,10 @@ public static class AuthenticationExtensions
         if (context.Properties.Items.TryGetValue(
                 "step_up", out var stepUp) && stepUp == "true")
             context.ProtocolMessage.SetParameter("max_age", "0");
+        if (context.Properties.Items.TryGetValue(
+                "kc_action", out var action)
+            && action is "webauthn-register" or "CONFIGURE_TOTP")
+            context.ProtocolMessage.SetParameter("kc_action", action);
     }
 
     private static string DeviceSignal(

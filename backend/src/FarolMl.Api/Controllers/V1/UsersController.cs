@@ -9,7 +9,8 @@ namespace FarolMl.Api.Controllers.V1;
 
 [ApiController]
 public sealed class UsersController(
-    IUserService service, IPermissionService permissions) : ControllerBase
+    IUserService service, IPermissionService permissions,
+    IKeycloakProvisioningService provisioning) : ControllerBase
 {
     private Task<bool> CanManagePeopleAsync(
         Guid companyId, CancellationToken ct) =>
@@ -109,6 +110,12 @@ public sealed class UsersController(
         await permissions.SaveConnectionAsync(
             companyId, username, method,
             method == "google" ? "none" : second, ct);
+        if (method == "password" && second == "passkey")
+            await provisioning.AddRequiredActionAsync(
+                username, "webauthn-register", ct);
+        else if (method == "password" && second == "totp")
+            await provisioning.AddRequiredActionAsync(
+                username, "CONFIGURE_TOTP", ct);
         return Ok(new { ok = true });
     }
 

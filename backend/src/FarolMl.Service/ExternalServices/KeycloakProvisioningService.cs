@@ -136,6 +136,73 @@ public sealed class KeycloakProvisioningService(
         }
     }
 
+    public async Task<bool> AddRequiredActionAsync(
+        string username, string action, CancellationToken ct = default)
+    {
+        if (!Enabled) return false;
+        try
+        {
+            var admin = await GetAdminTokenAsync(ct);
+            if (admin.Length == 0) return false;
+            var http = httpFactory.CreateClient("keycloak-admin");
+            http.DefaultRequestHeaders.Authorization =
+                new AuthenticationHeaderValue("Bearer", admin);
+            var id = await GetUserIdAsync(http, username, ct);
+            if (id.Length == 0) return false;
+            var user = await http.GetFromJsonAsync<JsonElement>(
+                $"{BaseUrl}/admin/realms/{Realm}/users/{id}", ct);
+            var actions = new List<string>();
+            if (user.TryGetProperty("requiredActions", out var current)
+                && current.ValueKind == JsonValueKind.Array)
+                actions.AddRange(current.EnumerateArray()
+                    .Select(a => a.GetString() ?? "")
+                    .Where(a => a.Length > 0));
+            if (!actions.Contains(action)) actions.Add(action);
+            var body = new Dictionary<string, object?>();
+            foreach (var property in user.EnumerateObject())
+                body[property.Name] = property.Value.Clone();
+            body["requiredActions"] = actions;
+            var resp = await http.PutAsJsonAsync(
+                $"{BaseUrl}/admin/realms/{Realm}/users/{id}", body, ct);
+            return resp.IsSuccessStatusCode;
+        }
+        catch (Exception ex)
+        {
+            log.LogWarning(ex, "Keycloak: required action falhou.");
+            return false;
+        }
+    }
+
+    public async Task<bool> HasPasskeyAsync(
+        string username, CancellationToken ct = default)
+    {
+        if (!Enabled || string.IsNullOrWhiteSpace(username))
+            return false;
+        try
+        {
+            var admin = await GetAdminTokenAsync(ct);
+            if (admin.Length == 0) return false;
+            var http = httpFactory.CreateClient("keycloak-admin");
+            http.DefaultRequestHeaders.Authorization =
+                new AuthenticationHeaderValue("Bearer", admin);
+            var id = await GetUserIdAsync(http, username, ct);
+            if (id.Length == 0) return false;
+            var credentials = await http.GetFromJsonAsync<JsonElement>(
+                $"{BaseUrl}/admin/realms/{Realm}/users/{id}/credentials",
+                ct);
+            return credentials.ValueKind == JsonValueKind.Array
+                && credentials.EnumerateArray().Any(c =>
+                    c.TryGetProperty("type", out var type)
+                    && type.GetString() is "webauthn"
+                        or "webauthn-passwordless");
+        }
+        catch (Exception ex)
+        {
+            log.LogWarning(ex, "Keycloak: consultar passkey falhou.");
+            return false;
+        }
+    }
+
     private async Task<string> GetUserIdAsync(HttpClient http, string username, CancellationToken ct)
     {
         var resp = await http.GetAsync(

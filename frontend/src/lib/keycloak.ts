@@ -32,6 +32,16 @@ export async function startKeycloakLogin(options?: {
   window.location.assign(`${base}/api/v1/auth/login?${params}`);
 }
 
+export async function startPasskeyRegistration(): Promise<void> {
+  const base = await getApiBaseUrl();
+  const params = new URLSearchParams({
+    return_url: window.location.origin + "/",
+    theme: themeParam(),
+    action: "webauthn-register",
+  });
+  window.location.assign(`${base}/api/v1/auth/login?${params}`);
+}
+
 export async function forgotPasswordUrl(): Promise<string> {
   const cfg = await getRuntimeConfig();
   const params = new URLSearchParams({

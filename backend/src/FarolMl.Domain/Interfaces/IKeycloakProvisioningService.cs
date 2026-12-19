@@ -10,4 +10,8 @@ public interface IKeycloakProvisioningService
         string username, string newPassword, CancellationToken ct = default);
     Task<bool> RevokeUserSessionsAsync(
         string username, CancellationToken ct = default);
+    Task<bool> AddRequiredActionAsync(
+        string username, string action, CancellationToken ct = default);
+    Task<bool> HasPasskeyAsync(
+        string username, CancellationToken ct = default);
 }

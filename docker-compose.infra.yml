@@ -373,7 +373,16 @@ services:
           -s otpPolicyPeriod=30 \
           -s webAuthnPolicyRpEntityName=FarolML \
           -s 'webAuthnPolicySignatureAlgorithms=["ES256","RS256"]' \
-          -s webAuthnPolicyUserVerificationRequirement=preferred
+          -s webAuthnPolicyUserVerificationRequirement=required \
+          -s webAuthnPolicyRequireResidentKey=required \
+          -s webAuthnPolicyAttestationConveyancePreference=none \
+          -s webAuthnPolicyAvoidSameAuthenticatorRegister=true \
+          -s webAuthnPolicyPasswordlessRpEntityName=FarolML \
+          -s 'webAuthnPolicyPasswordlessSignatureAlgorithms=["ES256","RS256"]' \
+          -s webAuthnPolicyPasswordlessRequireResidentKey=required \
+          -s webAuthnPolicyPasswordlessUserVerificationRequirement=required \
+          -s webAuthnPolicyPasswordlessAttestationConveyancePreference=none \
+          -s webAuthnPolicyPasswordlessAvoidSameAuthenticatorRegister=true
         for action in CONFIGURE_TOTP webauthn-register; do
           /opt/keycloak/bin/kcadm.sh update \
             "authentication/required-actions/$$action" -r MP-IA \

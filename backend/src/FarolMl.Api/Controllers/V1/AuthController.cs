@@ -29,7 +29,8 @@ public sealed class AuthController(
         [FromQuery(Name = "return_url")] string returnUrl = "",
         [FromQuery(Name = "identity_provider")] string identityProvider = "",
         [FromQuery(Name = "login_hint")] string loginHint = "",
-        [FromQuery] string theme = "")
+        [FromQuery] string theme = "",
+        [FromQuery] string action = "")
     {
         var properties = new AuthenticationProperties
         {
@@ -41,6 +42,8 @@ public sealed class AuthController(
             properties.Items["kc_idp_hint"] = identityProvider.Trim();
         if (!string.IsNullOrWhiteSpace(loginHint))
             properties.Items["login_hint"] = loginHint.Trim();
+        if (action is "webauthn-register" or "CONFIGURE_TOTP")
+            properties.Items["kc_action"] = action;
         return Challenge(properties,
             AuthenticationExtensions.OpenIdConnectScheme);
     }
@@ -58,15 +61,23 @@ public sealed class AuthController(
 
     [HttpGet("step-up")]
     [Authorize]
-    public IActionResult StepUp(
+    public async Task<IActionResult> StepUp(
         [FromQuery(Name = "return_url")] string returnUrl = "",
-        [FromQuery] string theme = "")
+        [FromQuery] string theme = "",
+        CancellationToken ct = default)
     {
         var properties = new AuthenticationProperties
         {
             RedirectUri = SafeReturnUrl(returnUrl),
         };
         properties.Items["step_up"] = "true";
+        var username = CurrentMe()?.Username ?? "";
+        if (username.Length > 0)
+        {
+            properties.Items["login_hint"] = username;
+            if (await provisioning.HasPasskeyAsync(username, ct))
+                properties.Items["step_up_passkey"] = "true";
+        }
         if (theme is "claro" or "escuro")
             properties.Items["farolml_theme"] = theme;
         return Challenge(properties,

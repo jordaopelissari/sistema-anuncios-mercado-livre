@@ -82,3 +82,24 @@ prova posse do navegador, não identidade da pessoa, ao custo de
 complexidade alta no front e na API. A prova de posse prática aqui é
 passkey/WebAuthn no step-up: a chave privada fica no autenticador do
 usuário e a reautenticação é exigida justamente nas operações sensíveis.
+
+## Passkey opcional
+
+Passkey/WebAuthn é opcional e nunca trava o acesso: e-mail/senha e Google
+continuam valendo, e nenhum required action nasce como padrão. O usuário
+cadastra de três jeitos: escolhendo Biometria no cadastro ou nas
+configurações (a API grava o required action `webauthn-register` no
+Keycloak para o próximo login) ou pelo botão "Cadastrar passkey agora",
+que passa pelo BFF com `kc_action=webauthn-register`.
+
+Política do realm: resident key obrigatória na credencial, verificação do
+usuário obrigatória, attestation `none` e mesmo autenticador não cadastra
+duas vezes, tanto para WebAuthn quanto para passwordless. TOTP segue como
+alternativa opcional.
+
+Operação sensível exige reautenticação recente; o step-up manda
+`max_age=0` e `login_hint` para o Keycloak oferecer a passkey de quem tem
+credencial cadastrada. Forçar somente passkey, sem alternativa de senha,
+exigiria fluxo condicional de nível de autenticação (LoA) no Keycloak, que
+não está configurado: a reautenticação aceita o método que o usuário tem,
+com passkey disponível para quem cadastrou.
