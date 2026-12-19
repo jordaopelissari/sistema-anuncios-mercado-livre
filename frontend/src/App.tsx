@@ -296,6 +296,11 @@ export function App() {
     permissionsQuery.data?.total_users ?? userPermissions.length;
 
   const isAdmin = session?.role === "admin";
+  const roleLabel = isAdmin
+    ? "administrador — pode tudo"
+    : isStoreManager
+      ? "administrador desta conta"
+      : "usuário comum";
   const myPermissions = session
     ? permissionsFor(userPermissions, session.username)
     : null;
@@ -1056,7 +1061,7 @@ export function App() {
               {session ? (
                 <p className="px-1 pt-1 text-xs opacity-70 sm:hidden">
                   Logado como <strong>{session.username}</strong>
-                  {isStoreManager ? " · administrador desta conta" : ""}
+                  {` · ${roleLabel}`}
                 </p>
               ) : null}
             {!canValidatePrice && currentPlan === "basic" ? (
@@ -1141,7 +1146,7 @@ export function App() {
           {session ? (
             <p className="mt-3 hidden text-xs opacity-70 sm:block">
               Logado como <strong>{session.username}</strong> ·{" "}
-              {isAdmin ? "administrador — pode tudo" : "usuário comum"}
+              {roleLabel}
               {!isAdmin && currentStore ? (
                 <>
                   {" "}
