@@ -18,15 +18,6 @@ import {
 import type { HandshakeStep } from "../../api/types";
 import { RateLimitSettings } from "./RateLimitSettings";
 
-export function endpointHost(endpoint: string | null): string | null {
-  if (!endpoint) return null;
-  try {
-    return new URL(endpoint).host;
-  } catch {
-    return endpoint;
-  }
-}
-
 const sessionPreloadedAssets = new Set<string>();
 
 export function preloadSessionImage(url: string | null | undefined): void {
@@ -34,15 +25,6 @@ export function preloadSessionImage(url: string | null | undefined): void {
   sessionPreloadedAssets.add(url);
   const img = new Image();
   img.src = url;
-}
-
-export function IntegrationBadge(props: { apiBaseUrl: string | null }) {
-  return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--success)]/20 px-2.5 py-1 text-xs font-bold text-[var(--success)]">
-      <Server size={13} aria-hidden />
-      Backend real · {endpointHost(props.apiBaseUrl) ?? "sem base URL"}
-    </span>
-  );
 }
 
 const STEP_STATUS_STYLE: Record<

@@ -9,20 +9,11 @@ import {
   TrendingUp,
   Trophy,
 } from "lucide-react";
-import { Reveal, type Stage } from "../../components/shared";
+import { Reveal } from "../../components/shared";
 import { type Appearance, type Banner } from "../../lib/app-helpers";
 import { ThemeToggle } from "../../components/ThemeToggle";
 import { FarolAnimated } from "../../components/FarolAnimated";
 import { PLANS, type PlanId } from "../plans/plans";
-
-export const STAGE_DESCRIPTIONS: Record<Stage, string> = {
-  fotos: "A foto do produto é registrada e escolhida para o anúncio.",
-  cadastro: "Título, preço, estoque, SKU e código de barras são preenchidos.",
-  revisao: "Conferência final de aplicação, preço e descrição antes de publicar.",
-  publicado: "Anúncio no ar no Mercado Livre, com o código dele guardado no painel.",
-  pausado: "Anúncio temporariamente fora do ar, sem perder nada do cadastro.",
-  finalizado: "Venda concluída ou anúncio encerrado — etapa final do funil.",
-};
 
 const SALES_POINTS = [18, 22, 21, 27, 31, 30, 38, 44, 43, 52, 58, 67];
 
@@ -169,46 +160,6 @@ function SalesChart() {
         Semana 12
       </text>
     </svg>
-  );
-}
-
-function BeforeAfterBars() {
-  const rows = [
-    { label: "Antes", value: 23, className: "bg-[var(--border)]", delay: "0.1s" },
-    {
-      label: "Com o FarolML",
-      value: 71,
-      className:
-        "bg-gradient-to-r from-[var(--accent)] to-[var(--accent-strong)]",
-      delay: "0.35s",
-    },
-  ];
-  return (
-    <div
-      className="flex flex-col gap-3"
-      role="img"
-      aria-label="Gráfico ilustrativo: anúncios ganhando a buy box sobem de 23% para 71% com o FarolML"
-    >
-      {rows.map((row) => (
-        <div key={row.label}>
-          <div className="flex items-baseline justify-between text-sm">
-            <span className="font-semibold">{row.label}</span>
-            <span className="font-extrabold">{row.value}%</span>
-          </div>
-          <div className="mt-1 h-3 overflow-hidden rounded-full bg-[var(--bg)]">
-            <div
-              className={`chart-bar-fill h-full rounded-full ${row.className}`}
-              style={
-                {
-                  width: `${row.value}%`,
-                  "--bar-delay": row.delay,
-                } as CSSProperties
-              }
-            />
-          </div>
-        </div>
-      ))}
-    </div>
   );
 }
 

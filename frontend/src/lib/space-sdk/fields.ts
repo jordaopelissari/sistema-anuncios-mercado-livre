@@ -4,7 +4,7 @@ const emptyField: FieldProps = {};
 
 function fieldTree(): unknown {
   return new Proxy(emptyField, {
-    get: (target, prop) => {
+    get: (_target, prop) => {
       if (typeof prop !== "string") return undefined;
       if (prop === "then") return undefined;
       return fieldTree();

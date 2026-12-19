@@ -5,7 +5,7 @@ import { api } from "../../api/client";
 import { brl, type Ad, type Stage } from "../../components/shared";
 import { AdHtmlPreview } from "../ads/AdHtmlPreview";
 import { parsePriceInput, priceStockErrors } from "../ads/ad-helpers";
-import { FIELDS, buildAdHtml, suggestedAdText, type AdTemplate, type Page, type StartField } from "../../lib/app-helpers";
+import { FIELDS, buildAdHtml, suggestedAdText, type AdTemplate, type StartField } from "../../lib/app-helpers";
 import { PHOTOS } from "../../lib/photos";
 import { CatalogSheetPicker } from "./CatalogSheetPicker";
 import { ScreenTutorial } from "../tutorial/ScreenTutorial";

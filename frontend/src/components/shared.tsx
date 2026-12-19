@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
-  AlertTriangle,
   ArrowUpDown,
   Camera,
   ChevronDown,
@@ -10,18 +9,15 @@ import {
   CheckCircle2,
   ClipboardList,
   Eye,
-  ImageOff,
   PackageCheck,
   PauseCircle,
 } from "lucide-react";
 import { api, type ApiResponse } from "../api/client";
-import { photoSrc } from "../lib/photos";
 
 export type Ad = ApiResponse<typeof api, "listAds">["ads"][number];
 export type Stage = Ad["stage"];
 export type AppSettings = ApiResponse<typeof api, "getSettings">["settings"];
 export type PaginationConfig = AppSettings["pagination"];
-export type PageSize = 10 | 20 | 50;
 
 export const STAGES: Array<{
   key: Stage;
@@ -55,80 +51,6 @@ export function formatUpdated(iso: string): string {
     day: "2-digit",
     month: "short",
   });
-}
-
-export function FilterChip(props: {
-  active: boolean;
-  onClick: () => void;
-  label: string;
-  count: number;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={props.onClick}
-      aria-pressed={props.active}
-      className={
-        props.active
-          ? "rounded-full bg-[var(--text)] px-3 py-1.5 text-sm font-bold text-[var(--bg)]"
-          : "rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-sm font-medium"
-      }
-    >
-      {props.label}
-      <span className="ml-1.5 opacity-60">{props.count}</span>
-    </button>
-  );
-}
-
-export function PublicationRow(props: { ad: Ad }) {
-  const ad = props.ad;
-  const src = photoSrc(ad.photo_key);
-  const meta = stageMeta(ad.stage);
-  const StageIcon = meta.icon;
-  return (
-    <li className="flex items-center gap-3 py-2.5">
-      {src ? (
-        <img
-          src={src}
-          alt={`Foto de ${ad.title}`}
-          className="h-12 w-12 shrink-0 rounded-lg bg-white object-contain"
-          loading="lazy"
-        />
-      ) : (
-        <div
-          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-[var(--bg)] text-[var(--dim)]"
-          aria-hidden
-        >
-          <ImageOff size={20} />
-        </div>
-      )}
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-semibold">{ad.title}</p>
-        <p className="mt-0.5 truncate text-xs text-[var(--dim)]">
-          {[
-            formatPrice(ad.price),
-            ad.ml_id,
-            `atualizado em ${formatUpdated(ad.updated_at)}`,
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-        </p>
-        {ad.template_outdated ? (
-          <p className="mt-1 flex items-start gap-1 text-xs font-semibold text-[var(--warning)] ">
-            <AlertTriangle size={12} aria-hidden className="mt-0.5 shrink-0" />
-            Identidade visual diferente da atual — a publicação não foi
-            atualizada.
-          </p>
-        ) : null}
-      </div>
-      <span
-        className={`flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold ${meta.badgeClass}`}
-      >
-        <StageIcon size={13} aria-hidden />
-        {meta.label}
-      </span>
-    </li>
-  );
 }
 
 export type PagerVia = "prev" | "next" | "number";
@@ -295,16 +217,6 @@ export function scrollToListTop(anchor: HTMLElement | null, offsetPx = 0) {
   const box = scrollContainerFor(anchor);
   if (!box) return;
   landAnchor(anchor, box, offsetPx, () => scrollContainerFor(anchor));
-}
-
-export function scrollBoxToTop(
-  box: HTMLElement | null,
-  anchor: HTMLElement | null,
-  offsetPx = 0,
-) {
-  if (!box || !anchor) return;
-  cancelScrollHold();
-  landAnchor(anchor, box, offsetPx, () => box);
 }
 
 export function pageScroller(): HTMLElement | null {
@@ -619,26 +531,6 @@ export const LIST_SORT_OPTIONS: Array<{ key: ListSort; label: string }> = [
   { key: "nome_az", label: "Nome A–Z" },
   { key: "nome_za", label: "Nome Z–A" },
 ];
-
-export function sortByListSort<T extends { title: string; price: number | null }>(
-  items: readonly T[],
-  sort: ListSort,
-): T[] {
-  const sorted = [...items];
-  if (sort === "nome_az" || sort === "nome_za") {
-    const dir = sort === "nome_az" ? 1 : -1;
-    sorted.sort((a, b) => dir * a.title.localeCompare(b.title, "pt-BR"));
-  } else if (sort === "preco_crescente" || sort === "preco_decrescente") {
-    const dir = sort === "preco_crescente" ? 1 : -1;
-    sorted.sort((a, b) => {
-      if (a.price == null && b.price == null) return 0;
-      if (a.price == null) return 1;
-      if (b.price == null) return -1;
-      return (a.price - b.price) * dir;
-    });
-  }
-  return sorted;
-}
 
 export function ComboSelect(props: {
   caption: string;
