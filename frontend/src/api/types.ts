@@ -253,6 +253,7 @@ export interface Me {
   role: "admin" | "comum";
   store_id: string | null;
   email: string | null;
+  first_name: string | null;
 }
 
 export interface CatalogSheet {

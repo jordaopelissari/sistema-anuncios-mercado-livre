@@ -24,8 +24,11 @@ public sealed class SignupController(
     [EnableRateLimiting(SecurityHardening.SignupPayment)]
     [RequestSizeLimit(16 * 1024)]
     public async Task<ActionResult<PaymentVerificationDto>> VerifyPayment(
-        [FromBody] SignupRequestDto dto, CancellationToken ct) =>
-        await service.VerifyPaymentAsync(dto.Email, dto.Plan, ct);
+        [FromBody] SignupRequestDto dto, CancellationToken ct)
+    {
+        EnsureAnonymous();
+        return await service.VerifyPaymentAsync(dto.Email, dto.Plan, ct);
+    }
 
     [HttpPost]
     [EnableRateLimiting(SecurityHardening.SignupCreate)]
@@ -34,6 +37,7 @@ public sealed class SignupController(
         [FromBody] SignupRequestDto dto, CancellationToken ct)
     {
 
+        EnsureAnonymous();
         var ip = SecurityHardening.ClientIp(HttpContext, config);
         if (!await turnstile.ValidateAsync(dto.TurnstileToken, ip, ct))
             return BadRequest(new
@@ -42,5 +46,14 @@ public sealed class SignupController(
                 code = "captcha_failed",
             });
         return await service.SignupAsync(dto, ct);
+    }
+
+    private void EnsureAnonymous()
+    {
+        if (User.Identity?.IsAuthenticated == true)
+            throw new AppException(
+                "Você já está logado. Saia da conta para cadastrar uma loja nova.",
+                "already_authenticated",
+                StatusCodes.Status403Forbidden);
     }
 }

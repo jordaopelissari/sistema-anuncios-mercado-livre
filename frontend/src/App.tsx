@@ -148,6 +148,7 @@ export function App() {
         if (cancelled) return;
         handleLoginSuccess({
           username: me.username,
+          firstName: me.first_name,
           role: me.role,
           token: tokens.accessToken,
           refreshToken: tokens.refreshToken,
@@ -376,6 +377,7 @@ export function App() {
 
   function handleLoginSuccess(user: {
     username: string;
+    firstName?: string | null;
     role: UserRole;
     token: string | null;
     refreshToken?: string | null;
@@ -391,6 +393,7 @@ export function App() {
     }
     persistSession({
       username: user.username,
+      firstName: user.firstName ?? null,
       role: user.role,
       storeId: sid,
       token: user.token,
@@ -600,6 +603,42 @@ export function App() {
     );
   }
 
+  if (page === "signup" && session) {
+    return (
+      <div
+        key={pageAnim.key}
+        className={`min-h-screen bg-[var(--bg)] text-[var(--text)] ${pageAnimClass}`}
+      >
+        <main className="mx-auto flex min-h-screen w-full max-w-xl flex-col items-center justify-center px-4 py-12 text-center">
+          <FarolAnimated size={72} className="block h-[72px] w-[72px] shrink-0 rounded-[var(--radius)] shadow-[0_12px_32px_rgb(255_204_0/0.28)] ring-1 ring-black/10" />
+          <h1 className="mt-6 text-2xl font-extrabold tracking-tight">
+            Você já está logado
+          </h1>
+          <p className="mt-3 max-w-md leading-relaxed text-[var(--dim)]">
+            Para cadastrar uma loja nova, saia da conta atual primeiro e
+            depois assine. Se a loja já é sua, é só abrir o painel.
+          </p>
+          <div className="mt-7 flex flex-col gap-3 sm:flex-row">
+            <button
+              type="button"
+              onClick={() => setPage("dashboard")}
+              className="flex min-h-12 items-center justify-center rounded-[var(--radius)] bg-[var(--accent)] px-6 py-3.5 text-base font-extrabold text-[var(--accent-ink)] shadow-sm"
+            >
+              Acessar o painel
+            </button>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="flex min-h-12 items-center justify-center rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-6 py-3.5 text-base font-bold"
+            >
+              Sair da conta
+            </button>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
   if (page === "signup" && !session) {
     return (
       <div
@@ -633,6 +672,8 @@ export function App() {
             setPage("signup");
             window.scrollTo({ top: 0 });
           }}
+          firstName={session ? (session.firstName ?? session.username) : null}
+          onOpenPanel={() => setPage("dashboard")}
         />
       </div>
     );

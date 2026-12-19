@@ -29,7 +29,18 @@ public sealed class AuthController(
             username,
             role,
             User.FindFirst("store_id")?.Value ?? User.FindFirst("loja")?.Value ?? "",
-            User.FindFirst("email")?.Value ?? User.FindFirst(ClaimTypes.Email)?.Value ?? "");
+            User.FindFirst("email")?.Value ?? User.FindFirst(ClaimTypes.Email)?.Value ?? "",
+            FirstName(username));
+    }
+
+    private string FirstName(string username)
+    {
+        var givenName = User.FindFirst("given_name")?.Value?.Trim();
+        if (!string.IsNullOrEmpty(givenName)) return givenName;
+        var fullName = User.FindFirst("name")?.Value?.Trim();
+        if (!string.IsNullOrEmpty(fullName))
+            return fullName.Split(' ', StringSplitOptions.RemoveEmptyEntries)[0];
+        return username;
     }
 
     [HttpPost("login")]
