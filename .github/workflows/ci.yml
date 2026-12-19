@@ -14,7 +14,7 @@
 #   frontend  — `npm ci` + `npm run typecheck` + `npm run build` em
 #               frontend/ (Node 22, igual ao Dockerfile do front).
 #   backend   — `dotnet build` da solução .NET 10
-#               (backend/SistemaAnuncios.slnx, Release). Não há projeto
+#               (backend/FarolMl.slnx, Release). Não há projeto
 #               de testes no repo — quando houver, este job ganha um
 #               `dotnet test`.
 #   database  — sobe um Postgres 16 de verdade (service do Actions) e
@@ -124,7 +124,7 @@ jobs:
           dotnet-version: "10.0.x"
 
       - name: Build da solução (Release)
-        run: dotnet build backend/SistemaAnuncios.slnx -c Release --nologo
+        run: dotnet build backend/FarolMl.slnx -c Release --nologo
 
   database:
     name: Banco (schema + procedures + seed)
