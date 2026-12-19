@@ -1,17 +1,17 @@
 # Backend — C# .NET 10, DDD, Dapper + stored procedures (etapa 34)
 
 Só o backend C# vive nesta pasta — e só ele entra na solução
-**`SistemaAnuncios.slnx`**. O front é um projeto apartado (pasta
+**`FarolMl.slnx`**. O front é um projeto apartado (pasta
 `frontend/`, Vite/React) no mesmo repositório, fora da solução.
 
 ## Estrutura (DDD)
 
 ```
-SistemaAnuncios.slnx      A solução SÓ do backend (Visual Studio 2022 17.13+ / dotnet 10)
+FarolMl.slnx      A solução SÓ do backend (Visual Studio 2022 17.13+ / dotnet 10)
 global.json               Fixa o SDK .NET 10 (rollForward: latestFeature)
 Directory.Build.props     net10.0 + Nullable + ImplicitUsings para os 4 projetos
 src/
-  MpIa.Domain/            DOMÍNIO: entidades + regras + DTOs + interfaces (não
+  FarolMl.Domain/            DOMÍNIO: entidades + regras + DTOs + interfaces (não
                           referencia nenhum projeto)
     Domain/Entities.cs      Company, Ad, UserPermission, Credential,
                             CredentialRequest, Settings, CatalogItem,
@@ -22,13 +22,13 @@ src/
     QueryResults.cs         Formatos de retorno das routines (AdCounts,
                             PriceAnalysisRow, RepublishItem, SystemCounts)
     AppException.cs         Erro de regra de negócio (vira 400)
-  MpIa.Repository/        REPOSITORY: Dapper + procedures (o SQL mora no banco)
+  FarolMl.Repository/        REPOSITORY: Dapper + procedures (o SQL mora no banco)
     Repository/RepositoryBase.cs   A mecânica reutilizável: abrir conexão,
                             chamar FUNCTION (SELECT * FROM sp_*) ou PROCEDURE
                             (CALL sp_*), parâmetros INOUT, snake_case → PascalCase
     Repository/*Repository.cs     Um repositório por agregado; cada método só
                             declara QUAL rotina chamar e com quais parâmetros
-  MpIa.Service/           SERVICE: regras e AutoMapper (referencia Domain +
+  FarolMl.Service/           SERVICE: regras e AutoMapper (referencia Domain +
                           Repository, só pelas interfaces do Domain)
     Service/Mapping/MappingProfile.cs   Entidade → DTO (AutoMapper). Fica aqui
                             — e não no Domain — porque o Domain não pode
@@ -39,7 +39,7 @@ src/
                             KeycloakProvisioningService, PasswordService,
                             TokenService (login legado, desligado),
                             ExternalServices (Mercado Livre e IA simulados)
-  MpIa.Api/               API: controllers REST, Keycloak, antiforgery, Swagger
+  FarolMl.Api/               API: controllers REST, Keycloak, antiforgery, Swagger
                           (referencia Service + Domain)
     Api/Program.cs                 DI, JSON snake_case, CORS, antiforgery,
                             JwtBearer (Keycloak + legado dev), Redis, Swagger
@@ -76,7 +76,7 @@ O antigo protocolo de actions morreu com o mock na etapa 32.
 ```powershell
 # Na pasta backend/ — só o backend, sem o front:
 dotnet build
-dotnet run --project src/MpIa.Api
+dotnet run --project src/FarolMl.Api
 # API em http://localhost:5080 — Swagger em http://localhost:5080/swagger
 ```
 

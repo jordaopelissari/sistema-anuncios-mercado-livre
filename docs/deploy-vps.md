@@ -176,3 +176,28 @@ permissão de escrita em `.github/workflows/*` (403). Para ativar, copie o
 conteúdo para `.github/workflows/deploy.yml` pela interface web do GitHub
 (Add file → Create new file) na branch do deploy, ou mova o arquivo num
 commit local. Depois de ativado, a cópia em `docs/` pode ser apagada.
+
+
+## Worker (branch `refactor`, etapa 1)
+
+A mesma imagem `farolml-api` publica Api e Worker
+(`/app/worker/MpIa.Worker.dll`); os composes ganharam o serviço
+`worker` reutilizando a imagem, com os jobs Quartz (polling,
+webhook, token, importação) ligáveis por `WORKER_*_ENABLED` no
+`.env`. O workflow de deploy atual sobe só
+`postgres keycloak keycloak-realm-theme api redis` — para o Worker
+subir no deploy automático, o fechamento precisa incluir `worker`
+nessa lista (mudança de workflow marcada, fora desta etapa) ou subir
+manual com `docker compose ... up -d worker`. Sem o Worker, a Api
+funciona, mas polling/webhook/importação ficam parados (a importação
+fica `queued` no banco e roda quando o Worker subir).
+
+## Etapa 2 do refactor (branch `refactor`)
+
+`docs/github-workflows/deploy.yml` foi sincronizado com o workflow
+ativo (contexto `env` corrigido, sincronização sem rsync via tar,
+criação da rede `mpia-net` antes do compose) e inclui `worker` na
+lista do `up -d` **apenas na cópia documental — mudança de teste /
+pendente de ativação**: o workflow ativo ainda não sobe o worker.
+Ativar é copiar a cópia para `.github/workflows/deploy.yml` numa
+mudança de workflow marcada, com CI verde, fora do refactor.

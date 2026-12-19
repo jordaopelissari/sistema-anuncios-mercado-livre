@@ -5,12 +5,6 @@ using MpIa.Domain;
 
 namespace MpIa.Api.Controllers;
 
-// Mercado Livre MVP surface: catalog sheets, price queues, buyer
-// questions and per-user preferences. Everything answers from the
-// integration selected by MercadoLivre:UseLocalIntegration — local/mock
-// by default, the real API when the switch is off.
-
-/// <summary>Catalog sheet search for the new-product flow.</summary>
 [ApiController]
 [Route("api/catalog")]
 public sealed class CatalogController(
@@ -25,8 +19,7 @@ public sealed class CatalogController(
         [FromQuery] int limit = 5,
         CancellationToken ct = default)
     {
-        // Catalog dispute is a medium-plan function: the server
-        // refuses above the plan, the screen only shows the lock.
+
         var username = ControllerUtil.Username(User);
         if (storeId.Length > 0 && username.Length > 0
             && !ControllerUtil.IsPlatformAdmin(User))
@@ -39,8 +32,7 @@ public sealed class CatalogController(
                     error = "A disputa de catálogo entra no plano Médio — suba de plano para usar.",
                 });
         }
-        // storeId scopes the per-company API rate limit: one store's
-        // searches never flood the shared application quota.
+
         var result = await integration.SearchCatalogSheetsAsync(
             storeId, q, Math.Max(0, offset), Math.Clamp(limit, 1, 50), ct);
         return Ok(new
@@ -54,7 +46,6 @@ public sealed class CatalogController(
     }
 }
 
-/// <summary>Price queues: catalog dispute + own-ad review.</summary>
 [ApiController]
 [Route("api/prices")]
 public sealed class PriceQueuesController(IPriceService prices) : ControllerBase
@@ -68,11 +59,6 @@ public sealed class PriceQueuesController(IPriceService prices) : ControllerBase
     }
 }
 
-/// <summary>Buyer questions inbox. Answering and using the AI
-/// suggestion are separate grants (can_answer_questions /
-/// can_use_answer_suggestion), checked here on the server — the front
-/// only hides what the user cannot do. The suggestion never sends by
-/// itself: a human reads, edits and approves the exact text.</summary>
 [ApiController]
 [Route("api/questions")]
 public sealed class QuestionsController(
@@ -149,8 +135,6 @@ public sealed class QuestionsController(
     }
 }
 
-/// <summary>Per-user UI preferences (e.g. the catalog-dispute popup
-/// "não mostrar de novo"), persisted per user in the backend.</summary>
 [ApiController]
 [Route("api/preferences")]
 public sealed class PreferencesController(
@@ -178,11 +162,6 @@ public sealed class PreferencesController(
     }
 }
 
-/// <summary>Store connection (OAuth), status, disconnect and manual
-/// import. Only the company's super user with the connect release
-/// (can_connect_mercado_livre) connects/disconnects/imports; the
-/// platform admin can too. Status is readable by the company's users.
-/// No token ever leaves the backend.</summary>
 [ApiController]
 [Route("api/ml/connection")]
 public sealed class MercadoLivreConnectionController(
@@ -253,12 +232,6 @@ public sealed class MercadoLivreConnectionController(
     }
 }
 
-/// <summary>Public Mercado Livre endpoints: the OAuth callback and the
-/// webhook receiver. Both are anonymous by necessity (the caller is
-/// Mercado Livre, not a logged user) and exempt from antiforgery.
-/// Safety: the callback trusts only the signed state; the webhook
-/// content is never trusted — data is re-read from the API with the
-/// store's token during asynchronous processing.</summary>
 [ApiController]
 [Route("api/ml")]
 [Microsoft.AspNetCore.Authorization.AllowAnonymous]
@@ -267,8 +240,7 @@ public sealed class MercadoLivrePublicController(
     IMercadoLivreConnectionService connection,
     IConfiguration config) : ControllerBase
 {
-    /// <summary>OAuth redirect target registered in the DevCenter.
-    /// Exchanges the code and sends the browser back to the panel.</summary>
+
     [HttpGet("callback")]
     [EnableRateLimiting(SecurityHardening.PublicRead)]
     public async Task<IActionResult> Callback(
@@ -292,13 +264,8 @@ public sealed class MercadoLivrePublicController(
         }
     }
 
-    /// <summary>Webhook receiver: stores (deduplicated) and answers
-    /// 200 fast — processing is asynchronous, per company isolated.</summary>
     [HttpPost("webhook")]
-    // Flood ceiling only (600/min per IP by default): a tight limit
-    // here would refuse legit ML deliveries and can deactivate the
-    // topic for the whole application. Payload cap is generous —
-    // real notifications are a few hundred bytes.
+
     [EnableRateLimiting(SecurityHardening.Webhook)]
     [RequestSizeLimit(1024 * 1024)]
     public async Task<IActionResult> Webhook(CancellationToken ct)

@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>FarolMl.Domain</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="AutoMapper" Version="17.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Remove="Entities/**/*.cs" />
+    <Content Remove="Entities/**/*" />
+    <None Remove="Entities/**/*" />
+  </ItemGroup>
+
+</Project>

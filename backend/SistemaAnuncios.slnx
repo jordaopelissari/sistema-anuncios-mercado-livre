@@ -1,22 +1,17 @@
 <Solution>
-  <!--
-    Sistema de Anúncios Mercado Livre — solução SÓ do backend C# (.NET 10).
-    O front é um projeto apartado (pasta frontend/, Vite/React, com o seu
-    próprio README e .env) no mesmo repositório — não faz parte desta
-    solução. Abrir este .slnx no Visual Studio 2022 (17.13+) ou rodar
-    `dotnet build` aqui sobe só o backend; o front roda com `npm run dev`.
-    Formato .slnx (XML, padrão do .NET 10): sem GUIDs, sem .sln antigo.
-  -->
+
   <Folder Name="/src/">
-    <Project Path="src/MpIa.Domain/MpIa.Domain.csproj" />
-    <Project Path="src/MpIa.Repository/MpIa.Repository.csproj" />
-    <Project Path="src/MpIa.Service/MpIa.Service.csproj" />
-    <Project Path="src/MpIa.Api/MpIa.Api.csproj" />
+    <Project Path="src/FarolMl.Domain/FarolMl.Domain.csproj" />
+    <Project Path="src/FarolMl.Repository/FarolMl.Repository.csproj" />
+    <Project Path="src/FarolMl.Service/FarolMl.Service.csproj" />
+    <Project Path="src/FarolMl.Api/FarolMl.Api.csproj" />
+    <Project Path="src/FarolMl.Worker/FarolMl.Worker.csproj" />
   </Folder>
-  <Folder Name="/Banco e Keycloak/">
+  <Folder Name="/Database and Keycloak/">
     <File Path="../database/schema.sql" />
     <File Path="../database/procedures.sql" />
     <File Path="../database/seed.sql" />
+    <File Path="../database/quartz.sql" />
     <File Path="../database/README.md" />
     <File Path="../keycloak/realm-export/MP-IA-realm.json" />
   </Folder>

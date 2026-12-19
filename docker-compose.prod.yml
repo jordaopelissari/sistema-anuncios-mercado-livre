@@ -6,7 +6,7 @@
 #   docker compose -f docker-compose.infra.yml \
 #                  -f docker-compose.app.yml \
 #                  -f docker-compose.prod.yml \
-#                  up -d postgres keycloak keycloak-realm-theme api redis
+#                  up -d postgres keycloak keycloak-realm-theme api redis worker
 #
 # O que muda em relação ao dev:
 #   - API vem pronta do GHCR (imagem buildada no GitHub Actions); a VPS
@@ -87,6 +87,9 @@ services:
       Security__TrustCloudflareIpHeader: "true"
       Security__ExposeSwagger: "false"
       Security__Turnstile__SecretKey: ${TURNSTILE_SECRET_KEY:-}
+      Signup__PublicEnabled: ${SIGNUP_PUBLIC_ENABLED:-false}
+      Signup__ForcedPlan: ${SIGNUP_FORCED_PLAN:-}
+      Signup__AllowUnverifiedPayment: ${SIGNUP_ALLOW_UNVERIFIED_PAYMENT:-false}
       AllowedHosts: api.farolml.com.br;localhost;127.0.0.1
       # Em produção, log de autenticação em Information (o Debug do dev
       # expõe detalhe de token no log sem necessidade).
@@ -100,6 +103,37 @@ services:
       DataProtection__KeysPath: /app/data-protection-keys
     volumes:
       - apikeys:/app/data-protection-keys
+
+  worker:
+    image: ghcr.io/jordaopelissari/farolml-api:${FAROLML_IMAGE_TAG:-latest}
+    entrypoint: ["dotnet", "/app/worker/FarolMl.Worker.dll"]
+    environment:
+      DOTNET_ENVIRONMENT: Production
+      ConnectionStrings__Postgres: "Host=postgres;Port=5432;Database=mpia;Username=mpia;Password=${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env da VPS}"
+      Database__SqlPath: database
+      Keycloak__Url: http://keycloak:8080
+      Keycloak__Realm: MP-IA
+      Keycloak__Provisioning__Enabled: "true"
+      Keycloak__Provisioning__AdminUsername: admin
+      Keycloak__Provisioning__AdminPassword: ${KEYCLOAK_ADMIN_PASSWORD:?defina KEYCLOAK_ADMIN_PASSWORD no .env da VPS}
+      MercadoLivre__UseLocalIntegration: ${MERCADOLIVRE_USE_LOCAL:-true}
+      MercadoLivre__ClientId: ${MERCADOLIVRE_CLIENT_ID:-}
+      MercadoLivre__ClientSecret: ${MERCADOLIVRE_CLIENT_SECRET:-}
+      MercadoLivre__TokenEncryptionKey: ${MERCADOLIVRE_TOKEN_KEY:-}
+      MercadoLivre__RedirectUri: ${MERCADOLIVRE_REDIRECT_URI:-https://api.farolml.com.br/api/ml/callback}
+      MercadoLivre__FrontendReturnUrl: ${MERCADOLIVRE_FRONTEND_URL:-https://farolml.com.br/}
+      Cache__Provider: Redis
+      Cache__Redis: redis:6379
+      QuartzJobs__MercadoLivrePolling__Enabled: ${WORKER_POLLING_ENABLED:-true}
+      QuartzJobs__WebhookProcessing__Enabled: ${WORKER_WEBHOOK_ENABLED:-true}
+      QuartzJobs__TokenRefresh__Enabled: ${WORKER_TOKEN_REFRESH_ENABLED:-true}
+      QuartzJobs__Import__Enabled: ${WORKER_IMPORT_ENABLED:-true}
+    restart: unless-stopped
+    networks:
+      - mpia-net
+    depends_on:
+      - redis
+      - api
 
   redis:
   front:

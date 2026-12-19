@@ -1,7 +1,3 @@
-/* Plus Jakarta Sans self-hosted (Fontsource variable, OFL): the
-   Google Fonts stylesheet was blocked by our own CSP in
-   production (Jordao, 2026-12-18). Bundled woff2 keeps
-   font-src 'self' and no third-party request. */
 @import "@fontsource-variable/plus-jakarta-sans";
 @import "tailwindcss";
 @import "tailwindcss-safe-area";
@@ -28,25 +24,8 @@
   --font-sans: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
-/* The `dark:` variant follows the sun/moon toggle in the top bar
-   (data-appearance on <html>), not the operating system. */
 @custom-variant dark (&:where([data-appearance="preto"], [data-appearance="preto"] *));
 
-/* ONE identity everywhere (Jordao, 2026-12-17): DARK by default,
-   light selectable. Deep slate-navy surfaces with the FarolML
-   yellow accent — the investment-platform reference he picked
-   (uupm.cc/demo/investment-platform), tuned with the UI/UX Pro Max
-   skill. The public home, the Keycloak login
-   (keycloak/themes/mpia, same hex values in mpia.css) and the
-   logged-in panel wear EXACTLY these tokens. "Branco" (light) is
-   one tap away on the sun/moon toggle in the top bar.
-   ONE brand yellow, picked by Jordao live in DevTools
-   (2026-12-17): #ffcc00 is the logo tile, every button fill,
-   the chart and the login accent, in BOTH themes — logo
-   included, no tone variation between light and dark. The
-   only other yellow is --accent-strong on light, a darker
-   shade of the same hue reserved for small text/lines, where
-   #ffcc00 cannot reach 4.5:1 on the ice ground. */
 :root,
 :root[data-appearance="preto"] {
   color-scheme: dark;
@@ -62,22 +41,18 @@
   --header-bg: #0b1120;
   --header-text: #f8fafc;
   --header-border: #22304d;
-  /* Store banner follows the sun/moon theme (Jordao, 2026-12-17):
-     no per-store color choice anymore. */
+
   --banner-bg: #111a2e;
   --banner-text: #f1f5f9;
   --banner-border: #22304d;
-  /* Final CTA panel: deep navy in BOTH themes, so the yellow logo
-     tile and the yellow button always sit on a contrasting ground
-     (yellow-on-yellow was unreadable — Jordao, 2026-12-17). */
+
   --cta-bg: #0e1730;
   --cta-border: #2a3a5f;
   --cta-text: #f8fafc;
   --cta-dim: #aebdd4;
   --cta-accent: #ffcc00;
   --radius: 14px;
-  /* Semantic status tokens: components use these, never raw
-     palette classes. Contrast on the dark surfaces >= 4.5:1. */
+
   --success: #34d399;
   --success-soft: #052e22;
   --success-border: #065f46;
@@ -99,15 +74,6 @@
   --space-accent: var(--accent);
 }
 
-/* "Branco" (light) appearance, picked on the sun/moon toggle and
-   applied as data-appearance="branco" on <html> — home and panel.
-   The Keycloak login follows the same choice: the front sends it
-   as farolml_theme=claro|escuro and the mpia theme wears these
-   exact tokens (mpia.css).
-   Ice-gray, not pure white (Jordao, 2026-12-17: the logged-in
-   light mode was hurting his eyes): the page sits on a cool
-   gray-ice ground, cards a step lighter with room to breathe,
-   text contrast stays >= 4.5:1 everywhere. */
 :root[data-appearance="branco"] {
   color-scheme: light;
   --bg: #e8edf3;
@@ -115,9 +81,7 @@
   --text: #1e293b;
   --dim: #475569;
   --border: #d3dce6;
-  /* Same brand yellow as the logo and the dark theme (#ffcc00).
-     Only small text/lines step down to --accent-strong, the
-     darker shade of the same hue that keeps >= 4.5:1 on ice. */
+
   --accent: #ffcc00;
   --accent-strong: #7a6000;
   --accent-ink: #1a1a1e;
@@ -128,9 +92,7 @@
   --banner-bg: #dde5ee;
   --banner-text: #1e293b;
   --banner-border: #c3d0df;
-  /* Final CTA panel stays deep navy on the light theme too: a
-     contained dark closing block, yellow reserved for the logo
-     tile and the button, where it has contrast. */
+
   --cta-bg: #0b1120;
   --cta-border: #0b1120;
   --cta-text: #f8fafc;
@@ -157,29 +119,25 @@ body {
   transition: background-color 0.25s ease, color 0.25s ease;
 }
 
-/* Phone tap targets: at least 44px tall (UI/UX Pro Max). */
 @layer base {
   button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) {
     min-height: 2.75rem;
   }
-  /* Visible keyboard focus everywhere (Anderson review): 3px ring in
-     --focus-ring — yellow on white alone does not contrast. */
+
   :focus-visible {
     outline: 3px solid var(--focus-ring);
     outline-offset: 2px;
   }
 }
 
-/* Paginated-list motion: when a list changes page, its items come
-   in with ONE soft staggered rise (the delay rides in on
-   --enter-delay) and settle — nothing pulses or blinks after the
-   rise. An earlier version added a light transparency pulse once
-   the rise landed; together with the old banner glow it read as
-   the page flashing on every button click, so the pulse is gone
-   and only the rise — the transition that looked right — stays.
-   The rise replays on every page change because each page's
-   items are new elements (the list container itself is never
-   remounted — see the Painel list in App.tsx). */
+@media (max-width: 639px) {
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
 @keyframes pager-card-enter {
   from {
     opacity: 0;
@@ -202,44 +160,16 @@ body {
   }
 }
 
-/* Paginated lists and their pagers are never the browser's
-   scroll anchor: when a page change swaps the rows, Chrome's
-   scroll anchoring would otherwise "help" by adjusting the
-   scroll position to follow an anchor it picked among them —
-   on desktop that adjustment is the visible jump up (and the
-   one-frame flash of the page's top) on a change that was
-   supposed to stay exactly where it was. The app holds and
-   lands scroll positions itself (see holdScrollPosition and
-   landAnchor in components/shared.tsx), so the browser's anchoring stays
-   out of these blocks entirely. */
 .no-scroll-anchor {
   overflow-anchor: none;
 }
 
-/* Skeleton placeholders (the loading treatment in
-   components/shared.tsx) hold an item's place with a soft pulse;
-   under reduced motion they simply sit still. */
 @media (prefers-reduced-motion: reduce) {
   .skeleton-block {
     animation: none;
   }
 }
 
-/* No arrival glow at the top: the banner/search highlight that
-   used to flash when the view landed up by the logo was removed —
-   it read as the menu blinking on button clicks. The screen
-   transitions below and the smooth scroll glide are the motion
-   that stays. */
-
-/* Screen transitions: EVERY screen change plays a short enter
-   transition, so moving around never reads as a static cut —
-   forward navigation slides in from the right, and the Voltar
-   (back) button's return slides in from the left, the way native
-   apps move. The App keys each screen's root by a navigation
-   counter, so the screen remounts and the animation replays on
-   every change. The keyframes END at transform: none on purpose:
-   a lingering transform would become the containing block for the
-   screens' fixed-position modals and break their placement. */
 @keyframes page-enter {
   from {
     opacity: 0;
@@ -277,10 +207,6 @@ body {
   }
 }
 
-/* Boot loading: shown on reload until the opening data has
-   arrived; the screen then reveals through the page-enter
-   transition above. A plain ring spinner in the text color, with
-   the accent as its moving segment. */
 @keyframes boot-spin {
   to {
     transform: rotate(360deg);
@@ -318,9 +244,6 @@ body {
   }
 }
 
-/* Smooth gliding for in-page anchor links (e.g. "Ver como
-   funciona" → #funil): the market-standard behavior, instead of
-   an instant jump-cut to the target. */
 html {
   scroll-behavior: smooth;
 }
@@ -331,13 +254,6 @@ html {
   }
 }
 
-/* Scroll reveal — the fade-up "appearing" motion used across the
-   web (the AOS pattern): a block starts slightly lowered and
-   transparent and eases into place the first time it scrolls
-   into view, so following a link or scrolling the page reads as
-   the content arriving, never a static wall. The Reveal
-   component in App.tsx adds .reveal-in when the block enters
-   the viewport. */
 .reveal {
   opacity: 0;
   transform: translateY(24px);
@@ -359,9 +275,6 @@ html {
   }
 }
 
-/* Press feedback on links and buttons: a small scale dip while
-   pressed, the standard tactile cue — links ease their colors
-   like buttons already do. */
 a {
   transition:
     background-color 0.25s ease,
@@ -384,12 +297,6 @@ a:active {
   }
 }
 
-/* Button hover motion: every button eases its colors, and under a
-   mouse it CHANGES color on hover — a translucent overlay lightens
-   the button in the default dark style and darkens it in the
-   "branco" (light) style, with a soft shadow lift, so the effect reads
-   in both appearances. Touch screens have no hover; the media query
-   keeps this mouse-only. */
 @layer base {
   button,
   [role="button"] {
@@ -430,54 +337,31 @@ a:active {
   }
 }
 
-/* ── Standardized interaction effects (hover) ───────────────────
-   ONE set of hover rules for the whole system: every button, text
-   link, clickable card and menu item reads the same way, in both
-   appearances and on the public home (whose fixed light-gray
-   palette shares the same tokens). These rules ride on the global
-   button hover above — darken/lighten overlay + shadow lift — and
-   only add what makes each KIND distinct. Touch screens have no
-   hover, so everything here is mouse-only (hover: hover); the
-   transforms are killed under reduced motion. No blinking: only
-   smooth 0.15–0.25s transitions, never a pulse or flash. */
 @media (hover: hover) {
-  /* PRIMARY button — the accent-yellow CTA (and the amber republish
-     CTA on ad cards): the darken comes from the global rule above;
-     the slight scale-up is what marks a primary action. */
+
   button[class*="bg-[var(--accent)]"]:not(:disabled):hover,
   a[class*="bg-[var(--accent)]"]:hover,
   button[class*="bg-[var(--warning-soft)]"]:not(:disabled):hover {
     transform: scale(1.02);
   }
 
-  /* SECONDARY button — bordered, on the header: soft fill and a
-     stronger border, readable on the light and dark headers. */
   button[class*="border-[var(--header-border)]"]:not(:disabled):hover {
     background-color: var(--bg);
     border-color: var(--dim);
   }
 
-  /* SECONDARY button — bordered, on a surface: fill with the page
-     background and darken the border. */
   button[class*="border-[var(--border)]"]:not(:disabled):hover {
     background-color: var(--bg);
     border-color: var(--dim);
   }
 }
 
-/* A pressed primary button dips like every other button (the
-   global :active rule), instead of staying scaled up. */
 button[class*="bg-[var(--accent)]"]:not(:disabled):active,
 a[class*="bg-[var(--accent)]"]:active,
 button[class*="bg-[var(--warning-soft)]"]:not(:disabled):active {
   transform: scale(0.98);
 }
 
-/* ICON-ONLY button (.btn-icon): a subtle background on hover — the
-   button is mostly transparent, so the hover is a soft disc, not a
-   color change. The tooltip rides on data-tooltip (see below); the
-   app had no tooltip mechanism, so this CSS-only one is the
-   standard — same look on every icon-only button. */
 .btn-icon {
   position: relative;
 }
@@ -488,10 +372,6 @@ button[class*="bg-[var(--warning-soft)]"]:not(:disabled):active {
   }
 }
 
-/* Standard tooltip, from data-tooltip: a small dark bubble below
-   the element, shown on hover (mouse only) and on keyboard focus.
-   Below, not above — these buttons sit at the top of their panels,
-   where a bubble above would clip against the viewport. */
 [data-tooltip]::after {
   content: attr(data-tooltip);
   position: absolute;
@@ -526,9 +406,6 @@ button[class*="bg-[var(--warning-soft)]"]:not(:disabled):active {
   transform: translateX(-50%) translateY(0);
 }
 
-/* TEXT links: dim by default, full text color + underline on
-   hover. Button-styled links (rounded + filled, e.g. the hero
-   "Ver como funciona" CTA) are excluded — they hover as buttons. */
 a[href]:not([class*="rounded"]) {
   color: var(--dim);
   text-decoration: none;
@@ -542,12 +419,6 @@ a[href]:not([class*="rounded"]) {
   }
 }
 
-/* CLICKABLE cards (.card-clickable): lift + shadow on hover, so a
-   card that acts reads as one before the tap. The lift uses the
-   `translate` property, not `transform`: ad cards also carry the
-   .pager-card-enter animation, whose fill keeps a `transform`
-   behind — a hover `transform` would lose to it, while `translate`
-   composes with it. */
 .card-clickable {
   transition:
     translate 0.2s ease,
@@ -567,12 +438,6 @@ a[href]:not([class*="rounded"]) {
   }
 }
 
-/* MENU items (.menu-item): the rows of every menu in the app — the
-   public home's dropdown, the settings sections, the user picker
-   rows and the permission rows. There is NO lateral sidebar in
-   this app (navigation is the header button row, covered by the
-   primary/secondary rules above), so this is the menu treatment:
-   highlighted background + transition, no layout shift. */
 .menu-item {
   transition: background-color 0.25s ease;
 }
@@ -594,16 +459,7 @@ a[href]:not([class*="rounded"]) {
     translate: 0;
   }
 }
-/* ── Home marketing charts in motion ─────────────────────────────
-   Staged, deterministic entrance in the spirit of a seekable
-   timeline (the HyperFrames idea Jordao pointed at, applied by
-   hand with CSS/SVG only — no video framework, no dependency):
-   grid fades in, the area wipes left→right, the line draws itself
-   (stroke-dashoffset over pathLength=100), points pop in sequence
-   and the final point keeps a soft pulse ring. The before/after
-   bars grow when their Reveal block enters the viewport. Final
-   states are the base styles, so reduced motion (and no-JS)
-   simply shows the finished chart. */
+
 @keyframes chart-grid-in {
   from { opacity: 0; }
   to { opacity: 1; }
@@ -642,7 +498,7 @@ a[href]:not([class*="rounded"]) {
   stroke-dasharray: 100;
   animation: chart-line-draw 1.6s cubic-bezier(0.4, 0, 0.2, 1) 0.15s both;
 }
-/* Dark theme: the line glows softly over the navy surface. */
+
 :root[data-appearance="preto"] .sales-chart .chart-line {
   filter: drop-shadow(0 0 6px rgb(255 230 0 / 0.45));
 }
@@ -680,34 +536,29 @@ a[href]:not([class*="rounded"]) {
   }
 }
 
-/* ── Farol girando (hero/CTA/login) ─────────────────────────────
-   Feixes varrem uma volta completa ao redor da lâmpada, como um
-   farol real; brilho pulsante contido. Só transform/opacity. */
 @keyframes farol-sweep {
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
 }
-@keyframes farol-glow-pulse {
+@keyframes lighthouse-glow-pulse {
   0%, 100% { opacity: 0.45; transform: scale(1); }
   50% { opacity: 0.85; transform: scale(1.18); }
 }
-.farol-beams {
+.lighthouse-beams {
   transform-box: view-box;
   transform-origin: 48px 30px;
   animation: farol-sweep 9s linear infinite;
   will-change: transform;
 }
-.farol-glow {
+.lighthouse-glow {
   transform-box: fill-box;
   transform-origin: center;
-  animation: farol-glow-pulse 3s ease-in-out infinite;
+  animation: lighthouse-glow-pulse 3s ease-in-out infinite;
 }
-.farol-lamp {
+.lighthouse-lamp {
   filter: drop-shadow(0 0 4px rgb(255 255 255 / 0.9));
 }
 
-/* Gráfico: varredura de luz sobre a linha depois do desenho,
-   um degrau mais cinematográfico sem exagerar. */
 @keyframes chart-sweep {
   0% { stroke-dashoffset: 28; opacity: 0; }
   12% { opacity: 0.9; }
@@ -728,8 +579,8 @@ a[href]:not([class*="rounded"]) {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .farol-beams,
-  .farol-glow,
+  .lighthouse-beams,
+  .lighthouse-glow,
   .sales-chart .chart-sweep,
   .sales-chart .chart-label {
     animation: none;
@@ -737,10 +588,6 @@ a[href]:not([class*="rounded"]) {
   .sales-chart .chart-sweep { opacity: 0; }
 }
 
-/* ── Tutorial de cada tela + validação mobile (2026-12-17) ──────
-   O popup de tutorial sobe como folha no celular (de baixo, com
-   safe-area) e centra no desktop; só transform/opacity, e some
-   sob reduced-motion. */
 @keyframes tutorial-enter {
   from {
     opacity: 0;
@@ -762,9 +609,6 @@ a[href]:not([class*="rounded"]) {
   }
 }
 
-/* Largura de celular (360–430px): nada vaza para o lado, o alvo de
-   toque de botão só-ícone tem 44px também na largura, e campo de
-   formulário usa 16px para o iOS não dar zoom ao focar. */
 @media (max-width: 640px) {
   html,
   body {

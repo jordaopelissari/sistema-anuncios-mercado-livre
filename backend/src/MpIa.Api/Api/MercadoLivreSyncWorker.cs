@@ -2,16 +2,6 @@ using MpIa.Domain;
 
 namespace MpIa.Api;
 
-/// <summary>
-/// Background Mercado Livre work, two loops:
-/// - Webhook processing every few seconds (the fast reaction path):
-///   events the receiver stored are processed per company, isolated.
-/// - Periodic sync/reconciliation (MercadoLivre:SyncIntervalMinutes,
-///   default 10): visits, questions, price_to_win and diagnostics —
-///   the source of truth that catches whatever a webhook missed.
-/// A failed run logs and waits for the next tick — it never takes the
-/// API down, and one store failing never stops the others.
-/// </summary>
 public sealed class MercadoLivreSyncWorker(
     IServiceScopeFactory scopes,
     IConfiguration config,
@@ -59,8 +49,7 @@ public sealed class MercadoLivreSyncWorker(
     {
         var minutes = Math.Max(1,
             config.GetValue("MercadoLivre:SyncIntervalMinutes", 10));
-        // First collection shortly after boot so the demo data and the
-        // diagnostics exist before the first screen opens.
+
         try { await Task.Delay(TimeSpan.FromSeconds(15), stoppingToken); }
         catch (TaskCanceledException) { return; }
 

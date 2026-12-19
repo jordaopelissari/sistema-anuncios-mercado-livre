@@ -1,0 +1,109 @@
+using System.Globalization;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
+using MpIa.Domain;
+
+using MpIa.Domain.Interfaces;
+
+using MpIa.Service.ExternalServices.MercadoLivre;
+
+namespace MpIa.Service.Services;
+
+public sealed class QuestionService(
+    IMercadoLivreRepository ml,
+    IMercadoLivreIntegrationService integration) : IQuestionService
+{
+    private static QuestionDto ToDto(QuestionRow row) => new(
+        row.Id, row.AdId, row.AdTitle, row.PhotoKey, row.BuyerUsername,
+        row.QuestionText, row.Status, row.CreatedAt, row.AnswerText,
+        row.AnsweredBy, row.AnswerSource, row.AnsweredAt);
+
+    public async Task<QuestionsResponseDto> ListAsync(
+        string companyId, string status, int offset, int limit,
+        CancellationToken ct = default)
+    {
+
+        var (rows, total, pending) = await ml.ListQuestionsAsync(
+            companyId, status == "all" ? "" : status, offset, limit, ct);
+        return new QuestionsResponseDto(
+            rows.Select(ToDto).ToList(), total, pending);
+    }
+
+    public async Task<IReadOnlyList<QuestionDto>> HistoryAsync(
+        string companyId, int adId, string buyerUsername,
+        CancellationToken ct = default)
+    {
+        var rows = await ml.ListQuestionHistoryAsync(
+            companyId, adId, buyerUsername, ct);
+        return rows.Select(ToDto).ToList();
+    }
+
+    public async Task<QuestionDto> AnswerAsync(
+        int questionId, string username, AnswerQuestionDto dto,
+        CancellationToken ct = default)
+    {
+        var text = (dto.AnswerText ?? "").Trim();
+        if (text.Length == 0)
+            throw new AppException("Escreva a resposta antes de enviar.");
+        var question = await ml.GetQuestionAsync(questionId, ct)
+            ?? throw new AppException("Pergunta não encontrada.");
+        if (dto.CompanyId.Length > 0 && dto.CompanyId != question.CompanyId)
+            throw new AppException("Pergunta de outra loja.");
+
+        await integration.AnswerQuestionAsync(
+            question.CompanyId, question.MlQuestionId, text, ct);
+        await ml.CreateAnswerAsync(new AdQuestionAnswerDto
+        {
+            QuestionId = questionId,
+            AnswerText = text,
+            AnsweredBy = username,
+            Source = dto.Source == "ai_suggestion" ? "ai_suggestion" : "manual",
+            CreatedAt = DateTime.UtcNow,
+        }, ct);
+        var updated = await ml.GetQuestionAsync(questionId, ct)
+            ?? throw new AppException("Pergunta não encontrada.");
+        return ToDto(updated);
+    }
+
+    public async Task<AnswerSuggestionDto> SuggestAnswerAsync(
+        int questionId, CancellationToken ct = default)
+    {
+        var question = await ml.GetQuestionAsync(questionId, ct)
+            ?? throw new AppException("Pergunta não encontrada.");
+        var text = question.QuestionText.ToLowerInvariant();
+
+        if (ContainsAny(text, "desconto", "negoci", "menor preço", "abaixa"))
+            return new AnswerSuggestionDto("", 0.2, "negociacao", true,
+                "Negociação de preço é decisão humana — a IA não sugere valor.");
+        if (ContainsAny(text, "garantia", "estado", "recondicionad", "defeito"))
+            return new AnswerSuggestionDto("", 0.3, "condicao_garantia", true,
+                "Garantia e estado da peça precisam da confirmação de quem conhece o estoque.");
+        if (ContainsAny(text, "serve", "aplicação", "compatível", "ano"))
+            return new AnswerSuggestionDto(
+                $"Olá! Sobre \"{question.AdTitle}\": confira ano e versão do " +
+                "seu veículo na descrição do anúncio — se o seu modelo estiver " +
+                "listado, serve sim. Se quiser, me passe ano e versão que eu confirmo.",
+                0.72, "aplicacao", false,
+                "Sugestão gerada a partir do anúncio. Leia e ajuste antes de enviar.");
+        if (ContainsAny(text, "frete", "entrega", "prazo", "envio"))
+            return new AnswerSuggestionDto(
+                "Olá! O prazo e o valor do frete aparecem na página do anúncio " +
+                "informando seu CEP — postamos em até 1 dia útil após a compra.",
+                0.8, "frete", false,
+                "Sugestão gerada a partir do anúncio. Leia e ajuste antes de enviar.");
+        if (ContainsAny(text, "original", "marca", "fabricante"))
+            return new AnswerSuggestionDto(
+                $"Olá! O anúncio \"{question.AdTitle}\" traz marca e especificações " +
+                "na descrição. Se precisar do código da peça, me avise que confirmo no estoque.",
+                0.68, "originalidade", false,
+                "Sugestão gerada a partir do anúncio. Leia e ajuste antes de enviar.");
+        return new AnswerSuggestionDto(
+            "Olá! Obrigado pela pergunta. Vou confirmar essa informação no " +
+            "estoque e já te respondo por aqui.",
+            0.45, "geral", false,
+            "Sugestão genérica de baixa confiança — prefira escrever a resposta.");
+    }
+
+    private static bool ContainsAny(string text, params string[] needles) =>
+        needles.Any(text.Contains);
+}

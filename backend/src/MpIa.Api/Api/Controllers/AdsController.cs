@@ -4,18 +4,11 @@ using MpIa.Domain;
 
 namespace MpIa.Api.Api.Controllers;
 
-/// <summary>Ads: paginated card list, CRUD and the stage funnel.</summary>
 [ApiController]
 [Route("api/ads")]
 public sealed class AdsController(IAdService service) : ControllerBase
 {
-    /// <summary>
-    /// The panel card list — which IS the publications list. Server-side
-    /// PAGINATED: offset/limit returns ONLY that page (10, 20 or 50),
-    /// with stage, search AND sorting applied BEFORE the cut.
-    /// counts carries the per-stage counts and total the company total;
-    /// filtered_total is how many match stage/search.
-    /// </summary>
+
     [HttpGet]
     public async Task<ListAdsResponseDto> List(
         [FromQuery] string storeId,
@@ -51,8 +44,6 @@ public sealed class AdsController(IAdService service) : ControllerBase
         return Ok(new { ok = true });
     }
 
-    /// <summary>Changes the stage (the funnel). Publishing stamps the
-    /// current identity and asks Mercado Livre for the MLB (simulated).</summary>
     [HttpPatch("{id:int}/stage")]
     public async Task<ActionResult<object>> ChangeStage(
         int id, [FromBody] JsonElement body, CancellationToken ct)
@@ -73,7 +64,6 @@ public sealed class AdsController(IAdService service) : ControllerBase
         return Ok(new { ok = true });
     }
 
-    /// <summary>Seeds 2 example ads when the company is empty.</summary>
     [HttpPost("seed-example")]
     public async Task<ActionResult<object>> SeedExample(
         [FromBody] JsonElement body, CancellationToken ct)
@@ -84,11 +74,10 @@ public sealed class AdsController(IAdService service) : ControllerBase
         return Ok(new { seeded });
     }
 
-    /// <summary>Completes União up to 300 ads (CAT- catalog, idempotent).</summary>
     [HttpPost("seed-union-catalog")]
     public async Task<ActionResult<object>> SeedUnionCatalog(CancellationToken ct)
     {
-        // Demo-data seeding of a named store is platform-internal.
+
         if (!ControllerUtil.IsPlatformAdmin(User))
             return ControllerUtil.PlatformAdminOnly(this);
         var (added, total) = await service.SeedUnionCatalog300Async(ct);

@@ -1,0 +1,31 @@
+using AutoMapper;
+using FarolMl.Domain;
+using FarolMl.Repository.Entities;
+
+using FarolMl.Domain.Interfaces;
+
+namespace FarolMl.Repository.Profiles;
+
+public sealed class EntityMappingProfile : Profile
+{
+    public EntityMappingProfile()
+    {
+        CreateMap<Ad, AdDto>();
+        CreateMap<AdQuestion, AdQuestionDto>();
+        CreateMap<AdQuestionAnswer, AdQuestionAnswerDto>();
+        CreateMap<CatalogItem, CatalogItemDto>();
+        CreateMap<Company, CompanyDto>();
+        CreateMap<CompetitionReading, CompetitionReadingDto>();
+        CreateMap<Credential, CredentialDto>();
+        CreateMap<CredentialRequest, CredentialRequestDto>();
+        CreateMap<MlConnection, MlConnectionDto>();
+        CreateMap<MlImportJob, MlImportJobDto>();
+        CreateMap<MlWebhookEvent, MlWebhookEventDto>();
+        CreateMap<PriceDiagnostic, PriceDiagnosticDto>();
+        CreateMap<Settings, SettingsDto>();
+        CreateMap<StoredFile, StoredFileDto>();
+        CreateMap<UserPermission, UserPermissionDto>();
+        CreateMap<UserPreference, UserPreferenceDto>();
+
+    }
+}

@@ -3,19 +3,6 @@ using MpIa.Domain;
 
 namespace MpIa.Service;
 
-/// <summary>
-/// AutoMapper: separates the entity from the transfer object. No controller
-/// receives an entity; no service returns an entity outside the layer.
-///
-/// The DTOs are positional records (primary constructor only, no
-/// parameterless constructor) and AutoMapper 17 cannot match the
-/// constructor parameters with the entity properties without help — without
-/// ConstructUsing it demands a parameterless constructor and the map
-/// breaks with AutoMapperMappingException at runtime. That is why each
-/// map builds the DTO explicitly. Property names now match the entity
-/// names (Title, CompanyId...), so no ForMember is needed except where
-/// the value is computed (CompanyDto's logo URL, user count and limit).
-/// </summary>
 public class MappingProfile : Profile
 {
     public MappingProfile()

@@ -4,58 +4,59 @@ import { Check, GraduationCap, X } from "lucide-react";
 import { api } from "../../api/client";
 import { BodyPortal } from "../../components/shared";
 
-// Tutorial de cada tela (pedido do Jordao, 2026-12-17): toda tela do
-// painel explica como funciona, no mesmo molde do popup da disputa
-// de catálogo — abre ao entrar na tela, com "não mostrar de novo"
-// POR USUÁRIO, persistido no backend pela mesma preferência por
-// usuário que já existia (api.getPreference/setPreference). Não há
-// sistema paralelo: cada tutorial é só uma chave dessa preferência,
-// e as Configurações reabilitam todas de uma vez (valor "0").
-//
-// Textos curtos, em português, um por tela/fluxo principal. Quem
-// marca "não mostrar de novo" não vê mais AQUELE tutorial; os outros
-// continuam aparecendo nas telas deles até serem dispensados também.
-
 export type TutorialId =
-  | "painel"
-  | "novo-anuncio"
-  | "cadastro-fotos"
-  | "cadastro-rapido"
-  | "cadastro-catalogo"
-  | "precos-catalogo"
-  | "precos-revisao"
-  | "perguntas"
-  | "relatorios"
-  | "republicar"
-  | "configuracoes"
-  | "usuarios"
-  | "conexao-ml";
+  | "dashboard"
+  | "new-ad"
+  | "registration-photos"
+  | "registration-quick"
+  | "registration-catalog"
+  | "prices-catalog"
+  | "prices-review"
+  | "questions"
+  | "reports"
+  | "republish"
+  | "settings"
+  | "users"
+  | "ml-connection";
 
-// A chave do popup da disputa de catálogo, que já existia antes dos
-// tutoriais por tela — entra na lista para o "reabilitar todas" das
-// Configurações valer para ele também.
+const LEGACY_PREFERENCE_SUFFIX: Record<TutorialId, string> = {
+  dashboard: "dashboard",
+  "new-ad": "novo_anuncio",
+  "registration-photos": "cadastro_fotos",
+  "registration-quick": "cadastro_rapido",
+  "registration-catalog": "cadastro_catalogo",
+  "prices-catalog": "precos_catalogo",
+  "prices-review": "precos_revisao",
+  questions: "questions",
+  reports: "reports",
+  republish: "republish",
+  settings: "settings",
+  users: "users",
+  "ml-connection": "conexao_ml",
+};
+
 export const CATALOG_DISPUTE_POPUP_KEY = "catalog_dispute_popup_dismissed";
 
 export function tutorialPreferenceKey(id: TutorialId): string {
-  return `tutorial_${id.replace(/-/g, "_")}_dismissed`;
+  return `tutorial_${LEGACY_PREFERENCE_SUFFIX[id]}_dismissed`;
 }
 
 export const ALL_TUTORIAL_PREFERENCE_KEYS: string[] = [
   ...(
     [
-      "painel",
-      "novo-anuncio",
-      "cadastro-fotos",
-      "cadastro-rapido",
-      "cadastro-catalogo",
-      "precos-catalogo",
-      "precos-revisao",
-      "perguntas",
-      "relatorios",
-      "republicar",
-      "configuracoes",
-      "usuarios",
-      "conexao-ml",
+      "dashboard",
+      "new-ad",
+      "registration-photos",
+      "registration-quick",
+      "registration-catalog",
+      "prices-catalog",
+      "prices-review",
+      "questions",
+      "reports",
+      "republish",
+      "settings",
+      "users",
+      "ml-connection",
     ] as TutorialId[]
   ).map(tutorialPreferenceKey),
   CATALOG_DISPUTE_POPUP_KEY,
@@ -68,7 +69,7 @@ interface TutorialContent {
 }
 
 const TUTORIALS: Record<TutorialId, TutorialContent> = {
-  painel: {
+  dashboard: {
     title: "Painel e anúncios da loja",
     intro:
       "Aqui ficam todos os anúncios da sua loja, do cadastro até a venda.",
@@ -78,7 +79,7 @@ const TUTORIALS: Record<TutorialId, TutorialContent> = {
       "Em cada cartão você avança a etapa, edita o anúncio e vê a descrição. Os botões do topo levam às outras áreas que o seu usuário pode usar.",
     ],
   },
-  "novo-anuncio": {
+  "new-ad": {
     title: "Novo anúncio: escolha como a peça entra",
     intro: "Cada peça entra do jeito mais rápido para ela.",
     points: [
@@ -88,7 +89,7 @@ const TUTORIALS: Record<TutorialId, TutorialContent> = {
       "O modo marcado como padrão vem das Configurações, mas a escolha aqui vale só para este anúncio.",
     ],
   },
-  "cadastro-fotos": {
+  "registration-photos": {
     title: "Cadastro por fotos, em etapas",
     intro: "Da foto ao publicado, uma etapa de cada vez — sem pular nada.",
     points: [
@@ -97,7 +98,7 @@ const TUTORIALS: Record<TutorialId, TutorialContent> = {
       "Peça nova pode ser ligada a uma ficha do catálogo para disputar o destaque; usada publica avulsa, pelo próprio anúncio.",
     ],
   },
-  "cadastro-rapido": {
+  "registration-quick": {
     title: "Cadastro rápido por código",
     intro: "Com o código da peça, o cadastro já vem quase pronto.",
     points: [
@@ -106,17 +107,17 @@ const TUTORIALS: Record<TutorialId, TutorialContent> = {
       "Revise a descrição antes de salvar — nada publica sem você conferir.",
     ],
   },
-  "cadastro-catalogo": {
+  "registration-catalog": {
     title: "Publicar ligado à ficha do catálogo",
     intro:
       "Produto novo que já tem página no Mercado Livre não precisa de anúncio avulso.",
     points: [
-      "Busque a ficha pelo nome da peça (pelo menos uma palavra com 3 ou mais letras) e confira lado, ano e versão antes de ligar.",
+      "Busque a ficha pelo nome da peça (pelo menos uma palavra com 3 ou mais letras) e confira side, ano e versão antes de ligar.",
       "Título, fotos e especificações vêm da ficha; você define preço, estoque e frete.",
       "Seu anúncio entra na disputa do destaque da página — a Análise de preços acompanha se você está ganhando.",
     ],
   },
-  "precos-catalogo": {
+  "prices-catalog": {
     title: "Análise de preços: disputa de catálogo",
     intro:
       "Esta fila é dos produtos novos ligados a uma ficha do catálogo.",
@@ -126,7 +127,7 @@ const TUTORIALS: Record<TutorialId, TutorialContent> = {
       "Não é só preço: frete, envio, reputação e parcelamento também contam na disputa.",
     ],
   },
-  "precos-revisao": {
+  "prices-review": {
     title: "Análise de preços: revisão do próprio anúncio",
     intro:
       "Esta fila é dos anúncios usados ou avulsos, que não disputam catálogo.",
@@ -136,7 +137,7 @@ const TUTORIALS: Record<TutorialId, TutorialContent> = {
       "O preço sugerido é só um ponto de partida: você confere, ajusta e aprova antes de qualquer mudança.",
     ],
   },
-  perguntas: {
+  questions: {
     title: "Perguntas de compradores",
     intro: "Responder rápido ajuda a reputação da loja e a venda.",
     points: [
@@ -145,7 +146,7 @@ const TUTORIALS: Record<TutorialId, TutorialContent> = {
       "Negociação, garantia e estado de peça usada são decisão sua: nesses casos, responda com as suas palavras.",
     ],
   },
-  relatorios: {
+  reports: {
     title: "Relatórios da loja",
     intro: "Os números dos seus anúncios, por situação.",
     points: [
@@ -154,7 +155,7 @@ const TUTORIALS: Record<TutorialId, TutorialContent> = {
       "Exportar em PDF ou Excel leva o relatório completo, sempre — nunca só a página que você está vendo.",
     ],
   },
-  republicar: {
+  republish: {
     title: "Republicar com a nova identidade",
     intro:
       "Quando a identidade visual dos anúncios muda, os já publicados ficam com a versão antiga.",
@@ -164,7 +165,7 @@ const TUTORIALS: Record<TutorialId, TutorialContent> = {
       "Salvar a identidade nas Configurações não altera o que já está publicado: é esta fila que atualiza.",
     ],
   },
-  configuracoes: {
+  settings: {
     title: "Configurações da sua conta",
     intro: "Toque numa função para abrir — uma de cada vez.",
     points: [
@@ -173,7 +174,7 @@ const TUTORIALS: Record<TutorialId, TutorialContent> = {
       "Nesta tela você também reabilita as mensagens de tutorial, se quiser ver as explicações de novo.",
     ],
   },
-  usuarios: {
+  users: {
     title: "Usuários e liberações",
     intro: "Quem pode fazer o quê nesta conta.",
     points: [
@@ -182,7 +183,7 @@ const TUTORIALS: Record<TutorialId, TutorialContent> = {
       "Quem faz as liberações é o super usuário de controle da conta — e liberar uma função para alguém só vale enquanto ele também tiver essa função.",
     ],
   },
-  "conexao-ml": {
+  "ml-connection": {
     title: "Conexão com o Mercado Livre",
     intro: "É esta conexão que traz os anúncios da loja para o painel.",
     points: [
@@ -193,10 +194,6 @@ const TUTORIALS: Record<TutorialId, TutorialContent> = {
   },
 };
 
-// O popup em si, no molde do da disputa de catálogo (mesmo visual,
-// mesmo "não mostrar de novo"), caprichado para o celular: vira uma
-// folha que sobe de baixo, cabe em 360px, rola por dentro quando o
-// texto é maior que a tela e mantém o botão sempre alcançável.
 export function ScreenTutorial(props: {
   storeId: string;
   tutorial: TutorialId;
@@ -221,8 +218,6 @@ export function ScreenTutorial(props: {
       }),
   });
 
-  // Trocar de tutorial no mesmo lugar (ex.: as duas filas da
-  // Análise de preços) recomeça: fechar um não fecha o outro.
   useEffect(() => {
     setClosed(false);
     setDontShowAgain(false);

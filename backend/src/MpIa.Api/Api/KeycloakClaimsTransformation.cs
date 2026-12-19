@@ -4,15 +4,6 @@ using Microsoft.AspNetCore.Authentication;
 
 namespace MpIa.Api;
 
-/// <summary>
-/// Maps the Keycloak claims to what the panel uses:
-/// - <c>realm_access.roles</c> (JSON) → <see cref="ClaimTypes.Role"/> +
-///   the <c>papel</c> claim ("admin" when the realm has the admin role,
-///   otherwise "comum").
-/// - <c>preferred_username</c>, <c>email</c> and <c>loja</c> (user
-///   attribute, via the mpia-front client mapper) already come in the
-///   token and pass through; here we only guarantee the role.
-/// </summary>
 public sealed class KeycloakClaimsTransformation : IClaimsTransformation
 {
     public Task<ClaimsPrincipal> TransformAsync(ClaimsPrincipal principal)
@@ -37,7 +28,7 @@ public sealed class KeycloakClaimsTransformation : IClaimsTransformation
             }
             catch (JsonException)
             {
-                // Token without realm_access (e.g.: the dev legacy JWT): nothing to map.
+
             }
         }
         return Task.FromResult(principal);

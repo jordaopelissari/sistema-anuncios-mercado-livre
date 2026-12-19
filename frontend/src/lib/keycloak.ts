@@ -1,27 +1,3 @@
-// Login via Keycloak (etapa 32).
-//
-// There is no username/password form in this front: entering goes
-// straight to Keycloak's login page (realm MP-IA, public client
-// `mpia-front`, Authorization Code + PKCE S256). The flow:
-//
-//   1. "Acessar o sistema" → startKeycloakLogin(): generates state +
-//      code_verifier (sessionStorage only) and redirects to
-//      {keycloak}/realms/MP-IA/protocol/openid-connect/auth.
-//   2. Keycloak authenticates and returns ?code=…&state=… to the front root.
-//   3. The App (on open) calls handleKeycloakCallback(): checks the
-//      state, exchanges the code for access_token (+ refresh_token and
-//      id_token) at the token endpoint and stores the session; then it
-//      calls GET /api/auth/me for username, role and store.
-//   4. "Esqueci minha senha" lives on Keycloak's own login page
-//      (doForgotPassword link): the reset e-mail comes from Keycloak's
-//      SMTP (in dev, MailHog at http://localhost:8025).
-//   5. Logout clears the local session and ends the SSO session at
-//      Keycloak directly — end_session_endpoint with id_token_hint,
-//      no Keycloak confirmation page — back to the public home.
-//
-// Keycloak URLs come from config.json at runtime (see
-// lib/space-sdk/client.ts) — no hardcoded URL here.
-
 import {
   SESSION_KEY,
   getRuntimeConfig,
@@ -31,14 +7,6 @@ import {
 
 const STATE_KEY = "mpia-kc-state";
 
-/** The site's current appearance, for the Keycloak login theme
- *  (Jordao, 2026-12-17): the login must open in the same theme the
- *  person picked on the sun/moon toggle — claro with claro, escuro
- *  with escuro. It travels as the `farolml_theme` query parameter;
- *  the mpia theme script reads it, applies the matching palette and
- *  persists it in a cookie on the Keycloak domain, so forgot-password
- *  and logout keep the theme even though Keycloak drops unknown
- *  parameters along the flow. */
 function themeParam(): "claro" | "escuro" {
   try {
     return window.localStorage.getItem("farolml-appearance") === "branco"
@@ -68,9 +36,8 @@ function randomString(bytes = 32): string {
   return base64Url(crypto.getRandomValues(new Uint8Array(bytes)));
 }
 
-/** Redireciona para a página de login do Keycloak. */
 export async function startKeycloakLogin(options?: {
-  /** "google" pula a tela do Keycloak e vai direto ao Google. */
+
   identityProvider?: string;
   loginHint?: string;
 }): Promise<void> {
@@ -82,7 +49,7 @@ export async function startKeycloakLogin(options?: {
     sessionStorage.setItem(STATE_KEY, state);
     sessionStorage.setItem(VERIFIER_KEY, verifier);
   } catch {
-    // sessionStorage indisponível — o callback vai falhar com state inválido
+
   }
   const params = new URLSearchParams({
     client_id: cfg.keycloakClientId,
@@ -102,16 +69,11 @@ export async function startKeycloakLogin(options?: {
   );
 }
 
-/** Há um ?code=…&state=… do Keycloak na URL atual? */
 export function hasKeycloakCallback(): boolean {
   const params = new URLSearchParams(window.location.search);
   return params.has("code") && params.has("state");
 }
 
-/**
- * Troca o code pelo access_token. Devolve os tokens (ou null se o state
- * não confere / a troca falhar) e limpa a URL (?code=…&state=…).
- */
 export async function handleKeycloakCallback(): Promise<{
   accessToken: string;
   refreshToken: string | null;
@@ -121,7 +83,7 @@ export async function handleKeycloakCallback(): Promise<{
   const params = new URLSearchParams(window.location.search);
   const code = params.get("code");
   const state = params.get("state");
-  // Limpa a URL antes de qualquer coisa: o code não pode ficar no histórico.
+
   window.history.replaceState(null, "", window.location.pathname);
   if (!code || !state) return null;
   let savedState: string | null = null;
@@ -132,7 +94,7 @@ export async function handleKeycloakCallback(): Promise<{
     sessionStorage.removeItem(STATE_KEY);
     sessionStorage.removeItem(VERIFIER_KEY);
   } catch {
-    // sem sessionStorage não há como conferir o state
+
   }
   if (!savedState || savedState !== state || !verifier) return null;
   const cfg = await getRuntimeConfig();
@@ -167,7 +129,6 @@ export async function handleKeycloakCallback(): Promise<{
   };
 }
 
-/** URL da página "Esqueci minha senha" do Keycloak. */
 export async function forgotPasswordUrl(): Promise<string> {
   const cfg = await getRuntimeConfig();
   const params = new URLSearchParams({
@@ -180,28 +141,18 @@ export async function forgotPasswordUrl(): Promise<string> {
   );
 }
 
-/** Conta do Keycloak (para trocar a própria senha, ver o perfil, …). */
 export async function keycloakAccountUrl(): Promise<string> {
   const cfg = await getRuntimeConfig();
   return `${cfg.keycloakUrl}/realms/${cfg.keycloakRealm}/account/`;
 }
 
-/** Ends the local session and the SSO session at Keycloak, directly:
- *  end_session_endpoint with id_token_hint logs out without Keycloak's
- *  confirmation page, then returns to the public home. Without a saved
- *  id_token (e.g. a session from before it was stored) the call falls
- *  back to client_id only, which may show the confirmation page. */
 export async function logout(idToken?: string | null): Promise<void> {
-  // The caller may pass the id_token explicitly: App.handleLogout
-  // clears the stored session before calling this, so reading it back
-  // from localStorage here would find nothing and the id_token_hint
-  // would never be sent (Keycloak then shows its logout confirmation
-  // page instead of logging out directly).
+
   const hint = idToken ?? readStoredSession()?.idToken ?? null;
   try {
     window.localStorage.removeItem(SESSION_KEY);
   } catch {
-    // ignore
+
   }
   resetAntiforgeryToken();
   const cfg = await getRuntimeConfig();

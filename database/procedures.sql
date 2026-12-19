@@ -1,35 +1,3 @@
--- procedures.sql — stored routines for the Ads System (step 32;
--- identifiers renamed to English in step 34 / upgrade).
---
--- GOLDEN RULE: no business SQL lives in C#. The backend only calls
--- these routines by name, via Dapper. The SQL lives here, versioned
--- together with the schema (database/schema.sql) and the seed
--- (database/seed.sql).
---
--- Two routine kinds, per what Postgres allows:
---   FUNCTION  → queries and operations that RETURN rows (Postgres does not
---               return a result set from a PROCEDURE without a refcursor,
---               and Dapper does not consume refcursors naturally). Named sp_*.
---   PROCEDURE → commands (INSERT/UPDATE/DELETE) that return no rows.
---               Return values (e.g. the created id) use an INOUT parameter.
--- Calls in C#:
---   Dapper: SELECT * FROM sp_ads_list(...)   /   CALL sp_ad_create(...)
---
--- Idempotent: every sp_* routine is dropped first (block below) and
--- then recreated, so re-running always lands on the current shape.
--- The API runs this file on startup (bootstrap) and the infra compose
--- mounts it at /docker-entrypoint-initdb.d/02-procedures.sql.
---
--- Why drop first: when a table gains columns, the return type of
--- RETURNS SETOF <table> / RETURNS TABLE functions changes and
--- CREATE OR REPLACE fails with 42P13 ("cannot change return type of
--- existing function") on any volume created before the new columns —
--- which killed the API bootstrap (sp_companies_list, 2026-12-17).
--- Dropping every sp_* routine regardless of signature also removes
--- old overloads from volumes of any age. Nothing outside this file
--- depends on these routines (no views/triggers; C# calls by name),
--- and they are all recreated immediately below in the same run.
-
 DO $$
 DECLARE
     routine record;
@@ -45,19 +13,6 @@ BEGIN
     END LOOP;
 END
 $$;
---
--- Text columns that can be NULL are returned with COALESCE(..., '')
--- so the app never receives null (the app has no nullable strings).
-
--- ── List ordering ("Sort by") ───────────────────────────────────────────────
--- recent (default): updated_at DESC, id DESC.
--- nome_az / nome_za: by title. preco_crescente / preco_decrescente:
--- by price, with ads without a price always last, in both directions.
--- Ordering is applied BEFORE the offset/limit cut, in the functions.
--- (nome_az, nome_za, preco_crescente, preco_decrescente are sort-key
--- values sent by the front — the API contract, not identifiers.)
-
--- ── Ads: queries ─────────────────────────────────────────────────────
 
 DROP FUNCTION IF EXISTS sp_ad_get(integer);
 CREATE OR REPLACE FUNCTION sp_ad_get(p_id integer)
@@ -118,7 +73,6 @@ LANGUAGE sql STABLE AS $$
     LIMIT p_limit;
 $$;
 
--- Counts per stage for the company + total + how many match stage/search.
 CREATE OR REPLACE FUNCTION sp_ads_counts(
     p_company text, p_stage text, p_search text)
 RETURNS TABLE (
@@ -144,9 +98,6 @@ LANGUAGE sql STABLE AS $$
     WHERE company_id = p_company;
 $$;
 
--- Reports: open (fotos/cadastro/revisao), published, paused,
--- finished, and sales (finished — the front computes the gain with the fee).
--- (fotos, cadastro, revisao are stage values stored in the data.)
 CREATE OR REPLACE FUNCTION sp_ads_report(
     p_company text, p_report text, p_sort text,
     p_offset integer, p_limit integer)
@@ -203,8 +154,6 @@ LANGUAGE sql STABLE AS $$
             ELSE ARRAY['finalizado'] END);
 $$;
 
--- Bulk republish queue: live publications (published/paused)
--- whose publication identity differs from the current one.
 CREATE OR REPLACE FUNCTION sp_ads_republish_queue(
     p_company text, p_sort text, p_offset integer, p_limit integer)
 RETURNS TABLE (
@@ -260,9 +209,6 @@ LANGUAGE sql STABLE AS $$
     SELECT sp_ads_republish_queue_total(p_company);
 $$;
 
--- Bulk republish: re-stamps the selected ads with the current
--- identity and records the instant. An ad that is not
--- outdated — or does not belong to the company — is skipped and reported one by one.
 CREATE OR REPLACE FUNCTION sp_ads_republish_batch(
     p_company text, p_ids integer[], p_version integer, p_active boolean,
     p_now timestamptz)
@@ -297,8 +243,6 @@ BEGIN
 END;
 $$;
 
--- Price analysis: all ads of the company that have a price, with the
--- catalog/used shape and own-ad metrics the redesigned analysis needs.
 DROP FUNCTION IF EXISTS sp_prices_analysis(text);
 CREATE OR REPLACE FUNCTION sp_prices_analysis(p_company text)
 RETURNS TABLE (
@@ -318,8 +262,6 @@ LANGUAGE sql STABLE AS $$
     WHERE company_id = p_company AND price IS NOT NULL
     ORDER BY updated_at DESC, id DESC;
 $$;
-
--- ── Companies / banner ───────────────────────────────────────────────────────────
 
 CREATE OR REPLACE FUNCTION sp_companies_list()
 RETURNS TABLE (
@@ -359,8 +301,6 @@ LANGUAGE sql STABLE AS $$
     FROM companies WHERE id = p_id;
 $$;
 
--- ── Users / permissions / credentials ─────────────────────────────────────
-
 DROP FUNCTION IF EXISTS sp_users_list(text);
 CREATE OR REPLACE FUNCTION sp_users_list(p_company text)
 RETURNS SETOF user_permissions
@@ -393,8 +333,6 @@ LANGUAGE sql STABLE AS $$
     FROM credential_requests ORDER BY created_at DESC;
 $$;
 
--- ── Settings ────────────────────────────────────────────────────────────
-
 CREATE OR REPLACE FUNCTION sp_settings_get()
 RETURNS SETOF settings
 LANGUAGE sql STABLE AS $$
@@ -408,8 +346,6 @@ LANGUAGE sql STABLE AS $$
     FROM settings WHERE id = 1;
 $$;
 
--- ── Lookup catalog (lookup by SKU / barcode) ───────────────
-
 CREATE OR REPLACE FUNCTION sp_catalog_search(p_mode text, p_code text)
 RETURNS SETOF catalog_lookup
 LANGUAGE sql STABLE AS $$
@@ -422,15 +358,11 @@ LANGUAGE sql STABLE AS $$
     LIMIT 1;
 $$;
 
--- ── Files (the backend serves them; the front never writes) ─────────────────────────
-
 CREATE OR REPLACE FUNCTION sp_file_get(p_key text)
 RETURNS SETOF files
 LANGUAGE sql STABLE AS $$
     SELECT * FROM files WHERE key = p_key;
 $$;
-
--- ── Platform counts (status / integration screen) ───────────────────
 
 CREATE OR REPLACE FUNCTION sp_counts()
 RETURNS TABLE (
@@ -445,8 +377,6 @@ LANGUAGE sql STABLE AS $$
            (SELECT COUNT(*) FROM catalog_lookup),
            (SELECT COUNT(*) FROM files);
 $$;
-
--- ── Ads: commands ──────────────────────────────────────────────────────
 
 DROP PROCEDURE IF EXISTS sp_ad_create(
     integer, text, text, text, numeric, integer, text, text, text,
@@ -479,8 +409,6 @@ BEGIN
 END;
 $$;
 
--- Full-row update: the repository reads the entity, the service
--- applies only the sent fields, and the repository writes the whole row.
 DROP PROCEDURE IF EXISTS sp_ad_update(
     integer, text, text, text, numeric, integer, text, text, text,
     text, text, text, text, integer, boolean, timestamptz, numeric,
@@ -525,14 +453,12 @@ LANGUAGE sql AS $$
     DELETE FROM ads WHERE id = p_id;
 $$;
 
--- Market price assigned by the price catalog (price analysis).
 CREATE OR REPLACE PROCEDURE sp_ad_set_market_price(
     p_id integer, p_market_price numeric)
 LANGUAGE sql AS $$
     UPDATE ads SET market_price = p_market_price WHERE id = p_id;
 $$;
 
--- Price correction: new price + the (re)publish result on ML.
 CREATE OR REPLACE PROCEDURE sp_ad_set_price(
     p_id integer, p_price numeric,
     p_ml_sync_status text, p_ml_sync_message text,
@@ -546,9 +472,6 @@ LANGUAGE sql AS $$
     WHERE id = p_id;
 $$;
 
--- ── Companies: commands ─────────────────────────────────────────────────────────
-
--- Full-row update of the company (same pattern as the ad).
 CREATE OR REPLACE PROCEDURE sp_company_update(
     p_id text, p_name text, p_tagline text, p_theme text, p_logo text,
     p_custom_logo_key text, p_super_user_username text, p_super_user_email text,
@@ -578,13 +501,10 @@ BEGIN
 END;
 $$;
 
--- Changing the super user deletes the company's common users (MVP rule).
 CREATE OR REPLACE PROCEDURE sp_company_delete_permissions(p_company text)
 LANGUAGE sql AS $$
     DELETE FROM user_permissions WHERE company_id = p_company;
 $$;
-
--- ── Users / permissions / credentials: commands ───────────────────────────
 
 DROP PROCEDURE IF EXISTS sp_permission_save(
     text, text, text, boolean, boolean, boolean, boolean, boolean,
@@ -643,8 +563,6 @@ BEGIN
 END;
 $$;
 
--- Cascade: if the SUPER USER lost a permission, everyone they granted
--- loses it too (nobody keeps a permission the granter does not have).
 CREATE OR REPLACE PROCEDURE sp_permission_cascade_super_user(
     p_company text, p_username text)
 LANGUAGE plpgsql AS $$
@@ -679,8 +597,6 @@ BEGIN
 END;
 $$;
 
--- Creates the credential or replaces the hash (generated password). The plain-text password
--- never reaches the database: only the hash (see SenhaService in the backend).
 CREATE OR REPLACE PROCEDURE sp_credential_save(
     p_username text, p_company_id text, p_role text, p_password_hash text,
     p_updated_at timestamptz)
@@ -696,7 +612,6 @@ BEGIN
 END;
 $$;
 
--- Approved login change: renames the credential and the permissions.
 CREATE OR REPLACE PROCEDURE sp_credential_rename(
     p_old_username text, p_new_username text)
 LANGUAGE plpgsql AS $$
@@ -707,8 +622,6 @@ BEGIN
     WHERE username = p_old_username;
 END;
 $$;
-
--- ── Settings: commands ─────────────────────────────────────────────────
 
 CREATE OR REPLACE PROCEDURE sp_settings_ensure()
 LANGUAGE sql AS $$
@@ -724,9 +637,6 @@ LANGUAGE sql AS $$
     ON CONFLICT (id) DO NOTHING;
 $$;
 
--- Full-row update of the single row (id = 1). The identity version rule
--- (bump template_version when the HTML or the toggle changes)
--- lives in the SERVICE — the procedure only writes.
 CREATE OR REPLACE PROCEDURE sp_settings_update(
     p_initial_field text, p_appearance text,
     p_template_active boolean, p_template_html text, p_template_version integer,
@@ -761,8 +671,6 @@ BEGIN
 END;
 $$;
 
--- ── Credential requests: commands ────────────────────────────────────
-
 CREATE OR REPLACE PROCEDURE sp_credential_request_create(
     INOUT p_id integer,
     p_company text, p_username text, p_type text, p_new_username text,
@@ -784,8 +692,6 @@ LANGUAGE sql AS $$
     WHERE id = p_id;
 $$;
 
--- ── Files: command ────────────────────────────────────────────────────────
-
 CREATE OR REPLACE PROCEDURE sp_file_save(
     p_key text, p_mime text, p_base64 text, p_updated_at timestamptz)
 LANGUAGE plpgsql AS $$
@@ -798,10 +704,6 @@ BEGIN
         updated_at = EXCLUDED.updated_at;
 END;
 $$;
-
--- ── Mercado Livre integration MVP: questions, competition, diagnostics ──────
--- The local/mock integration and the real API write through these same
--- routines; switching UseLocalIntegration changes the caller, not the SQL.
 
 CREATE OR REPLACE FUNCTION sp_ads_for_sync(p_company text)
 RETURNS TABLE (
@@ -907,7 +809,6 @@ LANGUAGE sql STABLE AS $$
     WHERE q.id = p_id;
 $$;
 
--- Conversation history: same ad, same buyer (empty buyer = whole ad).
 CREATE OR REPLACE FUNCTION sp_questions_history(
     p_company text, p_ad_id integer, p_buyer text)
 RETURNS TABLE (
@@ -1034,12 +935,6 @@ BEGIN
 END;
 $$;
 
--- Local/mock demo scenarios, so an existing database (seed already ran)
--- also gets catalog winning/losing ads, used ads stuck with visits and
--- questions, and pending/answered questions. Idempotent: ad scenarios
--- only touch ads still without metrics; grants and questions only run
--- while there are no questions at all. ONLY the local integration
--- calls this — never with the real API.
 CREATE OR REPLACE PROCEDURE sp_ml_local_seed_demo()
 LANGUAGE plpgsql AS $$
 DECLARE
@@ -1190,10 +1085,6 @@ LANGUAGE sql STABLE AS $$
     WHERE company_id = p_company GROUP BY ad_id
 $$;
 
--- ── Integração real: conexão da loja, webhooks, importação ────────────────
--- O refresh token chega aqui JÁ criptografado (AES-GCM no backend);
--- o banco nunca vê token em claro e o front nunca vê token nenhum.
-
 CREATE OR REPLACE FUNCTION sp_ml_connection_get(p_company text)
 RETURNS TABLE (
     id integer, company_id text, ml_user_id bigint, nickname text,
@@ -1233,9 +1124,6 @@ LANGUAGE sql STABLE AS $$
     FROM ml_connections WHERE status = 'connected' ORDER BY company_id;
 $$;
 
--- Grava (ou substitui) a conexão da company. Se o mesmo ml_user_id já
--- estiver ligado a OUTRA company, o índice único barra — um vendedor,
--- uma loja no FarolML; o backend traduz o erro para mensagem clara.
 CREATE OR REPLACE PROCEDURE sp_ml_connection_upsert(
     p_company text, p_ml_user_id bigint, p_nickname text, p_scopes text,
     p_refresh_token_encrypted text, p_connected_by text, p_now timestamptz)
@@ -1261,8 +1149,6 @@ BEGIN
 END;
 $$;
 
--- Renovação do refresh token (o ML gira o refresh a cada uso: gravar o
--- novo é obrigatório, senão a próxima renovação morre com invalid_grant).
 CREATE OR REPLACE PROCEDURE sp_ml_connection_update_refresh(
     p_company text, p_refresh_token_encrypted text, p_now timestamptz)
 LANGUAGE sql AS $$
@@ -1288,14 +1174,11 @@ LANGUAGE sql AS $$
     WHERE company_id = p_company;
 $$;
 
--- Desconectar apaga a linha inteira: token nenhum fica para trás.
 CREATE OR REPLACE PROCEDURE sp_ml_connection_delete(p_company text)
 LANGUAGE sql AS $$
     DELETE FROM ml_connections WHERE company_id = p_company;
 $$;
 
--- Webhook: grava deduplicando pelo id do evento. Retorna true se é novo
--- (o receiver responde 200 nos dois casos; duplicado não reprocessa).
 CREATE OR REPLACE FUNCTION sp_ml_webhook_event_insert(
     p_event_id text, p_topic text, p_resource text,
     p_ml_user_id bigint, p_payload text, p_now timestamptz)
@@ -1316,8 +1199,6 @@ BEGIN
 END;
 $$;
 
--- Reivindica até p_limit eventos vencidos, marcando 'processing' para
--- duas instâncias não pegarem o mesmo evento (FOR UPDATE SKIP LOCKED).
 CREATE OR REPLACE FUNCTION sp_ml_webhook_events_claim(
     p_limit integer, p_now timestamptz)
 RETURNS TABLE (
@@ -1352,8 +1233,6 @@ LANGUAGE sql AS $$
     WHERE id = p_id;
 $$;
 
--- Falha: volta para 'pending' com backoff, ou 'dead' (dead-letter)
--- quando as tentativas estouram — uma loja quebrada não trava as outras.
 CREATE OR REPLACE PROCEDURE sp_ml_webhook_event_fail(
     p_id bigint, p_error text, p_next_attempt_at timestamptz,
     p_dead boolean)
@@ -1373,8 +1252,31 @@ BEGIN
     INSERT INTO ml_import_jobs (
         company_id, status, total_items, imported_items, message,
         started_at, finished_at)
-    VALUES (p_company, 'running', 0, 0, '', p_now, NULL)
+    VALUES (p_company, 'queued', 0, 0, '', p_now, NULL)
     RETURNING id INTO p_id;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION sp_ml_import_job_claim_next(p_now timestamptz)
+RETURNS TABLE (
+    id integer, company_id text, status text, total_items integer,
+    imported_items integer, message text, started_at timestamptz,
+    finished_at timestamptz)
+LANGUAGE plpgsql AS $$
+BEGIN
+    RETURN QUERY
+    UPDATE ml_import_jobs j
+    SET status = 'running', started_at = p_now
+    WHERE j.id = (
+        SELECT w.id FROM ml_import_jobs w
+        WHERE w.status = 'queued'
+           OR (w.status = 'running'
+               AND w.started_at < p_now - interval '2 hours')
+        ORDER BY w.started_at, w.id
+        LIMIT 1
+        FOR UPDATE SKIP LOCKED)
+    RETURNING j.id, j.company_id, j.status, j.total_items,
+              j.imported_items, j.message, j.started_at, j.finished_at;
 END;
 $$;
 
@@ -1401,10 +1303,6 @@ LANGUAGE sql STABLE AS $$
     ORDER BY started_at DESC, id DESC LIMIT 1;
 $$;
 
--- Upsert do anúncio importado/sincronizado do ML, idempotente por
--- (company_id, ml_id). Não apaga campos locais (foto do painel, notas,
--- identidade visual): atualiza só o que o ML é dono — título, preço,
--- estoque, condição, catálogo e estágio. Retorna o id local do anúncio.
 CREATE OR REPLACE FUNCTION sp_ml_ad_upsert(
     p_company text, p_ml_id text, p_title text, p_price numeric,
     p_stock integer, p_sku text, p_condition text,
@@ -1466,14 +1364,6 @@ LANGUAGE sql STABLE AS $$
         ORDER BY id LIMIT 1), 0);
 $$;
 
-
--- ── Cadastro público e planos (2026-12-17) ─────────────────────────────────
--- O cadastro público cria a company e o usuário principal; a
--- verificação de pagamento (hoje sempre "pago", ver
--- IPaymentVerificationService) acontece ANTES, no serviço — aqui só
--- grava. sp_signup_email_taken é a trava de e-mail único entre lojas:
--- username é global e o cadastro usa o próprio e-mail como username.
-
 CREATE OR REPLACE FUNCTION sp_signup_email_taken(p_email text)
 RETURNS boolean
 LANGUAGE sql STABLE AS $$
@@ -1502,9 +1392,6 @@ LANGUAGE sql AS $$
         COALESCE(NULLIF(p_plan, ''), 'basic'));
 $$;
 
--- Troca de plano pelo admin da plataforma. As liberações do super
--- usuário são reaplicadas pelo serviço (conjunto do plano) e a
--- cascata derruba o que os demais usuários tinham acima do plano.
 CREATE OR REPLACE PROCEDURE sp_company_set_plan(
     p_id text, p_plan text, p_updated_at timestamptz)
 LANGUAGE sql AS $$
@@ -1512,8 +1399,6 @@ LANGUAGE sql AS $$
     WHERE id = p_id;
 $$;
 
--- Forma de conexão do próprio usuário (Configurações): google ou
--- e-mail e senha, e o duplo fator escolhido (none | totp | passkey).
 CREATE OR REPLACE PROCEDURE sp_user_connection_save(
     p_company text, p_username text,
     p_connection_method text, p_second_factor text,
@@ -1524,4 +1409,59 @@ LANGUAGE sql AS $$
         second_factor = p_second_factor,
         updated_at = p_updated_at
     WHERE company_id = p_company AND username = p_username;
+$$;
+
+CREATE OR REPLACE FUNCTION sp_signup_create_company(
+    p_company_id text, p_company_name text, p_tagline text,
+    p_email text, p_plan text,
+    p_create_ads boolean, p_publish_ads boolean, p_change_price boolean,
+    p_edit_identity boolean, p_edit_banner boolean,
+    p_edit_margin boolean, p_edit_photo_limit boolean,
+    p_edit_ai_index boolean, p_validate_price boolean,
+    p_view_reports boolean, p_answer_questions boolean,
+    p_use_answer_suggestion boolean, p_connect_mercado_livre boolean,
+    p_use_barcode_lookup boolean, p_use_catalog_dispute boolean,
+    p_use_ai_photo boolean, p_connection_method text,
+    p_second_factor text, p_password_hash text, p_now timestamptz)
+RETURNS boolean
+LANGUAGE plpgsql AS $$
+BEGIN
+    IF sp_signup_email_taken(p_email) THEN
+        RETURN false;
+    END IF;
+    IF EXISTS (SELECT 1 FROM companies WHERE id = p_company_id) THEN
+        RETURN false;
+    END IF;
+    INSERT INTO companies (
+        id, name, tagline, theme, logo, custom_logo_key,
+        super_user_username, super_user_email, super_user_disabled,
+        active, inactive_reason, photos_per_ad_limit, max_photos_limit,
+        ai_confidence_index, updated_at, plan)
+    VALUES (
+        p_company_id, p_company_name, p_tagline, 'preto', 'sem-logo', NULL,
+        p_email, p_email, false, true, NULL, 50, 50, 0.65, p_now,
+        COALESCE(NULLIF(p_plan, ''), 'basic'));
+    INSERT INTO user_permissions (
+        company_id, username, email, can_create_ads, can_publish_ads,
+        can_change_price, can_edit_identity, can_edit_banner, can_edit_margin,
+        can_edit_photo_limit, can_edit_ai_index, can_validate_price,
+        can_view_reports, can_answer_questions,
+        can_use_answer_suggestion, can_connect_mercado_livre,
+        can_use_barcode_lookup, can_use_catalog_dispute,
+        can_use_ai_photo, connection_method, second_factor, updated_at)
+    VALUES (
+        p_company_id, p_email, p_email, p_create_ads, p_publish_ads,
+        p_change_price, p_edit_identity, p_edit_banner,
+        p_edit_margin, p_edit_photo_limit, p_edit_ai_index,
+        p_validate_price, p_view_reports, p_answer_questions,
+        p_use_answer_suggestion, p_connect_mercado_livre,
+        p_use_barcode_lookup, p_use_catalog_dispute,
+        p_use_ai_photo,
+        COALESCE(NULLIF(p_connection_method, ''), 'password'),
+        COALESCE(NULLIF(p_second_factor, ''), 'none'), p_now);
+    INSERT INTO credentials (
+        username, company_id, role, password_hash, updated_at)
+    VALUES (p_email, p_company_id, 'comum', p_password_hash, p_now);
+    RETURN true;
+END;
 $$;

@@ -1,10 +1,3 @@
-/* Animated favicon (Jordao, 2026-12-17): every FarolML mark
-   rotates, favicon included. Browsers do not reliably animate an
-   SVG favicon, so the lighthouse is drawn on a small canvas with
-   the beam sweeping a full turn (same 9s as the on-page logo) and
-   the icon link is swapped at a contained interval. Pauses while
-   the tab is hidden; reduced motion keeps the static favicon. */
-
 const SIZE = 64;
 const STEP_MS = 120;
 const TURN_MS = 9000;
@@ -14,13 +7,13 @@ function draw(ctx: CanvasRenderingContext2D, angle: number) {
   ctx.clearRect(0, 0, SIZE, SIZE);
   ctx.save();
   ctx.scale(s, s);
-  // Brand tile.
+
   ctx.beginPath();
   ctx.roundRect(0, 0, 96, 96, 20);
   ctx.fillStyle = "#ffcc00";
   ctx.fill();
   ctx.clip();
-  // Rotating beams behind the tower.
+
   ctx.save();
   ctx.translate(48, 30);
   ctx.rotate(angle);
@@ -42,7 +35,7 @@ function draw(ctx: CanvasRenderingContext2D, angle: number) {
   }
   ctx.restore();
   ctx.globalAlpha = 1;
-  // Lamp glow.
+
   const glow = ctx.createRadialGradient(48, 30, 0, 48, 30, 16);
   glow.addColorStop(0, "rgba(255,255,255,0.9)");
   glow.addColorStop(1, "rgba(255,255,255,0)");
@@ -50,8 +43,7 @@ function draw(ctx: CanvasRenderingContext2D, angle: number) {
   ctx.arc(48, 30, 16, 0, Math.PI * 2);
   ctx.fillStyle = glow;
   ctx.fill();
-  // Crest, tower, stripe, lamp room, roof, lamp — same geometry
-  // as FarolAnimated / favicon.svg.
+
   const ink = "#1a1a1e";
   const poly = (points: Array<[number, number]>, fill: string) => {
     ctx.beginPath();
@@ -149,6 +141,6 @@ export function startAnimatedFavicon() {
     );
     if (!document.hidden) play();
   } catch {
-    /* favicon animation is best-effort; static icon stays */
+
   }
 }

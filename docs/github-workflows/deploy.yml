@@ -1,5 +1,17 @@
 # Deploy — FarolML na VPS fechada atrás do Cloudflare Tunnel
 #
+# Cópia documental do workflow ativo (.github/workflows/deploy.yml),
+# sincronizada na etapa 2 do refactor (branch refactor): contexto env
+# corrigido (sem env.DEPLOY_SHA dentro de jobs.<id>.env), sincronização
+# sem rsync (tar via SSH) e criação da rede mpia-net antes do compose.
+# MUDANÇA DE TESTE / PENDENTE DE ATIVAÇÃO: esta cópia sobe `worker`
+# junto no `up -d` e builda/publica a imagem do Keycloak com o
+# provider Turnstile (keycloak/Dockerfile), exportando KEYCLOAK_IMAGE
+# só no comando de deploy, sem tocar no .env da VPS. O workflow ativo
+# ainda não faz isso. Ativar = copiar esta versão para
+# .github/workflows/deploy.yml pela interface web (o conector retorna
+# 403 em workflows), com CI verde.
+#
 # Fluxo: merge na main → CI (ci.yml) verde → este workflow builda a
 # imagem da API, publica no GHCR e atualiza a VPS via SSH através do
 # túnel (Cloudflare Access com service token). A VPS não tem nenhuma
@@ -75,11 +87,21 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
-          file: backend/src/MpIa.Api/Dockerfile
+          file: backend/src/FarolMl.Api/Dockerfile
           push: true
           tags: |
             ${{ env.IMAGE }}:${{ env.DEPLOY_SHA }}
             ${{ env.IMAGE }}:latest
+
+      - name: Build e push da imagem do Keycloak (provider Turnstile)
+        uses: docker/build-push-action@v6
+        with:
+          context: keycloak
+          file: keycloak/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/jordaopelissari/farolml-keycloak:${{ env.DEPLOY_SHA }}
+            ghcr.io/jordaopelissari/farolml-keycloak:latest
 
   deploy:
     name: Deploy na VPS via SSH pelo túnel
@@ -96,7 +118,7 @@ jobs:
       name: production
       url: https://farolml.com.br
     env:
-      IMAGE_TAG: ${{ inputs.image_tag || env.DEPLOY_SHA }}
+      IMAGE_TAG: ${{ inputs.image_tag || github.event.workflow_run.head_sha || github.sha }}
       SSH_HOST: ${{ vars.DEPLOY_SSH_HOST || 'ssh.farolml.com.br' }}
       DEPLOY_PATH: ${{ vars.DEPLOY_PATH || '/opt/farolml' }}
       # O cloudflared lê o service token destas variáveis.
@@ -137,10 +159,10 @@ jobs:
         # O .env da VPS nunca é tocado: só os arquivos versionados sobem.
         run: |
           ssh farolml-vps "mkdir -p '$DEPLOY_PATH'"
-          rsync -az --delete \
+          tar czf - \
             docker-compose.infra.yml docker-compose.app.yml docker-compose.prod.yml \
             .env.prod.example keycloak database \
-            "farolml-vps:$DEPLOY_PATH/"
+            | ssh farolml-vps "tar xzf - -C '$DEPLOY_PATH'"
 
       - name: Pull da imagem e subida dos serviços
         env:
@@ -157,9 +179,11 @@ jobs:
           fi
           echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
           export FAROLML_IMAGE_TAG="$IMAGE_TAG"
+          export KEYCLOAK_IMAGE="ghcr.io/jordaopelissari/farolml-keycloak:$IMAGE_TAG"
+          docker network create mpia-net 2>/dev/null || true
           COMPOSE="docker compose -f docker-compose.infra.yml -f docker-compose.app.yml -f docker-compose.prod.yml"
-          $COMPOSE pull api
-          $COMPOSE up -d postgres keycloak keycloak-realm-theme api redis
+          $COMPOSE pull api worker keycloak
+          $COMPOSE up -d postgres keycloak keycloak-realm-theme api redis worker
           echo "Deploy da imagem $IMAGE:$IMAGE_TAG concluido; aguardando health..."
           REMOTE
 

@@ -1,20 +1,19 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
-  <!--
-    MpIa.Api — the HTTP API (ASP.NET Core 10): REST controllers, Keycloak
-    authentication (JWT from the MP-IA realm), real antiforgery, Swagger
-    and the database bootstrap (schema + procedures + seed on startup).
-    There is no SQL or business rule here: controllers only take the DTO,
-    call the service and return the DTO.
-  -->
   <PropertyGroup>
     <RootNamespace>MpIa.Api</RootNamespace>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Dapper" Version="2.1.100" />
-    <!-- Sentry (erros + tracing). 7.1.0 tem grupo net10.0 e so exige
-         Microsoft.Extensions.* >= 10.0.0: compativel com a linha LTS. -->
+    <Compile Remove="Api/**/*.cs" />
+    <Compile Remove="Contracts/**/*.cs" />
+    <Content Remove="Api/**/*" />
+    <Content Remove="Contracts/**/*" />
+    <None Remove="Api/**/*" />
+    <None Remove="Contracts/**/*" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Sentry.AspNetCore" Version="7.1.0" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16" />
     <PackageReference Include="Microsoft.Extensions.Caching.StackExchangeRedis" Version="10.0.16" />
@@ -28,9 +27,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- The database SQL travels with the output: the startup bootstrap
-         runs it (schema + procedures always; seed when the database is
-         empty). The .dockerignore already excludes bin/obj from the build context. -->
+
     <Content Include="..\..\..\database\schema.sql" Link="database\schema.sql">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
@@ -38,6 +35,9 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="..\..\..\database\seed.sql" Link="database\seed.sql">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\..\..\database\quartz.sql" Link="database\quartz.sql">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>

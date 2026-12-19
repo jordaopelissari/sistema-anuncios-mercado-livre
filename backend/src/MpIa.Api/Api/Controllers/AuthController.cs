@@ -7,15 +7,6 @@ using MpIa.Service;
 
 namespace MpIa.Api.Api.Controllers;
 
-/// <summary>
-/// Auth: who the caller is (the Keycloak token) and the legacy login
-/// (switched off by default).
-///
-/// The MAIN login does not go through here: the front redirects to the
-/// Keycloak page (realm MP-IA) and comes back with the code; the token
-/// comes from Keycloak. GET /api/auth/me reads the user from the Bearer <redacted> GET
-/// /api/auth/login only exists with Auth:LegacyLogin:Enabled = true (dev).
-/// </summary>
 [ApiController]
 [Route("api/auth")]
 public sealed class AuthController(
@@ -42,10 +33,6 @@ public sealed class AuthController(
             User.FindFirst("email")?.Value ?? User.FindFirst(ClaimTypes.Email)?.Value ?? "");
     }
 
-    /// <summary>
-    /// Legacy password login (hash in the credentials table). OFF by
-    /// default — only enable in dev without Keycloak (Auth:LegacyLogin:Enabled).
-    /// </summary>
     [HttpPost("login")]
     [AllowAnonymous]
     [IgnoreAntiforgeryToken]
@@ -59,8 +46,7 @@ public sealed class AuthController(
             {
                 error = "Login por senha desligado: entre pela página do Keycloak.",
             });
-        // Same captcha as the signup when configured: the token
-        // travels in a header so the login DTO stays untouched.
+
         var ip = SecurityHardening.ClientIp(HttpContext, config);
         var captcha = Request.Headers["X-Turnstile-Token"].ToString();
         if (!await turnstile.ValidateAsync(captcha, ip, ct))

@@ -26,5 +26,15 @@
   "include": [
     "src",
     "vite.config.ts"
+  ],
+  "exclude": [
+    "src/features/configuracoes",
+    "src/features/inicio",
+    "src/features/integracao",
+    "src/features/perguntas",
+    "src/features/planos",
+    "src/features/precos",
+    "src/features/relatorios",
+    "src/features/republicar"
   ]
 }

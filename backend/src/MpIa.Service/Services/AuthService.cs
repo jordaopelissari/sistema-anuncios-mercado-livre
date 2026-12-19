@@ -1,0 +1,26 @@
+using Microsoft.Extensions.Configuration;
+using MpIa.Domain;
+using MpIa.Domain.Interfaces;
+
+namespace MpIa.Service.Services;
+
+public sealed class AuthService(
+    IUserRepository users,
+    ITokenService tokens,
+    IConfiguration config) : IAuthService
+{
+    public async Task<LegacyLoginResponseDto?> LegacyLoginAsync(
+        string username, string password, CancellationToken ct = default)
+    {
+        if (!config.GetValue("Auth:LegacyLogin:Enabled", false))
+            return null;
+        var normalized = username.Trim().ToLowerInvariant();
+        var credential = await users.GetCredentialAsync(normalized, ct);
+        if (credential is null
+            || !PasswordService.Verify(password, credential.PasswordHash))
+            return new LegacyLoginResponseDto(false, "", "", "");
+        return new LegacyLoginResponseDto(
+            true, normalized, credential.Role,
+            tokens.Issue(normalized, credential.Role));
+    }
+}

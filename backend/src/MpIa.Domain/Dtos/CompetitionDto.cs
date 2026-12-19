@@ -1,0 +1,16 @@
+using System.Text.Json.Serialization;
+
+namespace MpIa.Domain;
+
+public record CompetitionDto(
+    int AdId,
+    string CatalogProductId,
+    string Status,
+    decimal? PriceToWin,
+    decimal CurrentPrice,
+    double VisitShare,
+    int CompetitorsSharingFirstPlace,
+    IReadOnlyList<string> Boosts,
+    string WinnerSeller,
+    decimal? WinnerPrice,
+    DateTime ReadAt);
