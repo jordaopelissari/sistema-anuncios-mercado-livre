@@ -72,7 +72,7 @@ public static class SecurityHardening
                 permitLimit: 600, windowSeconds: 60);
 
             AddPolicy(o, config, PublicRead,
-                permitLimit: 300, windowSeconds: 60);
+                permitLimit: 60, windowSeconds: 60);
         });
         return services;
     }
