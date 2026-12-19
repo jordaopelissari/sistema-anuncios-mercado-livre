@@ -314,22 +314,25 @@ export async function rest<T>(
         })
       : null;
   if (!res.ok || envelope?.success === false) {
-    const message =
+    const correlationId =
+      typeof envelope?.correlationId === "string"
+        ? envelope.correlationId
+        : "";
+    const baseMessage =
       typeof envelope?.error?.message === "string" &&
       envelope.error.message
         ? envelope.error.message
-        : body && typeof body === "object" && "error" in body
-          ? String((body as { error: unknown }).error)
-          : `A chamada ${method} ${path} falhou (HTTP ${res.status}).`;
+        : "Algo deu errado. Tente de novo.";
     throw new ActionCallError(
-      message,
+      correlationId
+        ? `${baseMessage} Se o problema continuar, entre em ` +
+          `contato informando o código ${correlationId}.`
+        : baseMessage,
       res.status,
       typeof envelope?.error?.code === "string"
         ? envelope.error.code
         : "",
-      typeof envelope?.correlationId === "string"
-        ? envelope.correlationId
-        : "",
+      correlationId,
     );
   }
   return (envelope ? envelope.data : body) as T;
@@ -343,7 +346,7 @@ export function setFailureNoticeText(fn: FailureNoticeText): void {
   failureNoticeText = fn;
 }
 
-function showFailureNotice(): void {
+function showFailureNotice(error?: unknown): void {
   const id = "action-failure-notice";
   let el = document.getElementById(id);
   if (!el) {
@@ -353,14 +356,20 @@ function showFailureNotice(): void {
     el.style.cssText =
       "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9999;" +
       "background:#1a1a1e;color:#f5f4f0;padding:10px 16px;border-radius:10px;" +
-      "font:600 14px system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.35)";
+      "font:600 14px system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.35);" +
+      "max-width:min(92vw,560px);text-align:center;user-select:all";
     document.body.appendChild(el);
   }
-  el.textContent = failureNoticeText();
+  const correlationId =
+    error instanceof ActionCallError ? error.correlationId : "";
+  el.textContent = correlationId
+    ? `${failureNoticeText()} Se o problema continuar, entre em ` +
+      `contato informando o código ${correlationId}.`
+    : failureNoticeText();
   el.style.display = "block";
   window.setTimeout(() => {
     if (el) el.style.display = "none";
-  }, 4000);
+  }, 8000);
 }
 
 export const spaceQueryClient = new QueryClient({
@@ -386,7 +395,7 @@ export const spaceQueryClient = new QueryClient({
 
       if (!mutation.options.onError && !mutation.options.onSettled) {
         console.error(error);
-        showFailureNotice();
+        showFailureNotice(error);
       }
     },
   }),
