@@ -26,6 +26,7 @@ public static class PipelineExtensions
         }
         app.UseAuthentication();
         app.UseMiddleware<ExampleUserGuardMiddleware>();
+        app.UseMiddleware<StoreAccessMiddleware>();
         app.UseAuthorization();
         app.UseMiddleware<AntiforgeryFailureMiddleware>();
         app.UseAntiforgery();
