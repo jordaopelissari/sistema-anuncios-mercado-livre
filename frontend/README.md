@@ -1,6 +1,6 @@
 # Front React — projeto apartado do backend
 
-Este front é um projeto **apartado** da solução C# (`../backend/SistemaAnuncios.slnx`,
+Este front é um projeto **apartado** da solução C# (`../backend/FarolMl.slnx`,
 só backend). Ele vive no mesmo repositório, mas roda e é publicado sozinho.
 
 ## Como roda
