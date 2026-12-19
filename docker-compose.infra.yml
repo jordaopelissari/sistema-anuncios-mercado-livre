@@ -82,10 +82,9 @@ services:
     # vazio) — quem já tem o realm criado não recebe mudanças do
     # MP-IA-realm.json; nesse caso recrie o banco do Keycloak (down -v)
     # ou reimporte o realm pelo console do Keycloak.
-    command: start-dev --import-realm --health-enabled=true --spi-theme--welcome-theme=mpia
+    command: start-dev --import-realm --health-enabled=true --spi-theme-welcome-theme=mpia
     environment:
-      FAROLML_KEYCLOAK_CONFIG_HASH: "passkey-rp-farolml-welcome-3"
-      KC_SPI_THEME__WELCOME_THEME: mpia
+      FAROLML_KEYCLOAK_CONFIG_HASH: "passkey-rp-farolml-welcome-4"
       KC_SPI_THEME_WELCOME_THEME: mpia
       KEYCLOAK_ADMIN: admin
       KEYCLOAK_ADMIN_PASSWORD: &kc-admin-password <redacted>
