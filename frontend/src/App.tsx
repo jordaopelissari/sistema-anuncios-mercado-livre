@@ -29,7 +29,7 @@ import {
   startKeycloakLogin,
 } from "./lib/keycloak";
 import { clearLegacySession, resetAntiforgeryToken, setUnauthorizedHandler } from "./lib/space-sdk/client";
-import { DEFAULT_AD_TEMPLATE, DEFAULT_BANNER, LOGO_CLASS, LOGO_SIZE_PX, bannerLogoSrc, BANNER_BAR_CLASS, buildAdHtml, permissionsFor, sessionFromMe, type AdTemplate, type Appearance, type Banner, type Page, type SessionUser, type StartField, type Store, type UserPermissions } from "./lib/app-helpers";
+import { DEFAULT_AD_TEMPLATE, DEFAULT_BANNER, LOGO_CLASS, LOGO_SIZE_PX, bannerLogoSrc, BANNER_BAR_CLASS, buildAdHtml, permissionsFor, sessionFromMe, type AdTemplate, type Banner, type Page, type SessionUser, type StartField, type Store, type UserPermissions } from "./lib/app-helpers";
 
 export function App() {
   const queryClient = useQueryClient();
