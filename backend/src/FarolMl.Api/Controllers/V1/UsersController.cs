@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using FarolMl.Domain;
+using FarolMl.Api.Filters;
 using FarolMl.Api.Middlewares;
 using FarolMl.Domain.Interfaces;
 
@@ -49,12 +50,17 @@ public sealed class UsersController(
         var email = ControllerUtil.Str(body, "email");
         if (string.IsNullOrWhiteSpace(email))
             throw new AppException("Campo 'email' é obrigatório.");
-        var (user, password, provisioned) = await service.CreateUserAsync(companyId, username, email, ct);
+        var connectionMethod = ControllerUtil.Str(body, "connection_method");
+        if (connectionMethod.Length == 0) connectionMethod = "password";
+        if (connectionMethod is not ("google" or "password"))
+            throw new AppException("Forma de conexão inválida.");
+        var (user, password, provisioned) = await service.CreateUserAsync(companyId, username, email, connectionMethod, ct);
         return Ok(new
         {
             ok = true,
             username = user,
-            senha_gerada = password,
+            senha_gerada = connectionMethod == "google" ? "" : password,
+            connection_method = connectionMethod,
             keycloak_provisioned = provisioned,
         });
     }
@@ -91,6 +97,7 @@ public sealed class UsersController(
         return Ok(new { ok = true });
     }
 
+    [RequireStepUp]
     [HttpPatch("api/v1/companies/{companyId:guid}/users/{username}/connection")]
     public async Task<ActionResult<object>> SaveConnection(
         Guid companyId, string username,
@@ -107,13 +114,23 @@ public sealed class UsersController(
         if (method is not ("google" or "password")
             || second is not ("none" or "totp" or "passkey"))
             throw new AppException("Forma de conexão inválida.");
+        var current = await permissions.GetPermissionAsync(
+            companyId, username, ct);
+        if (current is null)
+            throw new AppException(
+                "Usuário não encontrado nesta loja.", "not_found", 404);
+        if (!string.Equals(current.ConnectionMethod, method,
+                StringComparison.OrdinalIgnoreCase))
+            throw new AppException(
+                "A forma de conexão é escolhida no cadastro e não pode ser trocada depois.",
+                "connection_method_locked", 409);
         await permissions.SaveConnectionAsync(
-            companyId, username, method,
-            method == "google" ? "none" : second, ct);
-        if (method == "password" && second == "passkey")
+            companyId, username, current.ConnectionMethod,
+            current.ConnectionMethod == "google" ? "none" : second, ct);
+        if (current.ConnectionMethod == "password" && second == "passkey")
             await provisioning.AddRequiredActionAsync(
                 username, "webauthn-register", ct);
-        else if (method == "password" && second == "totp")
+        else if (current.ConnectionMethod == "password" && second == "totp")
             await provisioning.AddRequiredActionAsync(
                 username, "CONFIGURE_TOTP", ct);
         return Ok(new { ok = true });

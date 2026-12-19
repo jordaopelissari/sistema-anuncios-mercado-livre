@@ -35,6 +35,7 @@ export function UsersSettings(props: {
   const [selected, setSelected] = useState<string | null>(null);
   const [newName, setNewName] = useState("");
   const [newEmail, setNewEmail] = useState("");
+  const [newConnectionMethod, setNewConnectionMethod] = useState("password");
   const [createError, setCreateError] = useState<string | null>(null);
   const [createdNote, setCreatedNote] = useState<string | null>(null);
 
@@ -50,16 +51,16 @@ export function UsersSettings(props: {
   });
 
   const createMutation = useMutation({
-    mutationFn: async (vars: { username: string; email: string }) =>
+    mutationFn: async (vars: { username: string; email: string; connectionMethod: string }) =>
       await api.createUser({ storeId: props.storeId, ...vars }),
     onSuccess: (data) => {
       setNewName("");
       setNewEmail("");
       setCreateError(null);
       setCreatedNote(
-        data.senha_gerada
-          ? `Usuário ${data.username} cadastrado. A senha gerada dele é: ${data.senha_gerada} — avise para ele anotar agora: ela só aparece desta vez e nada foi enviado por e-mail.`
-          : `Usuário ${data.username} cadastrado. Ele recebe as instruções de acesso pelo e-mail cadastrado.`,
+        data.connection_method === "google"
+          ? `Usuário ${data.username} cadastrado para entrar com Google, usando o e-mail ${newEmail}. A forma de conexão fica fixa.`
+          : `Usuário ${data.username} cadastrado. A senha gerada dele é: ${data.senha_gerada} — avise para ele anotar agora: ela só aparece desta vez e nada foi enviado por e-mail. A forma de conexão fica fixa.`,
       );
       invalidate();
 
@@ -125,7 +126,7 @@ export function UsersSettings(props: {
       return;
     }
     setCreateError(null);
-    createMutation.mutate({ username: name, email });
+    createMutation.mutate({ username: name, email, connectionMethod: newConnectionMethod });
   }
 
   const inputClass =
@@ -321,6 +322,29 @@ export function UsersSettings(props: {
               placeholder="nome@empresa.com"
               className={`${inputClass} mt-1`}
             />
+            <fieldset className="mt-3">
+              <legend className={labelClass}>Como ele vai entrar</legend>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                {[
+                  { id: "password", title: "E-mail e senha", text: "Senha gerada aqui, uma única vez." },
+                  { id: "google", title: "Google", text: "Entra com a conta Google deste e-mail." },
+                ].map((option) => (
+                  <button
+                    key={option.id}
+                    type="button"
+                    onClick={() => setNewConnectionMethod(option.id)}
+                    aria-pressed={newConnectionMethod === option.id}
+                    className={`rounded-[var(--radius)] border p-3 text-left ${newConnectionMethod === option.id ? "border-[var(--accent-strong)] bg-[var(--accent)]/10" : "border-[var(--border)] bg-[var(--surface)]"}`}
+                  >
+                    <span className="block text-sm font-extrabold">{option.title}</span>
+                    <span className="mt-0.5 block text-xs leading-relaxed text-[var(--dim)]">{option.text}</span>
+                  </button>
+                ))}
+              </div>
+              <p className="mt-1.5 text-xs leading-relaxed text-[var(--dim)]">
+                A forma de conexão é escolhida agora e não troca depois. Biometria e autenticador são opcionais e ele liga nas Configurações.
+              </p>
+            </fieldset>
             <button
               type="submit"
               disabled={createMutation.isPending}
@@ -330,10 +354,7 @@ export function UsersSettings(props: {
               {createMutation.isPending ? "Cadastrando…" : "Cadastrar"}
             </button>
             <p className="mt-1.5 text-xs leading-relaxed text-[var(--dim)]">
-              O e-mail é obrigatório em todo cadastro. Ao cadastrar, uma
-              senha é gerada para o usuário: ela aparece aqui, uma
-              única vez, para você avisar a ele — e nada é enviado por
-              e-mail. Ele começa só
+              O e-mail é obrigatório em todo cadastro. Com e-mail e senha, a senha gerada aparece aqui uma única vez e nada é enviado por e-mail. Ele começa só
               vendo os anúncios — as liberações são com o super usuário
               de controle desta conta.
             </p>

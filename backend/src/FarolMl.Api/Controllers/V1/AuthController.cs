@@ -42,7 +42,7 @@ public sealed class AuthController(
             properties.Items["kc_idp_hint"] = identityProvider.Trim();
         if (!string.IsNullOrWhiteSpace(loginHint))
             properties.Items["login_hint"] = loginHint.Trim();
-        if (action is "webauthn-register" or "CONFIGURE_TOTP")
+        if (action is "webauthn-register" or "CONFIGURE_TOTP" or "UPDATE_PASSWORD")
             properties.Items["kc_action"] = action;
         return Challenge(properties,
             AuthenticationExtensions.OpenIdConnectScheme);
@@ -82,6 +82,17 @@ public sealed class AuthController(
             properties.Items["farolml_theme"] = theme;
         return Challenge(properties,
             AuthenticationExtensions.OpenIdConnectScheme);
+    }
+
+    [HttpGet("passkey-status")]
+    [Authorize]
+    public async Task<ActionResult<PasskeyStatusDto>> PasskeyStatus(
+        CancellationToken ct = default)
+    {
+        var username = CurrentMe()?.Username ?? "";
+        var registered = username.Length > 0
+            && await provisioning.HasPasskeyAsync(username, ct);
+        return new PasskeyStatusDto(registered);
     }
 
     [HttpGet("me")]

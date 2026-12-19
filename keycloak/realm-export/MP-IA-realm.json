@@ -245,10 +245,13 @@
   "webAuthnPolicyAuthenticatorAttachment": "not specified",
   "webAuthnPolicyRequireResidentKey": "required",
   "webAuthnPolicyUserVerificationRequirement": "required",
-  "webAuthnPolicyCreateTimeout": 0,
+  "webAuthnPolicyCreateTimeout": 120,
   "webAuthnPolicyAvoidSameAuthenticatorRegister": true,
   "webAuthnPolicyAcceptableAaguids": [],
-  "webAuthnPolicyExtraOrigins": [],
+  "webAuthnPolicyExtraOrigins": [
+    "https://www.farolml.com.br",
+    "https://farolml.com.br"
+  ],
   "requiredActions": [
     {
       "alias": "CONFIGURE_TOTP",
@@ -339,5 +342,11 @@
   "webAuthnPolicyPasswordlessUserVerificationRequirement": "required",
   "webAuthnPolicyPasswordlessAttestationConveyancePreference": "none",
   "webAuthnPolicyPasswordlessAvoidSameAuthenticatorRegister": true,
-  "webAuthnPolicyPasswordlessCreateTimeout": 0
+  "webAuthnPolicyPasswordlessCreateTimeout": 120,
+  "webAuthnPolicyRpId": "farolml.com.br",
+  "webAuthnPolicyPasswordlessRpId": "farolml.com.br",
+  "webAuthnPolicyPasswordlessExtraOrigins": [
+    "https://www.farolml.com.br",
+    "https://farolml.com.br"
+  ]
 }

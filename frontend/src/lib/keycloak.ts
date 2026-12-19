@@ -32,14 +32,20 @@ export async function startKeycloakLogin(options?: {
   window.location.assign(`${base}/api/v1/auth/login?${params}`);
 }
 
-export async function startPasskeyRegistration(): Promise<void> {
+export async function startKeycloakAction(
+  action: "webauthn-register" | "CONFIGURE_TOTP" | "UPDATE_PASSWORD",
+): Promise<void> {
   const base = await getApiBaseUrl();
   const params = new URLSearchParams({
     return_url: window.location.origin + "/",
     theme: themeParam(),
-    action: "webauthn-register",
+    action,
   });
   window.location.assign(`${base}/api/v1/auth/login?${params}`);
+}
+
+export async function startPasskeyRegistration(): Promise<void> {
+  await startKeycloakAction("webauthn-register");
 }
 
 export async function keycloakAccountUrl(): Promise<string> {
