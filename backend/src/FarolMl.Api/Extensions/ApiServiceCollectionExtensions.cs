@@ -34,6 +34,14 @@ public static class ApiServiceCollectionExtensions
                 o.JsonSerializerOptions.DictionaryKeyPolicy =
                     JsonNamingPolicy.SnakeCaseLower;
             });
+        builder.Services.Configure<ApiBehaviorOptions>(o =>
+            o.InvalidModelStateResponseFactory = _ =>
+                new BadRequestObjectResult(new
+                {
+                    error = "Dados inválidos. Confira as informações " +
+                            "e tente de novo.",
+                    code = "invalid_request",
+                }));
         builder.Services.AddScoped<SeedOnlyFilter>();
         var dataProtection = builder.Services.AddDataProtection()
             .SetApplicationName("FarolML");

@@ -16,6 +16,24 @@ public sealed class ExceptionHandlingMiddleware(
             http.Response.StatusCode = StatusCodes.Status400BadRequest;
             await http.Response.WriteAsJsonAsync(new { error = ex.Message });
         }
+        catch (BadHttpRequestException ex)
+        {
+            log.LogWarning(
+                "Requisição recusada em {Method} {Path}: {Status}",
+                http.Request.Method, http.Request.Path, ex.StatusCode);
+            http.Response.StatusCode = ex.StatusCode;
+            await http.Response.WriteAsJsonAsync(new
+            {
+                error = ex.StatusCode ==
+                        StatusCodes.Status413PayloadTooLarge
+                    ? "O conteúdo enviado é maior que o permitido."
+                    : "Requisição inválida.",
+                code = ex.StatusCode ==
+                        StatusCodes.Status413PayloadTooLarge
+                    ? "payload_too_large"
+                    : "invalid_request",
+            });
+        }
         catch (Exception ex)
         {
             log.LogError(ex, "Falha não tratada em {Path}", http.Request.Path);
