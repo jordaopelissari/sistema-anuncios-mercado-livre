@@ -45,7 +45,7 @@ export function ConnectionSettings(props: {
     device === "iphone" ? ScanFace : device === "android" ? Fingerprint : Keyboard;
   const deviceTitle =
     device === "iphone"
-      ? "Face ID neste iPhone"
+      ? "Face ID neste aparelho"
       : device === "android"
         ? "Digital neste Android"
         : "Chave deste computador";
@@ -158,12 +158,20 @@ export function ConnectionSettings(props: {
               </span>
               <div className="min-w-0">
                 <h3 className="text-lg leading-tight font-extrabold">
-                  {passkeyRegistered ? "Biometria já cadastrada" : deviceTitle}
+                  {passkeyQuery.isPending
+                    ? "Biometria"
+                    : passkeyRegistered
+                      ? "Biometria já cadastrada"
+                      : deviceTitle}
                 </h3>
                 <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
-                  {passkeyRegistered
-                    ? "Sua conta já tem biometria. Neste aparelho, se ela já foi salva, é só confirmar quando o FarolML pedir. Para outro aparelho, cadastre nele."
-                    : deviceText}
+                  {passkeyQuery.isPending
+                    ? "Conferindo se este aparelho já tem biometria…"
+                    : passkeyQuery.isError
+                      ? "Não deu para conferir agora. Se já cadastrou neste aparelho, ela continua valendo; para cadastrar, toque abaixo."
+                      : passkeyRegistered
+                        ? "Sua conta já tem biometria. Neste aparelho, se ela já foi salva, é só confirmar quando o FarolML pedir. Para outro aparelho, cadastre nele."
+                        : deviceText}
                 </p>
               </div>
               {passkeyRegistered ? (
@@ -222,8 +230,8 @@ export function ConnectionSettings(props: {
                   type="button"
                   disabled={mutation.isPending}
                   onClick={() => setPendingSecond(option.id)}
-                  aria-pressed={pendingSecond === option.id || second === option.id}
-                  className={optionClass(pendingSecond === option.id || second === option.id)}
+                  aria-pressed={pendingSecond ? pendingSecond === option.id : second === option.id}
+                  className={optionClass(pendingSecond ? pendingSecond === option.id : second === option.id)}
                 >
                   <option.icon size={18} aria-hidden className="shrink-0" />
                   <span className="text-sm font-extrabold">{option.title}</span>
