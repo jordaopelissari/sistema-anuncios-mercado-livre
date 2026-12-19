@@ -15,7 +15,7 @@ public sealed class TurnstileValidator(
     private readonly string _secretKey =
         config["Security:Turnstile:SecretKey"] ?? "";
 
-    public bool Enabled => _secretKey.Length > 0;
+    public bool Enabled => false;
 
     public async Task<bool> ValidateAsync(
         string token, string remoteIp, CancellationToken ct = default)
