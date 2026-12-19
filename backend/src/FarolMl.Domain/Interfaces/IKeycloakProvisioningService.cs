@@ -8,4 +8,6 @@ public interface IKeycloakProvisioningService
         string displayName = "", string[]? requiredActions = null);
     Task<bool> UpdatePasswordAsync(
         string username, string newPassword, CancellationToken ct = default);
+    Task<bool> RevokeUserSessionsAsync(
+        string username, CancellationToken ct = default);
 }

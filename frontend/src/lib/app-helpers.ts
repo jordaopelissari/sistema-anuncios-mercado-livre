@@ -1,10 +1,11 @@
-import { SESSION_KEY, readStoredSession, setFailureNoticeText } from "./space-sdk/client";
+import { setFailureNoticeText } from "./space-sdk/client";
 import { actionFields } from "./space-sdk/fields";
 import { api, type ApiRequest } from "../api/client";
 import type {
   AppSettings as ApiAppSettings,
   Banner as ApiBanner,
   LookupProduct as ApiLookupProduct,
+  Me as ApiMe,
   Store as ApiStore,
   UserPermissions as ApiUserPermissions,
 } from "../api/types";
@@ -40,29 +41,14 @@ export type SessionUser = {
   firstName?: string | null;
   role: UserRole;
   storeId: string | null;
-
-  token: string | null;
-  refreshToken?: string | null;
-  expiresAt?: number | null;
-
-  idToken: string | null;
 };
 
-export { SESSION_KEY };
-
-export function readSession(): SessionUser | null {
-  const stored = readStoredSession();
-  if (!stored || !stored.username) return null;
-
+export function sessionFromMe(me: ApiMe): SessionUser {
   return {
-    username: stored.username,
-    firstName: stored.firstName ?? null,
-    role: stored.role,
-    storeId: stored.storeId,
-    token: stored.token,
-    refreshToken: stored.refreshToken ?? null,
-    expiresAt: stored.expiresAt ?? null,
-    idToken: stored.idToken ?? null,
+    username: me.username,
+    firstName: me.first_name ?? null,
+    role: me.role,
+    storeId: me.store_id,
   };
 }
 

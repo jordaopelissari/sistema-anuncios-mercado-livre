@@ -25,22 +25,17 @@ import { QuestionsPage } from "./features/questions/QuestionsPage";
 import { RepublishPage } from "./features/republish/RepublishPage";
 import { ReportsPage } from "./features/reports/ReportsPage";
 import {
-  handleKeycloakCallback,
-  hasKeycloakCallback,
   logout as keycloakLogout,
   startKeycloakLogin,
 } from "./lib/keycloak";
-import { resetAntiforgeryToken, setUnauthorizedHandler } from "./lib/space-sdk/client";
-import { DEFAULT_AD_TEMPLATE, DEFAULT_BANNER, LOGO_CLASS, LOGO_SIZE_PX, SESSION_KEY, bannerLogoSrc, BANNER_BAR_CLASS, buildAdHtml, permissionsFor, readSession, type AdTemplate, type Appearance, type Banner, type Page, type SessionUser, type StartField, type Store, type UserPermissions, type UserRole } from "./lib/app-helpers";
+import { clearLegacySession, resetAntiforgeryToken, setUnauthorizedHandler } from "./lib/space-sdk/client";
+import { DEFAULT_AD_TEMPLATE, DEFAULT_BANNER, LOGO_CLASS, LOGO_SIZE_PX, bannerLogoSrc, BANNER_BAR_CLASS, buildAdHtml, permissionsFor, sessionFromMe, type AdTemplate, type Appearance, type Banner, type Page, type SessionUser, type StartField, type Store, type UserPermissions } from "./lib/app-helpers";
 
 export function App() {
   const queryClient = useQueryClient();
-  const [session, setSession] = useState<SessionUser | null>(() =>
-    readSession(),
-  );
-  const [page, setPage] = useState<Page>(() =>
-    readSession() ? "dashboard" : "home",
-  );
+  const [session, setSession] = useState<SessionUser | null>(null);
+  const [sessionChecked, setSessionChecked] = useState(false);
+  const [page, setPage] = useState<Page>("home");
   const [filter, setFilter] = useState<Stage | "all">("all");
   const [search, setSearch] = useState("");
 
@@ -63,7 +58,7 @@ export function App() {
     queryKey: ["stores"],
     queryFn: () => api.getStores(),
 
-    enabled: !!session?.token,
+    enabled: !!session,
   });
   const stores: Store[] = storesQuery.data?.stores ?? [];
   const currentStore: Store | null =
@@ -104,75 +99,25 @@ export function App() {
   }, [banner.custom_logo_url]);
 
   useEffect(() => {
-    const saved = readSession();
-    if (saved?.token && saved.token.split(".").length !== 3) {
-      try {
-        window.localStorage.removeItem(SESSION_KEY);
-      } catch {
-
-      }
-      resetAntiforgeryToken();
-      setSession(null);
-      setPage("home");
-      return;
-    }
-    if (!hasKeycloakCallback()) return;
+    clearLegacySession();
     let cancelled = false;
     (async () => {
-      const tokens = await handleKeycloakCallback();
-      if (!tokens) {
-        setPage("home");
-        return;
-      }
-
-      const provisional: SessionUser = {
-        username: "",
-        role: "comum",
-        storeId: null,
-        token: tokens.accessToken,
-        refreshToken: tokens.refreshToken,
-        expiresAt: tokens.expiresIn
-          ? Date.now() + tokens.expiresIn * 1000
-          : null,
-        idToken: tokens.idToken,
-      };
       try {
-        window.localStorage.setItem(SESSION_KEY, JSON.stringify(provisional));
-      } catch {
-
-      }
-
-      resetAntiforgeryToken();
-      try {
-        const me = await api.getMe();
+        const status = await api.getSession();
         if (cancelled) return;
-        handleLoginSuccess({
-          username: me.username,
-          firstName: me.first_name,
-          role: me.role,
-          token: tokens.accessToken,
-          refreshToken: tokens.refreshToken,
-          expiresAt: provisional.expiresAt,
-          idToken: tokens.idToken,
-          storeId: me.store_id,
-        });
-      } catch {
-        if (!cancelled) {
-          try {
-            window.localStorage.removeItem(SESSION_KEY);
-          } catch {
-
-          }
-          resetAntiforgeryToken();
-          setSession(null);
-          setPage("home");
+        if (status.authenticated && status.user) {
+          setSession(sessionFromMe(status.user));
+          setPage("dashboard");
         }
+      } catch {
+
+      } finally {
+        if (!cancelled) setSessionChecked(true);
       }
     })();
     return () => {
       cancelled = true;
     };
-
   }, []);
 
   const settingsQuery = useQuery({
@@ -362,43 +307,8 @@ export function App() {
   }, [session, page]);
 
   function persistSession(user: SessionUser) {
-    try {
-      window.localStorage.setItem(SESSION_KEY, JSON.stringify(user));
-    } catch {
-
-    }
-
     resetAntiforgeryToken();
     setSession(user);
-  }
-
-  function handleLoginSuccess(user: {
-    username: string;
-    firstName?: string | null;
-    role: UserRole;
-    token: string | null;
-    refreshToken?: string | null;
-    expiresAt?: number | null;
-    idToken?: string | null;
-    storeId?: string | null;
-  }) {
-
-    let sid: string | null = user.storeId ?? null;
-    if (!sid && user.role === "comum") {
-      const mine = stores.filter((s) => s.members.includes(user.username));
-      if (mine.length === 1) sid = mine[0]?.id ?? null;
-    }
-    persistSession({
-      username: user.username,
-      firstName: user.firstName ?? null,
-      role: user.role,
-      storeId: sid,
-      token: user.token,
-      refreshToken: user.refreshToken ?? null,
-      expiresAt: user.expiresAt ?? null,
-      idToken: user.idToken ?? null,
-    });
-    setPage("dashboard");
   }
 
   function handleEnterSystem() {
@@ -445,11 +355,7 @@ export function App() {
     setUnauthorizedHandler(() => {
       if (unauthorizedHandledRef.current) return;
       unauthorizedHandledRef.current = true;
-      try {
-        window.localStorage.removeItem(SESSION_KEY);
-      } catch {
-
-      }
+      clearLegacySession();
       resetAntiforgeryToken();
       void queryClient.cancelQueries();
       queryClient.clear();
@@ -459,19 +365,12 @@ export function App() {
     return () => setUnauthorizedHandler(null);
   }, [queryClient]);
   useEffect(() => {
-    if (session?.token) unauthorizedHandledRef.current = false;
-  }, [session?.token]);
+    if (session) unauthorizedHandledRef.current = false;
+  }, [session]);
 
   function handleLogout() {
-
-    const idToken = session?.idToken ?? readSession()?.idToken ?? null;
-    try {
-      window.localStorage.removeItem(SESSION_KEY);
-    } catch {
-
-    }
+    clearLegacySession();
     resetAntiforgeryToken();
-
     void queryClient.cancelQueries();
     queryClient.clear();
     setSession(null);
@@ -480,8 +379,7 @@ export function App() {
     setConfirmDelete(null);
     setDescriptionAd(null);
     setPage("home");
-
-    void keycloakLogout(idToken);
+    void keycloakLogout();
   }
 
   function openRegistration(ad: Ad | null) {
@@ -553,8 +451,9 @@ export function App() {
   }
 
   const bootPending =
-    storesQuery.isPending ||
-    settingsQuery.isPending ||
+    !sessionChecked ||
+    (!!session && storesQuery.isPending) ||
+    (!!session && settingsQuery.isPending) ||
     (!!session &&
       session.role === "comum" &&
       !storeId &&
@@ -564,9 +463,7 @@ export function App() {
       (adsQuery.isPending ||
         bannerQuery.isPending ||
         permissionsQuery.isPending));
-  const [booted, setBooted] = useState(
-    () => !readSession() && !hasKeycloakCallback(),
-  );
+  const [booted, setBooted] = useState(false);
   const bootStartRef = useRef(Date.now());
   useEffect(() => {
     if (booted || bootPending) return;

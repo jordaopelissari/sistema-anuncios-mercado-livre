@@ -111,6 +111,31 @@ public sealed class KeycloakProvisioningService(
         }
     }
 
+    public async Task<bool> RevokeUserSessionsAsync(
+        string username, CancellationToken ct = default)
+    {
+        if (!Enabled) return false;
+        try
+        {
+            var admin = await GetAdminTokenAsync(ct);
+            if (admin.Length == 0) return false;
+            var http = httpFactory.CreateClient("keycloak-admin");
+            http.DefaultRequestHeaders.Authorization =
+                new AuthenticationHeaderValue("Bearer", admin);
+            var id = await GetUserIdAsync(http, username, ct);
+            if (id.Length == 0) return false;
+            var resp = await http.PostAsync(
+                $"{BaseUrl}/admin/realms/{Realm}/users/{id}/logout",
+                null, ct);
+            return resp.IsSuccessStatusCode;
+        }
+        catch (Exception ex)
+        {
+            log.LogWarning(ex, "Keycloak: revogar sessões falhou.");
+            return false;
+        }
+    }
+
     private async Task<string> GetUserIdAsync(HttpClient http, string username, CancellationToken ct)
     {
         var resp = await http.GetAsync(

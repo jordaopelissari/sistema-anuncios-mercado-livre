@@ -5,7 +5,6 @@ using Microsoft.OpenApi;
 using FarolMl.Api.Filters;
 using FarolMl.Api.Middlewares;
 using FarolMl.Api.Responses;
-using FarolMl.Service.ServiceExtensions;
 using FarolMl.Domain.Interfaces;
 
 namespace FarolMl.Api.Extensions;
@@ -24,43 +23,13 @@ public static class ApiServiceCollectionExtensions
         });
         builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
         builder.Services.AddProblemDetails();
-        builder.WebHost.UseSentry(
-            (Sentry.AspNetCore.SentryAspNetCoreOptions o) =>
+        builder.WebHost.UseSentry(o =>
         {
             o.Dsn = builder.Configuration["Sentry:Dsn"] ?? string.Empty;
             o.Environment = builder.Environment.EnvironmentName;
             o.SendDefaultPii = false;
             o.TracesSampleRate =
                 builder.Environment.IsDevelopment() ? 1.0 : 0.1;
-            o.SetBeforeBreadcrumb(breadcrumb => new Sentry.Breadcrumb(
-                breadcrumb.Message is { } message
-                    ? LogRedactor.Redact(message)
-                    : "",
-                breadcrumb.Type ?? "",
-                breadcrumb.Data?.ToDictionary(
-                    pair => pair.Key,
-                    pair => LogRedactor.Redact(pair.Value)),
-                breadcrumb.Category,
-                breadcrumb.Level));
-            o.SetBeforeSend((sentryEvent, _) =>
-            {
-                if (sentryEvent.Message?.Formatted is { } formatted)
-                    sentryEvent.Message.Formatted =
-                        LogRedactor.Redact(formatted);
-                foreach (var exception in
-                    sentryEvent.SentryExceptions ?? [])
-                    if (exception.Value is { } value)
-                        exception.Value = LogRedactor.Redact(value);
-                if (sentryEvent.Request is { } request)
-                {
-                    request.Url = LogRedactor.Redact(request.Url);
-                    request.QueryString =
-                        LogRedactor.Redact(request.QueryString);
-                    request.Data = null;
-                    request.Cookies = null;
-                }
-                return sentryEvent;
-            });
         });
         builder.Services.AddPublicEndpointHardening(builder.Configuration);
         builder.Services.AddControllersWithViews(o =>
@@ -96,7 +65,8 @@ public static class ApiServiceCollectionExtensions
             o.Cookie.Name = "mpia-xsrf";
             o.Cookie.SameSite = SameSiteMode.Lax;
             o.Cookie.HttpOnly = true;
-            o.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+            o.Cookie.SecurePolicy =
+                AuthenticationExtensions.CookieSecure(builder.Configuration);
         });
         var origins = builder.Configuration
             .GetSection("Cors:AllowedOrigins").Get<string[]>()
@@ -106,7 +76,8 @@ public static class ApiServiceCollectionExtensions
             .AllowAnyHeader()
             .AllowAnyMethod()
             .AllowCredentials()));
-        builder.Services.AddFarolMlAuthentication(builder.Configuration);
+        builder.Services.AddFarolMlAuthentication(
+            builder.Configuration, builder.Environment);
         builder.Services.AddEndpointsApiExplorer();
         builder.Services.AddSwaggerGen(o =>
         {

@@ -11,7 +11,8 @@ namespace FarolMl.Service.Services;
 public sealed class TokenService(IConfiguration config) : ITokenService
 {
     private string Key => config["Auth:DevSigningKey"]
-        ?? "dev-only-troque-esta-chave-em-producao-0123456789";
+        ?? throw new InvalidOperationException(
+            "Auth:DevSigningKey não configurada.");
 
     public string Issue(string username, string role)
     {
@@ -29,7 +30,7 @@ public sealed class TokenService(IConfiguration config) : ITokenService
             issuer: "mpia-dev",
             audience: "mpia-front",
             claims: claims,
-            expires: DateTime.UtcNow.AddHours(12),
+            expires: DateTime.UtcNow.AddMinutes(5),
             signingCredentials: credentials);
         return new JwtSecurityTokenHandler().WriteToken(token);
     }

@@ -183,6 +183,8 @@ services:
       # do realm para o widget carregar. Sem secret, nada muda.
       TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
       MERCADOLIVRE_USE_LOCAL: ${MERCADOLIVRE_USE_LOCAL:-true}
+      BFF_CLIENT_SECRET: ${BFF_CLIENT_SECRET:-farolml-bff-dev-secret}
+      BFF_BACKCHANNEL_LOGOUT_URL: ${BFF_BACKCHANNEL_LOGOUT_URL:-http://api:8080/api/v1/auth/backchannel-logout}
       EXAMPLE_USERS_PASSWORD: ${EXAMPLE_USERS_PASSWORD:-user}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
     entrypoint: ["/bin/bash", "-c"]
@@ -239,6 +241,103 @@ services:
           -s 'webOrigins=["http://localhost:5173","http://localhost:4173","https://farolml.com.br","https://www.farolml.com.br"]' \
           -s 'attributes."post.logout.redirect.uris"="http://localhost:5173/*##http://localhost:4173/*##https://farolml.com.br/*##https://www.farolml.com.br/*"'
         echo "MP-IA realm: loginTheme=mpia, displayName=FarolML, locale pt-BR, mpia-front redirect/web/post-logout URLs reconciled (dev + farolml.com.br + www)"
+        /opt/keycloak/bin/kcadm.sh update realms/MP-IA \
+          --config /tmp/kcadm.config \
+          -s accessTokenLifespan=300 \
+          -s revokeRefreshToken=true \
+          -s refreshTokenMaxReuse=0 \
+          -s ssoSessionIdleTimeout=1800 \
+          -s ssoSessionMaxLifespan=28800 \
+          -s clientSessionIdleTimeout=1800 \
+          -s clientSessionMaxLifespan=28800 \
+          -s offlineSessionIdleTimeout=1800 \
+          -s offlineSessionMaxLifespanEnabled=true \
+          -s offlineSessionMaxLifespan=28800 \
+          -s accessCodeLifespan=60 \
+          -s bruteForceProtected=true \
+          -s permanentLockout=false \
+          -s maxTemporaryLockouts=0 \
+          -s failureFactor=30 \
+          -s waitIncrementSeconds=60 \
+          -s minimumQuickLoginWaitSeconds=60 \
+          -s maxFailureWaitSeconds=900 \
+          -s quickLoginCheckMilliSeconds=1000 \
+          -s maxDeltaTimeSeconds=43200
+        /opt/keycloak/bin/kcadm.sh update "clients/$$CLIENT_UUID" -r MP-IA \
+          --config /tmp/kcadm.config \
+          -s directAccessGrantsEnabled=false
+        BFF_UUID=$$(/opt/keycloak/bin/kcadm.sh get clients -r MP-IA \
+          --config /tmp/kcadm.config \
+          -q clientId=mpia-bff --fields id --format csv --noquotes)
+        if [ -z "$$BFF_UUID" ]; then
+          /opt/keycloak/bin/kcadm.sh create clients -r MP-IA \
+            --config /tmp/kcadm.config \
+            -s clientId=mpia-bff \
+            -s name="FarolML BFF" \
+            -s enabled=true \
+            -s publicClient=false \
+            -s bearerOnly=false \
+            -s standardFlowEnabled=true \
+            -s directAccessGrantsEnabled=false \
+            -s serviceAccountsEnabled=false \
+            -s "secret=$$BFF_CLIENT_SECRET"
+          BFF_UUID=$$(/opt/keycloak/bin/kcadm.sh get clients -r MP-IA \
+            --config /tmp/kcadm.config \
+            -q clientId=mpia-bff --fields id --format csv --noquotes)
+        fi
+        /opt/keycloak/bin/kcadm.sh update "clients/$$BFF_UUID" -r MP-IA \
+          --config /tmp/kcadm.config \
+          -s enabled=true \
+          -s publicClient=false \
+          -s bearerOnly=false \
+          -s standardFlowEnabled=true \
+          -s directAccessGrantsEnabled=false \
+          -s serviceAccountsEnabled=false \
+          -s "secret=$$BFF_CLIENT_SECRET" \
+          -s 'redirectUris=["http://localhost:5080/api/v1/auth/callback","https://api.farolml.com.br/api/v1/auth/callback"]' \
+          -s 'webOrigins=[]' \
+          -s 'attributes."pkce.code.challenge.method"=S256' \
+          -s 'attributes."post.logout.redirect.uris"="http://localhost:5173/*##http://localhost:4173/*##https://farolml.com.br/*##https://www.farolml.com.br/*"' \
+          -s "attributes.\"backchannel.logout.url\"=$$BFF_BACKCHANNEL_LOGOUT_URL" \
+          -s 'attributes."backchannel.logout.session.required"=true' \
+          -s 'attributes."backchannel.logout.revoke.offline.tokens"=true'
+        existing_mappers=$$(/opt/keycloak/bin/kcadm.sh get \
+          "clients/$$BFF_UUID/protocol-mappers/models" -r MP-IA \
+          --config /tmp/kcadm.config --fields name --format csv --noquotes || true)
+        ensure_attribute_mapper() {
+          mapper_name="$$1"; attribute_name="$$2"
+          if ! printf '%s\n' "$$existing_mappers" | grep -qx "$$mapper_name"; then
+            /opt/keycloak/bin/kcadm.sh create \
+              "clients/$$BFF_UUID/protocol-mappers/models" -r MP-IA \
+              --config /tmp/kcadm.config \
+              -s "name=$$mapper_name" \
+              -s protocol=openid-connect \
+              -s protocolMapper=oidc-usermodel-attribute-mapper \
+              -s consentRequired=false \
+              -s "config.\"user.attribute\"=$$attribute_name" \
+              -s "config.\"claim.name\"=$$attribute_name" \
+              -s 'config."jsonType.label"=String' \
+              -s 'config.multivalued=false' \
+              -s 'config."userinfo.token.claim"=true' \
+              -s 'config."id.token.claim"=true' \
+              -s 'config."access.token.claim"=true'
+          fi
+        }
+        ensure_attribute_mapper store_id store_id
+        ensure_attribute_mapper loja loja
+        if ! printf '%s\n' "$$existing_mappers" | grep -qx "audience-mpia-api"; then
+          /opt/keycloak/bin/kcadm.sh create \
+            "clients/$$BFF_UUID/protocol-mappers/models" -r MP-IA \
+            --config /tmp/kcadm.config \
+            -s name=audience-mpia-api \
+            -s protocol=openid-connect \
+            -s protocolMapper=oidc-audience-mapper \
+            -s consentRequired=false \
+            -s 'config."included.client.audience"=mpia-api' \
+            -s 'config."id.token.claim"=false' \
+            -s 'config."access.token.claim"=true'
+        fi
+        echo "MP-IA realm: BFF token 300s, refresh rotation sem reuso, sessao 30min/8h, brute force explicito, mpia-bff confidencial reconciliado"
         # Production email via Resend (docs/email-resend.md): only when
         # RESEND_API_KEY and EMAIL_FROM are set in the environment.
         # Idempotent — reapplying the same SMTP every start is a no-op,

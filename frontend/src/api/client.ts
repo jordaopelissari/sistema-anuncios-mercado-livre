@@ -8,6 +8,7 @@ import type {
   MlImportStatus,
   LookupProduct,
   Me,
+  SessionStatus,
   AnswerSuggestion,
   BuyerQuestion,
   CatalogSheetSearchResponse,
@@ -55,6 +56,8 @@ type AdUpsertArgs = {
 export const api = {
 
   getMe: () => rest<Me>("GET", "/api/v1/auth/me"),
+  getSession: () =>
+    rest<SessionStatus>("GET", "/api/v1/auth/session", { public: true }),
 
   getSignupOptions: () =>
     rest<SignupOptions>("GET", "/api/v1/signup/options", { public: true }),

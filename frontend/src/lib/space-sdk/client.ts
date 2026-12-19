@@ -73,90 +73,15 @@ export function setApiBaseUrlOverride(url: string | null): void {
   }
 }
 
-export const SESSION_KEY = "uniao-app-session-v2";
+const LEGACY_SESSION_KEY = "uniao-app-session-v2";
 
-export interface StoredSession {
-  username: string;
-  firstName?: string | null;
-  role: "admin" | "comum";
-  storeId: string | null;
-  token: string | null;
-  refreshToken?: string | null;
-  expiresAt?: number | null;
-
-  idToken?: string | null;
-}
-
-export function readStoredSession(): StoredSession | null {
+export function clearLegacySession(): void {
   try {
-    const raw = window.localStorage.getItem(SESSION_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<StoredSession>;
-
-    return {
-      username: typeof parsed.username === "string" ? parsed.username : "",
-      firstName:
-        typeof parsed.firstName === "string" ? parsed.firstName : null,
-      role: parsed.role === "admin" ? "admin" : "comum",
-      storeId: typeof parsed.storeId === "string" ? parsed.storeId : null,
-      token: typeof parsed.token === "string" ? parsed.token : null,
-      refreshToken:
-        typeof parsed.refreshToken === "string" ? parsed.refreshToken : null,
-      expiresAt: typeof parsed.expiresAt === "number" ? parsed.expiresAt : null,
-      idToken: typeof parsed.idToken === "string" ? parsed.idToken : null,
-    };
+    window.localStorage.removeItem(LEGACY_SESSION_KEY);
+    window.sessionStorage.removeItem("mpia-kc-state");
+    window.sessionStorage.removeItem("mpia-kc-verifier");
   } catch {
-    return null;
-  }
-}
 
-function sessionToken(): string | null {
-  return readStoredSession()?.token ?? null;
-}
-
-export async function refreshSessionToken(): Promise<boolean> {
-  const session = readStoredSession();
-  if (!session?.refreshToken) return false;
-  try {
-    const cfg = await getRuntimeConfig();
-    const body = new URLSearchParams({
-      grant_type: "refresh_token",
-      client_id: cfg.keycloakClientId,
-      refresh_token: session.refreshToken,
-    });
-    const res = await fetch(
-      `${cfg.keycloakUrl}/realms/${cfg.keycloakRealm}/protocol/openid-connect/token`,
-      {
-        method: "POST",
-        headers: { "content-type": "application/x-www-form-urlencoded" },
-        body,
-      },
-    );
-    if (!res.ok) return false;
-    const data = (await res.json()) as {
-      access_token?: string;
-      refresh_token?: string;
-      expires_in?: number;
-      id_token?: string;
-    };
-    if (!data.access_token) return false;
-    window.localStorage.setItem(
-      SESSION_KEY,
-      JSON.stringify({
-        ...session,
-        token: data.access_token,
-        refreshToken: data.refresh_token ?? session.refreshToken,
-        expiresAt: data.expires_in
-          ? Date.now() + data.expires_in * 1000
-          : session.expiresAt ?? null,
-        idToken: data.id_token ?? session.idToken ?? null,
-      }),
-    );
-
-    resetAntiforgeryToken();
-    return true;
-  } catch {
-    return false;
   }
 }
 
@@ -171,13 +96,8 @@ export function fetchAntiforgeryToken(): Promise<string | null> {
     antiforgeryToken = (async () => {
       try {
         const base = await getApiBaseUrl();
-        const headers: Record<string, string> = {};
-
-        const bearer = sessionToken();
-        if (bearer) headers["authorization"] = `Bearer ${bearer}`;
         const res = await fetch(`${base}/api/v1/antiforgery/token`, {
           credentials: "include",
-          headers,
         });
         if (!res.ok) return null;
         const body = (await res.json()) as {
@@ -252,15 +172,6 @@ export async function rest<T>(
   }
   const url = `${base}${path}${query.size ? `?${query.toString()}` : ""}`;
   const headers: Record<string, string> = {};
-  const bearer = sessionToken();
-
-  if (path.startsWith("/api/v1/") && !bearer && !opts.public) {
-    throw new ActionCallError(
-      "Sessão não iniciada: faça login para continuar.",
-      401,
-    );
-  }
-  if (bearer) headers["authorization"] = `Bearer ${bearer}`;
   const isWrite = method !== "GET";
   if (isWrite) {
     headers["content-type"] = "application/json";
@@ -279,16 +190,6 @@ export async function rest<T>(
     });
 
   let res = await doFetch();
-
-  if (res.status === 401 && bearer && (await refreshSessionToken())) {
-    const fresh = sessionToken();
-    if (fresh) headers["authorization"] = `Bearer ${fresh}`;
-    if (isWrite) {
-      const xsrf = await fetchAntiforgeryToken();
-      if (xsrf) headers["x-xsrf-token"] = xsrf;
-    }
-    res = await doFetch();
-  }
   let body: unknown = await res.clone().json().catch(() => null);
 
   const antiforgeryFailed =
@@ -303,9 +204,19 @@ export async function rest<T>(
     res = await doFetch();
     body = await res.clone().json().catch(() => null);
   }
-  if (res.status === 401 && bearer) {
-
+  if (res.status === 401 && !opts.public) {
     unauthorizedHandler?.();
+  }
+  const stepUpRequired =
+    res.status === 403 &&
+    body !== null &&
+    typeof body === "object" &&
+    (body as { code?: unknown }).code === "step_up_required";
+  if (stepUpRequired) {
+    const returnUrl = encodeURIComponent(window.location.href);
+    window.location.assign(
+      `${base}/api/v1/auth/step-up?return_url=${returnUrl}`,
+    );
   }
   const envelope =
     body && typeof body === "object" && "success" in body
