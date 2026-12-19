@@ -33,8 +33,23 @@ public sealed class AuthController(
                     ?? User.FindFirst("loja")?.Value,
                 out var storeId) && storeId != Guid.Empty
                 ? storeId : null,
-            User.FindFirst("email")?.Value ?? User.FindFirst(ClaimTypes.Email)?.Value ?? "");
+            User.FindFirst("email")?.Value ?? User.FindFirst(ClaimTypes.Email)?.Value ?? "",
+            FirstName(username));
     }
+
+    private string FirstName(string username)
+    {
+        var givenName = User.FindFirst("given_name")?.Value?.Trim();
+        if (!string.IsNullOrEmpty(givenName))
+            return Limit(givenName.Split(' ', StringSplitOptions.RemoveEmptyEntries)[0]);
+        var fullName = User.FindFirst("name")?.Value?.Trim();
+        if (!string.IsNullOrEmpty(fullName))
+            return Limit(fullName.Split(' ', StringSplitOptions.RemoveEmptyEntries)[0]);
+        return Limit(username);
+    }
+
+    private static string Limit(string value) =>
+        value.Length <= 20 ? value : value[..20].TrimEnd();
 
     [HttpPost("login")]
     [AllowAnonymous]

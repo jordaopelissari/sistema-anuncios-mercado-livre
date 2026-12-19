@@ -218,7 +218,14 @@ export function LandingPage(props: {
   onToggleAppearance: () => void;
   onAdminClick: () => void;
   onSubscribe: (plan: PlanId) => void;
+  firstName: string | null;
+  onOpenPanel: () => void;
 }) {
+  const loggedIn = props.firstName !== null;
+  const displayName =
+    props.firstName && props.firstName.length > 20
+      ? `${props.firstName.slice(0, 20).trimEnd()}…`
+      : props.firstName;
 
   void props.banner;
 
@@ -246,22 +253,43 @@ export function LandingPage(props: {
               appearance={props.appearance}
               onToggle={props.onToggleAppearance}
             />
-            <button
-              type="button"
-              onClick={() => props.onSubscribe("medium")}
-              className="flex min-h-11 items-center rounded-[var(--radius)] bg-[var(--accent)] px-3 text-sm font-extrabold whitespace-nowrap text-[var(--accent-ink)] sm:px-5"
-            >
-              Assinar
-            </button>
-            <button
-              type="button"
-              onClick={props.onAdminClick}
-              className="flex min-h-11 items-center gap-2 rounded-[var(--radius)] border border-[var(--header-border)] bg-[var(--surface)] px-3 text-sm font-bold whitespace-nowrap sm:px-5"
-            >
-              <Lock size={16} aria-hidden className="hidden sm:block" />
-              <span className="hidden sm:inline">Acessar o sistema</span>
-              <span className="sm:hidden">Acessar</span>
-            </button>
+            {loggedIn ? (
+              <>
+                <span
+                  title={displayName ?? undefined}
+                  className="max-w-24 min-w-0 truncate text-sm font-bold whitespace-nowrap sm:max-w-28 md:max-w-44 lg:max-w-64"
+                >
+                  Olá, {displayName}
+                </span>
+                <button
+                  type="button"
+                  onClick={props.onOpenPanel}
+                  className="flex min-h-11 items-center rounded-[var(--radius)] bg-[var(--accent)] px-3 text-sm font-extrabold whitespace-nowrap text-[var(--accent-ink)] sm:px-5"
+                >
+                  <span className="hidden sm:inline">Acessar o painel</span>
+                  <span className="sm:hidden">Painel</span>
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => props.onSubscribe("medium")}
+                  className="flex min-h-11 items-center rounded-[var(--radius)] bg-[var(--accent)] px-3 text-sm font-extrabold whitespace-nowrap text-[var(--accent-ink)] sm:px-5"
+                >
+                  Assinar
+                </button>
+                <button
+                  type="button"
+                  onClick={props.onAdminClick}
+                  className="flex min-h-11 items-center gap-2 rounded-[var(--radius)] border border-[var(--header-border)] bg-[var(--surface)] px-3 text-sm font-bold whitespace-nowrap sm:px-5"
+                >
+                  <Lock size={16} aria-hidden className="hidden sm:block" />
+                  <span className="hidden sm:inline">Acessar o sistema</span>
+                  <span className="sm:hidden">Acessar</span>
+                </button>
+              </>
+            )}
           </nav>
         </div>
       </header>
@@ -284,21 +312,33 @@ export function LandingPage(props: {
               da foto à publicação. Sem planilha.
             </p>
             <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-              <button
-                type="button"
-                onClick={() => props.onSubscribe("medium")}
-                className="flex min-h-12 items-center justify-center rounded-[var(--radius)] bg-[var(--accent)] px-6 py-3.5 text-base font-extrabold text-[var(--accent-ink)] shadow-sm"
-              >
-                Assinar agora
-              </button>
-              <button
-                type="button"
-                onClick={props.onAdminClick}
-                className="flex min-h-12 items-center justify-center gap-2 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-6 py-3.5 text-base font-bold"
-              >
-                <Lock size={18} aria-hidden />
-                Acessar o sistema
-              </button>
+              {loggedIn ? (
+                <button
+                  type="button"
+                  onClick={props.onOpenPanel}
+                  className="flex min-h-12 items-center justify-center rounded-[var(--radius)] bg-[var(--accent)] px-6 py-3.5 text-base font-extrabold text-[var(--accent-ink)] shadow-sm"
+                >
+                  Acessar o painel
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => props.onSubscribe("medium")}
+                    className="flex min-h-12 items-center justify-center rounded-[var(--radius)] bg-[var(--accent)] px-6 py-3.5 text-base font-extrabold text-[var(--accent-ink)] shadow-sm"
+                  >
+                    Assinar agora
+                  </button>
+                  <button
+                    type="button"
+                    onClick={props.onAdminClick}
+                    className="flex min-h-12 items-center justify-center gap-2 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-6 py-3.5 text-base font-bold"
+                  >
+                    <Lock size={18} aria-hidden />
+                    Acessar o sistema
+                  </button>
+                </>
+              )}
             </div>
             <ul className="mt-7 flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold text-[var(--dim)]">
               {["Disputa de buy box", "Perguntas com IA aprovada por você", "Cadastro por foto, SKU ou catálogo"].map(
@@ -466,6 +506,7 @@ export function LandingPage(props: {
                       </li>
                     ))}
                   </ul>
+                  {loggedIn ? null : (
                   <button
                     type="button"
                     onClick={() => props.onSubscribe(plan.id)}
@@ -478,6 +519,7 @@ export function LandingPage(props: {
                   >
                     Assinar
                   </button>
+                  )}
                 </article>
               ))}
             </div>
@@ -507,21 +549,33 @@ export function LandingPage(props: {
                 com a buy box sob controle, todos os dias.
               </p>
               <div className="mt-8 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-                <button
-                  type="button"
-                  onClick={() => props.onSubscribe("medium")}
-                  className="flex min-h-12 items-center justify-center rounded-[var(--radius)] bg-[var(--cta-accent)] px-8 py-4 text-base font-extrabold text-[var(--accent-ink)] shadow-[0_12px_32px_rgb(255_230_0/0.22)]"
-                >
-                  Comprar agora
-                </button>
-                <button
-                  type="button"
-                  onClick={props.onAdminClick}
-                  className="flex min-h-12 items-center justify-center gap-2 rounded-[var(--radius)] border border-white/25 px-6 py-4 text-base font-bold text-[var(--cta-text)]"
-                >
-                  <Lock size={17} aria-hidden />
-                  Acessar o sistema
-                </button>
+                {loggedIn ? (
+                  <button
+                    type="button"
+                    onClick={props.onOpenPanel}
+                    className="flex min-h-12 items-center justify-center rounded-[var(--radius)] bg-[var(--cta-accent)] px-8 py-4 text-base font-extrabold text-[var(--accent-ink)] shadow-[0_12px_32px_rgb(255_230_0/0.22)]"
+                  >
+                    Acessar o painel
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => props.onSubscribe("medium")}
+                      className="flex min-h-12 items-center justify-center rounded-[var(--radius)] bg-[var(--cta-accent)] px-8 py-4 text-base font-extrabold text-[var(--accent-ink)] shadow-[0_12px_32px_rgb(255_230_0/0.22)]"
+                    >
+                      Comprar agora
+                    </button>
+                    <button
+                      type="button"
+                      onClick={props.onAdminClick}
+                      className="flex min-h-12 items-center justify-center gap-2 rounded-[var(--radius)] border border-white/25 px-6 py-4 text-base font-bold text-[var(--cta-text)]"
+                    >
+                      <Lock size={17} aria-hidden />
+                      Acessar o sistema
+                    </button>
+                  </>
+                )}
               </div>
               <p className="mt-5 text-sm font-semibold text-[var(--cta-dim)]">
                 Sem fidelidade · cancele quando quiser

@@ -77,6 +77,7 @@ export const SESSION_KEY = "uniao-app-session-v2";
 
 export interface StoredSession {
   username: string;
+  firstName?: string | null;
   role: "admin" | "comum";
   storeId: string | null;
   token: string | null;
@@ -94,6 +95,8 @@ export function readStoredSession(): StoredSession | null {
 
     return {
       username: typeof parsed.username === "string" ? parsed.username : "",
+      firstName:
+        typeof parsed.firstName === "string" ? parsed.firstName : null,
       role: parsed.role === "admin" ? "admin" : "comum",
       storeId: typeof parsed.storeId === "string" ? parsed.storeId : null,
       token: typeof parsed.token === "string" ? parsed.token : null,
