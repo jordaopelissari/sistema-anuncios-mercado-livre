@@ -168,6 +168,7 @@ export function LandingPage(props: {
   appearance: Appearance;
   onToggleAppearance: () => void;
   onAdminClick: () => void;
+  loginError?: boolean;
   onSubscribe: (plan: PlanId) => void;
 }) {
   void props.banner;
@@ -235,6 +236,14 @@ export function LandingPage(props: {
               as perguntas dos compradores respondidas e o cadastro rápido,
               da foto à publicação. Sem planilha.
             </p>
+            {props.loginError ? (
+              <p
+                role="alert"
+                className="mt-6 rounded-[var(--radius)] border border-red-300 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200"
+              >
+                Não conseguimos concluir seu login. Tente acessar de novo.
+              </p>
+            ) : null}
             <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
                 <>
                   <button
