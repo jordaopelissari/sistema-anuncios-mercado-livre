@@ -222,6 +222,10 @@ export function LandingPage(props: {
   onOpenPanel: () => void;
 }) {
   const loggedIn = props.firstName !== null;
+  const displayName =
+    props.firstName && props.firstName.length > 20
+      ? `${props.firstName.slice(0, 20).trimEnd()}…`
+      : props.firstName;
 
   void props.banner;
 
@@ -251,8 +255,11 @@ export function LandingPage(props: {
             />
             {loggedIn ? (
               <>
-                <span className="hidden max-w-32 truncate text-sm font-bold whitespace-nowrap sm:block">
-                  Olá, {props.firstName}
+                <span
+                  title={displayName ?? undefined}
+                  className="max-w-24 min-w-0 truncate text-sm font-bold whitespace-nowrap sm:max-w-28 md:max-w-44 lg:max-w-64"
+                >
+                  Olá, {displayName}
                 </span>
                 <button
                   type="button"
