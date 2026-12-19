@@ -110,8 +110,13 @@ services:
       # volume: sem persistir, cada deploy gera chaves novas e toda
       # escrita de uma aba já aberta falha com 400 até recarregar.
       DataProtection__KeysPath: /app/data-protection-keys
+      Cache__Provider: Redis
+      Cache__Redis: redis:6379
     volumes:
       - apikeys:/app/data-protection-keys
+    depends_on:
+      redis:
+        condition: service_healthy
 
   worker:
     image: ghcr.io/jordaopelissari/farolml-api:${FAROLML_IMAGE_TAG:-latest}
