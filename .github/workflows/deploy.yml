@@ -170,7 +170,7 @@ jobs:
           $COMPOSE pull api worker            keycloak
          
           docker network inspect mpia-net >/dev/null 2>&1 || docker network create mpia-net
-          $COMPOSE up -d postgres keycloak-realm-theme redis && $COMPOSE up -d --force-recreate keycloak && $COMPOSE --profile deploy up -d --wait api-candidate && curl -fsS http://127.0.0.1:5081/health && $COMPOSE --profile deploy stop api-candidate && $COMPOSE up -d --wait --force-recreate api worker
+          { $COMPOSE up -d postgres keycloak-realm-theme redis && $COMPOSE up -d --force-recreate keycloak && $COMPOSE --profile deploy up -d --wait api-candidate && curl -fsS http://127.0.0.1:5081/health && $COMPOSE --profile deploy stop api-candidate && $COMPOSE up -d --wait --force-recreate api worker; } || { $COMPOSE --profile deploy logs --tail=200 api-candidate || true; exit 1; }
           echo "Deploy da imagem $IMAGE:$IMAGE_TAG concluido; aguardando health..."
           REMOTE
 
@@ -180,7 +180,7 @@ jobs:
           set -u
           ok=0
           for i in $(seq 1 30); do
-            if curl -fsS http://127.0.0.1:5080/health >/dev/null 2>&1 \
+            if curl -fsS http://127.0.0.1:5080/health 2>/dev/null | tee /dev/stderr | grep -q '"mode"' \
                && curl -fsS http://127.0.0.1:9000/health/ready >/dev/null 2>&1; then
               ok=1; break
             fi
