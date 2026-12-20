@@ -129,6 +129,17 @@ services:
     extends:
       service: api
     profiles: ["deploy"]
+    # extends nao herda networks/depends_on: sem isto o candidate cai na
+    # rede default, nao resolve postgres/keycloak (mpia-net) e sai com 139.
+    networks:
+      - mpia-net
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
     ports: !override
       - "127.0.0.1:5081:8080"
 
