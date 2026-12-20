@@ -38,13 +38,14 @@ services:
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env da VPS}
   keycloak:
+    image: ghcr.io/jordaopelissari/farolml-keycloak:latest
     # start (produção), não start-dev: sem cache desligado e sem o
     # comportamento de desenvolvimento. O hostname público é o do túnel;
     # KC_PROXY_HEADERS faz o Keycloak confiar no X-Forwarded-* que o
     # cloudflared injeta, para gerar URLs https corretas.
     command: start --import-realm --health-enabled=true --spi-theme-welcome-theme=mpia
     environment:
-      FAROLML_KEYCLOAK_CONFIG_HASH: "totp-welcome-5"
+      FAROLML_KEYCLOAK_CONFIG_HASH: "captcha-after-4-1"
       KC_SPI_THEME_WELCOME_THEME: mpia
       KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?defina KEYCLOAK_ADMIN_PASSWORD no .env da VPS}
       KC_DB_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env da VPS}

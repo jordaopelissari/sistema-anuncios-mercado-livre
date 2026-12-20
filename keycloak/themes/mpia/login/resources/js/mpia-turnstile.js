@@ -1,4 +1,5 @@
 (function () {
+  var CAPTCHA_AFTER_FAILURES = 4;
   var SITE_KEY = "0x4AAAAAAG2cIkEhx7wn7VPU";
   var HOSTS = ["auth.farolml.com.br", "farolml.com.br", "www.farolml.com.br"];
   if (HOSTS.indexOf(window.location.hostname) === -1) return;
@@ -8,6 +9,28 @@
     "kc-reset-password-form": "reset-password",
     "kc-register-form": "register",
   };
+
+  function failureKey(username) {
+    return "farolml-login-failures:" + username.trim().toLowerCase();
+  }
+
+  function failureCount(username) {
+    if (!username || !username.trim()) return 0;
+    try {
+      return parseInt(window.sessionStorage.getItem(failureKey(username)) || "0", 10) || 0;
+    } catch (e) {
+      return 0;
+    }
+  }
+
+  function recordFailure(username, minimum) {
+    if (!username || !username.trim()) return minimum;
+    var count = Math.max(failureCount(username) + 1, minimum);
+    try {
+      window.sessionStorage.setItem(failureKey(username), String(count));
+    } catch (e) {}
+    return count;
+  }
 
   function init() {
     var form = null;
@@ -21,6 +44,39 @@
     }
     if (!form) return;
 
+    var usernameInput = form.querySelector('input[name="username"]');
+    var username = usernameInput ? usernameInput.value : "";
+    var pageText = document.body ? document.body.textContent || "" : "";
+    var verificationError =
+      pageText.indexOf("verificação de segurança") !== -1;
+    var credentialError =
+      pageText.indexOf("Usuário ou senha inválidos") !== -1 ||
+      pageText.indexOf("Invalid username or password") !== -1;
+    var failures = failureCount(username);
+    if (action === "login" && verificationError) {
+      failures = recordFailure(username, CAPTCHA_AFTER_FAILURES);
+    } else if (action === "login" && credentialError) {
+      failures = recordFailure(username, 0);
+    }
+    var shown = false;
+    function showWidget() {
+      if (shown) return;
+      shown = true;
+      renderWidget();
+    }
+    if (action === "login" && usernameInput) {
+      usernameInput.addEventListener("input", function () {
+        if (failureCount(usernameInput.value) >= CAPTCHA_AFTER_FAILURES) {
+          showWidget();
+        }
+      });
+    }
+    if (action !== "login" || failures >= CAPTCHA_AFTER_FAILURES) {
+      showWidget();
+    }
+    return;
+
+    function renderWidget() {
     var submit = form.querySelector(
       'input[type="submit"], button[type="submit"]',
     );
@@ -70,6 +126,7 @@
             ? "light"
             : "dark",
           language: "pt-BR",
+          size: "flexible",
           callback: function () {
             settled = true;
             enable();
@@ -86,6 +143,7 @@
       }
     };
     document.head.appendChild(script);
+    }
   }
 
   if (document.readyState === "loading") {
