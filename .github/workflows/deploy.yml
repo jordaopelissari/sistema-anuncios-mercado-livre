@@ -139,7 +139,7 @@ jobs:
           ssh farolml-vps "mkdir -p '$DEPLOY_PATH'"
           tar czf - \
             docker-compose.infra.yml docker-compose.app.yml docker-compose.prod.yml \
-            .env.prod.example keycloak database \
+            .env.prod.example keycloak database scripts \
             | ssh farolml-vps "tar xzf - -C '$DEPLOY_PATH'"
 
       - name: Pull da imagem e subida dos serviços
@@ -158,9 +158,9 @@ jobs:
           echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
           export FAROLML_IMAGE_TAG="$IMAGE_TAG"
           COMPOSE="docker compose -f docker-compose.infra.yml -f docker-compose.app.yml -f docker-compose.prod.yml"
-          $COMPOSE pull api
+          $COMPOSE pull api worker
           docker network inspect mpia-net >/dev/null 2>&1 || docker network create mpia-net
-          $COMPOSE up -d postgres keycloak keycloak-realm-theme api redis
+          $COMPOSE up -d postgres keycloak keycloak-realm-theme redis && $COMPOSE --profile deploy up -d --wait api-candidate && curl -fsS http://127.0.0.1:5081/health && $COMPOSE --profile deploy stop api-candidate && $COMPOSE up -d --wait api worker
           echo "Deploy da imagem $IMAGE:$IMAGE_TAG concluido; aguardando health..."
           REMOTE
 
