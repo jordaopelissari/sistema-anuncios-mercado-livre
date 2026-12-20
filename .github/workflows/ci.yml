@@ -74,7 +74,7 @@ jobs:
           assert arquivos, 'nenhum arquivo YAML encontrado'
           for f in arquivos:
               with open(f, encoding='utf-8') as fh:
-                  docs = list(yaml.safe_load_all(fh))
+                  docs = ComposeLoader = type("ComposeLoader", (yaml.SafeLoader,), {}); [ComposeLoader.add_constructor(_tag, lambda _l, _n: _l.construct_sequence(_n) if isinstance(_n, yaml.SequenceNode) else _l.construct_mapping(_n) if isinstance(_n, yaml.MappingNode) else _l.construct_scalar(_n)) for _tag in ("!override", "!reset")]; docs = list(yaml.load_all(fh, Loader=ComposeLoader))
               assert docs, f'{f}: arquivo YAML vazio'
               print(f'OK {f}')
           print(f'{len(arquivos)} arquivos YAML validados')
