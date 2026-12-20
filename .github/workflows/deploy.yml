@@ -83,13 +83,13 @@ jobs:
       -  name:  Build-e-push-Keycloak
          uses:  docker/build-push-action@v6
          with:
-         context:  keycloak
-         file:  keycloak/Dockerfile
-         push:  true
-         tags:  |
-           ghcr.io/jordaopelissari/farolml-keycloak:${{  env.DEPLOY_SHA  }}
-           ghcr.io/jordaopelissari/farolml-keycloak:latest
-
+           context:  keycloak
+           file:  keycloak/Dockerfile
+           push:  true
+           tags:  |
+             ghcr.io/jordaopelissari/farolml-keycloak:${{  env.DEPLOY_SHA  }}
+             ghcr.io/jordaopelissari/farolml-keycloak:latest
+  
   deploy:
     name: Deploy na VPS via SSH pelo túnel
     needs: build-push
