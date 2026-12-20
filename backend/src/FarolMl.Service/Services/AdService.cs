@@ -11,6 +11,7 @@ public sealed class AdService(
     IMapper mapper,
     IMercadoLivreIntegrationService integration,
     IMercadoLivreConnectionService connection,
+    IMercadoLivreOutboxService outbox,
     ICacheService cache) : IAdService
 {
     public async Task<ListAdsResponseDto> ListAsync(
@@ -126,31 +127,27 @@ public sealed class AdService(
             ad.TemplateVersion = cfg.TemplateVersion;
             ad.TemplateActive = cfg.TemplateActive;
 
-            PublishResult pub;
-            if (integration.IsLocal
-                || await connection.IsConnectedAsync(ad.CompanyId, ct))
-                pub = await integration.PublishAdAsync(ad, ct);
-            else
+            if (!integration.IsLocal
+                && !await connection.IsConnectedAsync(ad.CompanyId, ct))
                 throw new AppException(
                     "Loja não conectada ao Mercado Livre: conecte pela " +
                     "tela de conexão antes de publicar.");
-            if (pub.Updated)
-            {
-                ad.MlId = pub.MlId.Length == 0 ? ad.MlId : pub.MlId;
-                ad.MlSyncStatus = "sincronizado";
-            }
-            else ad.MlSyncStatus = "falhou";
-            ad.MlSyncMessage = pub.Message;
-            ad.PublishedAt ??= DateTime.UtcNow;
+            ad.Stage = stage;
+            ad.MlSyncStatus = "pendente";
+            ad.MlSyncMessage =
+                "Publicação registrada e aguardando sincronização.";
+            ad.UpdatedAt = DateTime.UtcNow;
+            await outbox.EnqueuePublishAdAsync(ad, ct);
         }
         if (stage == "pausado" && !integration.IsLocal
             && ad.MlId.Length > 0
             && await connection.IsConnectedAsync(ad.CompanyId, ct))
         {
-            var paused = await integration.PauseAdAsync(
-                ad.CompanyId, ad.MlId, ct);
-            ad.MlSyncStatus = paused.Updated ? "sincronizado" : "falhou";
-            ad.MlSyncMessage = paused.Message;
+            await outbox.EnqueuePauseAdAsync(
+                ad.CompanyId, ad.Id, ad.MlId, ct);
+            ad.MlSyncStatus = "pendente";
+            ad.MlSyncMessage =
+                "Pausa registrada e aguardando sincronização.";
         }
         ad.Stage = stage;
         ad.UpdatedAt = DateTime.UtcNow;

@@ -14,6 +14,7 @@ builder.Services.AddServices(builder.Configuration);
 builder.Services.AddQuartzJobs(builder.Configuration,
     (typeof(MercadoLivrePollingJob), "MercadoLivrePolling"),
     (typeof(WebhookProcessingJob), "WebhookProcessing"),
+    (typeof(OutboxProcessingJob), "OutboxProcessing"),
     (typeof(TokenRefreshJob), "TokenRefresh"),
     (typeof(ImportJob), "Import"));
 

@@ -117,6 +117,19 @@ services:
     depends_on:
       redis:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/8080 && printf 'GET /health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && grep -q 'HTTP/1.1 200' <&3"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+      start_period: 10s
+
+  api-candidate:
+    extends:
+      service: api
+    profiles: ["deploy"]
+    ports: !override
+      - "127.0.0.1:5081:8080"
 
   worker:
     image: ghcr.io/jordaopelissari/farolml-api:${FAROLML_IMAGE_TAG:-latest}
@@ -140,6 +153,7 @@ services:
       Cache__Redis: redis:6379
       QuartzJobs__MercadoLivrePolling__Enabled: ${WORKER_POLLING_ENABLED:-true}
       QuartzJobs__WebhookProcessing__Enabled: ${WORKER_WEBHOOK_ENABLED:-true}
+      QuartzJobs__OutboxProcessing__Enabled: ${WORKER_OUTBOX_ENABLED:-true}
       QuartzJobs__TokenRefresh__Enabled: ${WORKER_TOKEN_REFRESH_ENABLED:-true}
       QuartzJobs__Import__Enabled: ${WORKER_IMPORT_ENABLED:-true}
     restart: unless-stopped

@@ -87,6 +87,8 @@ public static class ServiceExtension
             MercadoLivreConnectionService>();
         services.AddScoped<IMercadoLivreSyncService,
             MercadoLivreSyncService>();
+        services.AddScoped<IMercadoLivreOutboxService,
+            MercadoLivreOutboxService>();
         return services;
     }
 }

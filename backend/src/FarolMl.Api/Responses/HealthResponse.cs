@@ -1,3 +1,3 @@
 namespace FarolMl.Api.Responses;
 
-public sealed record HealthResponse(bool Ok);
+public sealed record HealthResponse(bool Ok, string Mode);

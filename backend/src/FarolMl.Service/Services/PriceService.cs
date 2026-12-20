@@ -13,6 +13,7 @@ public sealed class PriceService(
     IMercadoLivreIntegrationService integration,
     IMercadoLivreSyncService sync,
     IMercadoLivreConnectionService connection,
+    IMercadoLivreOutboxService outbox,
     IMapper mapper) : IPriceService
 {
 
@@ -141,22 +142,22 @@ public sealed class PriceService(
                 throw new AppException(
                     "Informe um preço maior que zero para publicar.");
 
-            PublishResult pub;
-            if (integration.IsLocal
-                || await connection.IsConnectedAsync(ad.CompanyId, ct))
-            {
-                ad.Price = correction.Price;
-                pub = await integration.PublishAdAsync(ad, ct);
-            }
-            else
+            if (!integration.IsLocal
+                && !await connection.IsConnectedAsync(ad.CompanyId, ct))
                 throw new AppException(
                     "Loja não conectada ao Mercado Livre: conecte pela " +
                     "tela de conexão antes de corrigir preços.");
+            ad.Price = correction.Price;
+            ad.UpdatedAt = DateTime.UtcNow;
+            await outbox.EnqueueUpdateAdPriceAsync(
+                ad, correction.Price, ct);
+            var message =
+                "Correção registrada e aguardando sincronização.";
             await ads.SetPriceAsync(
                 correction.Id, correction.Price,
-                pub.Updated ? "sincronizado" : "falhou",
-                pub.Message, DateTime.UtcNow, ct);
-            results.Add(new PriceCorrectionResultDto(correction.Id, pub.Updated, pub.Message));
+                "pendente", message, DateTime.UtcNow, ct);
+            results.Add(new PriceCorrectionResultDto(
+                correction.Id, true, message));
         }
         return results;
     }

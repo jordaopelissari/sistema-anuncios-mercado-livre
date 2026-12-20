@@ -11,7 +11,7 @@ namespace FarolMl.Service.Services;
 
 public sealed class QuestionService(
     IMercadoLivreRepository ml,
-    IMercadoLivreIntegrationService integration) : IQuestionService
+    IMercadoLivreOutboxService outbox) : IQuestionService
 {
     private static QuestionDto ToDto(QuestionRow row) => new(
         row.Id, row.AdId, row.AdTitle, row.PhotoKey, row.BuyerUsername,
@@ -50,16 +50,13 @@ public sealed class QuestionService(
         if (dto.CompanyId != Guid.Empty && dto.CompanyId != question.CompanyId)
             throw new AppException("Pergunta de outra loja.", "forbidden", 403);
 
-        await integration.AnswerQuestionAsync(
-            question.CompanyId, question.MlQuestionId, text, ct);
-        await ml.CreateAnswerAsync(new AdQuestionAnswerDto
-        {
-            QuestionId = questionId,
-            AnswerText = text,
-            AnsweredBy = username,
-            Source = dto.Source == "ai_suggestion" ? "ai_suggestion" : "manual",
-            CreatedAt = DateTime.UtcNow,
-        }, ct);
+        await outbox.EnqueueAnswerQuestionAsync(
+            question.CompanyId,
+            new AnswerQuestionCommandPayload(
+                Guid.CreateVersion7(), questionId, question.MlQuestionId,
+                text, username,
+                dto.Source == "ai_suggestion" ? "ai_suggestion" : "manual"),
+            ct);
         var updated = await ml.GetQuestionAsync(questionId, ct)
             ?? throw new AppException("Pergunta não encontrada.", "not_found", 404);
         return ToDto(updated);
