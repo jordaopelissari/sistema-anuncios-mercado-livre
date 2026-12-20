@@ -12,4 +12,7 @@ public interface IKeycloakProvisioningService
         string username, CancellationToken ct = default);
     Task<bool> AddRequiredActionAsync(
         string username, string action, CancellationToken ct = default);
+    Task<bool> SetSecondFactorAsync(
+        string username, bool totpEnabled,
+        CancellationToken ct = default);
 }

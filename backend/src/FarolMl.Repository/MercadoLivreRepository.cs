@@ -94,7 +94,7 @@ public sealed class MercadoLivreRepository(IDbConnectionFactory factory, IMapper
         AdQuestionAnswerDto answer, CancellationToken ct = default)
     {
         var p = new DynamicParameters();
-        p.Add("p_id", Guid.CreateVersion7(), System.Data.DbType.Guid,
+        p.Add("p_id", answer.Id == Guid.Empty ? Guid.CreateVersion7() : answer.Id, System.Data.DbType.Guid,
             System.Data.ParameterDirection.InputOutput);
         p.Add("p_question_id", answer.QuestionId);
         p.Add("p_answer_text", answer.AnswerText);

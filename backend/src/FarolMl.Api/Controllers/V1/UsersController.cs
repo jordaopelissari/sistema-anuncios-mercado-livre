@@ -124,12 +124,15 @@ public sealed class UsersController(
             throw new AppException(
                 "A forma de conexão é escolhida no cadastro e não pode ser trocada depois.",
                 "connection_method_locked", 409);
+        if (current.ConnectionMethod == "password"
+            && !await provisioning.SetSecondFactorAsync(
+                username, second == "totp", ct))
+            throw new AppException(
+                "Não foi possível atualizar o segundo fator agora. Tente de novo.",
+                "second_factor_update_failed", 502);
         await permissions.SaveConnectionAsync(
             companyId, username, current.ConnectionMethod,
             current.ConnectionMethod == "google" ? "none" : second, ct);
-        if (current.ConnectionMethod == "password" && second == "totp")
-            await provisioning.AddRequiredActionAsync(
-                username, "CONFIGURE_TOTP", ct);
         return Ok(new { ok = true });
     }
 

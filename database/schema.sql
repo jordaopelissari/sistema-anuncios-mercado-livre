@@ -358,6 +358,34 @@ CREATE TABLE IF NOT EXISTS ml_import_jobs (
 CREATE INDEX IF NOT EXISTS ix_ml_import_jobs_company_started
     ON ml_import_jobs (company_id, started_at DESC);
 
+CREATE TABLE IF NOT EXISTS ml_outbox_commands (
+    id uuid NOT NULL DEFAULT fn_uuid_v7(),
+    company_id uuid NOT NULL,
+    aggregate_type text NOT NULL,
+    aggregate_id uuid NOT NULL,
+    command_type text NOT NULL,
+    idempotency_key text NOT NULL,
+    payload jsonb NOT NULL DEFAULT '{}'::jsonb,
+    status text NOT NULL DEFAULT 'pending',
+    attempts integer NOT NULL DEFAULT 0,
+    last_error text NOT NULL DEFAULT '',
+    created_at timestamp with time zone NOT NULL,
+    updated_at timestamp with time zone NOT NULL,
+    next_attempt_at timestamp with time zone NOT NULL,
+    processed_at timestamp with time zone,
+    CONSTRAINT pk_ml_outbox_commands PRIMARY KEY (id),
+    CONSTRAINT fk_ml_outbox_commands_companies_company_id
+        FOREIGN KEY (company_id) REFERENCES companies (id) ON DELETE CASCADE,
+    CONSTRAINT ck_ml_outbox_commands_status
+        CHECK (status IN ('pending', 'processing', 'done', 'dead'))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ix_ml_outbox_commands_idempotency_key
+    ON ml_outbox_commands (idempotency_key);
+CREATE INDEX IF NOT EXISTS ix_ml_outbox_commands_pending
+    ON ml_outbox_commands (status, next_attempt_at, created_at);
+CREATE INDEX IF NOT EXISTS ix_ml_outbox_commands_company_aggregate
+    ON ml_outbox_commands (company_id, aggregate_type, aggregate_id);
+
 CREATE INDEX IF NOT EXISTS ix_ads_company_ml_id
     ON ads (company_id, ml_id)
     WHERE ml_id IS NOT NULL AND ml_id <> '';

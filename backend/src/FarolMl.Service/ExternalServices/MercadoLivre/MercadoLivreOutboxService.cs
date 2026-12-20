@@ -1,0 +1,208 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using FarolMl.Domain;
+using FarolMl.Domain.Interfaces;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
+
+namespace FarolMl.Service.ExternalServices.MercadoLivre;
+
+public sealed class MercadoLivreOutboxService(
+    IMlOutboxRepository outbox,
+    IAdRepository ads,
+    IMercadoLivreRepository mlData,
+    IMercadoLivreIntegrationService integration,
+    IConfiguration config,
+    ILogger<MercadoLivreOutboxService> log)
+    : IMercadoLivreOutboxService
+{
+    private int MaxAttempts => Math.Clamp(
+        config.GetValue("MercadoLivre:OutboxMaxAttempts", 5), 1, 10);
+
+    public Task EnqueuePublishAdAsync(
+        AdDto ad, CancellationToken ct = default) =>
+        EnqueueAsync(
+            ad.CompanyId, "ad", ad.Id, "publish_ad",
+            new PublishAdCommandPayload(ad), ct);
+
+    public Task EnqueuePauseAdAsync(
+        Guid companyId, Guid adId, string mlId,
+        CancellationToken ct = default) =>
+        EnqueueAsync(
+            companyId, "ad", adId, "pause_ad",
+            new PauseAdCommandPayload(adId, mlId, DateTime.UtcNow), ct);
+
+    public Task EnqueueUpdateAdPriceAsync(
+        AdDto ad, decimal price, CancellationToken ct = default) =>
+        EnqueueAsync(
+            ad.CompanyId, "ad", ad.Id, "update_ad_price",
+            new UpdateAdPriceCommandPayload(ad, price), ct);
+
+    public Task EnqueueAnswerQuestionAsync(
+        Guid companyId, AnswerQuestionCommandPayload payload,
+        CancellationToken ct = default) =>
+        EnqueueAsync(
+            companyId, "question", payload.QuestionId, "answer_question",
+            payload, ct);
+
+    public async Task ProcessCommandsAsync(CancellationToken ct = default)
+    {
+        var commands = await outbox.ClaimCommandsAsync(
+            20, DateTime.UtcNow, ct);
+        foreach (var command in commands)
+        {
+            try
+            {
+                await ProcessOneAsync(command, ct);
+                await outbox.CompleteCommandAsync(
+                    command.Id, DateTime.UtcNow, ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                var attempts = command.Attempts + 1;
+                var dead = attempts >= MaxAttempts;
+                var delay = TimeSpan.FromSeconds(
+                    Math.Min(900, 15 * Math.Pow(2, attempts - 1)));
+                await outbox.FailCommandAsync(
+                    command.Id, ex.Message,
+                    DateTime.UtcNow.Add(delay), dead, ct);
+                if (dead)
+                    await MarkDeadAsync(command, ex.Message, ct);
+                log.LogWarning(ex,
+                    "Comando outbox {CommandId} falhou na tentativa {Attempts}.",
+                    command.Id, attempts);
+            }
+        }
+    }
+
+    private async Task EnqueueAsync<T>(
+        Guid companyId, string aggregateType, Guid aggregateId,
+        string commandType, T payload, CancellationToken ct)
+    {
+        var json = JsonSerializer.Serialize(payload);
+        var hash = Convert.ToHexString(
+            SHA256.HashData(Encoding.UTF8.GetBytes(json)))
+            .ToLowerInvariant();
+        var now = DateTime.UtcNow;
+        await outbox.InsertCommandAsync(new MlOutboxCommandDto
+        {
+            Id = Guid.CreateVersion7(),
+            CompanyId = companyId,
+            AggregateType = aggregateType,
+            AggregateId = aggregateId,
+            CommandType = commandType,
+            IdempotencyKey = $"{commandType}:{aggregateId}:{hash}",
+            Payload = json,
+            Status = "pending",
+            CreatedAt = now,
+            UpdatedAt = now,
+            NextAttemptAt = now,
+        }, ct);
+    }
+
+    private async Task ProcessOneAsync(
+        MlOutboxCommandDto command, CancellationToken ct)
+    {
+        switch (command.CommandType)
+        {
+            case "publish_ad":
+            {
+                var payload = Deserialize<PublishAdCommandPayload>(command);
+                var current = await ads.GetAsync(payload.Ad.Id, ct);
+                if (current is null) return;
+                payload.Ad.MlId = current.MlId.Length > 0
+                    ? current.MlId : payload.Ad.MlId;
+                var result = await integration.PublishAdAsync(payload.Ad, ct);
+                EnsureUpdated(result);
+                current.MlId = result.MlId.Length > 0
+                    ? result.MlId : current.MlId;
+                current.Stage = "publicado";
+                current.MlSyncStatus = "sincronizado";
+                current.MlSyncMessage = result.Message;
+                current.PublishedAt ??= DateTime.UtcNow;
+                current.UpdatedAt = DateTime.UtcNow;
+                await ads.UpdateAsync(current, ct);
+                return;
+            }
+            case "pause_ad":
+            {
+                var payload = Deserialize<PauseAdCommandPayload>(command);
+                var current = await ads.GetAsync(payload.AdId, ct);
+                if (current is null) return;
+                var result = await integration.PauseAdAsync(
+                    command.CompanyId, payload.MlId, ct);
+                EnsureUpdated(result);
+                current.Stage = "pausado";
+                current.MlSyncStatus = "sincronizado";
+                current.MlSyncMessage = result.Message;
+                current.UpdatedAt = DateTime.UtcNow;
+                await ads.UpdateAsync(current, ct);
+                return;
+            }
+            case "update_ad_price":
+            {
+                var payload = Deserialize<UpdateAdPriceCommandPayload>(command);
+                var current = await ads.GetAsync(payload.Ad.Id, ct);
+                if (current is null) return;
+                payload.Ad.MlId = current.MlId.Length > 0
+                    ? current.MlId : payload.Ad.MlId;
+                payload.Ad.Price = payload.Price;
+                var result = await integration.PublishAdAsync(payload.Ad, ct);
+                EnsureUpdated(result);
+                await ads.SetPriceAsync(
+                    payload.Ad.Id, payload.Price, "sincronizado",
+                    result.Message, DateTime.UtcNow, ct);
+                return;
+            }
+            case "answer_question":
+            {
+                var payload = Deserialize<AnswerQuestionCommandPayload>(command);
+                var question = await mlData.GetQuestionAsync(
+                    payload.QuestionId, ct);
+                if (question is null) return;
+                if (question.Status != "answered")
+                    await integration.AnswerQuestionAsync(
+                        command.CompanyId, payload.MlQuestionId,
+                        payload.AnswerText, ct);
+                await mlData.CreateAnswerAsync(new AdQuestionAnswerDto
+                {
+                    Id = payload.AnswerId,
+                    QuestionId = payload.QuestionId,
+                    AnswerText = payload.AnswerText,
+                    AnsweredBy = payload.AnsweredBy,
+                    Source = payload.Source,
+                    CreatedAt = DateTime.UtcNow,
+                }, ct);
+                return;
+            }
+            default:
+                throw new AppException(
+                    $"Comando outbox desconhecido: {command.CommandType}.");
+        }
+    }
+
+    private async Task MarkDeadAsync(
+        MlOutboxCommandDto command, string error, CancellationToken ct)
+    {
+        if (command.AggregateType != "ad") return;
+        var ad = await ads.GetAsync(command.AggregateId, ct);
+        if (ad is null) return;
+        ad.MlSyncStatus = "falhou";
+        ad.MlSyncMessage =
+            "Não foi possível concluir a sincronização com o Mercado Livre. " +
+            error;
+        ad.UpdatedAt = DateTime.UtcNow;
+        await ads.UpdateAsync(ad, ct);
+    }
+
+    private static T Deserialize<T>(MlOutboxCommandDto command) =>
+        JsonSerializer.Deserialize<T>(command.Payload)
+        ?? throw new AppException("Payload outbox inválido.");
+
+    private static void EnsureUpdated(PublishResult result)
+    {
+        if (!result.Updated)
+            throw new AppException(result.Message);
+    }
+}

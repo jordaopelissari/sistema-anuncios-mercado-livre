@@ -173,6 +173,63 @@ public sealed class KeycloakProvisioningService(
         }
     }
 
+    public async Task<bool> SetSecondFactorAsync(
+        string username, bool totpEnabled, CancellationToken ct = default)
+    {
+        if (totpEnabled)
+            return await AddRequiredActionAsync(
+                username, "CONFIGURE_TOTP", ct);
+        if (!Enabled) return false;
+        try
+        {
+            var admin = await GetAdminTokenAsync(ct);
+            if (admin.Length == 0) return false;
+            var http = httpFactory.CreateClient("keycloak-admin");
+            http.DefaultRequestHeaders.Authorization =
+                new AuthenticationHeaderValue("Bearer", admin);
+            var id = await GetUserIdAsync(http, username, ct);
+            if (id.Length == 0) return false;
+            var credentials = await http.GetFromJsonAsync<JsonElement>(
+                $"{BaseUrl}/admin/realms/{Realm}/users/{id}/credentials", ct);
+            if (credentials.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var credential in credentials.EnumerateArray())
+                {
+                    var type = credential.TryGetProperty("type", out var typeValue)
+                        ? typeValue.GetString() ?? "" : "";
+                    var credentialId = credential.TryGetProperty(
+                        "id", out var idValue)
+                        ? idValue.GetString() ?? "" : "";
+                    if (type != "otp" || credentialId.Length == 0) continue;
+                    var deleted = await http.DeleteAsync(
+                        $"{BaseUrl}/admin/realms/{Realm}/users/{id}/credentials/{credentialId}",
+                        ct);
+                    if (!deleted.IsSuccessStatusCode) return false;
+                }
+            }
+            var user = await http.GetFromJsonAsync<JsonElement>(
+                $"{BaseUrl}/admin/realms/{Realm}/users/{id}", ct);
+            var actions = new List<string>();
+            if (user.TryGetProperty("requiredActions", out var current)
+                && current.ValueKind == JsonValueKind.Array)
+                actions.AddRange(current.EnumerateArray()
+                    .Select(a => a.GetString() ?? "")
+                    .Where(a => a.Length > 0 && a != "CONFIGURE_TOTP"));
+            var body = new Dictionary<string, object?>();
+            foreach (var property in user.EnumerateObject())
+                body[property.Name] = property.Value.Clone();
+            body["requiredActions"] = actions;
+            var resp = await http.PutAsJsonAsync(
+                $"{BaseUrl}/admin/realms/{Realm}/users/{id}", body, ct);
+            return resp.IsSuccessStatusCode;
+        }
+        catch (Exception ex)
+        {
+            log.LogWarning(ex, "Keycloak: segundo fator falhou.");
+            return false;
+        }
+    }
+
     private async Task<string> GetUserIdAsync(HttpClient http, string username, CancellationToken ct)
     {
         var resp = await http.GetAsync(

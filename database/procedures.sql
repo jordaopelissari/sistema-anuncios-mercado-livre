@@ -929,6 +929,7 @@ BEGIN
                  fn_uuid_v7()),
         p_question_id, p_answer_text, p_answered_by, p_source,
         p_created_at)
+    ON CONFLICT (id) DO NOTHING
     RETURNING id INTO p_id;
     UPDATE ad_questions
     SET status = 'answered', updated_at = p_created_at
@@ -1289,10 +1290,12 @@ LANGUAGE plpgsql AS $$
 BEGIN
     RETURN QUERY
     UPDATE ml_webhook_events e
-    SET status = 'processing'
+    SET status = 'processing',
+        next_attempt_at = p_now + interval '5 minutes'
     WHERE e.id IN (
         SELECT w.id FROM ml_webhook_events w
-        WHERE w.status = 'pending' AND w.next_attempt_at <= p_now
+        WHERE w.status IN ('pending', 'processing')
+          AND w.next_attempt_at <= p_now
         ORDER BY w.received_at, w.id
         LIMIT p_limit
         FOR UPDATE SKIP LOCKED)
@@ -1308,7 +1311,7 @@ CREATE OR REPLACE PROCEDURE sp_ml_webhook_event_complete(
 LANGUAGE sql AS $$
     UPDATE ml_webhook_events
     SET status = 'done', company_id = p_company, processed_at = p_now,
-        last_error = ''
+        next_attempt_at = p_now, last_error = ''
     WHERE id = p_id;
 $$;
 
@@ -1322,6 +1325,96 @@ LANGUAGE sql AS $$
         last_error = p_error,
         next_attempt_at = p_next_attempt_at
     WHERE id = p_id;
+$$;
+
+CREATE OR REPLACE FUNCTION sp_ml_outbox_command_insert(
+    p_id uuid, p_company uuid, p_aggregate_type text,
+    p_aggregate_id uuid, p_command_type text,
+    p_idempotency_key text, p_payload text, p_now timestamptz)
+RETURNS boolean
+LANGUAGE plpgsql AS $$
+DECLARE
+    v_inserted integer;
+BEGIN
+    INSERT INTO ml_outbox_commands (
+        id, company_id, aggregate_type, aggregate_id, command_type,
+        idempotency_key, payload, status, attempts, last_error,
+        created_at, updated_at, next_attempt_at, processed_at)
+    VALUES (
+        p_id, p_company, p_aggregate_type, p_aggregate_id,
+        p_command_type, p_idempotency_key, p_payload::jsonb,
+        'pending', 0, '', p_now, p_now, p_now, NULL)
+    ON CONFLICT (idempotency_key) DO NOTHING;
+    GET DIAGNOSTICS v_inserted = ROW_COUNT;
+    RETURN v_inserted > 0;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION sp_ml_outbox_commands_claim(
+    p_limit integer, p_now timestamptz)
+RETURNS TABLE (
+    id uuid, company_id uuid, aggregate_type text,
+    aggregate_id uuid, command_type text, idempotency_key text,
+    payload text, status text, attempts integer, last_error text,
+    created_at timestamptz, updated_at timestamptz,
+    next_attempt_at timestamptz, processed_at timestamptz)
+LANGUAGE plpgsql AS $$
+BEGIN
+    RETURN QUERY
+    UPDATE ml_outbox_commands c
+    SET status = 'processing',
+        updated_at = p_now,
+        next_attempt_at = p_now + interval '5 minutes'
+    WHERE c.id IN (
+        SELECT o.id FROM ml_outbox_commands o
+        WHERE o.status IN ('pending', 'processing')
+          AND o.next_attempt_at <= p_now
+        ORDER BY o.created_at, o.id
+        LIMIT p_limit
+        FOR UPDATE SKIP LOCKED)
+    RETURNING c.id, c.company_id, c.aggregate_type, c.aggregate_id,
+              c.command_type, c.idempotency_key, c.payload::text,
+              c.status, c.attempts, c.last_error, c.created_at,
+              c.updated_at, c.next_attempt_at, c.processed_at;
+END;
+$$;
+
+CREATE OR REPLACE PROCEDURE sp_ml_outbox_command_complete(
+    p_id uuid, p_now timestamptz)
+LANGUAGE sql AS $$
+    UPDATE ml_outbox_commands
+    SET status = 'done', processed_at = p_now, updated_at = p_now,
+        next_attempt_at = p_now, last_error = ''
+    WHERE id = p_id;
+$$;
+
+CREATE OR REPLACE PROCEDURE sp_ml_outbox_command_fail(
+    p_id uuid, p_error text, p_next_attempt_at timestamptz,
+    p_dead boolean)
+LANGUAGE sql AS $$
+    UPDATE ml_outbox_commands
+    SET status = CASE WHEN p_dead THEN 'dead' ELSE 'pending' END,
+        attempts = attempts + 1,
+        last_error = p_error,
+        updated_at = now(),
+        next_attempt_at = p_next_attempt_at
+    WHERE id = p_id;
+$$;
+
+CREATE OR REPLACE FUNCTION sp_company_cleanup_by_slug(p_slug text)
+RETURNS boolean
+LANGUAGE plpgsql AS $$
+DECLARE
+    v_company uuid;
+BEGIN
+    SELECT id INTO v_company FROM companies WHERE slug = p_slug;
+    IF v_company IS NULL THEN
+        RETURN false;
+    END IF;
+    DELETE FROM credentials WHERE company_id = v_company;
+    DELETE FROM companies WHERE id = v_company;
+    RETURN true;
+END;
 $$;
 
 CREATE OR REPLACE PROCEDURE sp_ml_import_job_create(
