@@ -58,8 +58,6 @@ export const api = {
   getMe: () => rest<Me>("GET", "/api/v1/auth/me"),
   getSession: () =>
     rest<SessionStatus>("GET", "/api/v1/auth/session", { public: true }),
-  getPasskeyStatus: () =>
-    rest<{ registered: boolean }>("GET", "/api/v1/auth/passkey-status"),
   revokeSessions: (args: { username: string }) =>
     rest<{ ok: boolean }>("POST", "/api/v1/auth/sessions/revoke", {
       body: args,
@@ -79,7 +77,7 @@ export const api = {
     password: string;
     plan: string;
     connectionMethod: string;
-    secondFactor: string;
+    secondFactor: "none" | "totp";
     turnstileToken?: string;
   }) => rest<SignupResponse>("POST", "/api/v1/signup", { body: args, public: true }),
   setStorePlan: (args: { storeId: string; plan: string }) =>
@@ -90,7 +88,7 @@ export const api = {
     storeId: string;
     username: string;
     connectionMethod: string;
-    secondFactor: string;
+    secondFactor: "none" | "totp";
   }) => {
     const { storeId, username, ...body } = args;
     return rest<{ ok: boolean }>(

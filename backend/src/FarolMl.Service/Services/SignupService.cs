@@ -70,8 +70,8 @@ public sealed class SignupService(
         ValidatePlan(plan);
         if (connection is not ("google" or "password"))
             throw new AppException("Escolha como você vai entrar: Google ou e-mail e senha.");
-        if (secondFactor is not ("none" or "totp" or "passkey"))
-            throw new AppException("Escolha o duplo fator: nenhum, autenticador ou biometria.");
+        if (secondFactor is not ("none" or "totp"))
+            throw new AppException("Escolha o duplo fator: nenhum ou autenticador.");
         if (connection == "password" && dto.Password.Length < 8)
             throw new AppException("A senha precisa de pelo menos 8 caracteres.");
         if (connection == "google" && !GoogleSsoAvailable)
@@ -134,7 +134,6 @@ public sealed class SignupService(
             : secondFactor switch
             {
                 "totp" => ["CONFIGURE_TOTP"],
-                "passkey" => ["webauthn-register"],
                 _ => Array.Empty<string>(),
             };
         var provisioned = await keycloak.CreateUserAsync(

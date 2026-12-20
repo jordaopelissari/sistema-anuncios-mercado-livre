@@ -118,7 +118,7 @@ export interface UserPermissions {
   use_catalog_dispute: boolean;
   use_ai_photo: boolean;
   connection_method: "google" | "password";
-  second_factor: "none" | "totp" | "passkey";
+  second_factor: "none" | "totp";
 }
 
 export interface SignupOptions {
@@ -139,7 +139,7 @@ export interface SignupResponse {
   email: string;
   plan: string;
   connection_method: string;
-  second_factor: string;
+  second_factor: "none" | "totp";
   keycloak_provisioned: boolean;
   google_sso_available: boolean;
 }

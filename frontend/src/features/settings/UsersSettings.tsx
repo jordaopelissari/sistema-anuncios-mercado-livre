@@ -341,7 +341,7 @@ export function UsersSettings(props: {
                 ))}
               </div>
               <p className="mt-1.5 text-xs leading-relaxed text-[var(--dim)]">
-                A forma de conexão é escolhida agora e não troca depois. Biometria e autenticador são opcionais e ele liga nas Configurações.
+                A forma de conexão é escolhida agora e não troca depois. O autenticador é opcional na conta com e-mail e senha, e ele liga nas Configurações.
               </p>
             </fieldset>
             <button

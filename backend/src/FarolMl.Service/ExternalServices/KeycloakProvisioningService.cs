@@ -173,36 +173,6 @@ public sealed class KeycloakProvisioningService(
         }
     }
 
-    public async Task<bool> HasPasskeyAsync(
-        string username, CancellationToken ct = default)
-    {
-        if (!Enabled || string.IsNullOrWhiteSpace(username))
-            return false;
-        try
-        {
-            var admin = await GetAdminTokenAsync(ct);
-            if (admin.Length == 0) return false;
-            var http = httpFactory.CreateClient("keycloak-admin");
-            http.DefaultRequestHeaders.Authorization =
-                new AuthenticationHeaderValue("Bearer", admin);
-            var id = await GetUserIdAsync(http, username, ct);
-            if (id.Length == 0) return false;
-            var credentials = await http.GetFromJsonAsync<JsonElement>(
-                $"{BaseUrl}/admin/realms/{Realm}/users/{id}/credentials",
-                ct);
-            return credentials.ValueKind == JsonValueKind.Array
-                && credentials.EnumerateArray().Any(c =>
-                    c.TryGetProperty("type", out var type)
-                    && type.GetString() is "webauthn"
-                        or "webauthn-passwordless");
-        }
-        catch (Exception ex)
-        {
-            log.LogWarning(ex, "Keycloak: consultar passkey falhou.");
-            return false;
-        }
-    }
-
     private async Task<string> GetUserIdAsync(HttpClient http, string username, CancellationToken ct)
     {
         var resp = await http.GetAsync(

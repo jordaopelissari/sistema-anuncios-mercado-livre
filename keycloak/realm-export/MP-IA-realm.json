@@ -236,22 +236,6 @@
   "otpSupportedApplications": [
     "totp"
   ],
-  "webAuthnPolicyRpEntityName": "FarolML",
-  "webAuthnPolicySignatureAlgorithms": [
-    "ES256",
-    "RS256"
-  ],
-  "webAuthnPolicyAttestationConveyancePreference": "none",
-  "webAuthnPolicyAuthenticatorAttachment": "not specified",
-  "webAuthnPolicyRequireResidentKey": "required",
-  "webAuthnPolicyUserVerificationRequirement": "required",
-  "webAuthnPolicyCreateTimeout": 120,
-  "webAuthnPolicyAvoidSameAuthenticatorRegister": true,
-  "webAuthnPolicyAcceptableAaguids": [],
-  "webAuthnPolicyExtraOrigins": [
-    "https://www.farolml.com.br",
-    "https://farolml.com.br"
-  ],
   "requiredActions": [
     {
       "alias": "CONFIGURE_TOTP",
@@ -263,21 +247,12 @@
       "config": {}
     },
     {
-      "alias": "webauthn-register",
-      "name": "Webauthn Register",
-      "providerId": "webauthn-register",
-      "enabled": true,
-      "defaultAction": false,
-      "priority": 20,
-      "config": {}
-    },
-    {
       "alias": "UPDATE_PASSWORD",
       "name": "Update Password",
       "providerId": "UPDATE_PASSWORD",
       "enabled": true,
       "defaultAction": false,
-      "priority": 30,
+      "priority": 20,
       "config": {}
     },
     {
@@ -286,7 +261,7 @@
       "providerId": "VERIFY_EMAIL",
       "enabled": true,
       "defaultAction": false,
-      "priority": 40,
+      "priority": 30,
       "config": {}
     }
   ],
@@ -332,21 +307,5 @@
   "minimumQuickLoginWaitSeconds": 60,
   "maxFailureWaitSeconds": 900,
   "quickLoginCheckMilliSeconds": 1000,
-  "maxDeltaTimeSeconds": 43200,
-  "webAuthnPolicyPasswordlessRpEntityName": "FarolML",
-  "webAuthnPolicyPasswordlessSignatureAlgorithms": [
-    "ES256",
-    "RS256"
-  ],
-  "webAuthnPolicyPasswordlessRequireResidentKey": "required",
-  "webAuthnPolicyPasswordlessUserVerificationRequirement": "required",
-  "webAuthnPolicyPasswordlessAttestationConveyancePreference": "none",
-  "webAuthnPolicyPasswordlessAvoidSameAuthenticatorRegister": true,
-  "webAuthnPolicyPasswordlessCreateTimeout": 120,
-  "webAuthnPolicyRpId": "farolml.com.br",
-  "webAuthnPolicyPasswordlessRpId": "farolml.com.br",
-  "webAuthnPolicyPasswordlessExtraOrigins": [
-    "https://www.farolml.com.br",
-    "https://farolml.com.br"
-  ]
+  "maxDeltaTimeSeconds": 43200
 }

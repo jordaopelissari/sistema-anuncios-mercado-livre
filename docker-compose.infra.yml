@@ -84,7 +84,7 @@ services:
     # ou reimporte o realm pelo console do Keycloak.
     command: start-dev --import-realm --health-enabled=true --spi-theme-welcome-theme=mpia
     environment:
-      FAROLML_KEYCLOAK_CONFIG_HASH: "passkey-rp-farolml-welcome-4"
+      FAROLML_KEYCLOAK_CONFIG_HASH: "totp-welcome-5"
       KC_SPI_THEME_WELCOME_THEME: mpia
       KEYCLOAK_ADMIN: admin
       KEYCLOAK_ADMIN_PASSWORD: &kc-admin-password <redacted>
@@ -362,42 +362,23 @@ services:
         else
           echo "MP-IA realm: RESEND_API_KEY/EMAIL_FROM não definidos — SMTP de dev (MailHog) mantido"
         fi
-        # Duplo fator como OPÇÃO do usuário (ninguém obrigado para
-        # assinar): TOTP (Google Authenticator) e WebAuthn/passkey
-        # (biometria) habilitados no realm, com as required actions
-        # ligadas mas nunca como padrão — elas só rodam quando o
-        # cadastro/usuário escolhe. Idempotente, toda subida.
         /opt/keycloak/bin/kcadm.sh update realms/MP-IA \
           --config /tmp/kcadm.config \
           -s otpPolicyType=totp \
           -s otpPolicyAlgorithm=HmacSHA1 \
           -s otpPolicyDigits=6 \
-          -s otpPolicyPeriod=30 \
-          -s webAuthnPolicyRpEntityName=FarolML \
-          -s webAuthnPolicyRpId=farolml.com.br \
-          -s 'webAuthnPolicyExtraOrigins=["https://www.farolml.com.br","https://farolml.com.br"]' \
-          -s webAuthnPolicyCreateTimeout=120 \
-          -s 'webAuthnPolicySignatureAlgorithms=["ES256","RS256"]' \
-          -s webAuthnPolicyUserVerificationRequirement=required \
-          -s webAuthnPolicyRequireResidentKey=required \
-          -s webAuthnPolicyAttestationConveyancePreference=none \
-          -s webAuthnPolicyAvoidSameAuthenticatorRegister=true \
-          -s webAuthnPolicyPasswordlessRpEntityName=FarolML \
-          -s webAuthnPolicyPasswordlessRpId=farolml.com.br \
-          -s 'webAuthnPolicyPasswordlessExtraOrigins=["https://www.farolml.com.br","https://farolml.com.br"]' \
-          -s webAuthnPolicyPasswordlessCreateTimeout=120 \
-          -s 'webAuthnPolicyPasswordlessSignatureAlgorithms=["ES256","RS256"]' \
-          -s webAuthnPolicyPasswordlessRequireResidentKey=required \
-          -s webAuthnPolicyPasswordlessUserVerificationRequirement=required \
-          -s webAuthnPolicyPasswordlessAttestationConveyancePreference=none \
-          -s webAuthnPolicyPasswordlessAvoidSameAuthenticatorRegister=true
-        for action in CONFIGURE_TOTP webauthn-register; do
+          -s otpPolicyPeriod=30
+        /opt/keycloak/bin/kcadm.sh update \
+          "authentication/required-actions/CONFIGURE_TOTP" -r MP-IA \
+          --config /tmp/kcadm.config -s enabled=true \
+          || echo "MP-IA realm: required action CONFIGURE_TOTP não aplicada (segue sem ela)"
+        for action in webauthn-register webauthn-register-passwordless; do
           /opt/keycloak/bin/kcadm.sh update \
             "authentication/required-actions/$$action" -r MP-IA \
-            --config /tmp/kcadm.config -s enabled=true \
-            || echo "MP-IA realm: required action $$action não aplicada (segue sem ela)"
+            --config /tmp/kcadm.config -s enabled=false \
+            || echo "MP-IA realm: required action $$action não desabilitada (segue)"
         done
-        echo "MP-IA realm: TOTP e WebAuthn/passkey habilitados como opção"
+        echo "MP-IA realm: TOTP habilitado como opção de duplo fator"
         # Admins da plataforma (2026-12-18): o admin generico 'admin'
         # do realm MP-IA foi aposentado. Os dois admins principais sao
         # contas SEPARADAS dos usuarios de loja: otavio.admin

@@ -33,7 +33,7 @@ export async function startKeycloakLogin(options?: {
 }
 
 export async function startKeycloakAction(
-  action: "webauthn-register" | "CONFIGURE_TOTP" | "UPDATE_PASSWORD",
+  action: "CONFIGURE_TOTP" | "UPDATE_PASSWORD",
 ): Promise<void> {
   const base = await getApiBaseUrl();
   const params = new URLSearchParams({
@@ -42,10 +42,6 @@ export async function startKeycloakAction(
     action,
   });
   window.location.assign(`${base}/api/v1/auth/login?${params}`);
-}
-
-export async function startPasskeyRegistration(): Promise<void> {
-  await startKeycloakAction("webauthn-register");
 }
 
 export async function keycloakAccountUrl(): Promise<string> {

@@ -370,6 +370,9 @@ ALTER TABLE user_permissions
     ADD COLUMN IF NOT EXISTS can_use_ai_photo boolean NOT NULL DEFAULT false,
     ADD COLUMN IF NOT EXISTS connection_method text NOT NULL DEFAULT 'password',
     ADD COLUMN IF NOT EXISTS second_factor text NOT NULL DEFAULT 'none';
+UPDATE user_permissions
+    SET second_factor = 'none'
+    WHERE second_factor NOT IN ('none', 'totp');
 
 
 DO $$

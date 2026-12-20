@@ -121,12 +121,12 @@ export function SettingsPage(props: {
           <SettingsSection
             icon={<ShieldCheck size={17} aria-hidden />}
             title="Segurança"
-            summary="Como você entra, biometria, autenticador, senha e sessões."
+            summary="Como você entra, autenticador, senha e sessões."
             open={openSection === "connection"}
             onToggle={() => toggle("connection")}
           >
             <ConnectionSettings
-              key={`${props.session?.username ?? ""}|${myPerms?.connection_method ?? ""}|${myPerms?.second_factor ?? ""}`}
+              key={`${props.session?.username ?? ""}|${myPerms?.connection_method ?? ""}`}
               storeId={props.storeId}
               username={props.session?.username ?? ""}
               plan={props.plan}

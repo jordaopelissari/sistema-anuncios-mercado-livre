@@ -34,7 +34,8 @@ public sealed class DtoMappingProfile : Profile
                 s.CanAnswerQuestions, s.CanUseAnswerSuggestion,
                 s.CanConnectMercadoLivre, s.CanUseBarcodeLookup,
                 s.CanUseCatalogDispute, s.CanUseAiPhoto,
-                s.ConnectionMethod, s.SecondFactor));
+                s.ConnectionMethod,
+                s.SecondFactor == "totp" ? "totp" : "none"));
 
         CreateMap<CredentialRequestDto, CredentialRequestResponseDto>()
             .ConstructUsing(s => new CredentialRequestResponseDto(
