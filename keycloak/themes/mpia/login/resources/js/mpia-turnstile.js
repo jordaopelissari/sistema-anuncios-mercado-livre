@@ -126,6 +126,7 @@
             ? "light"
             : "dark",
           language: "pt-BR",
+          size: "flexible",
           callback: function () {
             settled = true;
             enable();

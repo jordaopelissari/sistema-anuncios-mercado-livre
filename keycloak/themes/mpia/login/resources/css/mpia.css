@@ -487,3 +487,9 @@ input[aria-invalid="true"]:focus,
 .mpia-turnstile iframe {
   max-width: 100%;
 }
+
+#kc-form-login input[type="submit"]:disabled,
+#kc-form-login button[type="submit"]:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
