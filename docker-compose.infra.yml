@@ -84,7 +84,7 @@ services:
     # ou reimporte o realm pelo console do Keycloak.
     command: start-dev --import-realm --health-enabled=true --spi-theme-welcome-theme=mpia
     environment:
-      FAROLML_KEYCLOAK_CONFIG_HASH: "totp-welcome-5"
+      FAROLML_KEYCLOAK_CONFIG_HASH: "captcha-after-4-1"
       KC_SPI_THEME_WELCOME_THEME: mpia
       KEYCLOAK_ADMIN: admin
       KEYCLOAK_ADMIN_PASSWORD: &kc-admin-password <redacted>
