@@ -118,7 +118,7 @@ services:
       redis:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/8080 && printf 'GET /health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && grep -q 'HTTP/1.1 200' <&3"]
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/8080 && printf 'GET /health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && response=$$(cat <&3) && printf '%s' \"$$response\" | grep -q 'HTTP/1.1 200' && printf '%s' \"$$response\" | grep -Eq '\"mode\":\"(mock|real)\"'"]
       interval: 5s
       timeout: 3s
       retries: 24
