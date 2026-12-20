@@ -80,6 +80,15 @@ jobs:
           tags: |
             ${{ env.IMAGE }}:${{ env.DEPLOY_SHA }}
             ${{ env.IMAGE }}:latest
+      -  name:  Build-e-push-Keycloak
+         uses:  docker/build-push-action@v6
+         with:
+         context:  keycloak
+         file:  keycloak/Dockerfile
+         push:  true
+         tags:  |
+           ghcr.io/jordaopelissari/farolml-keycloak:${{  env.DEPLOY_SHA  }}
+           ghcr.io/jordaopelissari/farolml-keycloak:latest
 
   deploy:
     name: Deploy na VPS via SSH pelo túnel
@@ -158,7 +167,8 @@ jobs:
           echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
           export FAROLML_IMAGE_TAG="$IMAGE_TAG"
           COMPOSE="docker compose -f docker-compose.infra.yml -f docker-compose.app.yml -f docker-compose.prod.yml"
-          $COMPOSE pull api worker
+          $COMPOSE pull api worker            keycloak
+         
           docker network inspect mpia-net >/dev/null 2>&1 || docker network create mpia-net
           $COMPOSE up -d postgres keycloak keycloak-realm-theme redis && $COMPOSE --profile deploy up -d --wait api-candidate && curl -fsS http://127.0.0.1:5081/health && $COMPOSE --profile deploy stop api-candidate && $COMPOSE up -d --wait api worker
           echo "Deploy da imagem $IMAGE:$IMAGE_TAG concluido; aguardando health..."
@@ -184,3 +194,4 @@ jobs:
           fi
           echo "API e Keycloak saudaveis."
           REMOTE
+     
