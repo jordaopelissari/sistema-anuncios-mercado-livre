@@ -26,7 +26,7 @@ public sealed class AdsController(IAdService service) : ControllerBase
 
     [HttpGet("{id:guid}")]
     public async Task<AdResponseDto> Get(Guid id, CancellationToken ct) =>
-        await service.GetAsync(id, ct);
+        await service.GetAsync(id, ControllerUtil.AllowedStoreIds(this), ct);
 
     [HttpPost]
     public async Task<ActionResult<object>> Create(
@@ -35,7 +35,7 @@ public sealed class AdsController(IAdService service) : ControllerBase
         var dto = ReadUpsert(body);
         if (dto.CompanyId == Guid.Empty)
             throw new AppException("A loja do anúncio é obrigatória.");
-        var id = await service.CreateAsync(dto, ct);
+        var id = await service.CreateAsync(dto, ControllerUtil.AllowedStoreIds(this), ct);
         return CreatedAtAction(nameof(Get), new { id }, new { id });
     }
 
@@ -43,7 +43,7 @@ public sealed class AdsController(IAdService service) : ControllerBase
     public async Task<ActionResult<object>> Update(
         Guid id, [FromBody] JsonElement body, CancellationToken ct)
     {
-        await service.UpdateAsync(id, ReadUpsert(body), ct);
+        await service.UpdateAsync(id, ReadUpsert(body), ControllerUtil.AllowedStoreIds(this), ct);
         return Ok(new { ok = true });
     }
 
@@ -56,14 +56,14 @@ public sealed class AdsController(IAdService service) : ControllerBase
             throw new AppException("Campo 'stage' é obrigatório.");
         if (stage is not ("fotos" or "cadastro" or "revisao" or "publicado" or "pausado" or "finalizado"))
             throw new AppException("Estágio inválido.");
-        await service.ChangeStageAsync(id, stage, ct);
+        await service.ChangeStageAsync(id, stage, ControllerUtil.AllowedStoreIds(this), ct);
         return Ok(new { ok = true });
     }
 
     [HttpDelete("{id:guid}")]
     public async Task<ActionResult<object>> Delete(Guid id, CancellationToken ct)
     {
-        await service.DeleteAsync(id, ct);
+        await service.DeleteAsync(id, ControllerUtil.AllowedStoreIds(this), ct);
         return Ok(new { ok = true });
     }
 

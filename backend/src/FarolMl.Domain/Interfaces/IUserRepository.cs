@@ -7,6 +7,8 @@ public interface IUserRepository
     Task<IReadOnlyList<UserPermissionDto>> ListPermissionsAsync(
         Guid companyId, CancellationToken ct = default);
     Task SavePermissionAsync(UserPermissionDto permission, CancellationToken ct = default);
+    Task DeletePermissionAsync(Guid companyId, string username,
+        CancellationToken ct = default);
     Task CascadeSuperUserAsync(Guid companyId, string username, CancellationToken ct = default);
     Task SaveConnectionAsync(Guid companyId, string username,
         string connectionMethod, string secondFactor,

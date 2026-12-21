@@ -597,6 +597,9 @@ public sealed class MercadoLivreApiIntegrationService(
             catalogProductId.Length > 0,
             stage,
             Int(el, "sold_quantity"),
-            publishedAt);
+            publishedAt,
+            el.TryGetProperty("seller_id", out var seller)
+                && seller.ValueKind == JsonValueKind.Number
+                ? seller.GetInt64() : 0);
     }
 }

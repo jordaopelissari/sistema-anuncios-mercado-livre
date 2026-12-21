@@ -5,6 +5,8 @@ namespace FarolMl.Api.Middlewares;
 
 public sealed class StoreAccessMiddleware(RequestDelegate next)
 {
+    public const string AllowedStoreIdsItem = "farolml.allowed_store_ids";
+
     public async Task InvokeAsync(HttpContext context, ICompanyService companies)
     {
         if (context.User.Identity?.IsAuthenticated != true
@@ -14,29 +16,23 @@ public sealed class StoreAccessMiddleware(RequestDelegate next)
             await next(context);
             return;
         }
+        var username = context.User.FindFirst("preferred_username")?.Value
+            ?? context.User.Identity?.Name ?? "";
+        var mine = (await companies.ListAsync(context.RequestAborted))
+            .Where(c => c.Active
+                && c.Members.Contains(username)
+                && !(c.ManagerDisabled
+                    && c.ManagerUsername == username))
+            .Select(c => c.Id)
+            .ToHashSet();
+        context.Items[AllowedStoreIdsItem] = mine;
         var (storeIds, invalid) = await RequestedStoreIdsAsync(context);
-        if (storeIds.Count == 0 && !invalid)
-        {
-            await next(context);
-            return;
-        }
         var claimStore = context.User.FindFirst("store_id")?.Value
             ?? context.User.FindFirst("loja")?.Value;
-        HashSet<Guid> mine;
         if (Guid.TryParse(claimStore, out var claimId)
-            && claimId != Guid.Empty)
-        {
-            mine = [claimId];
-        }
-        else
-        {
-            var username = context.User.FindFirst("preferred_username")?.Value
-                ?? context.User.Identity?.Name ?? "";
-            mine = (await companies.ListAsync(context.RequestAborted))
-                .Where(c => c.Members.Contains(username))
-                .Select(c => c.Id)
-                .ToHashSet();
-        }
+            && claimId != Guid.Empty
+            && !mine.Contains(claimId))
+            invalid = true;
         if (!invalid && storeIds.All(mine.Contains))
         {
             await next(context);
@@ -78,7 +74,6 @@ public sealed class StoreAccessMiddleware(RequestDelegate next)
     private static async Task<bool> AddBodyStoreIdsAsync(
         HttpContext context, HashSet<Guid> ids)
     {
-        if (context.Request.ContentLength is null or 0) return true;
         var contentType = context.Request.ContentType ?? "";
         if (!contentType.Contains("json", StringComparison.OrdinalIgnoreCase))
             return true;

@@ -132,21 +132,23 @@ public sealed class AdRepository(IDbConnectionFactory factory, IMapper mapper)
                 p_published_at = ad.PublishedAt,
             }, ct);
 
-    public Task DeleteAsync(Guid id, CancellationToken ct = default) =>
-        ExecuteProcedureAsync("CALL sp_ad_delete(@p_id)", new { p_id = id }, ct);
+    public Task DeleteAsync(Guid id, Guid companyId, CancellationToken ct = default) =>
+        ExecuteProcedureAsync(
+            "CALL sp_ad_delete(@p_id, @p_company)",
+            new { p_id = id, p_company = companyId }, ct);
 
     public Task SetMarketPriceAsync(Guid id, decimal marketPrice, CancellationToken ct = default) =>
         ExecuteProcedureAsync(
             "CALL sp_ad_set_market_price(@p_id, @p_market_price)",
             new { p_id = id, p_market_price = marketPrice }, ct);
 
-    public Task SetPriceAsync(Guid id, decimal price, string mlSyncStatus,
+    public Task SetPriceAsync(Guid id, Guid companyId, decimal price, string mlSyncStatus,
         string mlSyncMessage, DateTime now, CancellationToken ct = default) =>
         ExecuteProcedureAsync(
-            "CALL sp_ad_set_price(@p_id, @p_price, @p_ml_sync_status, @p_ml_sync_message, @p_updated_at)",
+            "CALL sp_ad_set_price(@p_id, @p_company, @p_price, @p_ml_sync_status, @p_ml_sync_message, @p_updated_at)",
             new
             {
-                p_id = id, p_price = price,
+                p_id = id, p_company = companyId, p_price = price,
                 p_ml_sync_status = mlSyncStatus,
                 p_ml_sync_message = mlSyncMessage,
                 p_updated_at = now,

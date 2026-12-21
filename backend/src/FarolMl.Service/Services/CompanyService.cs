@@ -82,7 +82,8 @@ public sealed class CompanyService(
         email = email.Trim();
         if (!email.Contains('@'))
             throw new AppException("Digite um e-mail válido para o super usuário.");
-        var alreadyManager = company.SuperUserUsername == username && company.SuperUserEmail.Length > 0;
+        var previousManager = company.SuperUserUsername;
+        var alreadyManager = previousManager == username && company.SuperUserEmail.Length > 0;
         company.SuperUserUsername = username;
         company.SuperUserEmail = email;
         company.SuperUserDisabled = false;
@@ -105,11 +106,20 @@ public sealed class CompanyService(
             username, email, generatedPassword, "comum", company.Id, ct)
             == KeycloakProvisioningStatus.Created;
 
+        if (previousManager.Length > 0 && previousManager != username)
+        {
+            await users.DeletePermissionAsync(
+                companyId, previousManager, ct);
+            await RevokeRemovedUsersAsync(
+                companyId, [previousManager], ct);
+        }
         await InvalidateCompanyAsync(companyId, ct);
         return new SaveManagerResponseDto(true, username, email, true, generatedPassword, provisioned);
     }
 
-    public async Task<(int WipedUsers, string GeneratedPassword, bool KeycloakProvisioned)> ReplaceManagerAsync(
+    public async Task<(int WipedUsers, string GeneratedPassword,
+        bool KeycloakProvisioned,
+        IReadOnlyList<string> RemovedUsernames)> ReplaceManagerAsync(
         Guid companyId, string newUsername, CancellationToken ct = default)
     {
         var company = await GetCompanyAsync(companyId, ct);
@@ -131,11 +141,18 @@ public sealed class CompanyService(
         var provisioned = await keycloak.CreateUserAsync(
             newUsername, oldEmail, password, "comum", company.Id, ct)
             == KeycloakProvisioningStatus.Created;
+        var removed = oldUsers.Select(u => u.Username)
+            .Where(u => u != newUsername)
+            .Distinct()
+            .ToList();
+        await RevokeRemovedUsersAsync(companyId, removed, ct);
         await InvalidateCompanyAsync(companyId, ct);
-        return (oldUsers.Count, password, provisioned);
+        return (oldUsers.Count, password, provisioned, removed);
     }
 
-    public async Task SetActiveAsync(Guid companyId, bool active, string reason, CancellationToken ct = default)
+    public async Task<IReadOnlyList<string>> SetActiveAsync(
+        Guid companyId, bool active, string reason,
+        CancellationToken ct = default)
     {
         var company = await GetCompanyAsync(companyId, ct);
         company.Active = active;
@@ -143,6 +160,29 @@ public sealed class CompanyService(
         company.UpdatedAt = DateTime.UtcNow;
         await companies.UpdateAsync(company, ct);
         await InvalidateCompanyAsync(companyId, ct);
+        if (active) return [];
+        var members = await users.ListPermissionsAsync(companyId, ct);
+        var usernames = members.Select(u => u.Username)
+            .Distinct().ToList();
+        foreach (var username in usernames)
+            await keycloak.RevokeUserSessionsAsync(username, ct);
+        return usernames;
+    }
+
+    private async Task RevokeRemovedUsersAsync(
+        Guid companyId, IReadOnlyList<string> removed,
+        CancellationToken ct)
+    {
+        if (removed.Count == 0) return;
+        var all = await companies.ListAsync(ct);
+        foreach (var username in removed)
+        {
+            await keycloak.RevokeUserSessionsAsync(username, ct);
+            var stillMember = all.Any(c => c.Id != companyId
+                && c.Members.Contains(username));
+            if (!stillMember)
+                await keycloak.SetUserEnabledAsync(username, false, ct);
+        }
     }
 
     public async Task SetPlanAsync(
@@ -166,14 +206,19 @@ public sealed class CompanyService(
         await InvalidateCompanyAsync(companyId, ct);
     }
 
-    public async Task SetManagerDisabledAsync(Guid companyId, bool disabled, CancellationToken ct = default)
+    public async Task<string> SetManagerDisabledAsync(
+        Guid companyId, bool disabled, CancellationToken ct = default)
     {
         var company = await GetCompanyAsync(companyId, ct);
 
         company.SuperUserDisabled = disabled;
         company.UpdatedAt = DateTime.UtcNow;
         await companies.UpdateAsync(company, ct);
+        if (disabled)
+            await keycloak.RevokeUserSessionsAsync(
+                company.SuperUserUsername, ct);
         await InvalidateCompanyAsync(companyId, ct);
+        return company.SuperUserUsername;
     }
 
     public async Task<string> GenerateNewPasswordAsync(

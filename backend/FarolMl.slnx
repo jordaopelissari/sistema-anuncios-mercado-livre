@@ -6,6 +6,7 @@
     <Project Path="src/FarolMl.Service/FarolMl.Service.csproj" />
     <Project Path="src/FarolMl.Api/FarolMl.Api.csproj" />
     <Project Path="src/FarolMl.Worker/FarolMl.Worker.csproj" />
+    <Project Path="tests/FarolMl.Tests/FarolMl.Tests.csproj" />
   </Folder>
   <Folder Name="/Database and Keycloak/">
     <File Path="../database/schema.sql" />

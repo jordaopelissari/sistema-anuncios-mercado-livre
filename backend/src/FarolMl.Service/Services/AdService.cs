@@ -37,19 +37,45 @@ public sealed class AdService(
             limit ?? counts.Filtered);
     }
 
-    public async Task<AdResponseDto> GetAsync(Guid id, CancellationToken ct = default)
+    public async Task<AdResponseDto> GetAsync(
+        Guid id, IReadOnlyCollection<Guid>? allowedStoreIds,
+        CancellationToken ct = default)
     {
-        var ad = await ads.GetAsync(id, ct)
-            ?? throw new AppException("Anúncio não encontrado.", "not_found", 404);
+        var ad = await GetOwnedAsync(id, allowedStoreIds, ct);
         return mapper.Map<AdResponseDto>(ad);
     }
 
-    public async Task<Guid> CreateAsync(AdUpsertDto dto, CancellationToken ct = default)
+    private async Task<AdDto> GetOwnedAsync(
+        Guid id, IReadOnlyCollection<Guid>? allowedStoreIds,
+        CancellationToken ct)
+    {
+        var ad = await ads.GetAsync(id, ct);
+        if (ad is null
+            || (allowedStoreIds is not null
+                && !allowedStoreIds.Contains(ad.CompanyId)))
+            throw new AppException(
+                "Anúncio não encontrado.", "not_found", 404);
+        return ad;
+    }
+
+    private static void EnsureStoreAllowed(
+        Guid companyId, IReadOnlyCollection<Guid>? allowedStoreIds)
+    {
+        if (allowedStoreIds is not null
+            && !allowedStoreIds.Contains(companyId))
+            throw new AppException(
+                "Anúncio não encontrado.", "not_found", 404);
+    }
+
+    public async Task<Guid> CreateAsync(
+        AdUpsertDto dto, IReadOnlyCollection<Guid>? allowedStoreIds,
+        CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(dto.Title))
             throw new AppException("O título do anúncio é obrigatório.");
         if (dto.CompanyId == Guid.Empty)
             throw new AppException("A loja do anúncio é obrigatória.");
+        EnsureStoreAllowed(dto.CompanyId, allowedStoreIds);
         var now = DateTime.UtcNow;
         var ad = new AdDto
         {
@@ -64,10 +90,12 @@ public sealed class AdService(
         return id;
     }
 
-    public async Task UpdateAsync(Guid id, AdUpsertDto dto, CancellationToken ct = default)
+    public async Task UpdateAsync(
+        Guid id, AdUpsertDto dto,
+        IReadOnlyCollection<Guid>? allowedStoreIds,
+        CancellationToken ct = default)
     {
-        var ad = await ads.GetAsync(id, ct)
-            ?? throw new AppException("Anúncio não encontrado.", "not_found", 404);
+        var ad = await GetOwnedAsync(id, allowedStoreIds, ct);
         ApplyFields(ad, dto);
         ValidatePriceAndStock(ad);
         await ads.UpdateAsync(ad, ct);
@@ -115,10 +143,12 @@ public sealed class AdService(
         ad.UpdatedAt = DateTime.UtcNow;
     }
 
-    public async Task ChangeStageAsync(Guid id, string stage, CancellationToken ct = default)
+    public async Task ChangeStageAsync(
+        Guid id, string stage,
+        IReadOnlyCollection<Guid>? allowedStoreIds,
+        CancellationToken ct = default)
     {
-        var ad = await ads.GetAsync(id, ct)
-            ?? throw new AppException("Anúncio não encontrado.", "not_found", 404);
+        var ad = await GetOwnedAsync(id, allowedStoreIds, ct);
 
         if (stage == "publicado")
         {
@@ -155,12 +185,14 @@ public sealed class AdService(
         await cache.InvalidateAsync(CacheService.RepublishCountKey(ad.CompanyId), ct);
     }
 
-    public async Task DeleteAsync(Guid id, CancellationToken ct = default)
+    public async Task DeleteAsync(
+        Guid id, IReadOnlyCollection<Guid>? allowedStoreIds,
+        CancellationToken ct = default)
     {
-        var ad = await ads.GetAsync(id, ct);
-        await ads.DeleteAsync(id, ct);
-        if (ad is not null)
-            await cache.InvalidateAsync(CacheService.RepublishCountKey(ad.CompanyId), ct);
+        var ad = await GetOwnedAsync(id, allowedStoreIds, ct);
+        await ads.DeleteAsync(id, ad.CompanyId, ct);
+        await cache.InvalidateAsync(
+            CacheService.RepublishCountKey(ad.CompanyId), ct);
     }
 
     public async Task<int> SeedExampleAsync(Guid companyId, CancellationToken ct = default)

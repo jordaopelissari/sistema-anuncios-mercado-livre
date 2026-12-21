@@ -166,6 +166,51 @@ public sealed class KeycloakProvisioningService(
         }
     }
 
+    public async Task<bool> SetUserEnabledAsync(
+        string username, bool enabled, CancellationToken ct = default)
+    {
+        if (!Enabled) return false;
+        try
+        {
+            var admin = await GetAdminTokenAsync(ct);
+            if (admin.Length == 0) return false;
+            var http = httpFactory.CreateClient("keycloak-admin");
+            http.DefaultRequestHeaders.Authorization =
+                new AuthenticationHeaderValue("Bearer", admin);
+            var id = await GetUserIdAsync(http, username, ct);
+            if (id.Length == 0) return false;
+            var user = await http.GetFromJsonAsync<JsonElement>(
+                $"{BaseUrl}/admin/realms/{Realm}/users/{id}", ct);
+            var body = new Dictionary<string, object?>();
+            foreach (var property in user.EnumerateObject())
+                body[property.Name] = property.Value.Clone();
+            body["enabled"] = enabled;
+            if (!enabled
+                && user.TryGetProperty("attributes", out var attributes)
+                && attributes.ValueKind == JsonValueKind.Object)
+            {
+                var cleaned = new Dictionary<string, object?>();
+                foreach (var attribute in attributes.EnumerateObject())
+                    if (attribute.Name is not ("store_id" or "loja"))
+                        cleaned[attribute.Name] = attribute.Value.Clone();
+                body["attributes"] = cleaned;
+            }
+            var resp = await http.PutAsJsonAsync(
+                $"{BaseUrl}/admin/realms/{Realm}/users/{id}", body, ct);
+            if (!resp.IsSuccessStatusCode) return false;
+            if (!enabled)
+                await http.PostAsync(
+                    $"{BaseUrl}/admin/realms/{Realm}/users/{id}/logout",
+                    null, ct);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            log.LogWarning(ex, "Keycloak: alterar acesso de {Username} falhou.", username);
+            return false;
+        }
+    }
+
     public async Task<bool> AddRequiredActionAsync(
         string username, string action, CancellationToken ct = default)
     {

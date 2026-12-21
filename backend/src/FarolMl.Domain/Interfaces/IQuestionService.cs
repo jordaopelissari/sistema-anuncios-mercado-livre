@@ -10,7 +10,9 @@ public interface IQuestionService
         CancellationToken ct = default);
     Task<QuestionDto> AnswerAsync(
         Guid questionId, string username, AnswerQuestionDto dto,
+        IReadOnlyCollection<Guid>? allowedStoreIds,
         CancellationToken ct = default);
     Task<AnswerSuggestionDto> SuggestAnswerAsync(
-        Guid questionId, CancellationToken ct = default);
+        Guid questionId, IReadOnlyCollection<Guid>? allowedStoreIds,
+        CancellationToken ct = default);
 }

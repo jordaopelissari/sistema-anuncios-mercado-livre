@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Text.Json;
 using FarolMl.Domain;
 using Microsoft.AspNetCore.Mvc;
+using FarolMl.Api.Middlewares;
 
 namespace FarolMl.Api.Controllers.V1;
 
@@ -9,6 +10,16 @@ public static class ControllerUtil
 {
     public static bool IsPlatformAdmin(ClaimsPrincipal user) =>
         user.IsInRole("admin") || user.FindFirst("papel")?.Value == "admin";
+
+    public static IReadOnlyCollection<Guid>? AllowedStoreIds(
+        ControllerBase controller) =>
+        IsPlatformAdmin(controller.User)
+            ? null
+            : controller.HttpContext.Items.TryGetValue(
+                    StoreAccessMiddleware.AllowedStoreIdsItem, out var value)
+                && value is IReadOnlyCollection<Guid> ids
+                ? ids
+                : [];
 
     public static string Username(ClaimsPrincipal user) =>
         user.FindFirst("preferred_username")?.Value

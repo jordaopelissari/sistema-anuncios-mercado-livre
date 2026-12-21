@@ -96,10 +96,10 @@ public sealed class MercadoLivreTokenCrypto(IConfiguration config) : IMercadoLiv
         return Encoding.UTF8.GetString(plain);
     }
 
-    public string SignState(Guid companyId, string username)
+    public string SignState(Guid companyId, string username, string nonce)
     {
-        var nonce = Convert.ToBase64String(
-            RandomNumberGenerator.GetBytes(16));
+        if (nonce.Length < 32)
+            throw new AppException("State do OAuth inválido.");
         var expiry = DateTimeOffset.UtcNow.AddMinutes(15)
             .ToUnixTimeSeconds();
         var payload = string.Join("|", companyId, username, nonce, expiry);
@@ -109,7 +109,8 @@ public sealed class MercadoLivreTokenCrypto(IConfiguration config) : IMercadoLiv
                Base64Url(signature);
     }
 
-    public (Guid CompanyId, string Username) VerifyState(string state)
+    public (Guid CompanyId, string Username, string Nonce) VerifyState(
+        string state)
     {
         var parts = (state ?? "").Split('.');
         if (parts.Length != 2)
@@ -138,7 +139,7 @@ public sealed class MercadoLivreTokenCrypto(IConfiguration config) : IMercadoLiv
                 "de conexão do Mercado Livre.");
         if (!Guid.TryParse(fields[0], out var companyId))
             throw new AppException("State do OAuth inválido.");
-        return (companyId, fields[1]);
+        return (companyId, fields[1], fields[2]);
     }
 
     private static string Base64Url(byte[] bytes) =>

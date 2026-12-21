@@ -129,24 +129,34 @@ public sealed class PriceService(
     }
 
     public async Task<IReadOnlyList<PriceCorrectionResultDto>> ApplyPriceCorrectionsAsync(
-        IReadOnlyList<PriceCorrectionDto> corrections, CancellationToken ct = default)
+        IReadOnlyList<PriceCorrectionDto> corrections,
+        IReadOnlyCollection<Guid>? allowedStoreIds,
+        CancellationToken ct = default)
     {
         if (corrections.Count is < 1 or > 50)
             throw new AppException("Envie de 1 a 50 correções por vez.");
-        var results = new List<PriceCorrectionResultDto>();
+        var validated = new List<(PriceCorrectionDto Correction, AdDto Ad)>();
         foreach (var correction in corrections)
         {
-            var ad = await ads.GetAsync(correction.Id, ct);
-            if (ad is null) continue;
             if (correction.Price <= 0)
                 throw new AppException(
                     "Informe um preço maior que zero para publicar.");
-
+            var ad = await ads.GetAsync(correction.Id, ct);
+            if (ad is null
+                || (allowedStoreIds is not null
+                    && !allowedStoreIds.Contains(ad.CompanyId)))
+                throw new AppException(
+                    "Anúncio não encontrado.", "not_found", 404);
             if (!integration.IsLocal
                 && !await connection.IsConnectedAsync(ad.CompanyId, ct))
                 throw new AppException(
                     "Loja não conectada ao Mercado Livre: conecte pela " +
                     "tela de conexão antes de corrigir preços.");
+            validated.Add((correction, ad));
+        }
+        var results = new List<PriceCorrectionResultDto>();
+        foreach (var (correction, ad) in validated)
+        {
             ad.Price = correction.Price;
             ad.UpdatedAt = DateTime.UtcNow;
             await outbox.EnqueueUpdateAdPriceAsync(
@@ -154,7 +164,7 @@ public sealed class PriceService(
             var message =
                 "Correção registrada e aguardando sincronização.";
             await ads.SetPriceAsync(
-                correction.Id, correction.Price,
+                correction.Id, ad.CompanyId, correction.Price,
                 "pendente", message, DateTime.UtcNow, ct);
             results.Add(new PriceCorrectionResultDto(
                 correction.Id, true, message));

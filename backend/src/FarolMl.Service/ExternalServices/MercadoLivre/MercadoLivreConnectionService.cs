@@ -62,14 +62,15 @@ public sealed class MercadoLivreConnectionService(
         job.Id, job.Status, job.TotalItems, job.ImportedItems,
         job.Message, job.StartedAt, job.FinishedAt);
 
-    public string BuildAuthorizationUrl(Guid companyId, string username)
+    public string BuildAuthorizationUrl(
+        Guid companyId, string username, string nonce)
     {
         if (IsLocal)
             throw new AppException(
                 "Integração local ativa (MercadoLivre:UseLocalIntegration=true): " +
                 "desligue para conectar uma loja real.");
         tokens.EnsureConfigured();
-        var state = crypto.SignState(companyId, username);
+        var state = crypto.SignState(companyId, username, nonce);
         return tokens.AuthBaseUrl + "/authorization" +
             "?response_type=code" +
             "&client_id=" + Uri.EscapeDataString(tokens.ClientId) +
@@ -78,11 +79,20 @@ public sealed class MercadoLivreConnectionService(
     }
 
     public async Task<Guid> HandleCallbackAsync(
-        string code, string state, CancellationToken ct = default)
+        string code, string state, string expectedNonce,
+        CancellationToken ct = default)
     {
         if (IsLocal)
             throw new AppException("Integração local ativa.");
-        var (companyId, username) = crypto.VerifyState(state);
+        var (companyId, username, nonce) = crypto.VerifyState(state);
+        if (expectedNonce.Length == 0
+            || !System.Security.Cryptography.CryptographicOperations
+                .FixedTimeEquals(
+                    System.Text.Encoding.UTF8.GetBytes(nonce),
+                    System.Text.Encoding.UTF8.GetBytes(expectedNonce)))
+            throw new AppException(
+                "Link de conexão não confere com esta sessão: comece " +
+                "de novo pela tela de conexão do Mercado Livre.");
         var token = await tokens.RequestTokenAsync(
             new Dictionary<string, string>
             {
@@ -190,6 +200,8 @@ public sealed class MercadoLivreConnectionService(
         };
         try
         {
+            var connection = await connections.GetConnectionAsync(
+                companyId, ct);
             var ids = await integration.ListSellerItemIdsAsync(companyId, ct);
             job.TotalItems = ids.Count;
             await connections.UpdateImportJobAsync(job, ct);
@@ -200,6 +212,11 @@ public sealed class MercadoLivreConnectionService(
                     companyId, batch, ct);
                 foreach (var item in items)
                 {
+                    if (!BelongsToSeller(item, connection?.MlUserId ?? 0))
+                    {
+                        DiscardWebhook("seller_mismatch");
+                        continue;
+                    }
                     await connections.UpsertImportedAdAsync(
                         companyId, item, DateTime.UtcNow, ct);
                     job.ImportedItems++;
@@ -413,14 +430,18 @@ public sealed class MercadoLivreConnectionService(
                 {
                     var item = await integration.GetItemAsync(
                         companyId, lastSegment, ct);
-                    if (item is not null)
+                    if (item is not null
+                        && BelongsToSeller(item, connection.MlUserId))
                         await connections.UpsertImportedAdAsync(
                             companyId, item, DateTime.UtcNow, ct);
+                    else if (item is not null)
+                        DiscardWebhook("seller_mismatch");
                 }
                 break;
             case "questions":
                 if (lastSegment.Length > 0)
-                    await SyncQuestionAsync(companyId, lastSegment, ct);
+                    await SyncQuestionAsync(
+                        companyId, connection.MlUserId, lastSegment, ct);
                 break;
             case "orders":
             case "orders_v2":
@@ -436,8 +457,13 @@ public sealed class MercadoLivreConnectionService(
         return companyId;
     }
 
+    private static bool BelongsToSeller(
+        MlItemSnapshot item, long mlUserId) =>
+        mlUserId != 0 && item.SellerId == mlUserId;
+
     private async Task SyncQuestionAsync(
-        Guid companyId, string mlQuestionId, CancellationToken ct)
+        Guid companyId, long mlUserId, string mlQuestionId,
+        CancellationToken ct)
     {
         var question = await integration.GetQuestionAsync(
             companyId, mlQuestionId, ct);
@@ -450,6 +476,11 @@ public sealed class MercadoLivreConnectionService(
             var item = await integration.GetItemAsync(
                 companyId, question.MlItemId, ct);
             if (item is null) return;
+            if (!BelongsToSeller(item, mlUserId))
+            {
+                DiscardWebhook("seller_mismatch");
+                return;
+            }
             adId = await connections.UpsertImportedAdAsync(
                 companyId, item, DateTime.UtcNow, ct);
         }

@@ -40,13 +40,14 @@ public sealed class QuestionService(
 
     public async Task<QuestionDto> AnswerAsync(
         Guid questionId, string username, AnswerQuestionDto dto,
+        IReadOnlyCollection<Guid>? allowedStoreIds,
         CancellationToken ct = default)
     {
         var text = (dto.AnswerText ?? "").Trim();
         if (text.Length == 0)
             throw new AppException("Escreva a resposta antes de enviar.");
-        var question = await ml.GetQuestionAsync(questionId, ct)
-            ?? throw new AppException("Pergunta não encontrada.", "not_found", 404);
+        var question = await GetOwnedAsync(
+            questionId, allowedStoreIds, ct);
         if (dto.CompanyId != Guid.Empty && dto.CompanyId != question.CompanyId)
             throw new AppException("Pergunta de outra loja.", "forbidden", 403);
 
@@ -63,10 +64,11 @@ public sealed class QuestionService(
     }
 
     public async Task<AnswerSuggestionDto> SuggestAnswerAsync(
-        Guid questionId, CancellationToken ct = default)
+        Guid questionId, IReadOnlyCollection<Guid>? allowedStoreIds,
+        CancellationToken ct = default)
     {
-        var question = await ml.GetQuestionAsync(questionId, ct)
-            ?? throw new AppException("Pergunta não encontrada.", "not_found", 404);
+        var question = await GetOwnedAsync(
+            questionId, allowedStoreIds, ct);
         var text = question.QuestionText.ToLowerInvariant();
 
         if (ContainsAny(text, "desconto", "negoci", "menor preço", "abaixa"))
@@ -99,6 +101,19 @@ public sealed class QuestionService(
             "estoque e já te respondo por aqui.",
             0.45, "geral", false,
             "Sugestão genérica de baixa confiança — prefira escrever a resposta.");
+    }
+
+    private async Task<QuestionRow> GetOwnedAsync(
+        Guid questionId, IReadOnlyCollection<Guid>? allowedStoreIds,
+        CancellationToken ct)
+    {
+        var question = await ml.GetQuestionAsync(questionId, ct);
+        if (question is null
+            || (allowedStoreIds is not null
+                && !allowedStoreIds.Contains(question.CompanyId)))
+            throw new AppException(
+                "Pergunta não encontrada.", "not_found", 404);
+        return question;
     }
 
     private static bool ContainsAny(string text, params string[] needles) =>

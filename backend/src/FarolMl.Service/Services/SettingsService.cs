@@ -8,6 +8,7 @@ namespace FarolMl.Service.Services;
 public sealed class SettingsService(
     ISettingsRepository settings,
     ICompanyRepository companies,
+    IPermissionService permissions,
     ICacheService cache,
     IConfiguration config) : ISettingsService
 {
@@ -51,9 +52,45 @@ public sealed class SettingsService(
                     "MercadoLivre:MaxConcurrentRequests", 4)));
     }
 
+    private static readonly string[] GlobalFields =
+    [
+        "cadastro_start_field", "appearance", "page_size",
+        "price_page_size", "report_page_size", "republish_page_size",
+        "catalog_page_size", "sales_fee_percent", "ad_template_enabled",
+        "ad_template_html", "ml_requests_per_second_per_company",
+        "ml_max_concurrent_per_company", "ml_max_concurrent_requests",
+        "photo_limit_max", "ml_requests_per_second_override",
+        "ml_max_concurrent_override",
+    ];
+
     public async Task<UpdateSettingsResponseDto> UpdateAsync(
-        UpdateSettingsDto dto, CancellationToken ct = default)
+        UpdateSettingsDto dto, bool isPlatformAdmin, string username,
+        CancellationToken ct = default)
     {
+        if (!isPlatformAdmin && dto.SentFields.Overlaps(GlobalFields))
+            throw new AppException(
+                "Estas configurações são globais da plataforma e só " +
+                "podem ser alteradas pelo admin da plataforma.",
+                "forbidden", 403);
+        if (!isPlatformAdmin
+            && (dto.SentFields.Contains("photo_limit_per_ad")
+                || dto.SentFields.Contains("ai_confidence_threshold")))
+        {
+            var caller = dto.CompanyId == Guid.Empty
+                ? null
+                : await permissions.GetPermissionAsync(
+                    dto.CompanyId, username, ct);
+            if (dto.SentFields.Contains("photo_limit_per_ad")
+                && caller is not { CanEditPhotoLimit: true })
+                throw new AppException(
+                    "Sem liberação para alterar o limite de fotos.",
+                    "forbidden", 403);
+            if (dto.SentFields.Contains("ai_confidence_threshold")
+                && caller is not { CanEditAiIndex: true })
+                throw new AppException(
+                    "Sem liberação para alterar o acerto mínimo da IA.",
+                    "forbidden", 403);
+        }
         var cfg = await settings.GetAsync(ct);
         if (cfg is null)
         {

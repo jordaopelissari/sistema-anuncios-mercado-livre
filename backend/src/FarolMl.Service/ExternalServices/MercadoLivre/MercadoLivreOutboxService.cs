@@ -151,7 +151,8 @@ public sealed class MercadoLivreOutboxService(
                 var result = await integration.PublishAdAsync(payload.Ad, ct);
                 EnsureUpdated(result);
                 await ads.SetPriceAsync(
-                    payload.Ad.Id, payload.Price, "sincronizado",
+                    payload.Ad.Id, payload.Ad.CompanyId, payload.Price,
+                    "sincronizado",
                     result.Message, DateTime.UtcNow, ct);
                 return;
             }
