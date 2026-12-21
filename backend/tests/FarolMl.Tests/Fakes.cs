@@ -222,6 +222,10 @@ public sealed class FakeConnectionService : IMercadoLivreConnectionService
         Guid companyId, CancellationToken ct = default) =>
         throw new NotImplementedException();
 
+    public Task<MlImportStatusDto> StartSyncAsync(
+        Guid companyId, CancellationToken ct = default) =>
+        throw new NotImplementedException();
+
     public Task RunImportAsync(
         Guid companyId, Guid jobId, CancellationToken ct = default) =>
         Task.CompletedTask;
