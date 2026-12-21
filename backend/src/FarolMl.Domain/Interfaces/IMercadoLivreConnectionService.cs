@@ -15,6 +15,8 @@ public interface IMercadoLivreConnectionService
 
     Task<MlImportStatusDto> StartImportAsync(
         Guid companyId, CancellationToken ct = default);
+    Task<MlImportStatusDto> StartSyncAsync(
+        Guid companyId, CancellationToken ct = default);
     Task RunImportAsync(
         Guid companyId, Guid jobId, CancellationToken ct = default);
 

@@ -34,13 +34,14 @@ public interface IMlConnectionRepository
         Guid id, string error, DateTime nextAttemptAt, bool dead,
         CancellationToken ct = default);
     Task<Guid> CreateImportJobAsync(
-        Guid companyId, DateTime now, CancellationToken ct = default);
+        Guid companyId, string kind, DateTime now,
+        CancellationToken ct = default);
     Task UpdateImportJobAsync(
         MlImportJobDto job, CancellationToken ct = default);
     Task<MlImportJobDto?> ClaimNextImportJobAsync(
         DateTime now, CancellationToken ct = default);
     Task<MlImportJobDto?> GetLatestImportJobAsync(
-        Guid companyId, CancellationToken ct = default);
+        Guid companyId, string kind, CancellationToken ct = default);
 
     Task<Guid> UpsertImportedAdAsync(
         Guid companyId, MlItemSnapshot item, DateTime now,

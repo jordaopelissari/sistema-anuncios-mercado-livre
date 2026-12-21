@@ -1424,24 +1424,37 @@ BEGIN
 END;
 $$;
 
+DROP PROCEDURE IF EXISTS sp_ml_import_job_create(uuid, uuid, timestamptz);
 CREATE OR REPLACE PROCEDURE sp_ml_import_job_create(
-    INOUT p_id uuid, p_company uuid, p_now timestamptz)
+    INOUT p_id uuid, p_company uuid, p_kind text, p_now timestamptz)
 LANGUAGE plpgsql AS $$
+DECLARE
+    v_active uuid;
 BEGIN
+    SELECT id INTO v_active FROM ml_import_jobs
+    WHERE company_id = p_company
+      AND status IN ('queued', 'running')
+      AND started_at >= p_now - interval '2 hours'
+    ORDER BY started_at, id LIMIT 1;
+    IF v_active IS NOT NULL THEN
+        p_id := v_active;
+        RETURN;
+    END IF;
     INSERT INTO ml_import_jobs (
-        id, company_id, status, total_items, imported_items, message,
+        id, company_id, kind, status, total_items, imported_items, message,
         started_at, finished_at)
     VALUES (
         COALESCE(NULLIF(p_id, '00000000-0000-0000-0000-000000000000'::uuid),
                  fn_uuid_v7()),
-        p_company, 'queued', 0, 0, '', p_now, NULL)
+        p_company, p_kind, 'queued', 0, 0, '', p_now, NULL)
     RETURNING id INTO p_id;
 END;
 $$;
 
+DROP FUNCTION IF EXISTS sp_ml_import_job_claim_next(timestamptz);
 CREATE OR REPLACE FUNCTION sp_ml_import_job_claim_next(p_now timestamptz)
 RETURNS TABLE (
-    id uuid, company_id uuid, status text, total_items integer,
+    id uuid, company_id uuid, kind text, status text, total_items integer,
     imported_items integer, message text, started_at timestamptz,
     finished_at timestamptz)
 LANGUAGE plpgsql AS $$
@@ -1457,7 +1470,7 @@ BEGIN
         ORDER BY w.started_at, w.id
         LIMIT 1
         FOR UPDATE SKIP LOCKED)
-    RETURNING j.id, j.company_id, j.status, j.total_items,
+    RETURNING j.id, j.company_id, j.kind, j.status, j.total_items,
               j.imported_items, j.message, j.started_at, j.finished_at;
 END;
 $$;
@@ -1473,15 +1486,18 @@ LANGUAGE sql AS $$
     WHERE id = p_id;
 $$;
 
-CREATE OR REPLACE FUNCTION sp_ml_import_job_latest(p_company uuid)
+DROP FUNCTION IF EXISTS sp_ml_import_job_latest(uuid);
+CREATE OR REPLACE FUNCTION sp_ml_import_job_latest(
+    p_company uuid, p_kind text)
 RETURNS TABLE (
-    id uuid, company_id uuid, status text, total_items integer,
+    id uuid, company_id uuid, kind text, status text, total_items integer,
     imported_items integer, message text, started_at timestamptz,
     finished_at timestamptz)
 LANGUAGE sql STABLE AS $$
-    SELECT id, company_id, status, total_items, imported_items,
+    SELECT id, company_id, kind, status, total_items, imported_items,
            message, started_at, finished_at
-    FROM ml_import_jobs WHERE company_id = p_company
+    FROM ml_import_jobs
+    WHERE company_id = p_company AND kind = p_kind
     ORDER BY started_at DESC, id DESC LIMIT 1;
 $$;
 

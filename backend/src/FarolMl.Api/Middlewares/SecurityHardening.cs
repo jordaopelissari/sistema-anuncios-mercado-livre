@@ -13,6 +13,7 @@ public static class SecurityHardening
     public const string Webhook = "public-ml-webhook";
     public const string PublicRead = "public-read";
     public const string Health = "public-health";
+    public const string ManualSync = "authenticated-ml-manual-sync";
 
     public static string ClientIp(HttpContext http, IConfiguration config)
     {
@@ -78,6 +79,9 @@ public static class SecurityHardening
 
             AddPolicy(o, config, Health,
                 permitLimit: 60, windowSeconds: 60);
+
+            AddPolicy(o, config, ManualSync,
+                permitLimit: 3, windowSeconds: 300);
         });
         return services;
     }

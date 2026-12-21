@@ -345,6 +345,7 @@ CREATE INDEX IF NOT EXISTS ix_ml_webhook_events_pending
 CREATE TABLE IF NOT EXISTS ml_import_jobs (
     id uuid NOT NULL DEFAULT fn_uuid_v7(),
     company_id uuid NOT NULL,
+    kind text NOT NULL DEFAULT 'import',
     status text NOT NULL DEFAULT 'running',
     total_items integer NOT NULL DEFAULT 0,
     imported_items integer NOT NULL DEFAULT 0,
@@ -713,6 +714,8 @@ ON CONFLICT (username) DO UPDATE
     SET company_id = NULL, role = 'admin', updated_at = now();
 DELETE FROM credentials WHERE username = 'admin' AND role = 'admin';
 
+ALTER TABLE ml_import_jobs
+    ADD COLUMN IF NOT EXISTS kind text NOT NULL DEFAULT 'import';
 ALTER TABLE companies
     ADD COLUMN IF NOT EXISTS is_mock boolean NOT NULL DEFAULT false;
 ALTER TABLE files

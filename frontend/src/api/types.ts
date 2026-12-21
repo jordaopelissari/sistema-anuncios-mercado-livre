@@ -352,6 +352,7 @@ export interface AnswerSuggestion {
 
 export interface MlImportStatus {
   id: string;
+  kind: "import" | "sync" | string;
   status: "running" | "done" | "error" | string;
   total_items: number;
   imported_items: number;
@@ -371,4 +372,5 @@ export interface MlConnectionStatus {
   last_sync_at: string | null;
   last_error: string;
   latest_import: MlImportStatus | null;
+  latest_sync: MlImportStatus | null;
 }

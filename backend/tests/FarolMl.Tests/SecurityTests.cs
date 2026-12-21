@@ -293,7 +293,7 @@ public sealed class SecurityTests
             NullLogger<MercadoLivreTokenService>.Instance);
         return new MercadoLivreConnectionService(
             connections, new FakeMercadoLivreRepository(), integration,
-            tokens, crypto, new FakeHttpClientFactory(), config,
+            new FakeSyncService(), tokens, crypto, new FakeHttpClientFactory(), config,
             NullLogger<MercadoLivreConnectionService>.Instance);
     }
 
