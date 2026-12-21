@@ -1,8 +1,10 @@
+using FarolMl.Domain.Enums;
+
 namespace FarolMl.Domain.Interfaces;
 
 public interface IKeycloakProvisioningService
 {
-    Task<bool> CreateUserAsync(
+    Task<KeycloakProvisioningStatus> CreateUserAsync(
         string username, string email, string password, string role,
         Guid companyId, CancellationToken ct = default,
         string displayName = "", string[]? requiredActions = null);

@@ -1,5 +1,6 @@
 using AutoMapper;
 using FarolMl.Domain;
+using FarolMl.Domain.Enums;
 
 using FarolMl.Domain.Interfaces;
 
@@ -43,7 +44,8 @@ public sealed class UserService(
         await users.SavePermissionAsync(permission, ct);
 
         var password = await companyService.GenerateNewPasswordAsync(username, companyId, "comum", ct);
-        var provisioned = await keycloak.CreateUserAsync(username, email, password, "comum", companyId, ct);
+        var provisioned = await keycloak.CreateUserAsync(username, email, password, "comum", companyId, ct)
+            == KeycloakProvisioningStatus.Created;
         return (username, password, provisioned);
     }
 

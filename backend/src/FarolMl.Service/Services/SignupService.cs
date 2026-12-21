@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using Microsoft.Extensions.Configuration;
 using FarolMl.Domain;
+using FarolMl.Domain.Enums;
 
 using FarolMl.Domain.Interfaces;
 
@@ -86,6 +87,11 @@ public sealed class SignupService(
             throw new AppException(
                 "O pagamento está registrado para outro e-mail — cadastre com ele.");
 
+        if (await companies.IsSignupEmailTakenAsync(email, ct))
+            throw new AppException(
+                "Este e-mail já tem uma conta no FarolML — acesse o sistema.",
+                "conflict", 409);
+
         var now = DateTime.UtcNow;
         var credentialPassword = connection == "google"
             ? PasswordService.GeneratePassword(32)
@@ -94,6 +100,26 @@ public sealed class SignupService(
         var slug = Slugify(companyName);
         if (slug.Length < 2) slug = "loja";
         var companyId = Guid.CreateVersion7();
+        var requiredActions = connection == "google"
+            ? Array.Empty<string>()
+            : secondFactor switch
+            {
+                "totp" => ["CONFIGURE_TOTP"],
+                _ => Array.Empty<string>(),
+            };
+        var provisioning = await keycloak.CreateUserAsync(
+            email, email,
+            connection == "google" ? "" : dto.Password,
+            "comum", companyId, ct, ownerName, requiredActions);
+        if (provisioning == KeycloakProvisioningStatus.Conflict)
+            throw new AppException(
+                "Este e-mail já tem um acesso criado — entre com ele ou fale com a equipe do FarolML.",
+                "identity_conflict", 409);
+        if (provisioning != KeycloakProvisioningStatus.Created)
+            throw new AppException(
+                "Não foi possível liberar o seu acesso agora. A loja não foi criada; tente de novo em alguns instantes.",
+                "identity_provisioning_failed", 503);
+
         var created = false;
         for (var suffix = 1; suffix <= 20 && !created; suffix++)
         {
@@ -129,23 +155,11 @@ public sealed class SignupService(
             throw new AppException(
                 "Não foi possível criar a loja agora. Tente de novo.");
 
-        var requiredActions = connection == "google"
-            ? Array.Empty<string>()
-            : secondFactor switch
-            {
-                "totp" => ["CONFIGURE_TOTP"],
-                _ => Array.Empty<string>(),
-            };
-        var provisioned = await keycloak.CreateUserAsync(
-            email, email,
-            connection == "google" ? "" : dto.Password,
-            "comum", companyId, ct, ownerName, requiredActions);
-
         await cache.InvalidateAsync(CacheService.CompaniesKey, ct);
         return new SignupResponseDto(
             true, companyId, companyName, email, email, plan,
             connection, connection == "google" ? "none" : secondFactor,
-            provisioned, GoogleSsoAvailable);
+            true, GoogleSsoAvailable);
     }
 
     private static string Slugify(string text)

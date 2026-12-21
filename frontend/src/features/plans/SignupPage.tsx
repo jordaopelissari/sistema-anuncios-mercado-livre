@@ -192,9 +192,13 @@ export function SignupPage(props: {
                   : " Entre com o seu e-mail e a senha que você criou."}
             </p>
             {!done.keycloak_provisioned ? (
-              <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-[var(--dim)]">
-                Se o acesso ainda não abrir, aguarde alguns instantes e
-                tente de novo — a conta está sendo preparada.
+              <p
+                role="alert"
+                className="mx-auto mt-3 max-w-md text-sm font-semibold leading-relaxed text-[var(--danger)]"
+              >
+                A loja foi registrada, mas o acesso ainda não foi liberado.
+                Fale com a equipe do FarolML para concluir a liberação — não
+                adianta tentar entrar agora.
               </p>
             ) : null}
             <button
