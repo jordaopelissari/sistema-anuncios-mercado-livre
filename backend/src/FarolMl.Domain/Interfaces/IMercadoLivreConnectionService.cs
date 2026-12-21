@@ -5,10 +5,12 @@ public interface IMercadoLivreConnectionService
     Task<MlConnectionStatusDto> GetStatusAsync(
         Guid companyId, CancellationToken ct = default);
 
-    string BuildAuthorizationUrl(Guid companyId, string username);
+    string BuildAuthorizationUrl(
+        Guid companyId, string username, string nonce);
 
     Task<Guid> HandleCallbackAsync(
-        string code, string state, CancellationToken ct = default);
+        string code, string state, string expectedNonce,
+        CancellationToken ct = default);
     Task DisconnectAsync(Guid companyId, CancellationToken ct = default);
 
     Task<MlImportStatusDto> StartImportAsync(

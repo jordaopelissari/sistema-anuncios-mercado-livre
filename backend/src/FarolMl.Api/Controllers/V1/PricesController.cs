@@ -33,7 +33,8 @@ public sealed class PricesController(
                 ControllerUtil.DecValue(
                     ControllerUtil.RequiredField(c, "price"), "price")))
             .ToList();
-        var results = await service.ApplyPriceCorrectionsAsync(corrections, ct);
+        var results = await service.ApplyPriceCorrectionsAsync(
+            corrections, ControllerUtil.AllowedStoreIds(this), ct);
         return Ok(new { results });
     }
 

@@ -15,6 +15,7 @@ public sealed class MercadoLivrePublicController(
     IMercadoLivreConnectionService connection,
     IConfiguration config) : ControllerBase
 {
+    public const string StateNonceCookie = "farolml-ml-state-nonce";
 
     [HttpGet("callback")]
     [EnableRateLimiting(SecurityHardening.PublicRead)]
@@ -29,7 +30,11 @@ public sealed class MercadoLivrePublicController(
         {
             if (code.Length == 0 || state.Length == 0)
                 throw new AppException("Callback sem code/state.");
-            await connection.HandleCallbackAsync(code, state, ct);
+            var expectedNonce = Request.Cookies[StateNonceCookie] ?? "";
+            Response.Cookies.Delete(StateNonceCookie,
+                new CookieOptions { Path = "/" });
+            await connection.HandleCallbackAsync(
+                code, state, expectedNonce, ct);
             return Redirect(front + "/?ml=conectado");
         }
         catch (AppException ex)

@@ -9,7 +9,8 @@ namespace FarolMl.Api.Controllers.V1;
 
 [ApiController]
 [Route("api/v1/companies")]
-public sealed class CompaniesController(ICompanyService service) : ControllerBase
+public sealed class CompaniesController(
+    ICompanyService service, IBffSessionStore sessions) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<object>> List(CancellationToken ct)
@@ -78,7 +79,10 @@ public sealed class CompaniesController(ICompanyService service) : ControllerBas
         var next = ControllerUtil.Str(body, "new_manager_username");
         if (string.IsNullOrWhiteSpace(next))
             throw new AppException("Campo 'newManagerUsername' é obrigatório.");
-        var (wiped, password, provisioned) = await service.ReplaceManagerAsync(id, next, ct);
+        var (wiped, password, provisioned, removed) =
+            await service.ReplaceManagerAsync(id, next, ct);
+        foreach (var username in removed)
+            await sessions.RevokeUserSessionsAsync(username, ct);
         return Ok(new
         {
             ok = true,
@@ -105,7 +109,10 @@ public sealed class CompaniesController(ICompanyService service) : ControllerBas
         if (!ControllerUtil.IsPlatformAdmin(User))
             return ControllerUtil.PlatformAdminOnly(this);
         var active = ControllerUtil.Bool(body, "active") ?? true;
-        await service.SetActiveAsync(id, active, ControllerUtil.Str(body, "reason"), ct);
+        var revoked = await service.SetActiveAsync(
+            id, active, ControllerUtil.Str(body, "reason"), ct);
+        foreach (var username in revoked)
+            await sessions.RevokeUserSessionsAsync(username, ct);
         return Ok(new { ok = true });
     }
 
@@ -116,7 +123,10 @@ public sealed class CompaniesController(ICompanyService service) : ControllerBas
         if (!ControllerUtil.IsPlatformAdmin(User))
             return ControllerUtil.PlatformAdminOnly(this);
         var disabled = ControllerUtil.Bool(body, "disabled") ?? false;
-        await service.SetManagerDisabledAsync(id, disabled, ct);
+        var manager = await service.SetManagerDisabledAsync(
+            id, disabled, ct);
+        if (disabled)
+            await sessions.RevokeUserSessionsAsync(manager, ct);
         return Ok(new { ok = true });
     }
 }

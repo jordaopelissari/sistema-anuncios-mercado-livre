@@ -47,6 +47,11 @@ public sealed class UserRepository(IDbConnectionFactory factory, IMapper mapper)
                 p_updated_at = permission.UpdatedAt ?? DateTime.UtcNow,
             }, ct);
 
+    public Task DeletePermissionAsync(Guid companyId, string username, CancellationToken ct = default) =>
+        ExecuteProcedureAsync(
+            "CALL sp_permission_delete(@p_company, @p_username)",
+            new { p_company = companyId, p_username = username }, ct);
+
     public Task CascadeSuperUserAsync(Guid companyId, string username, CancellationToken ct = default) =>
         ExecuteProcedureAsync(
             "CALL sp_permission_cascade_super_user(@p_company, @p_username)",

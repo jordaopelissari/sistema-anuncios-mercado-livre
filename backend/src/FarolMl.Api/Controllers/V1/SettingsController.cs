@@ -69,6 +69,8 @@ public sealed class SettingsController(ISettingsService service) : ControllerBas
             throw new AppException(
                 "O teto de fotos por anúncio só pode ser alterado pelo " +
                 "admin da plataforma.");
-        return await service.UpdateAsync(dto, ct);
+        return await service.UpdateAsync(
+            dto, ControllerUtil.IsPlatformAdmin(User),
+            ControllerUtil.Username(User), ct);
     }
 }

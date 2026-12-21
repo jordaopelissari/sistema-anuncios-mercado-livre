@@ -38,8 +38,22 @@ public sealed class MercadoLivreConnectionController(
                 error = "Só o super usuário da loja, com a liberação de " +
                         "conectar o Mercado Livre, pode conectar a conta.",
             });
+        var nonce = Convert.ToHexString(
+            System.Security.Cryptography.RandomNumberGenerator
+                .GetBytes(32)).ToLowerInvariant();
+        Response.Cookies.Append(
+            MercadoLivrePublicController.StateNonceCookie, nonce,
+            new CookieOptions
+            {
+                HttpOnly = true,
+                Secure = Request.IsHttps,
+                SameSite = SameSiteMode.Lax,
+                Path = "/",
+                MaxAge = TimeSpan.FromMinutes(15),
+                IsEssential = true,
+            });
         return Ok(new MlConnectStartDto(
-            connection.BuildAuthorizationUrl(storeId, Username)));
+            connection.BuildAuthorizationUrl(storeId, Username, nonce)));
     }
 
     [HttpPost("disconnect")]

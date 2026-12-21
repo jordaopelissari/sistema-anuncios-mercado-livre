@@ -60,7 +60,8 @@ public sealed class QuestionsController(
             {
                 error = "Sem liberação para usar a sugestão de resposta.",
             });
-        var answered = await questions.AnswerAsync(id, Username, dto, ct);
+        var answered = await questions.AnswerAsync(
+            id, Username, dto, ControllerUtil.AllowedStoreIds(this), ct);
         return Ok(answered);
     }
 
@@ -74,7 +75,8 @@ public sealed class QuestionsController(
             {
                 error = "Sem liberação para usar a sugestão de resposta.",
             });
-        var suggestion = await questions.SuggestAnswerAsync(id, ct);
+        var suggestion = await questions.SuggestAnswerAsync(
+            id, ControllerUtil.AllowedStoreIds(this), ct);
         return Ok(suggestion);
     }
 }

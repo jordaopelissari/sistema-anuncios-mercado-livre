@@ -502,7 +502,7 @@ CREATE OR REPLACE PROCEDURE sp_ad_update(
 LANGUAGE plpgsql AS $$
 BEGIN
     UPDATE ads SET
-        company_id = p_company, title = p_title, photo_key = p_photo_key,
+        title = p_title, photo_key = p_photo_key,
         price = p_price, stock = p_stock, sku = p_sku,
         barcode = p_barcode, part_number = p_part_number,
         oem_code = p_oem_code, ml_id = p_ml_id, stage = p_stage,
@@ -518,13 +518,13 @@ BEGIN
         catalog_product_id = NULLIF(p_catalog_product_id, ''),
         catalog_listing = COALESCE(p_catalog_listing, catalog_listing),
         published_at = COALESCE(p_published_at, published_at)
-    WHERE id = p_id;
+    WHERE id = p_id AND company_id = p_company;
 END;
 $$;
 
-CREATE OR REPLACE PROCEDURE sp_ad_delete(p_id uuid)
+CREATE OR REPLACE PROCEDURE sp_ad_delete(p_id uuid, p_company uuid)
 LANGUAGE sql AS $$
-    DELETE FROM ads WHERE id = p_id;
+    DELETE FROM ads WHERE id = p_id AND company_id = p_company;
 $$;
 
 CREATE OR REPLACE PROCEDURE sp_ad_set_market_price(
@@ -534,7 +534,7 @@ LANGUAGE sql AS $$
 $$;
 
 CREATE OR REPLACE PROCEDURE sp_ad_set_price(
-    p_id uuid, p_price numeric,
+    p_id uuid, p_company uuid, p_price numeric,
     p_ml_sync_status text, p_ml_sync_message text,
     p_updated_at timestamptz)
 LANGUAGE sql AS $$
@@ -543,7 +543,7 @@ LANGUAGE sql AS $$
         ml_sync_status = p_ml_sync_status,
         ml_sync_message = p_ml_sync_message,
         updated_at = p_updated_at
-    WHERE id = p_id;
+    WHERE id = p_id AND company_id = p_company;
 $$;
 
 CREATE OR REPLACE PROCEDURE sp_company_update(
@@ -632,6 +632,13 @@ BEGIN
         second_factor = EXCLUDED.second_factor,
         updated_at = EXCLUDED.updated_at;
 END;
+$$;
+
+CREATE OR REPLACE PROCEDURE sp_permission_delete(
+    p_company uuid, p_username text)
+LANGUAGE sql AS $$
+    DELETE FROM user_permissions
+    WHERE company_id = p_company AND username = p_username;
 $$;
 
 CREATE OR REPLACE PROCEDURE sp_permission_cascade_super_user(

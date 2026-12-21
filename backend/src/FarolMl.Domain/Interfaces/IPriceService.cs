@@ -8,7 +8,9 @@ public interface IPriceService
     Task<PriceAnalysisResponseDto> GetPriceAnalysisAsync(
         Guid companyId, CancellationToken ct = default);
     Task<IReadOnlyList<PriceCorrectionResultDto>> ApplyPriceCorrectionsAsync(
-        IReadOnlyList<PriceCorrectionDto> corrections, CancellationToken ct = default);
+        IReadOnlyList<PriceCorrectionDto> corrections,
+        IReadOnlyCollection<Guid>? allowedStoreIds,
+        CancellationToken ct = default);
 
     Task<PriceQueuesResponseDto> GetPriceQueuesAsync(
         Guid companyId, CancellationToken ct = default);

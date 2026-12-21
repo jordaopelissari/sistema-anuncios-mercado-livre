@@ -8,12 +8,16 @@ public interface ICompanyService
     Task UploadLogoAsync(Guid companyId, UploadLogoDto dto, CancellationToken ct = default);
     Task<SaveManagerResponseDto> SaveManagerAsync(
         Guid companyId, string username, string email, CancellationToken ct = default);
-    Task<(int WipedUsers, string GeneratedPassword, bool KeycloakProvisioned)> ReplaceManagerAsync(
+    Task<(int WipedUsers, string GeneratedPassword, bool KeycloakProvisioned,
+        IReadOnlyList<string> RemovedUsernames)> ReplaceManagerAsync(
         Guid companyId, string newUsername, CancellationToken ct = default);
-    Task SetActiveAsync(Guid companyId, bool active, string reason, CancellationToken ct = default);
+    Task<IReadOnlyList<string>> SetActiveAsync(
+        Guid companyId, bool active, string reason,
+        CancellationToken ct = default);
 
     Task SetPlanAsync(Guid companyId, string plan, CancellationToken ct = default);
-    Task SetManagerDisabledAsync(Guid companyId, bool disabled, CancellationToken ct = default);
+    Task<string> SetManagerDisabledAsync(
+        Guid companyId, bool disabled, CancellationToken ct = default);
     Task<string> GenerateNewPasswordAsync(
         string username, Guid companyId, string role, CancellationToken ct = default);
 }

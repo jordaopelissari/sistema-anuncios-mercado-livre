@@ -22,8 +22,8 @@ public interface IAdRepository
         Guid companyId, CancellationToken ct = default);
     Task<Guid> CreateAsync(AdDto ad, CancellationToken ct = default);
     Task UpdateAsync(AdDto ad, CancellationToken ct = default);
-    Task DeleteAsync(Guid id, CancellationToken ct = default);
+    Task DeleteAsync(Guid id, Guid companyId, CancellationToken ct = default);
     Task SetMarketPriceAsync(Guid id, decimal marketPrice, CancellationToken ct = default);
-    Task SetPriceAsync(Guid id, decimal price, string mlSyncStatus,
+    Task SetPriceAsync(Guid id, Guid companyId, decimal price, string mlSyncStatus,
         string mlSyncMessage, DateTime now, CancellationToken ct = default);
 }
