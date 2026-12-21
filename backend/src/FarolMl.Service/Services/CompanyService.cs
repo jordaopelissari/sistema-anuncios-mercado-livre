@@ -1,5 +1,6 @@
 using AutoMapper;
 using FarolMl.Domain;
+using FarolMl.Domain.Enums;
 using Microsoft.Extensions.Configuration;
 
 using FarolMl.Domain.Interfaces;
@@ -101,7 +102,8 @@ public sealed class CompanyService(
             generatedPassword = await GenerateNewPasswordAsync(username, company.Id, "comum", ct);
 
         var provisioned = generatedPassword.Length == 0 || await keycloak.CreateUserAsync(
-            username, email, generatedPassword, "comum", company.Id, ct);
+            username, email, generatedPassword, "comum", company.Id, ct)
+            == KeycloakProvisioningStatus.Created;
 
         await InvalidateCompanyAsync(companyId, ct);
         return new SaveManagerResponseDto(true, username, email, true, generatedPassword, provisioned);
@@ -127,7 +129,8 @@ public sealed class CompanyService(
         await users.SavePermissionAsync(permission, ct);
         var password = await GenerateNewPasswordAsync(newUsername, company.Id, "comum", ct);
         var provisioned = await keycloak.CreateUserAsync(
-            newUsername, oldEmail, password, "comum", company.Id, ct);
+            newUsername, oldEmail, password, "comum", company.Id, ct)
+            == KeycloakProvisioningStatus.Created;
         await InvalidateCompanyAsync(companyId, ct);
         return (oldUsers.Count, password, provisioned);
     }

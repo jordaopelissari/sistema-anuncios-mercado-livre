@@ -4,6 +4,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 
+using FarolMl.Domain.Enums;
 using FarolMl.Domain.Interfaces;
 
 namespace FarolMl.Service.ExternalServices;
@@ -20,16 +21,20 @@ public sealed class KeycloakProvisioningService(
 
     private string Realm => config["Keycloak:Realm"] ?? "MP-IA";
 
-    public async Task<bool> CreateUserAsync(
+    public async Task<KeycloakProvisioningStatus> CreateUserAsync(
         string username, string email, string password, string role,
         Guid companyId, CancellationToken ct = default,
         string displayName = "", string[]? requiredActions = null)
     {
-        if (!Enabled) return false;
+        if (!Enabled)
+        {
+            log.LogWarning("Keycloak: provisioning disabled while creating user {Username}.", username);
+            return KeycloakProvisioningStatus.Disabled;
+        }
         try
         {
             var admin = await GetAdminTokenAsync(ct);
-            if (admin.Length == 0) return false;
+            if (admin.Length == 0) return KeycloakProvisioningStatus.Failed;
             var http = httpFactory.CreateClient("keycloak-admin");
             http.DefaultRequestHeaders.Authorization =
                 new AuthenticationHeaderValue("Bearer", admin);
@@ -59,30 +64,55 @@ public sealed class KeycloakProvisioningService(
                 $"{BaseUrl}/admin/realms/{Realm}/users", body, ct);
             if (!resp.IsSuccessStatusCode)
             {
-                log.LogWarning("Keycloak: criar usuário {Username} falhou ({Status}).",
-                    username, resp.StatusCode);
-                return false;
+                var error = await ReadErrorAsync(resp, ct);
+                if (resp.StatusCode == System.Net.HttpStatusCode.Conflict)
+                {
+                    log.LogWarning(
+                        "Keycloak: user {Username} already exists (409 Conflict): {Error}.",
+                        username, error);
+                    return KeycloakProvisioningStatus.Conflict;
+                }
+                log.LogWarning(
+                    "Keycloak: creating user {Username} failed ({Status}): {Error}.",
+                    username, resp.StatusCode, error);
+                return KeycloakProvisioningStatus.Failed;
             }
             var id = await GetUserIdAsync(http, username, ct);
-            if (id.Length == 0) return false;
+            if (id.Length == 0)
+            {
+                log.LogWarning(
+                    "Keycloak: user {Username} was created but could not be read back.",
+                    username);
+                return KeycloakProvisioningStatus.Failed;
+            }
 
             var realmRole = role == "admin" ? "admin" : "comum";
             var roleResp = await http.GetAsync(
                 $"{BaseUrl}/admin/realms/{Realm}/roles/{realmRole}", ct);
-            if (!roleResp.IsSuccessStatusCode) return true;
+            if (!roleResp.IsSuccessStatusCode)
+            {
+                log.LogWarning(
+                    "Keycloak: realm role {Role} lookup failed ({Status}) for user {Username}.",
+                    realmRole, roleResp.StatusCode, username);
+                return KeycloakProvisioningStatus.Failed;
+            }
             var roleJson = await roleResp.Content.ReadFromJsonAsync<JsonElement>(ct);
             var assign = await http.PostAsJsonAsync(
                 $"{BaseUrl}/admin/realms/{Realm}/users/{id}/role-mappings/realm",
                 new[] { roleJson }, ct);
             if (!assign.IsSuccessStatusCode)
-                log.LogWarning("Keycloak: atribuir papel {Role} a {Username} falhou.",
-                    realmRole, username);
-            return true;
+            {
+                log.LogWarning(
+                    "Keycloak: assigning role {Role} to user {Username} failed ({Status}).",
+                    realmRole, username, assign.StatusCode);
+                return KeycloakProvisioningStatus.Failed;
+            }
+            return KeycloakProvisioningStatus.Created;
         }
         catch (Exception ex)
         {
-            log.LogWarning(ex, "Keycloak: criar usuário {Username} falhou.", username);
-            return false;
+            log.LogWarning(ex, "Keycloak: creating user {Username} failed.", username);
+            return KeycloakProvisioningStatus.Failed;
         }
     }
 
@@ -241,11 +271,38 @@ public sealed class KeycloakProvisioningService(
             : "";
     }
 
+    private static async Task<string> ReadErrorAsync(
+        HttpResponseMessage response, CancellationToken ct)
+    {
+        var body = await response.Content.ReadAsStringAsync(ct);
+        if (body.Length == 0) return "empty response body";
+        try
+        {
+            var json = JsonDocument.Parse(body).RootElement;
+            foreach (var field in new[] { "errorMessage", "error_description", "error" })
+            {
+                if (json.TryGetProperty(field, out var value)
+                    && value.ValueKind == JsonValueKind.String
+                    && (value.GetString() ?? "").Length > 0)
+                    return value.GetString() ?? "";
+            }
+        }
+        catch (JsonException)
+        {
+        }
+        return body.Length <= 300 ? body : body[..300];
+    }
+
     private async Task<string> GetAdminTokenAsync(CancellationToken ct)
     {
         var username = config["Keycloak:Provisioning:AdminUsername"];
         var password = config["Keycloak:Provisioning:AdminPassword"];
-        if (string.IsNullOrEmpty(username) || string.IsNullOrEmpty(password)) return "";
+        if (string.IsNullOrEmpty(username) || string.IsNullOrEmpty(password))
+        {
+            log.LogWarning(
+                "Keycloak: admin provisioning credentials are not configured.");
+            return "";
+        }
         var http = httpFactory.CreateClient("keycloak-admin");
         var form = new FormUrlEncodedContent(new Dictionary<string, string>
         {
@@ -256,8 +313,19 @@ public sealed class KeycloakProvisioningService(
         });
         var resp = await http.PostAsync(
             $"{BaseUrl}/realms/master/protocol/openid-connect/token", form, ct);
-        if (!resp.IsSuccessStatusCode) return "";
+        if (!resp.IsSuccessStatusCode)
+        {
+            log.LogWarning(
+                "Keycloak: admin token request failed ({Status}): {Error}.",
+                resp.StatusCode, await ReadErrorAsync(resp, ct));
+            return "";
+        }
         var json = await resp.Content.ReadFromJsonAsync<JsonElement>(ct);
-        return json.TryGetProperty("access_token", out var token) ? token.GetString() ?? "" : "";
+        var accessToken = json.TryGetProperty("access_token", out var token)
+            ? token.GetString() ?? "" : "";
+        if (accessToken.Length == 0)
+            log.LogWarning(
+                "Keycloak: admin token response did not contain an access token.");
+        return accessToken;
     }
 }
