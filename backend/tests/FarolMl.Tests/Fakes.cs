@@ -388,7 +388,8 @@ public sealed class FakeMlConnectionRepository : IMlConnectionRepository
         CancellationToken ct = default) => Task.CompletedTask;
 
     public Task<Guid> CreateImportJobAsync(
-        Guid companyId, DateTime now, CancellationToken ct = default) =>
+        Guid companyId, string kind, DateTime now,
+        CancellationToken ct = default) =>
         Task.FromResult(Guid.CreateVersion7());
 
     public Task UpdateImportJobAsync(
@@ -400,7 +401,7 @@ public sealed class FakeMlConnectionRepository : IMlConnectionRepository
         Task.FromResult<MlImportJobDto?>(null);
 
     public Task<MlImportJobDto?> GetLatestImportJobAsync(
-        Guid companyId, CancellationToken ct = default) =>
+        Guid companyId, string kind, CancellationToken ct = default) =>
         Task.FromResult<MlImportJobDto?>(null);
 
     public Task<Guid> UpsertImportedAdAsync(

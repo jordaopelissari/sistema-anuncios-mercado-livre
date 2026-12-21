@@ -13,6 +13,7 @@ public sealed class MercadoLivreConnectionService(
     IMlConnectionRepository connections,
     IMercadoLivreRepository mlData,
     IMercadoLivreIntegrationService integration,
+    IMercadoLivreSyncService sync,
     IMercadoLivreTokenService tokens,
     IMercadoLivreTokenCrypto crypto,
     IHttpClientFactory httpFactory,
@@ -44,7 +45,10 @@ public sealed class MercadoLivreConnectionService(
         Guid companyId, CancellationToken ct = default)
     {
         var connection = await connections.GetConnectionAsync(companyId, ct);
-        var latest = await connections.GetLatestImportJobAsync(companyId, ct);
+        var latest = await connections.GetLatestImportJobAsync(
+            companyId, "import", ct);
+        var latestSync = await connections.GetLatestImportJobAsync(
+            companyId, "sync", ct);
         return new MlConnectionStatusDto(
             IsLocal,
             connection is { Status: "connected" },
@@ -55,11 +59,12 @@ public sealed class MercadoLivreConnectionService(
             connection?.ConnectedAt,
             connection?.LastSyncAt,
             connection?.LastError ?? "",
-            latest is null ? null : ToDto(latest));
+            latest is null ? null : ToDto(latest),
+            latestSync is null ? null : ToDto(latestSync));
     }
 
     private static MlImportStatusDto ToDto(MlImportJobDto job) => new(
-        job.Id, job.Status, job.TotalItems, job.ImportedItems,
+        job.Id, job.Kind, job.Status, job.TotalItems, job.ImportedItems,
         job.Message, job.StartedAt, job.FinishedAt);
 
     public string BuildAuthorizationUrl(
@@ -165,38 +170,87 @@ public sealed class MercadoLivreConnectionService(
         return connection is { Status: "connected" };
     }
 
-    public async Task<MlImportStatusDto> StartImportAsync(
-        Guid companyId, CancellationToken ct = default)
+    public Task<MlImportStatusDto> StartImportAsync(
+        Guid companyId, CancellationToken ct = default) =>
+        StartJobAsync(companyId, "import", ct);
+
+    public Task<MlImportStatusDto> StartSyncAsync(
+        Guid companyId, CancellationToken ct = default) =>
+        StartJobAsync(companyId, "sync", ct);
+
+    private async Task<MlImportStatusDto> StartJobAsync(
+        Guid companyId, string kind, CancellationToken ct)
     {
         if (IsLocal)
             throw new AppException(
-                "Integração local ativa: não há anúncios reais para importar.");
+                "Integração local ativa: não há anúncios reais para " +
+                (kind == "sync" ? "sincronizar." : "importar."));
         var connection = await connections.GetConnectionAsync(companyId, ct)
             ?? throw new AppException(
                 "Loja não conectada ao Mercado Livre.");
         if (connection.Status != "connected")
             throw new AppException(
                 "Conexão com o Mercado Livre expirada: reconecte a loja.");
-        var latest = await connections.GetLatestImportJobAsync(companyId, ct);
-        if (latest is { Status: "queued" or "running" }
-            && DateTime.UtcNow - latest.StartedAt < TimeSpan.FromHours(2))
-            return ToDto(latest);
+        var latest = await connections.GetLatestImportJobAsync(
+            companyId, kind, ct);
+        var otherKind = kind == "sync" ? "import" : "sync";
+        var other = await connections.GetLatestImportJobAsync(
+            companyId, otherKind, ct);
+        if (IsActive(latest))
+            return ToDto(latest!);
+        if (IsActive(other))
+            throw new AppException(
+                "Já existe uma importação ou sincronização em andamento " +
+                "para esta loja. Aguarde terminar.");
+        if (kind == "sync")
+            EnsureSyncCooldown(latest);
         var jobId = await connections.CreateImportJobAsync(
-            companyId, DateTime.UtcNow, ct);
-        var job = await connections.GetLatestImportJobAsync(companyId, ct);
-        return job is null
-            ? new MlImportStatusDto(jobId, "queued", 0, 0, "",
-                DateTime.UtcNow, null)
-            : ToDto(job);
+            companyId, kind, DateTime.UtcNow, ct);
+        var job = await connections.GetLatestImportJobAsync(
+            companyId, kind, ct);
+        if (job is not null && job.Id != jobId && IsActive(job))
+            return ToDto(job);
+        if (job is null || job.Id != jobId)
+            throw new AppException(
+                "Já existe uma importação ou sincronização em andamento " +
+                "para esta loja. Aguarde terminar.");
+        return ToDto(job);
     }
 
-    public async Task RunImportAsync(
-        Guid companyId, Guid jobId, CancellationToken ct = default)
+    private static bool IsActive(MlImportJobDto? job) =>
+        job is { Status: "queued" or "running" }
+        && DateTime.UtcNow - job.StartedAt < TimeSpan.FromHours(2);
+
+    private void EnsureSyncCooldown(MlImportJobDto? latest)
+    {
+        var cooldownMinutes = Math.Clamp(
+            config.GetValue("MercadoLivre:ManualSyncCooldownMinutes", 5),
+            0, 60);
+        if (cooldownMinutes == 0 || latest?.FinishedAt is null)
+            return;
+        var elapsed = DateTime.UtcNow - latest.FinishedAt.Value;
+        var cooldown = TimeSpan.FromMinutes(cooldownMinutes);
+        if (elapsed >= cooldown)
+            return;
+        var waitMinutes = Math.Max(1,
+            (int)Math.Ceiling((cooldown - elapsed).TotalMinutes));
+        throw new AppException(
+            "Sincronização feita há pouco. Aguarde " +
+            $"{waitMinutes} minuto(s) para sincronizar de novo.");
+    }
+
+    public Task RunImportAsync(
+        Guid companyId, Guid jobId, CancellationToken ct = default) =>
+        RunJobAsync(companyId, jobId, "import", ct);
+
+    private async Task RunJobAsync(
+        Guid companyId, Guid jobId, string kind,
+        CancellationToken ct = default)
     {
         var job = new MlImportJobDto
         {
-            Id = jobId, CompanyId = companyId, Status = "running",
-            StartedAt = DateTime.UtcNow,
+            Id = jobId, CompanyId = companyId, Kind = kind,
+            Status = "running", StartedAt = DateTime.UtcNow,
         };
         try
         {
@@ -223,9 +277,14 @@ public sealed class MercadoLivreConnectionService(
                 }
                 await connections.UpdateImportJobAsync(job, ct);
             }
+            if (kind == "sync")
+                await sync.SyncCompanyAsync(companyId, ct);
             job.Status = "done";
-            job.Message =
-                $"{job.ImportedItems} anúncio(s) importado(s) do Mercado Livre.";
+            job.Message = kind == "sync"
+                ? $"{job.ImportedItems} anúncio(s) sincronizado(s) " +
+                  "com o Mercado Livre."
+                : $"{job.ImportedItems} anúncio(s) importado(s) " +
+                  "do Mercado Livre.";
             job.FinishedAt = DateTime.UtcNow;
             await connections.UpdateImportJobAsync(job, ct);
             await connections.TouchSyncAsync(companyId, DateTime.UtcNow, ct);
@@ -248,12 +307,13 @@ public sealed class MercadoLivreConnectionService(
         if (job is null) return;
         try
         {
-            await RunImportAsync(job.CompanyId, job.Id, ct);
+            await RunJobAsync(job.CompanyId, job.Id, job.Kind, ct);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             log.LogWarning(ex,
-                "Importação do Mercado Livre falhou (company {CompanyId}).",
+                "Importação/sincronização do Mercado Livre falhou " +
+                "(company {CompanyId}).",
                 job.CompanyId);
         }
     }

@@ -461,6 +461,11 @@ export const api = {
       query: { store_id: args.storeId },
       body: {},
     }),
+  syncMlAds: (args: { storeId: string }) =>
+    rest<MlImportStatus>("POST", "/api/v1/ml/connection/sync", {
+      query: { store_id: args.storeId },
+      body: {},
+    }),
 
   identify: (args: {
     fotoKey?: string | null;

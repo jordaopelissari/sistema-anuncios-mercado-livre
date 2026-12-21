@@ -5,6 +5,7 @@ import {
   Download,
   Link2,
   Loader2,
+  RefreshCw,
   TriangleAlert,
   Unlink,
 } from "lucide-react";
@@ -61,7 +62,14 @@ export function MercadoLivreConnectionCard(props: {
     queryFn: () => api.getMlConnection({ storeId: props.storeId }),
 
     refetchInterval: (query) =>
-      query.state.data?.latest_import?.status === "running" ? 3000 : false,
+      ["queued", "running"].includes(
+        query.state.data?.latest_import?.status ?? "",
+      ) ||
+      ["queued", "running"].includes(
+        query.state.data?.latest_sync?.status ?? "",
+      )
+        ? 3000
+        : false,
   });
   const status = statusQuery.data ?? null;
 
@@ -84,10 +92,30 @@ export function MercadoLivreConnectionCard(props: {
     mutationFn: () => api.importMlAds({ storeId: props.storeId }),
     onSuccess: invalidate,
   });
+  const syncMutation = useMutation({
+    mutationFn: () => api.syncMlAds({ storeId: props.storeId }),
+    onSuccess: invalidate,
+  });
 
   const actionError =
-    connectMutation.error ?? disconnectMutation.error ?? importMutation.error;
-  const importing = status?.latest_import?.status === "running";
+    connectMutation.error ??
+    disconnectMutation.error ??
+    importMutation.error ??
+    syncMutation.error;
+  const importing = ["queued", "running"].includes(
+    status?.latest_import?.status ?? "",
+  );
+  const syncing = ["queued", "running"].includes(
+    status?.latest_sync?.status ?? "",
+  );
+
+  useEffect(() => {
+    if (status?.latest_sync?.status !== "done") return;
+    queryClient.invalidateQueries({ queryKey: ["ads"] });
+    queryClient.invalidateQueries({ queryKey: ["ads-all"] });
+    queryClient.invalidateQueries({ queryKey: ["questions"] });
+    queryClient.invalidateQueries({ queryKey: ["price-queues"] });
+  }, [queryClient, status?.latest_sync?.id, status?.latest_sync?.status]);
 
   return (
     <div className="flex flex-col gap-3">
@@ -178,6 +206,29 @@ export function MercadoLivreConnectionCard(props: {
         </p>
       ) : null}
 
+      {status?.latest_sync ? (
+        <p className="text-sm text-[var(--dim)]">
+          {syncing ? (
+            <span className="flex items-center gap-2">
+              <Loader2 size={15} aria-hidden className="animate-spin" />
+              Sincronizando anúncios com o Mercado Livre…
+            </span>
+          ) : status.latest_sync.status === "error" ? (
+            <span role="alert" className="font-semibold text-[var(--danger)]">
+              Sincronização falhou:{" "}
+              {status.latest_sync.message || "tente de novo em alguns minutos."}
+            </span>
+          ) : (
+            <>
+              Última sincronização:{" "}
+              {status.latest_sync.message ||
+                `${status.latest_sync.imported_items} anúncio(s)`}{" "}
+              ({formatDate(status.latest_sync.finished_at)})
+            </>
+          )}
+        </p>
+      ) : null}
+
       {props.canManage && !status?.local_integration ? (
         <div className="flex flex-wrap gap-2">
           {!status?.connected ? (
@@ -201,7 +252,7 @@ export function MercadoLivreConnectionCard(props: {
               <button
                 type="button"
                 onClick={() => importMutation.mutate()}
-                disabled={importMutation.isPending || importing}
+                disabled={importMutation.isPending || importing || syncing}
                 className="flex items-center gap-2 rounded-[var(--radius)] bg-[var(--accent)] px-4 py-2.5 text-sm font-bold text-[var(--accent-ink)] disabled:opacity-60"
               >
                 {importMutation.isPending || importing ? (
@@ -210,6 +261,19 @@ export function MercadoLivreConnectionCard(props: {
                   <Download size={16} aria-hidden />
                 )}
                 Importar anúncios agora
+              </button>
+              <button
+                type="button"
+                onClick={() => syncMutation.mutate()}
+                disabled={syncMutation.isPending || syncing || importing}
+                className="flex items-center gap-2 rounded-[var(--radius)] border border-[var(--border)] px-4 py-2.5 text-sm font-bold disabled:opacity-60"
+              >
+                {syncMutation.isPending || syncing ? (
+                  <Loader2 size={16} aria-hidden className="animate-spin" />
+                ) : (
+                  <RefreshCw size={16} aria-hidden />
+                )}
+                Sincronizar anúncios
               </button>
               <button
                 type="button"
@@ -234,7 +298,7 @@ export function MercadoLivreConnectionCard(props: {
 
       {!props.canManage && !status?.local_integration ? (
         <p className="text-xs leading-relaxed text-[var(--dim)]">
-          Conectar, desconectar e importar é função do super usuário da
+          Conectar, desconectar, importar e sincronizar é função do super usuário da
           loja com a liberação “Conectar o Mercado Livre”.
         </p>
       ) : null}

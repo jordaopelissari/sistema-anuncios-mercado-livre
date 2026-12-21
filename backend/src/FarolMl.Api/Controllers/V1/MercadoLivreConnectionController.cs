@@ -84,4 +84,19 @@ public sealed class MercadoLivreConnectionController(
             });
         return Ok(await connection.StartImportAsync(storeId, ct));
     }
+
+    [HttpPost("sync")]
+    [RequireStepUp]
+    [EnableRateLimiting(SecurityHardening.ManualSync)]
+    public async Task<IActionResult> Sync(
+        [FromQuery(Name = "store_id")] Guid storeId, CancellationToken ct)
+    {
+        if (!await CanManageAsync(storeId, ct))
+            return StatusCode(403, new
+            {
+                error = "Só o super usuário da loja, com a liberação de " +
+                        "conectar o Mercado Livre, pode sincronizar anúncios.",
+            });
+        return Ok(await connection.StartSyncAsync(storeId, ct));
+    }
 }

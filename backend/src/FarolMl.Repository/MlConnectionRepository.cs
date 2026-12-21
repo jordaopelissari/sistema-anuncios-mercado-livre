@@ -129,15 +129,17 @@ public sealed class MlConnectionRepository(IDbConnectionFactory factory, IMapper
             }, ct);
 
     public async Task<Guid> CreateImportJobAsync(
-        Guid companyId, DateTime now, CancellationToken ct = default)
+        Guid companyId, string kind, DateTime now,
+        CancellationToken ct = default)
     {
         var p = new DynamicParameters();
         p.Add("p_id", Guid.CreateVersion7(), System.Data.DbType.Guid,
             System.Data.ParameterDirection.InputOutput);
         p.Add("p_company", companyId);
+        p.Add("p_kind", kind);
         p.Add("p_now", now);
         await ExecuteProcedureAsync(
-            "CALL sp_ml_import_job_create(@p_id, @p_company, @p_now)", p, ct);
+            "CALL sp_ml_import_job_create(@p_id, @p_company, @p_kind, @p_now)", p, ct);
         return p.Get<Guid>("p_id");
     }
 
@@ -162,10 +164,10 @@ public sealed class MlConnectionRepository(IDbConnectionFactory factory, IMapper
             new { p_now = now }, ct);
 
     public Task<MlImportJobDto?> GetLatestImportJobAsync(
-        Guid companyId, CancellationToken ct = default) =>
+        Guid companyId, string kind, CancellationToken ct = default) =>
         QueryDtoAsync<MlImportJob, MlImportJobDto>(
-            "SELECT * FROM sp_ml_import_job_latest(@p_company)",
-            new { p_company = companyId }, ct);
+            "SELECT * FROM sp_ml_import_job_latest(@p_company, @p_kind)",
+            new { p_company = companyId, p_kind = kind }, ct);
 
     public Task<Guid> UpsertImportedAdAsync(
         Guid companyId, MlItemSnapshot item, DateTime now,

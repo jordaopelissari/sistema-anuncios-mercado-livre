@@ -12,4 +12,5 @@ public record MlConnectionStatusDto(
     DateTime? ConnectedAt,
     DateTime? LastSyncAt,
     string LastError,
-    MlImportStatusDto? LatestImport);
+    MlImportStatusDto? LatestImport,
+    MlImportStatusDto? LatestSync);

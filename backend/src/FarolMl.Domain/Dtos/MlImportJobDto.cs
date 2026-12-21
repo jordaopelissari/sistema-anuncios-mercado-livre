@@ -4,6 +4,7 @@ public class MlImportJobDto
 {
     public Guid Id { get; set; }
     public Guid CompanyId { get; set; }
+    public string Kind { get; set; } = "import";
     public string Status { get; set; } = "running";
     public int TotalItems { get; set; }
     public int ImportedItems { get; set; }
