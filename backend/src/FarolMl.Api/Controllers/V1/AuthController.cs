@@ -20,6 +20,7 @@ public sealed class AuthController(
     IKeycloakBffService bff,
     IBffSessionStore sessions,
     IKeycloakProvisioningService provisioning,
+    IManagerAccessLinkService accessLinks,
     IConfiguration config) : ControllerBase
 {
     [HttpGet("login")]
@@ -46,6 +47,21 @@ public sealed class AuthController(
             properties.Items["kc_action"] = action;
         return Challenge(properties,
             AuthenticationExtensions.OpenIdConnectScheme);
+    }
+
+    [HttpPost("access-link")]
+    [AllowAnonymous]
+    [EnableRateLimiting(SecurityHardening.ManagerAccessLinkConsume)]
+    [RequestSizeLimit(4 * 1024)]
+    public async Task<ActionResult<ManagerAccessSessionDto>>
+        AccessLink(
+            [FromBody] ConsumeManagerAccessLinkDto dto,
+            CancellationToken ct)
+    {
+        var session = await accessLinks.ConsumeAsync(dto.Token, ct);
+        await AuthenticationExtensions.SignInAccessLinkAsync(
+            HttpContext, config, session);
+        return session;
     }
 
     [HttpGet("session")]
@@ -92,6 +108,13 @@ public sealed class AuthController(
     public async Task<ActionResult<LogoutResponseDto>> Logout(
         [FromQuery] string theme = "", CancellationToken ct = default)
     {
+        if (User.FindFirst("access_link")?.Value == "true")
+        {
+            await HttpContext.SignOutAsync(
+                AuthenticationExtensions.CookieScheme);
+            return new LogoutResponseDto(
+                AuthenticationExtensions.FrontendUrl(config));
+        }
         var idToken = await HttpContext.GetTokenAsync("id_token") ?? "";
         var refreshToken =
             await HttpContext.GetTokenAsync("refresh_token") ?? "";

@@ -23,6 +23,8 @@ public static class RepositoryExtension
         services.AddScoped<IMlConnectionRepository, MlConnectionRepository>();
         services.AddScoped<IMlOutboxRepository, MlOutboxRepository>();
         services.AddScoped<ISignupRepository, SignupRepository>();
+        services.AddScoped<IManagerAccessLinkRepository,
+            ManagerAccessLinkRepository>();
         return services;
     }
 }

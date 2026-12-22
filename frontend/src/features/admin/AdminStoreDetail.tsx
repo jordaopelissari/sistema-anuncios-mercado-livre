@@ -33,6 +33,7 @@ export function AdminStoreDetail(props: {
   const registered = store.manager_email != null;
 
   const [notice, setNotice] = useState<string | null>(null);
+  const [accessLink, setAccessLink] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const [managerName, setManagerName] = useState(store.manager_username);
@@ -82,6 +83,21 @@ export function AdminStoreDetail(props: {
       setError(null);
       setNotice(
         `Senha resetada agora para ${data.username}. A nova senha temporária é: ${data.senha_gerada} — entregue para ele anotar agora. A senha antiga não funciona mais, as sessões dele foram encerradas, nada foi enviado por e-mail e ele troca por uma definitiva no próximo acesso.`,
+      );
+    },
+    onError: fail,
+  });
+
+  const accessLinkMutation = useMutation({
+    mutationFn: async () =>
+      await api.createStoreManagerAccessLink({ storeId: store.id }),
+    onSuccess: (data) => {
+      setError(null);
+      setAccessLink(
+        `${window.location.origin}/acesso#${encodeURIComponent(data.link_token)}`,
+      );
+      setNotice(
+        `Link de acesso gerado para ${data.username}. Ele vale por 10 minutos, entra uma única vez sem senha e a sessão dura até 1 hora. Gerar outro link invalida este.`,
       );
     },
     onError: fail,
@@ -336,9 +352,64 @@ export function AdminStoreDetail(props: {
               >
                 Resetar a senha dele
               </button>
+              <button
+                type="button"
+                disabled={accessLinkMutation.isPending}
+                onClick={() => accessLinkMutation.mutate()}
+                className="rounded-[var(--radius)] bg-[var(--accent)] px-3.5 py-2 text-sm font-bold text-[var(--accent-ink)] disabled:opacity-60"
+              >
+                {accessLinkMutation.isPending
+                  ? "Gerando link…"
+                  : "Gerar link de acesso único"}
+              </button>
             </div>
+            {accessLink ? (
+              <div className="rounded-lg bg-[var(--bg)] px-3 py-3">
+                <label
+                  htmlFor="manager-access-link"
+                  className={labelClass}
+                >
+                  Link de acesso único do super usuário
+                </label>
+                <input
+                  id="manager-access-link"
+                  readOnly
+                  value={accessLink}
+                  onFocus={(e) => e.currentTarget.select()}
+                  className={`${inputClass} mt-1`}
+                />
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void navigator.clipboard.writeText(accessLink)
+                    }
+                    className="rounded-[var(--radius)] border border-[var(--border)] px-3.5 py-2 text-sm font-bold"
+                  >
+                    Copiar link
+                  </button>
+                  <a
+                    href={accessLink}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="rounded-[var(--radius)] border border-[var(--border)] px-3.5 py-2 text-sm font-bold"
+                  >
+                    Abrir link
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => setAccessLink(null)}
+                    className="rounded-[var(--radius)] border border-[var(--border)] px-3.5 py-2 text-sm font-bold"
+                  >
+                    Limpar
+                  </button>
+                </div>
+              </div>
+            ) : null}
             <p className="text-xs leading-relaxed text-[var(--dim)]">
-              Resetar troca a senha na hora, sem aprovação e sem e-mail:
+              O link de acesso entra uma única vez como super usuário,
+              sem senha, vale por 10 minutos e a sessão dura até 1
+              hora. Resetar troca a senha na hora, sem aprovação e sem e-mail:
               uma nova senha temporária aparece aqui para você entregar
               a ele, a antiga para de funcionar e as sessões dele são
               encerradas. Ele troca por uma definitiva no próximo

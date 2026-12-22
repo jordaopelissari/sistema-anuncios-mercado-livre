@@ -15,6 +15,10 @@ public static class SecurityHardening
     public const string Health = "public-health";
     public const string ManualSync = "authenticated-ml-manual-sync";
     public const string MlTestUserCreate = "authenticated-ml-test-user";
+    public const string ManagerAccessLinkCreate =
+        "authenticated-manager-access-link-create";
+    public const string ManagerAccessLinkConsume =
+        "public-manager-access-link-consume";
 
     public static string ClientIp(HttpContext http, IConfiguration config)
     {
@@ -86,6 +90,12 @@ public static class SecurityHardening
 
             AddPolicy(o, config, MlTestUserCreate,
                 permitLimit: 4, windowSeconds: 600);
+
+            AddPolicy(o, config, ManagerAccessLinkCreate,
+                permitLimit: 10, windowSeconds: 600);
+
+            AddPolicy(o, config, ManagerAccessLinkConsume,
+                permitLimit: 10, windowSeconds: 600);
         });
         return services;
     }

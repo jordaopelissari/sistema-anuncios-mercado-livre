@@ -1,7 +1,9 @@
 using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using FarolMl.Domain;
+using FarolMl.Api.Filters;
 using FarolMl.Api.Middlewares;
 using FarolMl.Domain.Interfaces;
 
@@ -10,7 +12,8 @@ namespace FarolMl.Api.Controllers.V1;
 [ApiController]
 [Route("api/v1/companies")]
 public sealed class CompaniesController(
-    ICompanyService service, IBffSessionStore sessions) : ControllerBase
+    ICompanyService service, IBffSessionStore sessions,
+    IManagerAccessLinkService accessLinks) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<object>> List(CancellationToken ct)
@@ -72,6 +75,18 @@ public sealed class CompaniesController(
         var result = await service.ResetManagerPasswordAsync(id, ct);
         await sessions.RevokeUserSessionsAsync(result.Username, ct);
         return result;
+    }
+
+    [HttpPost("{id:guid}/manager/access-link")]
+    [RequireStepUp]
+    [EnableRateLimiting(SecurityHardening.ManagerAccessLinkCreate)]
+    public async Task<ActionResult<ManagerAccessLinkDto>>
+        CreateManagerAccessLink(Guid id, CancellationToken ct)
+    {
+        if (!ControllerUtil.IsPlatformAdmin(User))
+            return ControllerUtil.PlatformAdminOnly(this);
+        return await accessLinks.CreateAsync(
+            id, ControllerUtil.Username(User), ct);
     }
 
     [HttpPost("{id:guid}/manager")]

@@ -1664,3 +1664,46 @@ BEGIN
     RETURN true;
 END;
 $$;
+
+CREATE OR REPLACE PROCEDURE sp_manager_access_link_create(
+    p_id uuid, p_company uuid, p_username text, p_token_hash text,
+    p_created_by text, p_created_at timestamptz, p_expires_at timestamptz)
+LANGUAGE plpgsql AS $$
+BEGIN
+    UPDATE manager_access_links
+    SET revoked_at = p_created_at
+    WHERE company_id = p_company
+      AND lower(username) = lower(p_username)
+      AND consumed_at IS NULL
+      AND revoked_at IS NULL;
+    INSERT INTO manager_access_links (
+        id, company_id, username, token_hash, created_by,
+        created_at, expires_at)
+    VALUES (
+        p_id, p_company, p_username, p_token_hash, p_created_by,
+        p_created_at, p_expires_at);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION sp_manager_access_link_consume(
+    p_token_hash text, p_now timestamptz)
+RETURNS TABLE (company_id uuid, username text, email text)
+LANGUAGE sql AS $$
+    UPDATE manager_access_links l
+    SET consumed_at = p_now
+    FROM companies c
+    WHERE l.token_hash = p_token_hash
+      AND l.consumed_at IS NULL
+      AND l.revoked_at IS NULL
+      AND l.expires_at > p_now
+      AND c.id = l.company_id
+      AND c.active
+      AND NOT c.super_user_disabled
+      AND lower(c.super_user_username) = lower(l.username)
+      AND EXISTS (
+          SELECT 1 FROM user_permissions u
+          WHERE u.company_id = l.company_id
+            AND lower(u.username) = lower(l.username))
+    RETURNING l.company_id, l.username,
+              COALESCE(c.super_user_email, '');
+$$;
