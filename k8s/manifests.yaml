@@ -299,7 +299,7 @@ spec:
             - name: Keycloak__Provisioning__Enabled
               value: "true"
             - name: Keycloak__Provisioning__AdminUsername
-              value: admin
+              value: administradorFarol
             - name: Keycloak__Provisioning__AdminPassword
               valueFrom:
                 secretKeyRef:

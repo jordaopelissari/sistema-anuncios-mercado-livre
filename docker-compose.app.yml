@@ -63,7 +63,7 @@ services:
       # quando o admin cadastra alguém no painel). Em dev, o admin do
       # Keycloak; em produção, use um service account dedicado.
       Keycloak__Provisioning__Enabled: "true"
-      Keycloak__Provisioning__AdminUsername: admin
+      Keycloak__Provisioning__AdminUsername: ${KEYCLOAK_ADMIN_USERNAME:-administradorFarol}
       Keycloak__Provisioning__AdminPassword: <redacted>
       # Sentry backend (farolml-backend). DSN nao e segredo; para
       # desligar, exporte SENTRY_DSN_BACKEND vazio no ambiente.
@@ -114,7 +114,7 @@ services:
       Keycloak__Url: http://keycloak:8080
       Keycloak__Realm: MP-IA
       Keycloak__Provisioning__Enabled: "true"
-      Keycloak__Provisioning__AdminUsername: admin
+      Keycloak__Provisioning__AdminUsername: ${KEYCLOAK_ADMIN_USERNAME:-administradorFarol}
       Keycloak__Provisioning__AdminPassword: admin
       MercadoLivre__UseLocalIntegration: ${MERCADOLIVRE_USE_LOCAL:-true}
       MercadoLivre__ClientId: ${MERCADOLIVRE_CLIENT_ID:-}
