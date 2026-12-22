@@ -77,72 +77,142 @@
     return;
 
     function renderWidget() {
-    var submit = form.querySelector(
-      'input[type="submit"], button[type="submit"]',
-    );
-    var container = document.createElement("div");
-    container.className = "mpia-turnstile";
-    container.setAttribute("role", "group");
-    container.setAttribute("aria-label", "Verificação de segurança");
-    var buttons = document.getElementById("kc-form-buttons");
-    if (buttons && buttons.parentNode === form) {
-      form.insertBefore(container, buttons);
-    } else if (submit && submit.parentNode) {
-      submit.parentNode.insertBefore(container, submit);
-    } else {
-      form.appendChild(container);
-    }
-
-    var settled = false;
-    function enable() {
-      if (submit) submit.disabled = false;
-    }
-    function failOpen() {
-      if (settled) return;
-      settled = true;
-      container.remove();
-      enable();
-    }
-    if (submit) submit.disabled = true;
-    window.setTimeout(failOpen, 15000);
-
-    var script = document.createElement("script");
-    script.src =
-      "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-    script.async = true;
-    script.defer = true;
-    script.onerror = failOpen;
-    script.onload = function () {
-      if (!window.turnstile) {
-        failOpen();
-        return;
+      var submit = form.querySelector(
+        'input[type="submit"], button[type="submit"]',
+      );
+      var container = document.createElement("div");
+      container.className = "mpia-turnstile";
+      container.setAttribute("role", "group");
+      container.setAttribute("aria-label", "Verificação de segurança");
+      var buttons = document.getElementById("kc-form-buttons");
+      if (buttons && buttons.parentNode === form) {
+        form.insertBefore(container, buttons);
+      } else if (submit && submit.parentNode) {
+        submit.parentNode.insertBefore(container, submit);
+      } else {
+        form.appendChild(container);
       }
-      try {
-        window.turnstile.render(container, {
+
+      var closed = false;
+      var hasToken = false;
+      var widgetId = null;
+      var currentSize = null;
+      var resizeTimer = null;
+      var failTimer = null;
+
+      function enable() {
+        if (submit) submit.disabled = false;
+      }
+      function disable() {
+        if (submit) submit.disabled = true;
+      }
+      function clearFailTimer() {
+        if (failTimer) window.clearTimeout(failTimer);
+        failTimer = null;
+      }
+      function failOpen() {
+        if (closed) return;
+        if (hasToken) {
+          disable();
+          return;
+        }
+        closed = true;
+        clearFailTimer();
+        window.removeEventListener("resize", onResize);
+        container.remove();
+        enable();
+      }
+      function widgetSize() {
+        return container.clientWidth < 300 ? "compact" : "flexible";
+      }
+      function keepVisible() {
+        window.setTimeout(function () {
+          if (closed || !container.isConnected) return;
+          var rect = container.getBoundingClientRect();
+          var submitRect = submit ? submit.getBoundingClientRect() : rect;
+          var bottom = Math.max(rect.bottom, submitRect.bottom);
+          if (rect.top < 0) {
+            container.scrollIntoView({ block: "nearest" });
+          } else if (bottom > window.innerHeight) {
+            window.scrollBy(0, bottom - window.innerHeight + 16);
+          }
+        }, 50);
+      }
+      function render() {
+        var size = widgetSize();
+        if (widgetId !== null && size === currentSize) return;
+        if (widgetId !== null && window.turnstile.remove) {
+          try {
+            window.turnstile.remove(widgetId);
+          } catch (e) {}
+        }
+        widgetId = null;
+        hasToken = false;
+        currentSize = size;
+        container.classList.toggle(
+          "mpia-turnstile-compact",
+          size === "compact",
+        );
+        disable();
+        clearFailTimer();
+        failTimer = window.setTimeout(failOpen, 15000);
+        widgetId = window.turnstile.render(container, {
           sitekey: SITE_KEY,
           action: action,
-          theme: document.documentElement.getAttribute("data-farolml-theme") ===
+          theme:
+            document.documentElement.getAttribute("data-farolml-theme") ===
             "claro"
-            ? "light"
-            : "dark",
+              ? "light"
+              : "dark",
           language: "pt-BR",
-          size: "flexible",
+          size: size,
           callback: function () {
-            settled = true;
+            hasToken = true;
+            clearFailTimer();
             enable();
           },
           "expired-callback": function () {
-            if (submit) submit.disabled = true;
+            hasToken = false;
+            disable();
           },
-          "error-callback": function () {
-            failOpen();
-          },
+          "error-callback": failOpen,
         });
-      } catch (e) {
-        failOpen();
+        keepVisible();
       }
-    };
-    document.head.appendChild(script);
+      function onResize() {
+        if (closed || !window.turnstile) return;
+        window.clearTimeout(resizeTimer);
+        resizeTimer = window.setTimeout(function () {
+          try {
+            render();
+          } catch (e) {
+            failOpen();
+          }
+        }, 250);
+      }
+
+      disable();
+      failTimer = window.setTimeout(failOpen, 15000);
+      window.addEventListener("resize", onResize);
+
+      var script = document.createElement("script");
+      script.src =
+        "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+      script.async = true;
+      script.defer = true;
+      script.onerror = failOpen;
+      script.onload = function () {
+        if (!window.turnstile) {
+          failOpen();
+          return;
+        }
+        try {
+          render();
+        } catch (e) {
+          failOpen();
+        }
+      };
+      document.head.appendChild(script);
     }
   }
 
