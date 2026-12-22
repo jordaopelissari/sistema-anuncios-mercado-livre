@@ -15,4 +15,7 @@ public class CreateCompanyRequestDto
 
     [StringLength(32)]
     public string Plan { get; set; } = "basic";
+
+    [StringLength(128)]
+    public string TemporaryPassword { get; set; } = "";
 }

@@ -8,6 +8,8 @@ public interface ICompanyService
     Task<BannerDto> GetBannerAsync(Guid companyId, CancellationToken ct = default);
     Task UpdateBannerAsync(Guid companyId, UpdateBannerDto dto, CancellationToken ct = default);
     Task UploadLogoAsync(Guid companyId, UploadLogoDto dto, CancellationToken ct = default);
+    Task<ResetManagerPasswordResponseDto> ResetManagerPasswordAsync(
+        Guid companyId, CancellationToken ct = default);
     Task<SaveManagerResponseDto> SaveManagerAsync(
         Guid companyId, string username, string email, CancellationToken ct = default);
     Task<(int WipedUsers, string GeneratedPassword, bool KeycloakProvisioned,

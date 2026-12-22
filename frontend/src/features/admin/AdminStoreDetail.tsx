@@ -19,10 +19,6 @@ export function AdminStoreDetail(props: {
     queryKey: ["user-permissions", store.id],
     queryFn: () => api.getUserPermissions({ storeId: store.id }),
   });
-  const requestsQuery = useQuery({
-    queryKey: ["credential-requests"],
-    queryFn: () => api.listCredentialRequests(),
-  });
 
   const settingsQuery = useQuery({
     queryKey: ["settings", store.id],
@@ -33,9 +29,6 @@ export function AdminStoreDetail(props: {
     settingsQuery.data?.settings.photo_limit_max ?? 50;
   const aiThreshold =
     settingsQuery.data?.settings.ai_confidence_threshold ?? 0.65;
-  const storeRequests = (requestsQuery.data?.requests ?? []).filter(
-    (r) => r.store_id === store.id,
-  );
 
   const registered = store.manager_email != null;
 
@@ -72,7 +65,6 @@ export function AdminStoreDetail(props: {
 
   const invalidateAll = () => {
     queryClient.invalidateQueries({ queryKey: ["stores"] });
-    queryClient.invalidateQueries({ queryKey: ["credential-requests"] });
     queryClient.invalidateQueries({ queryKey: ["user-permissions"] });
   };
   const fail = (e: unknown) =>
@@ -84,12 +76,12 @@ export function AdminStoreDetail(props: {
 
   const passwordMutation = useMutation({
     mutationFn: async () =>
-      await api.createCredentialRequest({ storeId: store.id, kind: "senha" }),
-    onSuccess: () => {
+      await api.resetStoreManagerPassword({ storeId: store.id }),
+    onSuccess: (data) => {
       invalidateAll();
       setError(null);
       setNotice(
-        "Solicitação aberta: o super usuário precisa aprovar no painel dele. Aprovando, uma nova senha temporária é gerada e aparece para ele na própria tela, uma única vez. Nada é enviado por e-mail.",
+        `Senha resetada agora para ${data.username}. A nova senha temporária é: ${data.senha_gerada} — entregue para ele anotar agora. A senha antiga não funciona mais, as sessões dele foram encerradas, nada foi enviado por e-mail e ele troca por uma definitiva no próximo acesso.`,
       );
     },
     onError: fail,
@@ -125,7 +117,7 @@ export function AdminStoreDetail(props: {
     }
     if (!managerEmail.trim()) {
       setError(
-        "O e-mail do super usuário é obrigatório — é para esse e-mail que a senha dele é enviada.",
+        "O e-mail do super usuário é obrigatório para identificar o acesso dele.",
       );
       return;
     }
@@ -153,7 +145,7 @@ export function AdminStoreDetail(props: {
     event.preventDefault();
     if (!emailDraft.trim()) {
       setError(
-        "O e-mail do super usuário é obrigatório — é para esse e-mail que a senha dele é enviada.",
+        "O e-mail do super usuário é obrigatório para identificar o acesso dele.",
       );
       return;
     }
@@ -281,8 +273,8 @@ export function AdminStoreDetail(props: {
                 Esta conta ainda não tem o super usuário cadastrado.
               </strong>{" "}
               É só para esse caso que existe o cadastro abaixo: informe o
-              usuário e o e-mail dele — o e-mail é obrigatório, porque a
-              senha dele é gerada e enviada para esse e-mail. Depois de
+              usuário e o e-mail dele — o e-mail é obrigatório para
+              identificar o acesso dele. Depois de
               cadastrado, o nome dele não muda mais: só o e-mail pode ser
               corrigido, e a senha pode ser resetada.
             </span>
@@ -346,31 +338,15 @@ export function AdminStoreDetail(props: {
               </button>
             </div>
             <p className="text-xs leading-relaxed text-[var(--dim)]">
-              Resetar não é trocar a senha na hora: a solicitação precisa
-              da aprovação dele e, aprovada, uma nova senha é gerada e
-              enviada para o e-mail dele — ele troca por ela quando
-              receber. E não existe desativar o super usuário: para
+              Resetar troca a senha na hora, sem aprovação e sem e-mail:
+              uma nova senha temporária aparece aqui para você entregar
+              a ele, a antiga para de funcionar e as sessões dele são
+              encerradas. Ele troca por uma definitiva no próximo
+              acesso. E não existe desativar o super usuário: para
               bloquear o acesso dele, inative a conta (a loja) na seção
               Administração da conta.
             </p>
 
-            {storeRequests.length > 0 ? (
-              <ul className="flex flex-col gap-1 text-xs leading-relaxed text-[var(--dim)]">
-                {storeRequests.slice(0, 5).map((r) => (
-                  <li key={r.id}>
-                    {r.kind === "senha"
-                      ? "Reset de senha"
-                      : `Troca de login para ${r.new_username ?? ""}`}{" "}
-                    ·{" "}
-                    {r.status === "aguardando_aprovacao"
-                      ? "aguardando a aprovação dele"
-                      : r.status === "concluida"
-                        ? "concluída"
-                        : "recusada por ele"}
-                  </li>
-                ))}
-              </ul>
-            ) : null}
           </div>
         ) : (
           <div className="mt-3 flex flex-col gap-2">
@@ -419,9 +395,9 @@ export function AdminStoreDetail(props: {
                   : "Cadastrar super usuário"}
               </button>
               <p className="mt-2 text-xs leading-relaxed text-[var(--dim)]">
-                A senha dele não é definida neste formulário: ela é
-                gerada e enviada para o e-mail cadastrado, e ele troca
-                por outra quando receber. Depois de cadastrado, o nome
+                A senha temporária dele é gerada e aparece aqui uma
+                única vez para você entregar a ele; nada é enviado por
+                e-mail. Depois de cadastrado, o nome
                 dele não muda mais — só o e-mail pode ser corrigido.
               </p>
             </form>

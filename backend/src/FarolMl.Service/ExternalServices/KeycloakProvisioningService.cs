@@ -117,7 +117,8 @@ public sealed class KeycloakProvisioningService(
     }
 
     public async Task<bool> UpdatePasswordAsync(
-        string username, string newPassword, CancellationToken ct = default)
+        string username, string newPassword, CancellationToken ct = default,
+        bool temporary = false)
     {
         if (!Enabled) return false;
         try
@@ -131,7 +132,7 @@ public sealed class KeycloakProvisioningService(
             if (id.Length == 0) return false;
             var resp = await http.PutAsJsonAsync(
                 $"{BaseUrl}/admin/realms/{Realm}/users/{id}/reset-password",
-                new { type = "password", value = newPassword, temporary = false }, ct);
+                new { type = "password", value = newPassword, temporary }, ct);
             return resp.IsSuccessStatusCode;
         }
         catch (Exception ex)

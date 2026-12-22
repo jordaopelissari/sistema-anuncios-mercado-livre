@@ -63,6 +63,17 @@ public sealed class CompaniesController(
         return Ok(new { ok = true });
     }
 
+    [HttpPost("{id:guid}/manager/reset-password")]
+    public async Task<ActionResult<ResetManagerPasswordResponseDto>> ResetManagerPassword(
+        Guid id, CancellationToken ct)
+    {
+        if (!ControllerUtil.IsPlatformAdmin(User))
+            return ControllerUtil.PlatformAdminOnly(this);
+        var result = await service.ResetManagerPasswordAsync(id, ct);
+        await sessions.RevokeUserSessionsAsync(result.Username, ct);
+        return result;
+    }
+
     [HttpPost("{id:guid}/manager")]
     public async Task<ActionResult<SaveManagerResponseDto>> SaveManager(
         Guid id, [FromBody] JsonElement body, CancellationToken ct)

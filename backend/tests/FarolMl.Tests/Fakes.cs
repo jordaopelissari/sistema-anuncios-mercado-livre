@@ -532,6 +532,10 @@ public sealed class FakeCompanyService : ICompanyService
         Guid companyId, UploadLogoDto dto,
         CancellationToken ct = default) => Task.CompletedTask;
 
+    public Task<ResetManagerPasswordResponseDto> ResetManagerPasswordAsync(
+        Guid companyId, CancellationToken ct = default) =>
+        throw new NotImplementedException();
+
     public Task<SaveManagerResponseDto> SaveManagerAsync(
         Guid companyId, string username, string email,
         CancellationToken ct = default) =>

@@ -9,7 +9,8 @@ public interface IKeycloakProvisioningService
         Guid companyId, CancellationToken ct = default,
         string displayName = "", string[]? requiredActions = null);
     Task<bool> UpdatePasswordAsync(
-        string username, string newPassword, CancellationToken ct = default);
+        string username, string newPassword, CancellationToken ct = default,
+        bool temporary = false);
     Task<bool> RevokeUserSessionsAsync(
         string username, CancellationToken ct = default);
     Task<bool> SetUserEnabledAsync(

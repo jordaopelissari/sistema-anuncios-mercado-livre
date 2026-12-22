@@ -20,6 +20,7 @@ export function AdminStoresPage(props: {
   const [ownerName, setOwnerName] = useState("");
   const [email, setEmail] = useState("");
   const [plan, setPlan] = useState("complete");
+  const [temporaryPassword, setTemporaryPassword] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const createMutation = useMutation({
@@ -29,6 +30,7 @@ export function AdminStoresPage(props: {
         ownerName: ownerName.trim(),
         email: email.trim().toLowerCase(),
         plan,
+        temporaryPassword: temporaryPassword || undefined,
       }),
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["stores"] });
@@ -37,8 +39,9 @@ export function AdminStoresPage(props: {
       setCompanyName("");
       setOwnerName("");
       setEmail("");
+      setTemporaryPassword("");
       setNotice(
-        `Empresa ${data.company_name} criada no plano ${planName(data.plan)}, já com a liberação de conectar o Mercado Livre para o super usuário ${data.email}. A senha temporária dele é: ${data.senha_gerada} — entregue para ele anotar agora, ela só aparece desta vez e ele troca por uma definitiva no primeiro acesso. Depois é só ele entrar, abrir Configurações, Mercado Livre e conectar a conta vendedora.`,
+        `Empresa ${data.company_name} criada no plano ${planName(data.plan)}, já com a liberação de conectar o Mercado Livre para o super usuário ${data.email}. A senha temporária dele é: ${data.senha_gerada} — entregue para ele anotar agora e ele troca por uma definitiva no primeiro acesso. Depois é só ele entrar, abrir Configurações, Mercado Livre e conectar a conta vendedora.`,
       );
     },
     onError: (e) =>
@@ -60,6 +63,12 @@ export function AdminStoresPage(props: {
     }
     if (!email.includes("@")) {
       setError("Digite um e-mail válido para o super usuário.");
+      return;
+    }
+    if (temporaryPassword && temporaryPassword.length < 8) {
+      setError(
+        "A senha temporária precisa de pelo menos 8 caracteres, ou deixe o campo vazio para gerar uma.",
+      );
       return;
     }
     setError(null);
@@ -169,8 +178,8 @@ export function AdminStoresPage(props: {
                   <p className="mt-1.5 text-sm leading-relaxed text-[var(--dim)]">
                     A empresa nasce ativa, com o plano escolhido e o super
                     usuário liberado para conectar o Mercado Livre. A
-                    senha temporária dele aparece aqui uma única vez e ele
-                    troca no primeiro acesso.
+                    senha temporária dele: defina uma aqui ou deixe vazio
+                    para o sistema gerar. Ele troca no primeiro acesso.
                   </p>
                   <label className="mt-3 block text-xs font-bold tracking-wide uppercase text-[var(--dim)]">
                     Nome da empresa
@@ -199,6 +208,17 @@ export function AdminStoresPage(props: {
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="nome@empresa.com"
+                      className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-sm normal-case"
+                    />
+                  </label>
+                  <label className="mt-3 block text-xs font-bold tracking-wide uppercase text-[var(--dim)]">
+                    Senha temporária do super usuário (opcional)
+                    <input
+                      type="password"
+                      autoComplete="new-password"
+                      value={temporaryPassword}
+                      onChange={(e) => setTemporaryPassword(e.target.value)}
+                      placeholder="vazio = gerar automaticamente"
                       className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-sm normal-case"
                     />
                   </label>

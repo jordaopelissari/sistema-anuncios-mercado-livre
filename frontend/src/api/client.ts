@@ -193,6 +193,7 @@ export const api = {
     ownerName: string;
     email: string;
     plan: string;
+    temporaryPassword?: string;
   }) =>
     rest<{
       ok: boolean;
@@ -231,6 +232,13 @@ export const api = {
       body,
     });
   },
+  resetStoreManagerPassword: (args: { storeId: string }) =>
+    rest<{
+      ok: boolean;
+      username: string;
+      senha_gerada: string;
+      keycloak_provisioned: boolean;
+    }>("POST", `/api/v1/companies/${args.storeId}/manager/reset-password`),
   saveStoreManager: (args: { storeId: string; username: string; email: string }) => {
     const { storeId, ...body } = args;
     return rest<{
