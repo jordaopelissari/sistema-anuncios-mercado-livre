@@ -205,6 +205,14 @@ export interface SystemStatus {
   steps: HandshakeStep[];
 }
 
+export interface MercadoLivreTestUser {
+  role: "seller" | "buyer";
+  id: number;
+  nickname: string;
+  email: string;
+  password: string;
+}
+
 export interface LookupProduct {
   title: string;
   vehicle: string;

@@ -14,6 +14,7 @@ public static class SecurityHardening
     public const string PublicRead = "public-read";
     public const string Health = "public-health";
     public const string ManualSync = "authenticated-ml-manual-sync";
+    public const string MlTestUserCreate = "authenticated-ml-test-user";
 
     public static string ClientIp(HttpContext http, IConfiguration config)
     {
@@ -82,6 +83,9 @@ public static class SecurityHardening
 
             AddPolicy(o, config, ManualSync,
                 permitLimit: 3, windowSeconds: 300);
+
+            AddPolicy(o, config, MlTestUserCreate,
+                permitLimit: 4, windowSeconds: 600);
         });
         return services;
     }

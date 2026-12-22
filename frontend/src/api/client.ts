@@ -8,6 +8,7 @@ import type {
   MlImportStatus,
   LookupProduct,
   Me,
+  MercadoLivreTestUser,
   SessionStatus,
   AnswerSuggestion,
   BuyerQuestion,
@@ -378,6 +379,12 @@ export const api = {
 
   getIntegration: () => rest<Integration>("GET", "/api/v1/system/integration"),
   getSystemStatus: () => rest<SystemStatus>("GET", "/api/v1/system/status"),
+  createMercadoLivreTestUser: (role: "seller" | "buyer") =>
+    rest<MercadoLivreTestUser>(
+      "POST",
+      `/api/v1/system/mercado-livre/test-users/${role}`,
+      { body: {} },
+    ),
 
   lookupByCode: (args: { mode: string; code: string; storeId?: string }) =>
     rest<{ found: boolean; product: LookupProduct | null }>(
