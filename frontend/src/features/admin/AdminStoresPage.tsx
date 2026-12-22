@@ -1,17 +1,70 @@
-import { useState } from "react";
-import { ArrowRight, LogOut, Server } from "lucide-react";
+import { useState, type FormEvent } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { api } from "../../api/client";
+import { ArrowRight, Building2, LogOut, Plus, Server } from "lucide-react";
 import { AdminStoreDetail } from "./AdminStoreDetail";
 import { AdminIntegrationPage } from "../integration/IntegrationPage";
 import { LOGO_CLASS, LOGO_SIZE_PX, storeLogoSrc, type Store } from "../../lib/app-helpers";
-import { planName } from "../plans/plans";
+import { PLANS, planName } from "../plans/plans";
 
 export function AdminStoresPage(props: {
   stores: Store[];
   currentUsername: string;
   onLogout: () => void;
 }) {
+  const queryClient = useQueryClient();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showIntegration, setShowIntegration] = useState(false);
+  const [showCreate, setShowCreate] = useState(false);
+  const [companyName, setCompanyName] = useState("");
+  const [ownerName, setOwnerName] = useState("");
+  const [email, setEmail] = useState("");
+  const [plan, setPlan] = useState("complete");
+  const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const createMutation = useMutation({
+    mutationFn: () =>
+      api.createStore({
+        companyName: companyName.trim(),
+        ownerName: ownerName.trim(),
+        email: email.trim().toLowerCase(),
+        plan,
+      }),
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["stores"] });
+      setError(null);
+      setShowCreate(false);
+      setCompanyName("");
+      setOwnerName("");
+      setEmail("");
+      setNotice(
+        `Empresa ${data.company_name} criada no plano ${planName(data.plan)}, já com a liberação de conectar o Mercado Livre para o super usuário ${data.email}. A senha temporária dele é: ${data.senha_gerada} — entregue para ele anotar agora, ela só aparece desta vez e ele troca por uma definitiva no primeiro acesso. Depois é só ele entrar, abrir Configurações, Mercado Livre e conectar a conta vendedora.`,
+      );
+    },
+    onError: (e) =>
+      setError(
+        e instanceof Error
+          ? e.message
+          : "Não foi possível criar a empresa. Tente de novo.",
+      ),
+  });
+  function handleCreate(event: FormEvent) {
+    event.preventDefault();
+    if (companyName.trim().length < 2) {
+      setError("Digite o nome da empresa.");
+      return;
+    }
+    if (ownerName.trim().length < 2) {
+      setError("Digite o nome do responsável pela empresa.");
+      return;
+    }
+    if (!email.includes("@")) {
+      setError("Digite um e-mail válido para o super usuário.");
+      return;
+    }
+    setError(null);
+    createMutation.mutate();
+  }
   const selected =
     props.stores.find((s) => s.id === selectedId) ?? null;
 
@@ -74,24 +127,112 @@ export function AdminStoresPage(props: {
           ) : (
             <>
               <p className="text-sm leading-relaxed text-[var(--dim)]">
-                A sua página é esta: você gerencia todas as aplicações da
-                ferramenta — cadastra o super usuário de controle de cada
-                conta (usuário e e-mail, sem busca: ele aparece direto na
-                conta), faz as liberações dele (só as dele: banner,
-                limites das funções e as demais funções) e faz o
-                administrativo, como inativar uma conta por falta de
-                pagamento. Você{" "}
+                Você gerencia as empresas da plataforma: cria a empresa
+                já com o plano e o super usuário dela, faz as liberações
+                dele (inclusive conectar o Mercado Livre), troca o plano
+                e inativa ou reativa a conta. Você{" "}
                 <strong className="text-[var(--text)]">
                   não tem acesso a elas por dentro
                 </strong>{" "}
                 — não vê produtos, preços nem o que cada conta vende; quem
                 trabalha nas publicações é o pessoal de cada conta, e quem
                 faz as liberações dos demais usuários dentro dela é o
-                super usuário dela, uma pessoa só, na página própria dele.
-                No sistema real, login,
-                cadastro e desativação de usuários ficam no Keycloak, com
-                redirecionamento; esta tela é o mock do MVP.
+                super usuário dela.
               </p>
+              {notice ? (
+                <p className="mt-4 rounded-lg bg-[var(--success-soft)] px-3 py-2.5 text-sm leading-relaxed text-[var(--success)]">
+                  {notice}
+                </p>
+              ) : null}
+              {error ? (
+                <p className="mt-4 text-sm text-[var(--danger)]" role="alert">
+                  {error}
+                </p>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => setShowCreate((value) => !value)}
+                className="mt-4 flex items-center gap-1.5 rounded-[var(--radius)] bg-[var(--accent)] px-4 py-2.5 text-sm font-extrabold text-[var(--accent-ink)]"
+              >
+                <Plus size={16} aria-hidden />
+                Nova empresa
+              </button>
+              {showCreate ? (
+                <form
+                  onSubmit={handleCreate}
+                  className="mt-3 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4"
+                >
+                  <h2 className="flex items-center gap-2 text-base font-extrabold">
+                    <Building2 size={17} aria-hidden />
+                    Criar empresa
+                  </h2>
+                  <p className="mt-1.5 text-sm leading-relaxed text-[var(--dim)]">
+                    A empresa nasce ativa, com o plano escolhido e o super
+                    usuário liberado para conectar o Mercado Livre. A
+                    senha temporária dele aparece aqui uma única vez e ele
+                    troca no primeiro acesso.
+                  </p>
+                  <label className="mt-3 block text-xs font-bold tracking-wide uppercase text-[var(--dim)]">
+                    Nome da empresa
+                    <input
+                      value={companyName}
+                      onChange={(e) => setCompanyName(e.target.value)}
+                      placeholder="ex.: Auto Peças Exemplo"
+                      className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-sm normal-case"
+                    />
+                  </label>
+                  <label className="mt-3 block text-xs font-bold tracking-wide uppercase text-[var(--dim)]">
+                    Responsável
+                    <input
+                      value={ownerName}
+                      onChange={(e) => setOwnerName(e.target.value)}
+                      placeholder="nome do super usuário"
+                      className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-sm normal-case"
+                    />
+                  </label>
+                  <label className="mt-3 block text-xs font-bold tracking-wide uppercase text-[var(--dim)]">
+                    E-mail do super usuário
+                    <input
+                      type="email"
+                      inputMode="email"
+                      autoCapitalize="none"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="nome@empresa.com"
+                      className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-sm normal-case"
+                    />
+                  </label>
+                  <label className="mt-3 block text-xs font-bold tracking-wide uppercase text-[var(--dim)]">
+                    Plano
+                    <select
+                      value={plan}
+                      onChange={(e) => setPlan(e.target.value)}
+                      className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-sm normal-case"
+                    >
+                      {PLANS.map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <button
+                    type="submit"
+                    disabled={createMutation.isPending}
+                    className="mt-4 rounded-[var(--radius)] bg-[var(--accent)] px-4 py-2.5 text-sm font-extrabold text-[var(--accent-ink)] disabled:opacity-60"
+                  >
+                    {createMutation.isPending
+                      ? "Criando…"
+                      : "Criar empresa e liberar"}
+                  </button>
+                </form>
+              ) : null}
+              {props.stores.length === 0 ? (
+                <p className="mt-4 rounded-lg bg-[var(--bg)] px-3 py-2.5 text-sm leading-relaxed text-[var(--dim)]">
+                  Nenhuma empresa cadastrada ainda. Crie a primeira pelo
+                  botão Nova empresa.
+                </p>
+              ) : null}
               <div className="mt-4 flex flex-col gap-3">
                 {props.stores.map((store) => (
                   <button

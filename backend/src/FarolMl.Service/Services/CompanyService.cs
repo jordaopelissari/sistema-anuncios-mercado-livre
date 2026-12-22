@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text;
 using AutoMapper;
 using FarolMl.Domain;
 using FarolMl.Domain.Enums;
@@ -14,6 +16,7 @@ public sealed class CompanyService(
     IMapper mapper,
     IConfiguration config,
     IKeycloakProvisioningService keycloak,
+    ISignupRepository signup,
     ICacheService cache) : ICompanyService
 {
     private int GeneratedPasswordLength => config.GetValue("Passwords:GeneratedLength", 3);
@@ -24,6 +27,104 @@ public sealed class CompanyService(
             var rows = await companies.ListAsync(ct);
             return mapper.Map<IReadOnlyList<CompanyResponseDto>>(rows);
         }, TimeSpan.FromMinutes(10), ct);
+
+    public async Task<CreateCompanyResponseDto> CreateAsync(
+        CreateCompanyRequestDto dto, CancellationToken ct = default)
+    {
+        var companyName = dto.CompanyName.Trim();
+        var ownerName = dto.OwnerName.Trim();
+        var email = dto.Email.Trim().ToLowerInvariant();
+        var plan = dto.Plan.Trim().ToLowerInvariant();
+        if (companyName.Length < 2)
+            throw new AppException("Digite o nome da empresa.");
+        if (ownerName.Length < 2)
+            throw new AppException("Digite o nome do responsável pela empresa.");
+        var at = email.IndexOf('@');
+        if (at < 1 || email.IndexOf('.', at) < at + 2 || email.Contains(' '))
+            throw new AppException("Digite um e-mail válido para o super usuário.");
+        if (!DomainRules.IsValidPlan(plan))
+            throw new AppException("Escolha um plano: Básico, Médio ou Completo.");
+        if (await companies.IsSignupEmailTakenAsync(email, ct))
+            throw new AppException(
+                "Este e-mail já tem uma conta no FarolML.",
+                "conflict", 409);
+
+        var now = DateTime.UtcNow;
+        var companyId = Guid.CreateVersion7();
+        var temporaryPassword = PasswordService.GeneratePassword(16);
+        var provisioning = await keycloak.CreateUserAsync(
+            email, email, temporaryPassword, "comum", companyId, ct,
+            ownerName, ["UPDATE_PASSWORD"]);
+        if (provisioning == KeycloakProvisioningStatus.Conflict)
+            throw new AppException(
+                "Este e-mail já tem um acesso criado no FarolML.",
+                "identity_conflict", 409);
+        if (provisioning != KeycloakProvisioningStatus.Created)
+            throw new AppException(
+                "Não foi possível liberar o acesso do super usuário agora. A empresa não foi criada; tente de novo em alguns instantes.",
+                "identity_provisioning_failed", 503);
+
+        var slug = Slugify(companyName);
+        if (slug.Length < 2) slug = "loja";
+        var created = false;
+        for (var suffix = 1; suffix <= 20 && !created; suffix++)
+        {
+            var company = new CompanyDto
+            {
+                Id = companyId,
+                Slug = suffix == 1 ? slug : $"{slug}-{suffix}",
+                Name = companyName,
+                Tagline = "Painel de anúncios · Mercado Livre",
+                SuperUserUsername = email,
+                SuperUserEmail = email,
+                Plan = plan,
+                UpdatedAt = now,
+            };
+            var permission = new UserPermissionDto
+            {
+                CompanyId = companyId,
+                Username = email,
+                Email = email,
+                ConnectionMethod = "password",
+                SecondFactor = "none",
+            };
+            DomainRules.GrantPlanPermissions(permission, plan);
+            created = await signup.CreateCompanyAsync(
+                company, permission,
+                PasswordService.Hash(temporaryPassword), now, ct);
+            if (!created
+                && await companies.IsSignupEmailTakenAsync(email, ct))
+                throw new AppException(
+                    "Este e-mail já tem uma conta no FarolML.",
+                    "conflict", 409);
+        }
+        if (!created)
+            throw new AppException(
+                "Não foi possível criar a empresa agora. Tente de novo.");
+
+        await cache.InvalidateAsync(CacheService.CompaniesKey, ct);
+        return new CreateCompanyResponseDto(
+            true, companyId, companyName, email, email, plan,
+            temporaryPassword, true);
+    }
+
+    private static string Slugify(string text)
+    {
+        var decomposed = text.Normalize(NormalizationForm.FormD);
+        var builder = new StringBuilder();
+        foreach (var c in decomposed)
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(c)
+                == UnicodeCategory.NonSpacingMark)
+                continue;
+            var lower = char.ToLowerInvariant(c);
+            if (lower is >= 'a' and <= 'z' or >= '0' and <= '9')
+                builder.Append(lower);
+            else if (builder.Length > 0 && builder[^1] != '-')
+                builder.Append('-');
+        }
+        return builder.ToString().Trim('-');
+    }
 
     private async Task<CompanyDto> GetCompanyAsync(Guid companyId, CancellationToken ct = default) =>
         await companies.GetAsync(companyId, ct)
