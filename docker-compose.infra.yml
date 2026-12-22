@@ -187,6 +187,16 @@ services:
     command:
       - |
         set -e
+        csv_id_for() {
+          wanted="$$1"
+          while IFS=, read -r id value rest || [ -n "$$id" ]; do
+            value="$${value%$$'\r'}"
+            if [ "$$value" = "$$wanted" ]; then
+              printf '%s\n' "$$id"
+              return
+            fi
+          done
+        }
         # Wait for Keycloak to accept admin authentication. Capped:
         # if it never authenticates (wrong credentials, realm not up),
         # fail loudly with the last kcadm error instead of looping
@@ -379,7 +389,7 @@ services:
           existing=$$(/opt/keycloak/bin/kcadm.sh get users -r MP-IA \
             --config /tmp/kcadm.config -q "username=$$username" -q exact=true \
             --fields id,username --format csv --noquotes \
-            | awk -F, -v u="$$username" '$$2 == u {print $$1}')
+            | csv_id_for "$$username")
           if [ -z "$$existing" ]; then
             /opt/keycloak/bin/kcadm.sh create users -r MP-IA \
               --config /tmp/kcadm.config \
@@ -390,7 +400,7 @@ services:
             existing=$$(/opt/keycloak/bin/kcadm.sh get users -r MP-IA \
               --config /tmp/kcadm.config -q "username=$$username" -q exact=true \
               --fields id,username --format csv --noquotes \
-              | awk -F, -v u="$$username" '$$2 == u {print $$1}')
+              | csv_id_for "$$username")
             echo "MP-IA realm: admin $$username criado"
           else
             /opt/keycloak/bin/kcadm.sh update "users/$$existing" -r MP-IA \
@@ -430,7 +440,7 @@ services:
         generic_admin=$$(/opt/keycloak/bin/kcadm.sh get users -r MP-IA \
           --config /tmp/kcadm.config -q username=admin -q exact=true \
           --fields id,username --format csv --noquotes \
-          | awk -F, '$$2 == "admin" {print $$1}')
+          | csv_id_for admin)
         if [ -n "$$generic_admin" ]; then
           /opt/keycloak/bin/kcadm.sh delete "users/$$generic_admin" -r MP-IA \
             --config /tmp/kcadm.config
@@ -442,7 +452,7 @@ services:
             existing=$$(/opt/keycloak/bin/kcadm.sh get users -r MP-IA \
               --config /tmp/kcadm.config -q "username=$$username" -q exact=true \
               --fields id,username --format csv --noquotes \
-              | awk -F, -v u="$$username" '$$2 == u {print $$1}')
+              | csv_id_for "$$username")
             if [ -n "$$existing" ]; then
               /opt/keycloak/bin/kcadm.sh delete "users/$$existing" -r MP-IA \
                 --config /tmp/kcadm.config
@@ -455,7 +465,7 @@ services:
             existing=$$(/opt/keycloak/bin/kcadm.sh get users -r MP-IA \
               --config /tmp/kcadm.config -q "username=$$username" -q exact=true \
               --fields id,username --format csv --noquotes \
-              | awk -F, -v u="$$username" '$$2 == u {print $$1}')
+              | csv_id_for "$$username")
             if [ -z "$$existing" ]; then
               /opt/keycloak/bin/kcadm.sh create users -r MP-IA \
                 --config /tmp/kcadm.config \
@@ -472,7 +482,7 @@ services:
             store_user_id=$$(/opt/keycloak/bin/kcadm.sh get users -r MP-IA \
               --config /tmp/kcadm.config -q "username=$$username" -q exact=true \
               --fields id,username --format csv --noquotes \
-              | awk -F, -v u="$$username" '$$2 == u {print $$1}')
+              | csv_id_for "$$username")
             /opt/keycloak/bin/kcadm.sh update "users/$$store_user_id" -r MP-IA \
               --config /tmp/kcadm.config \
               -s "attributes.store_id=[\"$$store\"]" \
@@ -555,7 +565,7 @@ services:
               "authentication/flows/browser-turnstile/executions" \
               -r MP-IA --config /tmp/kcadm.config \
               --fields id,providerId --format csv --noquotes 2>/dev/null \
-              | awk -F, '$$2 == "farolml-turnstile" {print $$1}')
+              | csv_id_for farolml-turnstile)
             if [ -n "$$execution_id" ]; then
               /opt/keycloak/bin/kcadm.sh update \
                 "authentication/flows/browser-turnstile/executions" \

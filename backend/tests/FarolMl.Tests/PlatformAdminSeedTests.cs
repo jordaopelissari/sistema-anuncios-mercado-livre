@@ -63,6 +63,9 @@ public sealed class PlatformAdminSeedTests
         Assert.Contains("--new-password \"$$initial\" --temporary", infra);
         Assert.Contains("admin_seed_failed=1", infra);
         Assert.Contains("exit 1", infra);
+        Assert.Contains("csv_id_for()", infra);
+        Assert.Contains("| csv_id_for \"$$username\")", infra);
+        Assert.DoesNotContain(" awk ", infra);
         var prod = Read("docker-compose.prod.yml");
         Assert.Contains(
             "PLATFORM_ADMIN_JORDAO_PASSWORD: "
