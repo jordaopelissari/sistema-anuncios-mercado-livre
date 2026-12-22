@@ -12,6 +12,7 @@ using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
 using FarolMl.Api.Middlewares;
 using FarolMl.Api.Responses;
+using FarolMl.Domain;
 using FarolMl.Domain.Interfaces;
 
 namespace FarolMl.Api.Extensions;
@@ -27,6 +28,11 @@ public static class AuthenticationExtensions
     public const string LastActivityItem = "bff.last_activity_at";
     public const string DeviceSignalItem = "bff.device_signal";
     public const string RotatedAtItem = "bff.rotated_at";
+    public const string AccessLinkItem = "bff.access_link";
+    public static readonly TimeSpan AccessLinkSessionLifetime =
+        TimeSpan.FromHours(1);
+    public static readonly TimeSpan AccessLinkStepUpWindow =
+        TimeSpan.FromMinutes(30);
 
     private static readonly ConcurrentDictionary<string, SemaphoreSlim>
         RefreshLocks = new();
@@ -265,6 +271,38 @@ public static class AuthenticationExtensions
         return services;
     }
 
+    public static async Task SignInAccessLinkAsync(
+        HttpContext http, IConfiguration config,
+        ManagerAccessSessionDto session)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var nowSeconds = now.ToUnixTimeSeconds().ToString(
+            CultureInfo.InvariantCulture);
+        var identity = new ClaimsIdentity(
+        [
+            new Claim(ClaimTypes.NameIdentifier, session.Username),
+            new Claim("preferred_username", session.Username),
+            new Claim("email", session.Email),
+            new Claim("papel", "comum"),
+            new Claim("store_id", session.CompanyId.ToString()),
+            new Claim("auth_time", nowSeconds),
+            new Claim("access_link", "true"),
+            new Claim("access_link_issued_at", nowSeconds),
+        ], CookieScheme, "preferred_username", ClaimTypes.Role);
+        var properties = new AuthenticationProperties
+        {
+            IsPersistent = true,
+            ExpiresUtc = now.Add(AccessLinkSessionLifetime),
+        };
+        properties.Items[CreatedAtItem] = nowSeconds;
+        properties.Items[LastActivityItem] = nowSeconds;
+        properties.Items[DeviceSignalItem] = DeviceSignal(http, config);
+        properties.Items[RotatedAtItem] = nowSeconds;
+        properties.Items[AccessLinkItem] = "true";
+        await http.SignInAsync(
+            CookieScheme, new ClaimsPrincipal(identity), properties);
+    }
+
     public static string FrontendUrl(IConfiguration config) =>
         (config["Auth:Bff:FrontendUrl"]
             ?? config["MercadoLivre:FrontendReturnUrl"]
@@ -277,7 +315,13 @@ public static class AuthenticationExtensions
         var created = ItemTime(context.Properties, CreatedAtItem) ?? now;
         var lastActivity =
             ItemTime(context.Properties, LastActivityItem) ?? created;
-        if (now - created > SessionLifetime
+        var accessLink = context.Properties.Items.TryGetValue(
+                AccessLinkItem, out var accessLinkValue)
+            && accessLinkValue == "true";
+        var sessionLifetime = accessLink
+            ? AccessLinkSessionLifetime
+            : SessionLifetime;
+        if (now - created > sessionLifetime
             || now - lastActivity > IdleTimeout)
         {
             context.RejectPrincipal();
@@ -290,7 +334,7 @@ public static class AuthenticationExtensions
             DateTimeStyles.AssumeUniversal, out var parsed)
             ? parsed
             : DateTimeOffset.MinValue;
-        if (accessExpires <= now.AddSeconds(60))
+        if (!accessLink && accessExpires <= now.AddSeconds(60))
         {
             var refreshed = await RefreshSessionAsync(context, config);
             if (!refreshed)

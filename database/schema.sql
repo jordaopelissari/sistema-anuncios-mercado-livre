@@ -724,3 +724,23 @@ UPDATE companies SET is_mock = true
 WHERE id IN ('01a28b99-2802-7002-8000-000000000002',
              '01a28b99-2803-7003-8000-000000000003',
              '01a28b99-2804-7004-8000-000000000004');
+
+CREATE TABLE IF NOT EXISTS manager_access_links (
+    id uuid NOT NULL DEFAULT fn_uuid_v7(),
+    company_id uuid NOT NULL,
+    username text NOT NULL,
+    token_hash text NOT NULL,
+    created_by text NOT NULL DEFAULT '',
+    created_at timestamp with time zone NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    consumed_at timestamp with time zone,
+    revoked_at timestamp with time zone,
+    CONSTRAINT pk_manager_access_links PRIMARY KEY (id),
+    CONSTRAINT fk_manager_access_links_companies_company_id
+        FOREIGN KEY (company_id) REFERENCES companies (id)
+        ON DELETE CASCADE
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ix_manager_access_links_token_hash
+    ON manager_access_links (token_hash);
+CREATE INDEX IF NOT EXISTS ix_manager_access_links_company_expires
+    ON manager_access_links (company_id, expires_at DESC);

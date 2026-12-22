@@ -18,6 +18,7 @@ public sealed class EntityMappingProfile : Profile
         CreateMap<CompetitionReading, CompetitionReadingDto>();
         CreateMap<Credential, CredentialDto>();
         CreateMap<CredentialRequest, CredentialRequestDto>();
+        CreateMap<ManagerAccessSession, ManagerAccessSessionDto>();
         CreateMap<MlConnection, MlConnectionDto>();
         CreateMap<MlImportJob, MlImportJobDto>();
         CreateMap<MlWebhookEvent, MlWebhookEventDto>();

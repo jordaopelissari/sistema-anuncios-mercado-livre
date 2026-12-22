@@ -59,6 +59,12 @@ export const api = {
   getMe: () => rest<Me>("GET", "/api/v1/auth/me"),
   getSession: () =>
     rest<SessionStatus>("GET", "/api/v1/auth/session", { public: true }),
+  consumeManagerAccessLink: (args: { token: string }) =>
+    rest<{ company_id: string; username: string; email: string }>(
+      "POST",
+      "/api/v1/auth/access-link",
+      { body: args, public: true },
+    ),
   revokeSessions: (args: { username: string }) =>
     rest<{ ok: boolean }>("POST", "/api/v1/auth/sessions/revoke", {
       body: args,
@@ -240,6 +246,13 @@ export const api = {
       senha_gerada: string;
       keycloak_provisioned: boolean;
     }>("POST", `/api/v1/companies/${args.storeId}/manager/reset-password`),
+  createStoreManagerAccessLink: (args: { storeId: string }) =>
+    rest<{
+      ok: boolean;
+      username: string;
+      link_token: string;
+      expires_at: string;
+    }>("POST", `/api/v1/companies/${args.storeId}/manager/access-link`),
   saveStoreManager: (args: { storeId: string; username: string; email: string }) => {
     const { storeId, ...body } = args;
     return rest<{

@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using FarolMl.Api.Extensions;
 using Microsoft.AspNetCore.Mvc.Filters;
 
 namespace FarolMl.Api.Filters;
@@ -9,12 +10,20 @@ public sealed class RequireStepUpAttribute : ActionFilterAttribute
     {
         var authTime = context.HttpContext.User
             .FindFirst("auth_time")?.Value;
+        var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         var fresh = long.TryParse(authTime, out var seconds)
-            && DateTimeOffset.UtcNow.ToUnixTimeSeconds() - seconds
-                <= 600;
+            && now - seconds <= 600;
+        var accessLinkIssuedAt = context.HttpContext.User
+            .FindFirst("access_link_issued_at")?.Value;
+        var accessLinkFresh = context.HttpContext.User
+                .FindFirst("access_link")?.Value == "true"
+            && long.TryParse(accessLinkIssuedAt, out var issuedAt)
+            && now - issuedAt
+                <= AuthenticationExtensions.AccessLinkStepUpWindow
+                    .TotalSeconds;
         if (context.HttpContext.User.FindFirst("device_risk")?.Value
                 == "elevated"
-            || !fresh)
+            || (!fresh && !accessLinkFresh))
         {
             context.Result = new ObjectResult(new
             {

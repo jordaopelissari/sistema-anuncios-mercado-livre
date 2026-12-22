@@ -42,6 +42,8 @@ public static class ServiceExtension
         services.AddScoped<IQuestionService, QuestionService>();
         services.AddScoped<IUserPreferenceService, UserPreferenceService>();
         services.AddScoped<ISignupService, SignupService>();
+        services.AddScoped<IManagerAccessLinkService,
+            ManagerAccessLinkService>();
         services.AddScoped<IPaymentVerificationService,
             ConfigurablePaymentVerificationService>();
         services.AddScoped<ICatalogAiService, CatalogAiService>();

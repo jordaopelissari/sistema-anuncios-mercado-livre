@@ -3,6 +3,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import * as Sentry from "@sentry/react";
 import { App } from "./App";
+import { AccessLinkPage } from "./features/access/AccessLinkPage";
 import { ErrorPage } from "./features/home/ErrorPage";
 import { startAnimatedFavicon } from "./lib/animatedFavicon";
 import { initSentry } from "./lib/sentry";
@@ -19,6 +20,7 @@ startAnimatedFavicon();
 
 const pathname = window.location.pathname.replace(/\/+$/, "") || "/";
 const isAppRoute = pathname === "/" || pathname === "/index.html";
+const isAccessRoute = pathname === "/acesso";
 
 createRoot(rootEl).render(
   <StrictMode>
@@ -33,7 +35,13 @@ createRoot(rootEl).render(
           </div>
         }
       >
-        {isAppRoute ? <App /> : <ErrorPage />}
+        {isAppRoute ? (
+          <App />
+        ) : isAccessRoute ? (
+          <AccessLinkPage />
+        ) : (
+          <ErrorPage />
+        )}
       </Sentry.ErrorBoundary>
     </QueryClientProvider>
   </StrictMode>,
