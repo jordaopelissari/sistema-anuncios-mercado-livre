@@ -188,6 +188,22 @@ export const api = {
     }),
 
   getStores: () => rest<{ stores: Store[] }>("GET", "/api/v1/companies"),
+  createStore: (args: {
+    companyName: string;
+    ownerName: string;
+    email: string;
+    plan: string;
+  }) =>
+    rest<{
+      ok: boolean;
+      company_id: string;
+      company_name: string;
+      username: string;
+      email: string;
+      plan: string;
+      senha_gerada: string;
+      keycloak_provisioned: boolean;
+    }>("POST", "/api/v1/companies", { body: args }),
   getBanner: (args: { storeId: string }) =>
     rest<{ banner: import("./types").Banner }>(
       "GET",

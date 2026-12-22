@@ -3,6 +3,8 @@ namespace FarolMl.Domain.Interfaces;
 public interface ICompanyService
 {
     Task<IReadOnlyList<CompanyResponseDto>> ListAsync(CancellationToken ct = default);
+    Task<CreateCompanyResponseDto> CreateAsync(
+        CreateCompanyRequestDto dto, CancellationToken ct = default);
     Task<BannerDto> GetBannerAsync(Guid companyId, CancellationToken ct = default);
     Task UpdateBannerAsync(Guid companyId, UpdateBannerDto dto, CancellationToken ct = default);
     Task UploadLogoAsync(Guid companyId, UploadLogoDto dto, CancellationToken ct = default);

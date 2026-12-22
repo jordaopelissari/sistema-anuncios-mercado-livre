@@ -31,6 +31,15 @@ public sealed class CompaniesController(
         return Ok(new { stores = companies });
     }
 
+    [HttpPost]
+    public async Task<ActionResult<CreateCompanyResponseDto>> Create(
+        [FromBody] CreateCompanyRequestDto dto, CancellationToken ct)
+    {
+        if (!ControllerUtil.IsPlatformAdmin(User))
+            return ControllerUtil.PlatformAdminOnly(this);
+        return await service.CreateAsync(dto, ct);
+    }
+
     [HttpGet("{id:guid}/banner")]
     public async Task<ActionResult<object>> GetBanner(Guid id, CancellationToken ct)
     {

@@ -89,7 +89,7 @@ export function AdminStoreDetail(props: {
       invalidateAll();
       setError(null);
       setNotice(
-        "Solicitação aberta: o super usuário precisa aprovar no painel dele. Aprovando, uma nova senha é gerada, o hash dele é trocado e — no mock — a senha gerada aparece para ele na própria tela, temporariamente. Nada é enviado por e-mail.",
+        "Solicitação aberta: o super usuário precisa aprovar no painel dele. Aprovando, uma nova senha temporária é gerada e aparece para ele na própria tela, uma única vez. Nada é enviado por e-mail.",
       );
     },
     onError: fail,
@@ -110,8 +110,8 @@ export function AdminStoreDetail(props: {
       setEmailDraft(data.email);
       setNotice(
         data.senha_gerada
-          ? `Super usuário cadastrado: ${data.username} · ${data.email}. A senha gerada dele (mock) é: ${data.senha_gerada} — avise para ele anotar agora: ela só aparece desta vez, só o hash dela fica guardado e nada foi enviado por e-mail.`
-          : `Super usuário cadastrado: ${data.username} · ${data.email}. Quem gera e entrega a senha dele é o endpoint do backend real — nada é gerado nem enviado por aqui.`,
+          ? `Super usuário cadastrado: ${data.username} · ${data.email}. A senha temporária dele é: ${data.senha_gerada} — avise para ele anotar agora: ela só aparece desta vez, ele troca no primeiro acesso e nada foi enviado por e-mail.`
+          : `Super usuário cadastrado: ${data.username} · ${data.email}.`,
       );
     },
     onError: fail,
@@ -263,9 +263,7 @@ export function AdminStoreDetail(props: {
               ser desativado — o que dá para fazer é corrigir o e-mail,
               se for necessário, e resetar a senha dele. Para bloquear o
               acesso, o que se desativa é a conta (a loja), na seção
-              Administração da conta, aqui embaixo. No sistema real, isso
-              tudo é função do Keycloak (login por redirecionamento);
-              aqui é o mock do MVP.
+              Administração da conta, aqui embaixo.
             </p>
             <p className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm text-[var(--dim)]">
               <Mail size={15} aria-hidden className="shrink-0" />

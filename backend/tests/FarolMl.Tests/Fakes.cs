@@ -516,6 +516,10 @@ public sealed class FakeCompanyService : ICompanyService
         CancellationToken ct = default) =>
         Task.FromResult<IReadOnlyList<CompanyResponseDto>>(Companies);
 
+    public Task<CreateCompanyResponseDto> CreateAsync(
+        CreateCompanyRequestDto dto, CancellationToken ct = default) =>
+        throw new NotImplementedException();
+
     public Task<BannerDto> GetBannerAsync(
         Guid companyId, CancellationToken ct = default) =>
         throw new NotImplementedException();
