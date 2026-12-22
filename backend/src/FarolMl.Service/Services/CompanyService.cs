@@ -44,6 +44,9 @@ public sealed class CompanyService(
             throw new AppException("Digite um e-mail válido para o super usuário.");
         if (!DomainRules.IsValidPlan(plan))
             throw new AppException("Escolha um plano: Básico, Médio ou Completo.");
+        if (dto.TemporaryPassword.Length is > 0 and < 8)
+            throw new AppException(
+                "A senha temporária precisa de pelo menos 8 caracteres, ou deixe o campo vazio para gerar uma.");
         if (await companies.IsSignupEmailTakenAsync(email, ct))
             throw new AppException(
                 "Este e-mail já tem uma conta no FarolML.",
@@ -51,7 +54,9 @@ public sealed class CompanyService(
 
         var now = DateTime.UtcNow;
         var companyId = Guid.CreateVersion7();
-        var temporaryPassword = PasswordService.GeneratePassword(16);
+        var temporaryPassword = dto.TemporaryPassword.Length > 0
+            ? dto.TemporaryPassword
+            : PasswordService.GeneratePassword(16);
         var provisioning = await keycloak.CreateUserAsync(
             email, email, temporaryPassword, "comum", companyId, ct,
             ownerName, ["UPDATE_PASSWORD"]);
@@ -173,6 +178,37 @@ public sealed class CompanyService(
         company.UpdatedAt = DateTime.UtcNow;
         await companies.UpdateAsync(company, ct);
         await InvalidateCompanyAsync(companyId, ct);
+    }
+
+    public async Task<ResetManagerPasswordResponseDto> ResetManagerPasswordAsync(
+        Guid companyId, CancellationToken ct = default)
+    {
+        var company = await GetCompanyAsync(companyId, ct);
+        var username = company.SuperUserUsername.Trim().ToLowerInvariant();
+        if (username.Length == 0)
+            throw new AppException(
+                "Esta empresa ainda não tem super usuário cadastrado.");
+        var temporaryPassword = PasswordService.GeneratePassword(16);
+        var updated = await keycloak.UpdatePasswordAsync(
+            username, temporaryPassword, ct, temporary: true);
+        if (!updated)
+            throw new AppException(
+                "Não foi possível resetar a senha do super usuário agora. A senha atual continua valendo; tente de novo em alguns instantes.",
+                "identity_provisioning_failed", 503);
+        var credential = await users.GetCredentialAsync(username, ct)
+            ?? new CredentialDto
+            {
+                Username = username,
+                CompanyId = company.Id,
+                Role = "comum",
+            };
+        credential.CompanyId = company.Id;
+        credential.PasswordHash = PasswordService.Hash(temporaryPassword);
+        credential.UpdatedAt = DateTime.UtcNow;
+        await users.SaveCredentialAsync(credential, ct);
+        await keycloak.RevokeUserSessionsAsync(username, ct);
+        return new ResetManagerPasswordResponseDto(
+            true, username, temporaryPassword, true);
     }
 
     public async Task<SaveManagerResponseDto> SaveManagerAsync(

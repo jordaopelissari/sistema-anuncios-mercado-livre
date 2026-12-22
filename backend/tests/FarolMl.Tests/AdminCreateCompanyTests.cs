@@ -34,6 +34,12 @@ public sealed class AdminCreateCompanyTests
             KeycloakProvisioningStatus.Created;
         public string[] RequiredActions { get; private set; } = [];
         public Guid CompanyId { get; private set; }
+        public string CreatedPassword { get; private set; } = "";
+        public bool UpdateSucceeds { get; set; } = true;
+        public string UpdatedUsername { get; private set; } = "";
+        public string UpdatedPassword { get; private set; } = "";
+        public bool UpdatedTemporary { get; private set; }
+        public string RevokedUsername { get; private set; } = "";
 
         public Task<KeycloakProvisioningStatus> CreateUserAsync(
             string username, string email, string password, string role,
@@ -42,16 +48,26 @@ public sealed class AdminCreateCompanyTests
         {
             RequiredActions = requiredActions ?? [];
             CompanyId = companyId;
+            CreatedPassword = password;
             return Task.FromResult(Status);
         }
 
         public Task<bool> UpdatePasswordAsync(
             string username, string newPassword,
-            CancellationToken ct = default) => Task.FromResult(true);
+            CancellationToken ct = default, bool temporary = false)
+        {
+            UpdatedUsername = username;
+            UpdatedPassword = newPassword;
+            UpdatedTemporary = temporary;
+            return Task.FromResult(UpdateSucceeds);
+        }
 
         public Task<bool> RevokeUserSessionsAsync(
-            string username, CancellationToken ct = default) =>
-            Task.FromResult(true);
+            string username, CancellationToken ct = default)
+        {
+            RevokedUsername = username;
+            return Task.FromResult(true);
+        }
 
         public Task<bool> SetUserEnabledAsync(
             string username, bool enabled,
@@ -68,6 +84,7 @@ public sealed class AdminCreateCompanyTests
 
     private sealed class FakeUserRepository : IUserRepository
     {
+        public CredentialDto? Credential { get; set; }
         public Task<IReadOnlyList<UserPermissionDto>> ListPermissionsAsync(
             Guid companyId, CancellationToken ct = default) =>
             Task.FromResult<IReadOnlyList<UserPermissionDto>>([]);
@@ -91,11 +108,14 @@ public sealed class AdminCreateCompanyTests
 
         public Task<CredentialDto?> GetCredentialAsync(
             string username, CancellationToken ct = default) =>
-            Task.FromResult<CredentialDto?>(null);
+            Task.FromResult(Credential);
 
         public Task SaveCredentialAsync(
-            CredentialDto credential, CancellationToken ct = default) =>
-            Task.CompletedTask;
+            CredentialDto credential, CancellationToken ct = default)
+        {
+            Credential = credential;
+            return Task.CompletedTask;
+        }
 
         public Task RenameCredentialAsync(
             string oldUsername, string newUsername,
@@ -130,8 +150,11 @@ public sealed class AdminCreateCompanyTests
     }
 
     private static CompanyService Service(
-        FakeSignupRepository signup, FakeKeycloak keycloak) => new(
-        new FakeCompanyRepository(), new FakeUserRepository(),
+        FakeSignupRepository signup, FakeKeycloak keycloak,
+        FakeCompanyRepository? companies = null,
+        FakeUserRepository? users = null) => new(
+        companies ?? new FakeCompanyRepository(),
+        users ?? new FakeUserRepository(),
         new FakeFileRepository(),
         new MapperConfiguration(
             cfg => cfg.AddProfile<DtoMappingProfile>(),
@@ -195,5 +218,104 @@ public sealed class AdminCreateCompanyTests
 
         Assert.Null(signup.Company);
         Assert.Equal(Guid.Empty, keycloak.CompanyId);
+    }
+
+    [Fact]
+    public async Task AdminChosenTemporaryPasswordIsUsed()
+    {
+        var signup = new FakeSignupRepository();
+        var keycloak = new FakeKeycloak();
+        var request = Request();
+        request.TemporaryPassword = "SenhaTeste123";
+
+        var created = await Service(signup, keycloak).CreateAsync(request);
+
+        Assert.Equal("SenhaTeste123", created.GeneratedPassword);
+        Assert.Equal("SenhaTeste123", keycloak.CreatedPassword);
+        Assert.Contains("UPDATE_PASSWORD", keycloak.RequiredActions);
+    }
+
+    [Fact]
+    public async Task ShortChosenTemporaryPasswordIsRejectedBeforeProvisioning()
+    {
+        var signup = new FakeSignupRepository();
+        var keycloak = new FakeKeycloak();
+        var request = Request();
+        request.TemporaryPassword = "curta";
+
+        await Assert.ThrowsAsync<AppException>(
+            () => Service(signup, keycloak).CreateAsync(request));
+
+        Assert.Null(signup.Company);
+        Assert.Equal("", keycloak.CreatedPassword);
+    }
+
+    [Fact]
+    public async Task AdminResetGeneratesTemporaryPasswordAndRevokesSessions()
+    {
+        var companyId = Guid.CreateVersion7();
+        var companies = new FakeCompanyRepository();
+        companies.Companies[companyId] = new CompanyDto
+        {
+            Id = companyId,
+            Name = "Teste FarolML",
+            SuperUserUsername = "Jordao@ASD.com",
+            SuperUserEmail = "jordao@asd.com",
+        };
+        var users = new FakeUserRepository
+        {
+            Credential = new CredentialDto
+            {
+                Username = "jordao@asd.com",
+                CompanyId = companyId,
+                PasswordHash = "old-hash",
+            },
+        };
+        var keycloak = new FakeKeycloak();
+
+        var reset = await Service(
+            new FakeSignupRepository(), keycloak, companies, users)
+            .ResetManagerPasswordAsync(companyId);
+
+        Assert.True(reset.Ok);
+        Assert.Equal("jordao@asd.com", reset.Username);
+        Assert.Equal(16, reset.GeneratedPassword.Length);
+        Assert.Equal(reset.GeneratedPassword, keycloak.UpdatedPassword);
+        Assert.True(keycloak.UpdatedTemporary);
+        Assert.Equal("jordao@asd.com", keycloak.RevokedUsername);
+        Assert.NotEqual("old-hash", users.Credential?.PasswordHash);
+    }
+
+    [Fact]
+    public async Task AdminResetFailureKeepsCurrentCredential()
+    {
+        var companyId = Guid.CreateVersion7();
+        var companies = new FakeCompanyRepository();
+        companies.Companies[companyId] = new CompanyDto
+        {
+            Id = companyId,
+            Name = "Teste FarolML",
+            SuperUserUsername = "jordao@asd.com",
+            SuperUserEmail = "jordao@asd.com",
+        };
+        var users = new FakeUserRepository
+        {
+            Credential = new CredentialDto
+            {
+                Username = "jordao@asd.com",
+                CompanyId = companyId,
+                PasswordHash = "old-hash",
+            },
+        };
+        var keycloak = new FakeKeycloak { UpdateSucceeds = false };
+
+        var error = await Assert.ThrowsAsync<AppException>(
+            () => Service(
+                new FakeSignupRepository(), keycloak, companies, users)
+                .ResetManagerPasswordAsync(companyId));
+
+        Assert.Equal(503, error.StatusCode);
+        Assert.Equal("old-hash", users.Credential?.PasswordHash);
+        Assert.Equal("", keycloak.RevokedUsername);
     }
 }
