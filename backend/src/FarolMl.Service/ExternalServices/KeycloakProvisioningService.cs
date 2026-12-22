@@ -345,7 +345,10 @@ public sealed class KeycloakProvisioningService(
         if (string.IsNullOrEmpty(username) || string.IsNullOrEmpty(password))
         {
             log.LogWarning(
-                "Keycloak: admin provisioning credentials are not configured.");
+                "Keycloak: admin provisioning credentials are not configured "
+                + "(username {AdminUsername}, password {PasswordState}).",
+                string.IsNullOrEmpty(username) ? "<empty>" : username,
+                string.IsNullOrEmpty(password) ? "<empty>" : "set");
             return "";
         }
         var http = httpFactory.CreateClient("keycloak-admin");
@@ -361,8 +364,9 @@ public sealed class KeycloakProvisioningService(
         if (!resp.IsSuccessStatusCode)
         {
             log.LogWarning(
-                "Keycloak: admin token request failed ({Status}): {Error}.",
-                resp.StatusCode, await ReadErrorAsync(resp, ct));
+                "Keycloak: admin token request for master user {AdminUsername} "
+                + "failed ({Status}): {Error}.",
+                username, resp.StatusCode, await ReadErrorAsync(resp, ct));
             return "";
         }
         var json = await resp.Content.ReadFromJsonAsync<JsonElement>(ct);

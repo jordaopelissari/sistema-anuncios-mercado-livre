@@ -86,7 +86,7 @@ services:
     environment:
       FAROLML_KEYCLOAK_CONFIG_HASH: "captcha-after-4-1"
       KC_SPI_THEME_WELCOME_THEME: mpia
-      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN_USERNAME:-administradorFarol}
       KEYCLOAK_ADMIN_PASSWORD: &kc-admin-password <redacted>
       # Do NOT set KC_HOSTNAME here: with KC_HOSTNAME=localhost the
       # discovery document starts advertising jwks_uri as
@@ -155,7 +155,7 @@ services:
       # Same dev-only admin credentials as the keycloak service above
       # (YAML anchor: the password MUST stay identical in both services,
       # otherwise kcadm authentication fails forever).
-      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN_USERNAME:-administradorFarol}
       KEYCLOAK_ADMIN_PASSWORD: *kc-admin-password
       # Production email (Resend): when RESEND_API_KEY is set, the job
       # applies the Resend SMTP to the realm. Empty = dev default
@@ -170,12 +170,6 @@ services:
       # GOOGLE_CLIENT_SECRET estiverem no ambiente o job cria/atualiza
       # o identity provider no realm. Sem as variaveis, o botao nao
       # aparece e nada quebra. Segredo nunca no git nem no chat.
-      # Senhas iniciais dos dois admins da plataforma (opcional): so
-      # sao aplicadas quando a conta e CRIADA pelo job abaixo, como
-      # senha temporaria (troca obrigatoria no primeiro login). Conta
-      # que ja existe nunca tem a senha resetada por aqui. Sem as
-      # variaveis, defina a senha temporaria no console do Keycloak.
-      # Ver docs/admins-plataforma.md.
       PLATFORM_ADMIN_OTAVIO_PASSWORD: ${PLATFORM_ADMIN_OTAVIO_PASSWORD:-}
       PLATFORM_ADMIN_JORDAO_PASSWORD: ${PLATFORM_ADMIN_JORDAO_PASSWORD:-}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
@@ -205,7 +199,7 @@ services:
             >/tmp/kcadm-login.log 2>&1; do
           attempt=$$((attempt + 1))
           if [ "$$attempt" -ge 40 ]; then
-            echo "keycloak-realm-theme: could not authenticate to Keycloak after $$attempt attempts; last kcadm error:"
+            echo "keycloak-realm-theme: could not authenticate to Keycloak as master user '$$KEYCLOAK_ADMIN' after $$attempt attempts; last kcadm error:"
             cat /tmp/kcadm-login.log
             exit 1
           fi
@@ -379,20 +373,9 @@ services:
             || echo "MP-IA realm: required action $$action não desabilitada (segue)"
         done
         echo "MP-IA realm: TOTP habilitado como opção de duplo fator"
-        # Admins da plataforma (2026-12-18): o admin generico 'admin'
-        # do realm MP-IA foi aposentado. Os dois admins principais sao
-        # contas SEPARADAS dos usuarios de loja: otavio.admin
-        # (otavioafc@gmail.com) e jordao.admin (jorspaum@hotmail.com) —
-        # o 'otavio' super da Uniao e o 'jordao' comum nao mudam. O
-        # import do realm so roda em banco vazio, entao este job
-        # reconcilia em toda subida, idempotente: cria quem falta (sem
-        # senha no git; senha inicial opcional por ambiente, temporaria
-        # e so na criacao), garante e-mail/papel admin e apaga o
-        # usuario generico 'admin' de realms antigos. O usuario master
-        # do console do Keycloak (KEYCLOAK_ADMIN) e outra coisa e nao
-        # e tocado aqui. Ver docs/admins-plataforma.md.
+        admin_seed_failed=0
         ensure_platform_admin() {
-          username="$$1"; email="$$2"; first="$$3"; last="$$4"; initial="$$5"
+          username="$$1"; email="$$2"; first="$$3"; last="$$4"; initial="$$5"; initial_env="$$6"
           existing=$$(/opt/keycloak/bin/kcadm.sh get users -r MP-IA \
             --config /tmp/kcadm.config -q "username=$$username" -q exact=true \
             --fields id,username --format csv --noquotes \
@@ -404,26 +387,46 @@ services:
               -s enabled=true -s emailVerified=true \
               -s "firstName=$$first" -s "lastName=$$last" \
               -s 'requiredActions=["UPDATE_PASSWORD"]'
-            if [ -n "$$initial" ]; then
-              /opt/keycloak/bin/kcadm.sh set-password -r MP-IA \
-                --config /tmp/kcadm.config --username "$$username" \
-                --new-password "$$initial" --temporary
-              echo "MP-IA realm: admin $$username criado com senha inicial temporaria (ambiente)"
-            else
-              echo "MP-IA realm: admin $$username criado sem senha — defina a temporaria no console ou por ambiente"
-            fi
+            existing=$$(/opt/keycloak/bin/kcadm.sh get users -r MP-IA \
+              --config /tmp/kcadm.config -q "username=$$username" -q exact=true \
+              --fields id,username --format csv --noquotes \
+              | awk -F, -v u="$$username" '$$2 == u {print $$1}')
+            echo "MP-IA realm: admin $$username criado"
           else
             /opt/keycloak/bin/kcadm.sh update "users/$$existing" -r MP-IA \
               --config /tmp/kcadm.config \
-              -s "email=$$email" -s enabled=true \
+              -s "email=$$email" -s enabled=true -s emailVerified=true \
               -s "firstName=$$first" -s "lastName=$$last"
+          fi
+          if [ -z "$$existing" ]; then
+            echo "ERRO MP-IA realm: admin $$username nao encontrado apos criacao" >&2
+            admin_seed_failed=1
+            return
+          fi
+          credential_types=$$(/opt/keycloak/bin/kcadm.sh get \
+            "users/$$existing/credentials" -r MP-IA \
+            --config /tmp/kcadm.config \
+            --fields type --format csv --noquotes)
+          if printf '%s\n' "$$credential_types" | grep -qx password; then
+            echo "MP-IA realm: admin $$username ja tem senha (nao tocada)"
+          elif [ -n "$$initial" ]; then
+            /opt/keycloak/bin/kcadm.sh set-password -r MP-IA \
+              --config /tmp/kcadm.config --username "$$username" \
+              --new-password "$$initial" --temporary
+            /opt/keycloak/bin/kcadm.sh update "users/$$existing" -r MP-IA \
+              --config /tmp/kcadm.config \
+              -s 'requiredActions=["UPDATE_PASSWORD"]'
+            echo "MP-IA realm: admin $$username sem senha: senha temporaria de $$initial_env aplicada (troca obrigatoria no primeiro login)"
+          else
+            echo "ERRO MP-IA realm: admin $$username esta SEM SENHA e $$initial_env nao esta definida no ambiente" >&2
+            admin_seed_failed=1
           fi
           /opt/keycloak/bin/kcadm.sh add-roles -r MP-IA \
             --config /tmp/kcadm.config --uusername "$$username" \
             --rolename admin
         }
-        ensure_platform_admin otavio.admin otavioafc@gmail.com Otavio Coelho "$$PLATFORM_ADMIN_OTAVIO_PASSWORD"
-        ensure_platform_admin jordao.admin jorspaum@hotmail.com Jordao Admin "$$PLATFORM_ADMIN_JORDAO_PASSWORD"
+        ensure_platform_admin otavio.admin otavioafc@gmail.com Otavio Coelho "$$PLATFORM_ADMIN_OTAVIO_PASSWORD" PLATFORM_ADMIN_OTAVIO_PASSWORD
+        ensure_platform_admin jordao.admin jorspaum@hotmail.com Jordao Admin "$$PLATFORM_ADMIN_JORDAO_PASSWORD" PLATFORM_ADMIN_JORDAO_PASSWORD
         generic_admin=$$(/opt/keycloak/bin/kcadm.sh get users -r MP-IA \
           --config /tmp/kcadm.config -q username=admin -q exact=true \
           --fields id,username --format csv --noquotes \
@@ -567,6 +570,10 @@ services:
           else
             echo "MP-IA realm: provider farolml-turnstile ausente na imagem — use KEYCLOAK_IMAGE com keycloak/Dockerfile"
           fi
+        fi
+        if [ "$$admin_seed_failed" -ne 0 ]; then
+          echo "ERRO MP-IA realm: seed dos admins da plataforma incompleto (ver ERRO acima)" >&2
+          exit 1
         fi
     networks:
       - mpia-net

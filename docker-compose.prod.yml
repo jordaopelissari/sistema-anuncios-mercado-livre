@@ -47,6 +47,7 @@ services:
     environment:
       FAROLML_KEYCLOAK_CONFIG_HASH: "captcha-after-4-1"
       KC_SPI_THEME_WELCOME_THEME: mpia
+      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN_USERNAME:-administradorFarol}
       KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?defina KEYCLOAK_ADMIN_PASSWORD no .env da VPS}
       KC_DB_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env da VPS}
       KC_HOSTNAME: https://auth.farolml.com.br
@@ -56,6 +57,9 @@ services:
   keycloak-realm-theme:
     environment:
       BFF_CLIENT_SECRET: ${BFF_CLIENT_SECRET:?defina BFF_CLIENT_SECRET no .env da VPS}
+      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN_USERNAME:-administradorFarol}
+      PLATFORM_ADMIN_OTAVIO_PASSWORD: ${PLATFORM_ADMIN_OTAVIO_PASSWORD:-}
+      PLATFORM_ADMIN_JORDAO_PASSWORD: ${PLATFORM_ADMIN_JORDAO_PASSWORD:-}
       KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?defina KEYCLOAK_ADMIN_PASSWORD no .env da VPS}
 
   mailhog:
@@ -80,6 +84,7 @@ services:
       Auth__Bff__ClientSecret: ${BFF_CLIENT_SECRET:?defina BFF_CLIENT_SECRET no .env da VPS}
       Auth__Bff__CookieSecurePolicy: Always
       Auth__Bff__FrontendUrl: https://www.farolml.com.br/
+      Keycloak__Provisioning__AdminUsername: ${KEYCLOAK_ADMIN_USERNAME:-administradorFarol}
       Keycloak__Provisioning__AdminPassword: ${KEYCLOAK_ADMIN_PASSWORD:?defina KEYCLOAK_ADMIN_PASSWORD no .env da VPS}
       MercadoLivre__UseLocalIntegration: ${MERCADOLIVRE_USE_LOCAL:-true}
       MercadoLivre__RedirectUri: ${MERCADOLIVRE_REDIRECT_URI:-https://api.farolml.com.br/api/ml/callback}
@@ -153,7 +158,7 @@ services:
       Keycloak__Url: http://keycloak:8080
       Keycloak__Realm: MP-IA
       Keycloak__Provisioning__Enabled: "true"
-      Keycloak__Provisioning__AdminUsername: admin
+      Keycloak__Provisioning__AdminUsername: ${KEYCLOAK_ADMIN_USERNAME:-administradorFarol}
       Keycloak__Provisioning__AdminPassword: ${KEYCLOAK_ADMIN_PASSWORD:?defina KEYCLOAK_ADMIN_PASSWORD no .env da VPS}
       MercadoLivre__UseLocalIntegration: ${MERCADOLIVRE_USE_LOCAL:-true}
       MercadoLivre__ClientId: ${MERCADOLIVRE_CLIENT_ID:-}
