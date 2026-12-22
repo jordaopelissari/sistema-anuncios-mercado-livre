@@ -10,7 +10,9 @@ namespace FarolMl.Api.Controllers.V1;
 
 [ApiController]
 [Route("api/v1/system")]
-public sealed class SystemController(ISystemService service) : ControllerBase
+public sealed class SystemController(
+    ISystemService service,
+    IMercadoLivreTestUserService testUsers) : ControllerBase
 {
 
     [HttpGet("integration")]
@@ -35,6 +37,17 @@ public sealed class SystemController(ISystemService service) : ControllerBase
         if (!ControllerUtil.IsPlatformAdmin(User))
             return ControllerUtil.PlatformAdminOnly(this);
         return await service.GetCountsAsync(ct);
+    }
+
+    [HttpPost("mercado-livre/test-users/{role}")]
+    [RequireStepUp]
+    [EnableRateLimiting(SecurityHardening.MlTestUserCreate)]
+    public async Task<ActionResult<MercadoLivreTestUserDto>>
+        CreateMercadoLivreTestUser(string role, CancellationToken ct)
+    {
+        if (!ControllerUtil.IsPlatformAdmin(User))
+            return ControllerUtil.PlatformAdminOnly(this);
+        return await testUsers.CreateAsync(role, ct);
     }
 
     [HttpGet("seed-platform")]

@@ -15,7 +15,10 @@ import {
   getApiBaseUrl,
   setApiBaseUrlOverride,
 } from "../../lib/space-sdk/client";
-import type { HandshakeStep } from "../../api/types";
+import type {
+  HandshakeStep,
+  MercadoLivreTestUser,
+} from "../../api/types";
 import { RateLimitSettings } from "./RateLimitSettings";
 
 const sessionPreloadedAssets = new Set<string>();
@@ -98,6 +101,50 @@ export function AdminIntegrationPage(props: {
   const statusMutation = useMutation({
     mutationFn: () => api.getSystemStatus(),
   });
+
+  const [testUsers, setTestUsers] = useState<MercadoLivreTestUser[]>([]);
+  const [testUserError, setTestUserError] = useState<string | null>(null);
+  const [creatingTestUsers, setCreatingTestUsers] = useState(false);
+  const [testUsersCopied, setTestUsersCopied] = useState(false);
+
+  async function createTestUsers() {
+    setCreatingTestUsers(true);
+    setTestUserError(null);
+    setTestUsersCopied(false);
+    try {
+      const seller = await api.createMercadoLivreTestUser("seller");
+      setTestUsers((current) => [
+        ...current.filter((user) => user.role !== "seller"),
+        seller,
+      ]);
+      await new Promise((resolve) => window.setTimeout(resolve, 1100));
+      const buyer = await api.createMercadoLivreTestUser("buyer");
+      setTestUsers((current) => [
+        ...current.filter((user) => user.role !== "buyer"),
+        buyer,
+      ]);
+    } catch {
+      setTestUserError(
+        "Não foi possível criar os usuários de teste agora. " +
+          "Confira se a integração real está ligada e tente de novo " +
+          "em instantes, sem repetir em sequência.",
+      );
+    } finally {
+      setCreatingTestUsers(false);
+    }
+  }
+
+  async function copyTestUsers() {
+    const text = testUsers
+      .map(
+        (user) =>
+          `${user.role === "seller" ? "Vendedor" : "Comprador"}: ` +
+          `${user.nickname} / ${user.email} / ${user.password}`,
+      )
+      .join("\n");
+    await navigator.clipboard.writeText(text);
+    setTestUsersCopied(true);
+  }
 
   const effectiveBaseUrlQuery = useQuery({
     queryKey: ["api-base-url"],
@@ -305,6 +352,77 @@ export function AdminIntegrationPage(props: {
               <p className="mt-2 text-sm text-[var(--danger)]">
                 Não foi possível rodar o teste agora. Tente de novo.
               </p>
+            ) : null}
+          </section>
+
+          <section className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-5">
+            <h2 className="text-base font-extrabold">
+              Usuários de teste do Mercado Livre
+            </h2>
+            <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
+              Cria um vendedor e um comprador de teste pelo aplicativo,
+              um de cada vez, sem pressa. As senhas aparecem só nesta
+              tela, uma única vez: copie e guarde antes de sair. Eles
+              só interagem entre si, sem dinheiro de verdade.
+            </p>
+            <button
+              type="button"
+              onClick={createTestUsers}
+              disabled={creatingTestUsers}
+              className="mt-3 flex items-center gap-2 rounded-[var(--radius)] bg-[var(--accent)] px-4 py-2.5 text-sm font-bold text-[var(--accent-ink)] disabled:opacity-60"
+            >
+              {creatingTestUsers ? (
+                <Loader2 size={16} aria-hidden className="animate-spin" />
+              ) : null}
+              {creatingTestUsers
+                ? "Criando devagar…"
+                : "Criar vendedor e comprador de teste"}
+            </button>
+            {testUserError ? (
+              <p className="mt-2 text-sm text-[var(--danger)]" role="alert">
+                {testUserError}
+              </p>
+            ) : null}
+            {testUsers.length > 0 ? (
+              <div className="mt-3 flex flex-col gap-2">
+                {testUsers.map((user) => (
+                  <div
+                    key={user.role}
+                    className="rounded-lg border border-[var(--border)] px-3 py-2.5 text-sm"
+                  >
+                    <span className="font-bold">
+                      {user.role === "seller" ? "Vendedor" : "Comprador"}:{" "}
+                    </span>
+                    <code className="font-mono">{user.nickname}</code>
+                    {user.email ? (
+                      <>
+                        {" · "}
+                        <code className="font-mono">{user.email}</code>
+                      </>
+                    ) : null}
+                    {" · senha "}
+                    <code className="font-mono font-bold">
+                      {user.password}
+                    </code>
+                  </div>
+                ))}
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={copyTestUsers}
+                    className="rounded-[var(--radius)] border border-[var(--border)] px-4 py-2.5 text-sm font-bold"
+                  >
+                    {testUsersCopied ? "Copiado" : "Copiar credenciais"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTestUsers([])}
+                    className="rounded-[var(--radius)] border border-[var(--border)] px-4 py-2.5 text-sm font-bold"
+                  >
+                    Limpar da tela
+                  </button>
+                </div>
+              </div>
             ) : null}
           </section>
 
