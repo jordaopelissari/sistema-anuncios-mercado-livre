@@ -6,6 +6,8 @@ using FarolMl.Api.Filters;
 using FarolMl.Api.Middlewares;
 using FarolMl.Api.Responses;
 using FarolMl.Domain.Interfaces;
+using FarolMl.Service.ServiceExtensions;
+using Sentry.Serilog;
 
 namespace FarolMl.Api.Extensions;
 
@@ -30,6 +32,9 @@ public static class ApiServiceCollectionExtensions
             o.SendDefaultPii = false;
             o.TracesSampleRate =
                 builder.Environment.IsDevelopment() ? 1.0 : 0.1;
+            o.SetBeforeSend(LogRedactor.ScrubEvent);
+            o.SetBeforeBreadcrumb(LogRedactor.ScrubBreadcrumb);
+            o.UseSerilog();
         });
         builder.Services.AddPublicEndpointHardening(builder.Configuration);
         builder.Services.AddControllersWithViews(o =>

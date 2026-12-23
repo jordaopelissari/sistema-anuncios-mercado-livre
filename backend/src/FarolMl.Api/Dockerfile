@@ -10,8 +10,8 @@ RUN rm -rf src/*/obj src/*/bin \
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
 COPY --from=build /app ./
-RUN mkdir -p /app/data-protection-keys \
- && chown 1654:1654 /app/data-protection-keys \
+RUN mkdir -p /app/data-protection-keys /app/logs \
+ && chown 1654:1654 /app/data-protection-keys /app/logs \
  && chmod 700 /app/data-protection-keys
 ENV ASPNETCORE_URLS=http://+:8080
 EXPOSE 8080

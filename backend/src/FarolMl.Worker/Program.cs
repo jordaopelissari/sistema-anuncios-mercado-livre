@@ -7,7 +7,9 @@ var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
     ContentRootPath = AppContext.BaseDirectory,
 });
 
-builder.Logging.AddLogs(builder.Configuration);
+builder.Services.AddSerilogLogs(builder.Configuration,
+    LogPart.Worker, builder.Environment.EnvironmentName,
+    initializeSentrySdk: true);
 builder.Services.AddCache(builder.Configuration);
 builder.Services.AddRepositories();
 builder.Services.AddServices(builder.Configuration);

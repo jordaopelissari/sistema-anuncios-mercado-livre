@@ -1,6 +1,8 @@
+using System.Collections;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
+using Sentry;
 
 namespace FarolMl.Service.ServiceExtensions;
 
@@ -22,6 +24,52 @@ public static partial class LogRedactor
         return redacted;
     }
 
+    public static string RedactProperty(string key, string value) =>
+        SecretKeyPattern().IsMatch(key) ? "[redacted]" : Redact(value);
+
+    public static SentryEvent ScrubEvent(SentryEvent sentryEvent)
+    {
+        if (sentryEvent.Message is not null)
+        {
+            sentryEvent.Message.Message =
+                Redact(sentryEvent.Message.Message);
+            sentryEvent.Message.Formatted =
+                Redact(sentryEvent.Message.Formatted);
+            if (sentryEvent.Message.Params is not null)
+                sentryEvent.Message.Params = sentryEvent.Message.Params
+                    .Select(value => ScrubValue(value)!).ToList();
+        }
+        foreach (var exception in sentryEvent.SentryExceptions ?? [])
+            exception.Value = Redact(exception.Value);
+        foreach (var extra in sentryEvent.Extra.ToList())
+            sentryEvent.SetExtra(extra.Key,
+                extra.Value is string text
+                    ? RedactProperty(extra.Key, text)
+                    : ScrubValue(extra.Value));
+        foreach (var tag in sentryEvent.Tags.ToList())
+            sentryEvent.SetTag(
+                tag.Key, RedactProperty(tag.Key, tag.Value));
+        return sentryEvent;
+    }
+
+    public static Breadcrumb ScrubBreadcrumb(Breadcrumb breadcrumb) =>
+        new(Redact(breadcrumb.Message), breadcrumb.Type ?? "default",
+            breadcrumb.Data?.ToDictionary(
+                entry => entry.Key,
+                entry => RedactProperty(entry.Key, entry.Value)),
+            breadcrumb.Category, breadcrumb.Level);
+
+    private static object? ScrubValue(object? value) => value switch
+    {
+        string text => Redact(text),
+        IDictionary dictionary => dictionary.Keys.Cast<object>()
+            .ToDictionary(
+                key => key, key => ScrubValue(dictionary[key])),
+        IEnumerable items => items.Cast<object?>()
+            .Select(ScrubValue).ToList(),
+        _ => value,
+    };
+
     private static string Hash(string value) =>
         Convert.ToHexString(
             SHA256.HashData(Encoding.UTF8.GetBytes(value)))
@@ -29,6 +77,10 @@ public static partial class LogRedactor
 
     private static string DigitsOnly(string value) =>
         new(value.Where(char.IsDigit).ToArray());
+
+    [GeneratedRegex(
+        @"(?i)(password|passwd|pwd|senha|secret|token|api[-_]?key|authorization|auth[-_]?code|verification[-_]?code|credential)")]
+    private static partial Regex SecretKeyPattern();
 
     [GeneratedRegex(
         @"\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b")]
