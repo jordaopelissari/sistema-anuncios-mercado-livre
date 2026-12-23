@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from "@tanstack/react-query";
-import { AlertTriangle, ChevronDown, FileCode2, ListChecks, ListFilter, Lock, LogOut, Menu, Plus, RefreshCw, Search, MessageCircleQuestion, Settings, ShieldCheck, TrendingUp, Truck, X } from "lucide-react";
+import { AlertTriangle, ChevronDown, FileCode2, ListChecks, ListFilter, Lock, LogOut, Menu, Plus, RefreshCw, Search, MessageCircle, MessageCircleQuestion, Settings, ShieldCheck, TrendingUp, Truck, X } from "lucide-react";
 import { api } from "./api/client";
 import { WaitPopup, BodyPortal, ComboSelect, ListPager, PagerPlaceholder, STAGES, SkeletonBlock, SkeletonCards, SortSelect, holdPagerInPlace, openPopupAtTop, pagerGoesUp, scrollToListTop, type Ad, type ListSort, type PaginationConfig, type PagerVia, type Stage } from "./components/shared";
 import { AdminStoresPage } from "./features/admin/AdminStoresPage";
@@ -23,6 +23,7 @@ import { MercadoLivreLinkGatePage } from "./features/integration/MercadoLivreLin
 import { ScreenTutorial } from "./features/tutorial/ScreenTutorial";
 import { PriceAnalysisPage } from "./features/prices/PriceAnalysisPage";
 import { QuestionsPage } from "./features/questions/QuestionsPage";
+import { PostSalePage } from "./features/post-sale/PostSalePage";
 import { RepublishPage } from "./features/republish/RepublishPage";
 import { ReportsPage, type ReportKind } from "./features/reports/ReportsPage";
 import {
@@ -314,6 +315,19 @@ export function App() {
     enabled: !!storeId && mlGatePassed && canSeeQuestions,
   });
   const pendingQuestions = pendingQuestionsQuery.data?.pending ?? 0;
+  const postSaleUnreadQuery = useQuery({
+    queryKey: ["post-sale-unread", storeId],
+    queryFn: () =>
+      api.listPostSaleConversations({
+        storeId: effectiveStoreId,
+        filter: "unread",
+        offset: 0,
+        limit: 1,
+      }),
+    enabled: !!storeId && mlGatePassed && canAnswerQuestions,
+    refetchInterval: 30000,
+  });
+  const postSaleUnread = postSaleUnreadQuery.data?.unread_total ?? 0;
 
   const canRepublish = canEditIdentity;
 
@@ -887,6 +901,26 @@ export function App() {
     );
   }
 
+  if (page === "post-sale" && canAnswerQuestions) {
+    return (
+      <div
+        key={pageAnim.key}
+        className={`min-h-screen bg-[var(--bg)] text-[var(--text)] ${pageAnimClass}`}
+      >
+        <PostSalePage
+          storeId={effectiveStoreId}
+          canAnswer={canAnswerQuestions}
+          onBack={() => setPage("dashboard")}
+          onLogout={handleLogout}
+          onOpenDispatch={() => {
+            setInitialReport("despachar");
+            setPage("reports");
+          }}
+        />
+      </div>
+    );
+  }
+
   if (page === "republish" && canRepublish) {
     return (
       <div
@@ -1043,9 +1077,9 @@ export function App() {
                   <Menu size={19} aria-hidden />
                 )}
                 Menu
-                {pendingQuestions + republishCount > 0 ? (
+                {pendingQuestions + postSaleUnread + republishCount > 0 ? (
                   <span className="rounded-full bg-[var(--warning-soft)] px-2 py-0.5 text-xs font-extrabold text-[var(--warning)]">
-                    {pendingQuestions + republishCount}
+                    {pendingQuestions + postSaleUnread + republishCount}
                   </span>
                 ) : null}
                 <ChevronDown
@@ -1097,6 +1131,21 @@ export function App() {
                 {pendingQuestions > 0 ? (
                   <span className="rounded-full bg-[var(--warning-soft)] px-2 py-0.5 text-xs font-extrabold text-[var(--warning)]">
                     {pendingQuestions}
+                  </span>
+                ) : null}
+              </button>
+            ) : null}
+            {canAnswerQuestions ? (
+              <button
+                type="button"
+                onClick={() => setPage("post-sale")}
+                className="flex min-h-12 w-full items-center justify-start gap-2 rounded-[var(--radius)] border border-[var(--header-border)] px-4 py-3 text-base font-bold whitespace-nowrap sm:w-auto sm:flex-1 sm:justify-center"
+              >
+                <MessageCircle size={19} aria-hidden />
+                Pós-venda
+                {postSaleUnread > 0 ? (
+                  <span className="rounded-full bg-[var(--warning-soft)] px-2 py-0.5 text-xs font-extrabold text-[var(--warning)]">
+                    {postSaleUnread} não lida(s)
                   </span>
                 ) : null}
               </button>

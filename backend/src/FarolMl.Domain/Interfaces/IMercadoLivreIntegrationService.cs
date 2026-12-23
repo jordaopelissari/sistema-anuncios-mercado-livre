@@ -51,4 +51,26 @@ public interface IMercadoLivreIntegrationService
     Task<IReadOnlyList<DispatchTodayItemDto>> GetDispatchTodayAsync(
         Guid companyId, long mlUserId,
         CancellationToken ct = default);
+
+    Task<IReadOnlyList<PostSaleOrderSnapshot>>
+        GetRecentOrdersForPostSaleAsync(
+            Guid companyId, long mlUserId,
+            CancellationToken ct = default);
+
+    Task<IReadOnlyList<PostSaleUnreadSnapshot>> GetUnreadPostSaleAsync(
+        Guid companyId, long sellerId,
+        CancellationToken ct = default);
+
+    Task<IReadOnlyList<PostSaleMessageSnapshot>> GetPostSaleMessagesAsync(
+        Guid companyId, string packId, long sellerId,
+        CancellationToken ct = default);
+
+    Task<PostSaleMessageSnapshot?> GetPostSaleMessageAsync(
+        Guid companyId, string mlMessageId,
+        CancellationToken ct = default);
+
+    Task<PostSaleMessageSnapshot> SendPostSaleMessageAsync(
+        Guid companyId, string packId, long sellerId,
+        long recipientUserId, string text,
+        CancellationToken ct = default);
 }

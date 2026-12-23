@@ -13,6 +13,7 @@ public sealed class MercadoLivreOutboxService(
     IMlOutboxRepository outbox,
     IAdRepository ads,
     IMercadoLivreRepository mlData,
+    IPostSaleRepository postSale,
     IMercadoLivreIntegrationService integration,
     IMlConnectionRepository connections,
     IConfiguration config,
@@ -47,6 +48,13 @@ public sealed class MercadoLivreOutboxService(
         EnqueueAsync(
             companyId, "question", payload.QuestionId, "answer_question",
             payload, ct);
+
+    public Task EnqueueSendPostSaleMessageAsync(
+        Guid companyId, SendPostSaleMessageCommandPayload payload,
+        CancellationToken ct = default) =>
+        EnqueueAsync(
+            companyId, "post_sale_message", payload.MessageId,
+            "send_post_sale_message", payload, ct);
 
     public async Task ProcessCommandsAsync(CancellationToken ct = default)
     {
@@ -220,6 +228,29 @@ public sealed class MercadoLivreOutboxService(
                 }, ct);
                 return;
             }
+            case "send_post_sale_message":
+            {
+                var payload =
+                    Deserialize<SendPostSaleMessageCommandPayload>(
+                        command);
+                var message = await postSale.GetMessageAsync(
+                    payload.MessageId, ct);
+                if (message is null) return;
+                if (message.SyncStatus == "sent"
+                    && message.MlMessageId.Length > 0)
+                    return;
+                await postSale.SetMessageSyncAsync(
+                    payload.MessageId, "sending",
+                    "Enviando ao Mercado Livre…", "", null, ct);
+                var sent = await integration.SendPostSaleMessageAsync(
+                    command.CompanyId, payload.PackId,
+                    payload.SellerId, payload.RecipientUserId,
+                    payload.Text, ct);
+                await postSale.SetMessageSyncAsync(
+                    payload.MessageId, "sent", "",
+                    sent.MlMessageId, sent.CreatedAt, ct);
+                return;
+            }
             default:
                 throw new AppException(
                     $"Comando outbox desconhecido: {command.CommandType}.");
@@ -256,6 +287,21 @@ public sealed class MercadoLivreOutboxService(
                       $"recusada: {error} Nova tentativa automática " +
                       "em instantes.",
                 ct);
+            return;
+        }
+        if (command.AggregateType == "post_sale_message")
+        {
+            await postSale.SetMessageSyncAsync(
+                command.AggregateId,
+                dead ? "failed" : "queued",
+                dead
+                    ? "Não foi possível enviar a mensagem ao " +
+                      "Mercado Livre. " + error +
+                      " Corrija e use Reenviar."
+                    : $"Tentativa {attempts} de envio recusada: " +
+                      $"{error} Nova tentativa automática em " +
+                      "instantes.",
+                "", null, ct);
             return;
         }
         if (command.AggregateType != "ad") return;

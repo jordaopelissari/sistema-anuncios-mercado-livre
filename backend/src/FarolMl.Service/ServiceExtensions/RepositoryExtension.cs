@@ -22,6 +22,7 @@ public static class RepositoryExtension
         services.AddScoped<IMercadoLivreRepository, MercadoLivreRepository>();
         services.AddScoped<IMlConnectionRepository, MlConnectionRepository>();
         services.AddScoped<IMlOutboxRepository, MlOutboxRepository>();
+        services.AddScoped<IPostSaleRepository, PostSaleRepository>();
         services.AddScoped<ISignupRepository, SignupRepository>();
         services.AddScoped<IManagerAccessLinkRepository,
             ManagerAccessLinkRepository>();

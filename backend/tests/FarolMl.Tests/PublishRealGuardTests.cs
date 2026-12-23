@@ -92,6 +92,7 @@ public sealed class PublishRealGuardTests
             outboxRepository,
             ads,
             new FakeMercadoLivreRepository(),
+            new FakePostSaleRepository(),
             new FakeIntegrationService { IsLocal = true },
             connections,
             new ConfigurationBuilder().Build(),

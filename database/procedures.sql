@@ -1776,3 +1776,372 @@ LANGUAGE sql AS $$
     RETURNING l.company_id, l.username,
               COALESCE(c.super_user_email, '');
 $$;
+
+CREATE OR REPLACE FUNCTION sp_post_sale_conversation_upsert(
+    p_company uuid, p_pack_id text, p_order_id text,
+    p_buyer_id bigint, p_buyer_nickname text,
+    p_recipient_user_id bigint, p_product_title text,
+    p_ml_item_id text, p_order_status text,
+    p_shipment_status text, p_shipment_substatus text,
+    p_handling_deadline timestamptz, p_now timestamptz)
+RETURNS uuid
+LANGUAGE plpgsql AS $$
+DECLARE
+    v_id uuid;
+BEGIN
+    INSERT INTO post_sale_conversations (
+        company_id, pack_id, order_id, buyer_id, buyer_nickname,
+        recipient_user_id, product_title, ml_item_id, order_status,
+        shipment_status, shipment_substatus, handling_deadline,
+        created_at, updated_at)
+    VALUES (
+        p_company, p_pack_id, COALESCE(p_order_id, ''),
+        COALESCE(p_buyer_id, 0), COALESCE(p_buyer_nickname, ''),
+        COALESCE(p_recipient_user_id, 0),
+        COALESCE(p_product_title, ''), COALESCE(p_ml_item_id, ''),
+        COALESCE(p_order_status, ''),
+        COALESCE(p_shipment_status, ''),
+        COALESCE(p_shipment_substatus, ''), p_handling_deadline,
+        p_now, p_now)
+    ON CONFLICT (company_id, pack_id) DO UPDATE SET
+        order_id = CASE
+            WHEN COALESCE(EXCLUDED.order_id, '') <> ''
+            THEN EXCLUDED.order_id
+            ELSE post_sale_conversations.order_id END,
+        buyer_id = CASE
+            WHEN EXCLUDED.buyer_id <> 0 THEN EXCLUDED.buyer_id
+            ELSE post_sale_conversations.buyer_id END,
+        buyer_nickname = CASE
+            WHEN EXCLUDED.buyer_nickname <> ''
+            THEN EXCLUDED.buyer_nickname
+            ELSE post_sale_conversations.buyer_nickname END,
+        recipient_user_id = CASE
+            WHEN EXCLUDED.recipient_user_id <> 0
+            THEN EXCLUDED.recipient_user_id
+            ELSE post_sale_conversations.recipient_user_id END,
+        product_title = CASE
+            WHEN EXCLUDED.product_title <> ''
+            THEN EXCLUDED.product_title
+            ELSE post_sale_conversations.product_title END,
+        ml_item_id = CASE
+            WHEN EXCLUDED.ml_item_id <> ''
+            THEN EXCLUDED.ml_item_id
+            ELSE post_sale_conversations.ml_item_id END,
+        order_status = CASE
+            WHEN EXCLUDED.order_status <> ''
+            THEN EXCLUDED.order_status
+            ELSE post_sale_conversations.order_status END,
+        shipment_status = CASE
+            WHEN EXCLUDED.shipment_status <> ''
+            THEN EXCLUDED.shipment_status
+            ELSE post_sale_conversations.shipment_status END,
+        shipment_substatus = CASE
+            WHEN EXCLUDED.shipment_substatus <> ''
+            THEN EXCLUDED.shipment_substatus
+            ELSE post_sale_conversations.shipment_substatus END,
+        handling_deadline = COALESCE(
+            EXCLUDED.handling_deadline,
+            post_sale_conversations.handling_deadline),
+        updated_at = EXCLUDED.updated_at
+    RETURNING id INTO v_id;
+    RETURN v_id;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION sp_post_sale_conversations_list(
+    p_company uuid, p_search text, p_filter text,
+    p_offset integer, p_limit integer)
+RETURNS TABLE (
+    id uuid, company_id uuid, pack_id text, order_id text,
+    buyer_id bigint, buyer_nickname text, recipient_user_id bigint,
+    product_title text, ml_item_id text, order_status text,
+    shipment_status text, shipment_substatus text,
+    handling_deadline timestamptz, unread_count integer,
+    last_message_at timestamptz, last_message_text text,
+    last_message_direction text, created_at timestamptz,
+    updated_at timestamptz)
+LANGUAGE sql STABLE AS $$
+    SELECT c.id, c.company_id, c.pack_id, c.order_id, c.buyer_id,
+           c.buyer_nickname, c.recipient_user_id, c.product_title,
+           c.ml_item_id, c.order_status, c.shipment_status,
+           c.shipment_substatus, c.handling_deadline, c.unread_count,
+           c.last_message_at, c.last_message_text,
+           c.last_message_direction, c.created_at, c.updated_at
+    FROM post_sale_conversations c
+    WHERE c.company_id = p_company
+      AND (COALESCE(p_filter, '') <> 'unread' OR c.unread_count > 0)
+      AND (COALESCE(p_search, '') = ''
+           OR c.buyer_nickname ILIKE '%' || p_search || '%'
+           OR c.order_id ILIKE '%' || p_search || '%'
+           OR c.pack_id ILIKE '%' || p_search || '%'
+           OR c.product_title ILIKE '%' || p_search || '%')
+    ORDER BY (c.unread_count > 0) DESC,
+             c.last_message_at DESC NULLS LAST,
+             c.updated_at DESC
+    OFFSET p_offset LIMIT p_limit;
+$$;
+
+CREATE OR REPLACE FUNCTION sp_post_sale_conversations_counts(
+    p_company uuid, p_search text, p_filter text)
+RETURNS TABLE (total bigint, unread_total bigint)
+LANGUAGE sql STABLE AS $$
+    SELECT
+        (SELECT COUNT(*) FROM post_sale_conversations c
+         WHERE c.company_id = p_company
+           AND (COALESCE(p_filter, '') <> 'unread'
+                OR c.unread_count > 0)
+           AND (COALESCE(p_search, '') = ''
+                OR c.buyer_nickname ILIKE '%' || p_search || '%'
+                OR c.order_id ILIKE '%' || p_search || '%'
+                OR c.pack_id ILIKE '%' || p_search || '%'
+                OR c.product_title ILIKE '%' || p_search || '%')),
+        (SELECT COALESCE(SUM(unread_count), 0)
+         FROM post_sale_conversations
+         WHERE company_id = p_company);
+$$;
+
+CREATE OR REPLACE FUNCTION sp_post_sale_conversation_get(p_id uuid)
+RETURNS TABLE (
+    id uuid, company_id uuid, pack_id text, order_id text,
+    buyer_id bigint, buyer_nickname text, recipient_user_id bigint,
+    product_title text, ml_item_id text, order_status text,
+    shipment_status text, shipment_substatus text,
+    handling_deadline timestamptz, unread_count integer,
+    last_message_at timestamptz, last_message_text text,
+    last_message_direction text, created_at timestamptz,
+    updated_at timestamptz)
+LANGUAGE sql STABLE AS $$
+    SELECT c.id, c.company_id, c.pack_id, c.order_id, c.buyer_id,
+           c.buyer_nickname, c.recipient_user_id, c.product_title,
+           c.ml_item_id, c.order_status, c.shipment_status,
+           c.shipment_substatus, c.handling_deadline, c.unread_count,
+           c.last_message_at, c.last_message_text,
+           c.last_message_direction, c.created_at, c.updated_at
+    FROM post_sale_conversations c
+    WHERE c.id = p_id;
+$$;
+
+CREATE OR REPLACE FUNCTION sp_post_sale_conversation_get_by_pack(
+    p_company uuid, p_pack_id text)
+RETURNS TABLE (
+    id uuid, company_id uuid, pack_id text, order_id text,
+    buyer_id bigint, buyer_nickname text, recipient_user_id bigint,
+    product_title text, ml_item_id text, order_status text,
+    shipment_status text, shipment_substatus text,
+    handling_deadline timestamptz, unread_count integer,
+    last_message_at timestamptz, last_message_text text,
+    last_message_direction text, created_at timestamptz,
+    updated_at timestamptz)
+LANGUAGE sql STABLE AS $$
+    SELECT c.id, c.company_id, c.pack_id, c.order_id, c.buyer_id,
+           c.buyer_nickname, c.recipient_user_id, c.product_title,
+           c.ml_item_id, c.order_status, c.shipment_status,
+           c.shipment_substatus, c.handling_deadline, c.unread_count,
+           c.last_message_at, c.last_message_text,
+           c.last_message_direction, c.created_at, c.updated_at
+    FROM post_sale_conversations c
+    WHERE c.company_id = p_company AND c.pack_id = p_pack_id;
+$$;
+
+CREATE OR REPLACE FUNCTION sp_post_sale_messages_list(
+    p_conversation uuid, p_offset integer, p_limit integer)
+RETURNS TABLE (
+    id uuid, company_id uuid, conversation_id uuid,
+    ml_message_id text, direction text, sender_user_id bigint,
+    recipient_user_id bigint, message_text text, sync_status text,
+    sync_message text, sent_by text, ml_created_at timestamptz,
+    created_at timestamptz, updated_at timestamptz)
+LANGUAGE sql STABLE AS $$
+    SELECT m.id, m.company_id, m.conversation_id, m.ml_message_id,
+           m.direction, m.sender_user_id, m.recipient_user_id,
+           m.message_text, m.sync_status, m.sync_message, m.sent_by,
+           m.ml_created_at, m.created_at, m.updated_at
+    FROM (
+        SELECT *
+        FROM post_sale_messages
+        WHERE conversation_id = p_conversation
+        ORDER BY COALESCE(ml_created_at, created_at) DESC,
+                 created_at DESC, id DESC
+        OFFSET p_offset LIMIT p_limit
+    ) m
+    ORDER BY COALESCE(m.ml_created_at, m.created_at) ASC,
+             m.created_at ASC, m.id ASC;
+$$;
+
+CREATE OR REPLACE FUNCTION sp_post_sale_message_get(p_id uuid)
+RETURNS TABLE (
+    id uuid, company_id uuid, conversation_id uuid,
+    ml_message_id text, direction text, sender_user_id bigint,
+    recipient_user_id bigint, message_text text, sync_status text,
+    sync_message text, sent_by text, ml_created_at timestamptz,
+    created_at timestamptz, updated_at timestamptz)
+LANGUAGE sql STABLE AS $$
+    SELECT m.id, m.company_id, m.conversation_id, m.ml_message_id,
+           m.direction, m.sender_user_id, m.recipient_user_id,
+           m.message_text, m.sync_status, m.sync_message, m.sent_by,
+           m.ml_created_at, m.created_at, m.updated_at
+    FROM post_sale_messages m
+    WHERE m.id = p_id;
+$$;
+
+CREATE OR REPLACE PROCEDURE sp_post_sale_message_upsert_ml(
+    p_company uuid, p_conversation uuid, p_ml_message_id text,
+    p_direction text, p_sender_user_id bigint,
+    p_recipient_user_id bigint, p_text text,
+    p_ml_created_at timestamptz, p_now timestamptz)
+LANGUAGE plpgsql AS $$
+DECLARE
+    v_local_id uuid;
+    v_inserted_id uuid;
+BEGIN
+    IF COALESCE(p_ml_message_id, '') = '' THEN
+        RETURN;
+    END IF;
+    IF p_direction = 'seller' THEN
+        SELECT id INTO v_local_id
+        FROM post_sale_messages
+        WHERE conversation_id = p_conversation
+          AND ml_message_id = ''
+          AND message_text = p_text
+          AND sync_status IN ('queued', 'sending', 'sent', 'failed')
+        ORDER BY created_at ASC, id ASC
+        LIMIT 1;
+        IF v_local_id IS NOT NULL THEN
+            UPDATE post_sale_messages
+            SET ml_message_id = p_ml_message_id,
+                sender_user_id = p_sender_user_id,
+                recipient_user_id = p_recipient_user_id,
+                sync_status = 'sent',
+                sync_message = '',
+                ml_created_at = p_ml_created_at,
+                updated_at = p_now
+            WHERE id = v_local_id;
+        END IF;
+    END IF;
+    IF v_local_id IS NULL THEN
+        INSERT INTO post_sale_messages (
+            company_id, conversation_id, ml_message_id, direction,
+            sender_user_id, recipient_user_id, message_text,
+            sync_status, sync_message, sent_by, ml_created_at,
+            created_at, updated_at)
+        VALUES (
+            p_company, p_conversation, p_ml_message_id, p_direction,
+            p_sender_user_id, p_recipient_user_id, p_text,
+            CASE WHEN p_direction = 'seller' THEN 'sent' ELSE '' END,
+            '', '', p_ml_created_at, p_now, p_now)
+        ON CONFLICT (company_id, ml_message_id)
+            WHERE ml_message_id <> ''
+        DO NOTHING
+        RETURNING id INTO v_inserted_id;
+        IF v_inserted_id IS NULL THEN
+            UPDATE post_sale_messages
+            SET direction = p_direction,
+                sender_user_id = p_sender_user_id,
+                recipient_user_id = p_recipient_user_id,
+                message_text = p_text,
+                ml_created_at = p_ml_created_at,
+                updated_at = p_now
+            WHERE company_id = p_company
+              AND ml_message_id = p_ml_message_id;
+        END IF;
+    END IF;
+    UPDATE post_sale_conversations
+    SET recipient_user_id = CASE
+            WHEN p_direction <> 'seller' AND p_sender_user_id <> 0
+            THEN p_sender_user_id
+            ELSE recipient_user_id END,
+        unread_count = CASE
+            WHEN v_inserted_id IS NOT NULL
+                 AND p_direction <> 'seller'
+            THEN unread_count + 1
+            ELSE unread_count END,
+        last_message_at = CASE
+            WHEN last_message_at IS NULL
+                 OR p_ml_created_at >= last_message_at
+            THEN p_ml_created_at ELSE last_message_at END,
+        last_message_text = CASE
+            WHEN last_message_at IS NULL
+                 OR p_ml_created_at >= last_message_at
+            THEN p_text ELSE last_message_text END,
+        last_message_direction = CASE
+            WHEN last_message_at IS NULL
+                 OR p_ml_created_at >= last_message_at
+            THEN p_direction ELSE last_message_direction END,
+        updated_at = p_now
+    WHERE id = p_conversation;
+END;
+$$;
+
+CREATE OR REPLACE PROCEDURE sp_post_sale_message_create_local(
+    p_id uuid, p_company uuid, p_conversation uuid,
+    p_recipient_user_id bigint, p_text text, p_sent_by text,
+    p_now timestamptz)
+LANGUAGE plpgsql AS $$
+BEGIN
+    INSERT INTO post_sale_messages (
+        id, company_id, conversation_id, ml_message_id, direction,
+        sender_user_id, recipient_user_id, message_text,
+        sync_status, sync_message, sent_by, ml_created_at,
+        created_at, updated_at)
+    VALUES (
+        p_id, p_company, p_conversation, '', 'seller', 0,
+        p_recipient_user_id, p_text, 'queued',
+        'Mensagem na fila de envio ao Mercado Livre.',
+        p_sent_by, NULL, p_now, p_now)
+    ON CONFLICT (id) DO NOTHING;
+    UPDATE post_sale_conversations
+    SET last_message_at = p_now,
+        last_message_text = p_text,
+        last_message_direction = 'seller',
+        updated_at = p_now
+    WHERE id = p_conversation;
+END;
+$$;
+
+CREATE OR REPLACE PROCEDURE sp_post_sale_message_sync_set(
+    p_id uuid, p_sync_status text, p_sync_message text,
+    p_ml_message_id text, p_ml_created_at timestamptz,
+    p_now timestamptz)
+LANGUAGE plpgsql AS $$
+DECLARE
+    v_conversation uuid;
+BEGIN
+    UPDATE post_sale_messages
+    SET sync_status = p_sync_status,
+        sync_message = COALESCE(p_sync_message, ''),
+        ml_message_id = CASE
+            WHEN COALESCE(p_ml_message_id, '') <> ''
+            THEN p_ml_message_id ELSE ml_message_id END,
+        ml_created_at = COALESCE(p_ml_created_at, ml_created_at),
+        updated_at = p_now
+    WHERE id = p_id
+    RETURNING conversation_id INTO v_conversation;
+    IF v_conversation IS NOT NULL AND p_sync_status = 'sent' THEN
+        UPDATE post_sale_conversations c
+        SET last_message_at = COALESCE(p_ml_created_at, p_now),
+            last_message_text = m.message_text,
+            last_message_direction = 'seller',
+            updated_at = p_now
+        FROM post_sale_messages m
+        WHERE c.id = v_conversation AND m.id = p_id;
+    END IF;
+END;
+$$;
+
+CREATE OR REPLACE PROCEDURE sp_post_sale_conversation_mark_read(
+    p_id uuid, p_now timestamptz)
+LANGUAGE sql AS $$
+    UPDATE post_sale_conversations
+    SET unread_count = 0, updated_at = p_now
+    WHERE id = p_id;
+$$;
+
+CREATE OR REPLACE PROCEDURE sp_post_sale_conversation_unread_set(
+    p_company uuid, p_pack_id text, p_unread_count integer,
+    p_now timestamptz)
+LANGUAGE sql AS $$
+    UPDATE post_sale_conversations
+    SET unread_count = GREATEST(COALESCE(p_unread_count, 0), 0),
+        updated_at = p_now
+    WHERE company_id = p_company AND pack_id = p_pack_id;
+$$;

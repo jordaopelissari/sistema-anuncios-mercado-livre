@@ -15,7 +15,9 @@ public record DispatchTodayItemDto(
     string ShipmentSubstatus,
     DateTime? HandlingDeadline,
     bool Overdue,
-    DateTime? DateClosed);
+    DateTime? DateClosed,
+    string PackId = "",
+    long BuyerId = 0);
 
 public record DispatchTodayResponseDto(
     IReadOnlyList<DispatchTodayItemDto> Items,

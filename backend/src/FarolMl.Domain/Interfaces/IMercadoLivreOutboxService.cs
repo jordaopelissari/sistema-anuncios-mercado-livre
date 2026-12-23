@@ -11,5 +11,8 @@ public interface IMercadoLivreOutboxService
     Task EnqueueAnswerQuestionAsync(
         Guid companyId, AnswerQuestionCommandPayload payload,
         CancellationToken ct = default);
+    Task EnqueueSendPostSaleMessageAsync(
+        Guid companyId, SendPostSaleMessageCommandPayload payload,
+        CancellationToken ct = default);
     Task ProcessCommandsAsync(CancellationToken ct = default);
 }

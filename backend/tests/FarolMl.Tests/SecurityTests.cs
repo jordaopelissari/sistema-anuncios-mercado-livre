@@ -294,7 +294,8 @@ public sealed class SecurityTests
             NullLogger<MercadoLivreTokenService>.Instance);
         return new MercadoLivreConnectionService(
             connections, new FakeMercadoLivreRepository(), integration,
-            new FakeSyncService(), tokens, crypto, new FakeHttpClientFactory(),
+            new FakeSyncService(), new FakePostSaleService(), tokens,
+            crypto, new FakeHttpClientFactory(),
             new FakeLinkGateService(), config,
             NullLogger<MercadoLivreConnectionService>.Instance);
     }

@@ -13,3 +13,13 @@ public sealed record AnswerQuestionCommandPayload(
     string AnswerText,
     string AnsweredBy,
     string Source);
+
+public sealed record SendPostSaleMessageCommandPayload(
+    Guid EnqueueId,
+    Guid MessageId,
+    Guid ConversationId,
+    string PackId,
+    long SellerId,
+    long RecipientUserId,
+    string Text,
+    string SentBy);

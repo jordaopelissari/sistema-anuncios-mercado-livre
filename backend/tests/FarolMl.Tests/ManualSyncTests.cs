@@ -111,6 +111,7 @@ public sealed class ManualSyncTests
             Stub<IMercadoLivreRepository>(),
             new FakeIntegrationService(),
             sync,
+            new FakePostSaleService(),
             Stub<IMercadoLivreTokenService>(),
             Stub<IMercadoLivreTokenCrypto>(),
             Stub<IHttpClientFactory>(),
@@ -227,6 +228,34 @@ public sealed class ManualSyncTests
                 Guid companyId, long mlUserId,
                 CancellationToken ct = default) =>
             Task.FromResult<IReadOnlyList<DispatchTodayItemDto>>([]);
+        public Task<IReadOnlyList<PostSaleOrderSnapshot>>
+            GetRecentOrdersForPostSaleAsync(
+                Guid companyId, long mlUserId,
+                CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<PostSaleOrderSnapshot>>([]);
+
+        public Task<IReadOnlyList<PostSaleUnreadSnapshot>>
+            GetUnreadPostSaleAsync(
+                Guid companyId, long sellerId,
+                CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<PostSaleUnreadSnapshot>>([]);
+
+        public Task<IReadOnlyList<PostSaleMessageSnapshot>>
+            GetPostSaleMessagesAsync(
+                Guid companyId, string packId, long sellerId,
+                CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<PostSaleMessageSnapshot>>([]);
+
+        public Task<PostSaleMessageSnapshot?> GetPostSaleMessageAsync(
+            Guid companyId, string mlMessageId,
+            CancellationToken ct = default) =>
+            Task.FromResult<PostSaleMessageSnapshot?>(null);
+
+        public Task<PostSaleMessageSnapshot> SendPostSaleMessageAsync(
+            Guid companyId, string packId, long sellerId,
+            long recipientUserId, string text,
+            CancellationToken ct = default) =>
+            throw new NotImplementedException();
     }
 
     private sealed class FakeConnectionRepository : IMlConnectionRepository

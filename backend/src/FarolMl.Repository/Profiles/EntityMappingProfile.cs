@@ -24,6 +24,8 @@ public sealed class EntityMappingProfile : Profile
         CreateMap<MlWebhookEvent, MlWebhookEventDto>();
         CreateMap<MlOutboxCommand, MlOutboxCommandDto>();
         CreateMap<PriceDiagnostic, PriceDiagnosticDto>();
+        CreateMap<PostSaleConversation, PostSaleConversationDto>();
+        CreateMap<PostSaleMessage, PostSaleMessageDto>();
         CreateMap<Settings, SettingsDto>();
         CreateMap<StoredFile, StoredFileDto>();
         CreateMap<UserPermission, UserPermissionDto>();

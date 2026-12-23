@@ -13,6 +13,7 @@ public sealed class MercadoLivreSyncService(
     IMercadoLivreRepository ml,
     IMercadoLivreIntegrationService integration,
     IMlConnectionRepository connections,
+    IPostSaleService postSale,
     IConfiguration config,
     ILogger<MercadoLivreSyncService> log)
     : IMercadoLivreSyncService
@@ -120,6 +121,18 @@ public sealed class MercadoLivreSyncService(
             log.LogWarning(ex,
                 "Sync: perguntas da empresa {CompanyId} não " +
                 "reconciliadas nesta rodada; anúncios seguem.",
+                companyId);
+        }
+
+        try
+        {
+            await postSale.SyncCompanyAsync(companyId, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            log.LogWarning(ex,
+                "Sync: pós-venda da empresa {CompanyId} não " +
+                "reconciliado nesta rodada; anúncios seguem.",
                 companyId);
         }
 

@@ -1024,6 +1024,299 @@ public sealed class MercadoLivreApiIntegrationService(
         return ParseItem(json.RootElement);
     }
 
+    public async Task<IReadOnlyList<PostSaleOrderSnapshot>>
+        GetRecentOrdersForPostSaleAsync(
+            Guid companyId, long mlUserId,
+            CancellationToken ct = default)
+    {
+        var from = DateTime.UtcNow.AddDays(-60)
+            .ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture);
+        var url = tokens.ApiBaseUrl + "/orders/search" +
+            $"?seller={mlUserId}&order.status=paid" +
+            "&order.date_closed.from=" + Uri.EscapeDataString(from) +
+            "&sort=date_desc&limit=50&offset=0";
+        var result = await SellerCallAsync(
+            companyId,
+            token => JsonRequest(HttpMethod.Get, url, token), ct);
+        using var json = ParseOk(
+            result, "a listagem de pedidos do pós-venda");
+        var orders = new List<PostSaleOrderSnapshot>();
+        if (!json.RootElement.TryGetProperty("results", out var results)
+            || results.ValueKind != JsonValueKind.Array)
+            return orders;
+        foreach (var order in results.EnumerateArray())
+        {
+            var orderId = IdText(order, "id");
+            if (orderId.Length == 0) continue;
+            var packId = PostSaleMessageRules.PackIdOrOrderId(
+                IdText(order, "pack_id"), orderId);
+            var buyer = order.TryGetProperty("buyer", out var buyerEl)
+                ? buyerEl : default;
+            var shipping = order.TryGetProperty("shipping", out var ship)
+                ? ship : default;
+            var title = "";
+            var mlItemId = "";
+            if (order.TryGetProperty("order_items", out var orderItems)
+                && orderItems.ValueKind == JsonValueKind.Array)
+                foreach (var orderItem in orderItems.EnumerateArray())
+                {
+                    if (!orderItem.TryGetProperty("item", out var item))
+                        continue;
+                    title = Str(item, "title");
+                    mlItemId = Str(item, "id");
+                    break;
+                }
+            DateTime? dateClosed = null;
+            if (DateTime.TryParse(Str(order, "date_closed"), out var closed))
+                dateClosed = closed.ToUniversalTime();
+            orders.Add(new PostSaleOrderSnapshot(
+                orderId, packId,
+                buyer.ValueKind == JsonValueKind.Object
+                    ? Long(buyer, "id") : 0,
+                buyer.ValueKind == JsonValueKind.Object
+                    ? Str(buyer, "nickname") : "",
+                title, mlItemId, Str(order, "status"),
+                shipping.ValueKind == JsonValueKind.Object
+                    ? Str(shipping, "status") : "",
+                shipping.ValueKind == JsonValueKind.Object
+                    ? Str(shipping, "substatus") : "",
+                dateClosed));
+        }
+        return orders;
+    }
+
+    public async Task<IReadOnlyList<PostSaleUnreadSnapshot>>
+        GetUnreadPostSaleAsync(
+            Guid companyId, long sellerId,
+            CancellationToken ct = default)
+    {
+        var url = tokens.ApiBaseUrl +
+            "/messages/unread?tag=post_sale&role=seller";
+        var result = await SellerCallAsync(
+            companyId,
+            token => JsonRequest(HttpMethod.Get, url, token), ct);
+        if (result.Status is 404 or 410) return [];
+        using var json = ParseOk(
+            result, "a consulta de mensagens não lidas do pós-venda");
+        return ParseUnreadPostSale(json.RootElement, sellerId);
+    }
+
+    public async Task<IReadOnlyList<PostSaleMessageSnapshot>>
+        GetPostSaleMessagesAsync(
+            Guid companyId, string packId, long sellerId,
+            CancellationToken ct = default)
+    {
+        var url = tokens.ApiBaseUrl +
+            $"/messages/packs/{Uri.EscapeDataString(packId)}" +
+            $"/sellers/{sellerId}?tag=post_sale&limit=50&offset=0";
+        var result = await SellerCallAsync(
+            companyId,
+            token => JsonRequest(HttpMethod.Get, url, token), ct);
+        if (result.Status is 404 or 410) return [];
+        using var json = ParseOk(
+            result, "a leitura da conversa pós-venda");
+        return ParsePostSaleMessages(json.RootElement);
+    }
+
+    public async Task<PostSaleMessageSnapshot?> GetPostSaleMessageAsync(
+        Guid companyId, string mlMessageId,
+        CancellationToken ct = default)
+    {
+        var url = tokens.ApiBaseUrl +
+            $"/messages/{Uri.EscapeDataString(mlMessageId)}?tag=post_sale";
+        var result = await SellerCallAsync(
+            companyId,
+            token => JsonRequest(HttpMethod.Get, url, token), ct);
+        if (result.Status is 404 or 410) return null;
+        using var json = ParseOk(
+            result, "a leitura da mensagem pós-venda");
+        return ParsePostSaleMessage(json.RootElement);
+    }
+
+    public async Task<PostSaleMessageSnapshot> SendPostSaleMessageAsync(
+        Guid companyId, string packId, long sellerId,
+        long recipientUserId, string text,
+        CancellationToken ct = default)
+    {
+        if (packId.Trim().Length == 0 || sellerId == 0
+            || recipientUserId == 0)
+            throw new AppException(
+                "Conversa pós-venda sem pedido, vendedor ou " +
+                "destinatário identificado no Mercado Livre; " +
+                "atualize a conversa antes de enviar.");
+        var clean = PostSaleMessageRules.ValidateText(text);
+        var payload = JsonSerializer.Serialize(new
+        {
+            from = new { user_id = sellerId },
+            to = new { user_id = recipientUserId },
+            text = clean,
+        });
+        var url = tokens.ApiBaseUrl +
+            $"/messages/packs/{Uri.EscapeDataString(packId.Trim())}" +
+            $"/sellers/{sellerId}?tag=post_sale";
+        var result = await SellerCallAsync(
+            companyId,
+            token => JsonRequest(HttpMethod.Post, url, token, payload),
+            ct);
+        if (result.Status is < 200 or >= 300)
+            throw new AppException(
+                $"Mercado Livre recusou o envio da mensagem " +
+                $"pós-venda ({result.Status})." +
+                (result.Status == 403
+                    ? " Pode ser permissão de Comunicações (escrita) " +
+                      "do aplicativo ou da loja: reconecte a loja " +
+                      "autorizando Comunicações e tente de novo."
+                    : result.Status == 429
+                        ? " Limite de chamadas atingido; a nova " +
+                          "tentativa é automática."
+                        : "") + ErrorDetail(result.Body));
+        PostSaleMessageSnapshot? sent = null;
+        try
+        {
+            using var json = JsonDocument.Parse(result.Body);
+            sent = ParsePostSaleMessage(json.RootElement);
+        }
+        catch (JsonException)
+        {
+            sent = null;
+        }
+        log.LogInformation(
+            "Mensagem pós-venda do pack {PackId} aceita pelo " +
+            "Mercado Livre ({Status}).",
+            packId, result.Status);
+        return sent is { MlMessageId.Length: > 0 }
+            ? sent
+            : new PostSaleMessageSnapshot(
+                sent?.MlMessageId ?? "", sellerId, recipientUserId,
+                clean, "sent",
+                sent?.CreatedAt ?? DateTime.UtcNow, packId);
+    }
+
+    private static long Long(JsonElement el, string name) =>
+        el.ValueKind == JsonValueKind.Object
+        && el.TryGetProperty(name, out var v)
+        && v.ValueKind == JsonValueKind.Number
+        && v.TryGetInt64(out var number)
+            ? number : 0;
+
+    private static string IdText(JsonElement el, string name)
+    {
+        if (el.ValueKind != JsonValueKind.Object
+            || !el.TryGetProperty(name, out var v))
+            return "";
+        return v.ValueKind switch
+        {
+            JsonValueKind.Number => v.GetRawText(),
+            JsonValueKind.String => v.GetString() ?? "",
+            _ => "",
+        };
+    }
+
+    private static IReadOnlyList<PostSaleMessageSnapshot>
+        ParsePostSaleMessages(JsonElement root)
+    {
+        var messages = new List<PostSaleMessageSnapshot>();
+        JsonElement list = default;
+        var found = root.ValueKind == JsonValueKind.Array
+            && (list = root).ValueKind == JsonValueKind.Array;
+        if (!found && root.ValueKind == JsonValueKind.Object)
+            foreach (var name in new[] { "messages", "results" })
+                if (root.TryGetProperty(name, out var candidate)
+                    && candidate.ValueKind == JsonValueKind.Array)
+                {
+                    list = candidate;
+                    found = true;
+                    break;
+                }
+        if (!found)
+        {
+            var single = ParsePostSaleMessage(root);
+            if (single is not null) messages.Add(single);
+            return messages;
+        }
+        foreach (var item in list.EnumerateArray())
+        {
+            var message = ParsePostSaleMessage(item);
+            if (message is not null) messages.Add(message);
+        }
+        return messages
+            .OrderBy(message => message.CreatedAt)
+            .ToList();
+    }
+
+    private static PostSaleMessageSnapshot? ParsePostSaleMessage(
+        JsonElement el)
+    {
+        if (el.ValueKind != JsonValueKind.Object) return null;
+        var id = IdText(el, "id");
+        var text = Str(el, "text");
+        if (text.Length == 0
+            && el.TryGetProperty("attachments", out var attachments)
+            && attachments.ValueKind == JsonValueKind.Array
+            && attachments.GetArrayLength() > 0)
+            text = "Anexo enviado no Mercado Livre " +
+                   "(abra a conversa lá para ver).";
+        if (id.Length == 0 && text.Length == 0) return null;
+        var sender = el.TryGetProperty("from", out var from)
+            ? Long(from, "user_id") : 0;
+        if (sender == 0) sender = Long(el, "from_user_id");
+        var recipient = el.TryGetProperty("to", out var to)
+            ? Long(to, "user_id") : 0;
+        if (recipient == 0) recipient = Long(el, "to_user_id");
+        var created = DateTime.UtcNow;
+        var createdText = Str(el, "date_created");
+        if (createdText.Length == 0
+            && el.TryGetProperty("message_date", out var messageDate))
+            createdText = Str(messageDate, "created") is { Length: > 0 } c
+                ? c : Str(messageDate, "received");
+        if (DateTime.TryParse(createdText, out var parsed))
+            created = parsed.ToUniversalTime();
+        return new PostSaleMessageSnapshot(
+            id, sender, recipient, text, Str(el, "status"), created,
+            IdText(el, "pack_id"), IdText(el, "order_id"));
+    }
+
+    private static IReadOnlyList<PostSaleUnreadSnapshot>
+        ParseUnreadPostSale(JsonElement root, long sellerId)
+    {
+        var unread = new List<PostSaleUnreadSnapshot>();
+        JsonElement list = default;
+        var found = root.ValueKind == JsonValueKind.Array
+            && (list = root).ValueKind == JsonValueKind.Array;
+        if (!found && root.ValueKind == JsonValueKind.Object)
+            foreach (var name in new[] { "results", "messages" })
+                if (root.TryGetProperty(name, out var candidate)
+                    && candidate.ValueKind == JsonValueKind.Array)
+                {
+                    list = candidate;
+                    found = true;
+                    break;
+                }
+        if (!found) return unread;
+        foreach (var item in list.EnumerateArray())
+        {
+            var packId = IdText(item, "pack_id");
+            if (packId.Length == 0)
+                packId = PackIdFromResource(Str(item, "resource"));
+            if (packId.Length == 0) continue;
+            var count = Int(item, "count_unread");
+            if (count == 0) count = Int(item, "unread_count");
+            if (count == 0) count = Int(item, "count");
+            unread.Add(new PostSaleUnreadSnapshot(
+                packId, sellerId, Math.Max(count, 1)));
+        }
+        return unread;
+    }
+
+    private static string PackIdFromResource(string resource)
+    {
+        var parts = resource.Trim('/').Split('/');
+        for (var i = 0; i + 1 < parts.Length; i++)
+            if (parts[i] is "packs" or "pack")
+                return parts[i + 1];
+        return "";
+    }
+
     public async Task<IReadOnlyList<DispatchTodayItemDto>>
         GetDispatchTodayAsync(
             Guid companyId, long mlUserId,
@@ -1100,11 +1393,15 @@ public sealed class MercadoLivreApiIntegrationService(
                 continue;
             var buyer = order.TryGetProperty("buyer", out var buyerElement)
                 ? Str(buyerElement, "nickname") : "";
+            var buyerId = order.TryGetProperty("buyer", out var buyerIdEl)
+                ? Long(buyerIdEl, "id") : 0;
             DateTime? dateClosed = null;
             if (DateTime.TryParse(Str(order, "date_closed"), out var closed))
                 dateClosed = closed.ToUniversalTime();
             var orderId = order.TryGetProperty("id", out var orderIdElement)
                 ? orderIdElement.ToString() : "";
+            var packId = PostSaleMessageRules.PackIdOrOrderId(
+                IdText(order, "pack_id"), orderId);
             if (!order.TryGetProperty("order_items", out var orderItems)
                 || orderItems.ValueKind != JsonValueKind.Array)
                 continue;
@@ -1136,7 +1433,9 @@ public sealed class MercadoLivreApiIntegrationService(
                     shipmentSubstatus,
                     handlingDeadline,
                     false,
-                    dateClosed));
+                    dateClosed,
+                    packId,
+                    buyerId));
             }
         }
         return items;
