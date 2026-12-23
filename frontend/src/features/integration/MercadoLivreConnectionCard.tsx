@@ -10,6 +10,7 @@ import {
   Unlink,
 } from "lucide-react";
 import { api } from "../../api/client";
+import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { ScreenTutorial } from "../tutorial/ScreenTutorial";
 
 function formatDate(value: string | null): string {
@@ -32,6 +33,7 @@ export function MercadoLivreConnectionCard(props: {
   const queryClient = useQueryClient();
   const [returnMessage, setReturnMessage] = useState<string | null>(null);
   const [returnError, setReturnError] = useState<string | null>(null);
+  const [disconnectConfirmOpen, setDisconnectConfirmOpen] = useState(false);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -277,13 +279,11 @@ export function MercadoLivreConnectionCard(props: {
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  if (
-                    window.confirm(
-                      "Desconectar o Mercado Livre desta loja? A sincronização para e o token é apagado. Os anúncios já importados continuam no painel.",
-                    )
-                  )
-                    disconnectMutation.mutate();
+                aria-haspopup="dialog"
+                onClick={(event) => {
+                  event.currentTarget.focus();
+                  disconnectMutation.reset();
+                  setDisconnectConfirmOpen(true);
                 }}
                 disabled={disconnectMutation.isPending}
                 className="flex items-center gap-2 rounded-[var(--radius)] border border-[var(--border)] px-4 py-2.5 text-sm font-bold disabled:opacity-60"
@@ -310,6 +310,42 @@ export function MercadoLivreConnectionCard(props: {
             ? actionError.message
             : "Não foi possível concluir agora. Tente de novo."}
         </p>
+      ) : null}
+
+      {disconnectConfirmOpen ? (
+        <ConfirmDialog
+          title="Desconectar o Mercado Livre?"
+          description={
+            <>
+              Loja conectada:{" "}
+              <strong className="text-[var(--text)]">
+                {status?.nickname || "loja do Mercado Livre"}
+              </strong>
+              . A sincronização para, o token é apagado e a loja volta
+              para a tela de vínculo até reconectar. Os anúncios já
+              importados continuam no painel.
+            </>
+          }
+          confirmLabel="Desconectar e apagar token"
+          pending={disconnectMutation.isPending}
+          pendingLabel="Desconectando e apagando token…"
+          destructive
+          error={
+            disconnectMutation.error
+              ? `${
+                  disconnectMutation.error instanceof Error
+                    ? disconnectMutation.error.message
+                    : "Não foi possível desconectar agora."
+                } Tente de novo pelo botão de desconectar ou cancele.`
+              : null
+          }
+          onCancel={() => setDisconnectConfirmOpen(false)}
+          onConfirm={() =>
+            disconnectMutation.mutate(undefined, {
+              onSuccess: () => setDisconnectConfirmOpen(false),
+            })
+          }
+        />
       ) : null}
     </div>
   );
