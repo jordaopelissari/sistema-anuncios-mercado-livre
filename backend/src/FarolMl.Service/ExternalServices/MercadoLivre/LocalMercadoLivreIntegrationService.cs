@@ -354,4 +354,36 @@ public sealed class LocalMercadoLivreIntegrationService
         Guid companyId, long mlUserId,
         CancellationToken ct = default) =>
         Task.FromResult<IReadOnlyList<DispatchTodayItemDto>>([]);
+
+    public Task<IReadOnlyList<PostSaleOrderSnapshot>>
+        GetRecentOrdersForPostSaleAsync(
+            Guid companyId, long mlUserId,
+            CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<PostSaleOrderSnapshot>>([]);
+
+    public Task<IReadOnlyList<PostSaleUnreadSnapshot>>
+        GetUnreadPostSaleAsync(
+            Guid companyId, long sellerId,
+            CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<PostSaleUnreadSnapshot>>([]);
+
+    public Task<IReadOnlyList<PostSaleMessageSnapshot>>
+        GetPostSaleMessagesAsync(
+            Guid companyId, string packId, long sellerId,
+            CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<PostSaleMessageSnapshot>>([]);
+
+    public Task<PostSaleMessageSnapshot?> GetPostSaleMessageAsync(
+        Guid companyId, string mlMessageId,
+        CancellationToken ct = default) =>
+        Task.FromResult<PostSaleMessageSnapshot?>(null);
+
+    public Task<PostSaleMessageSnapshot> SendPostSaleMessageAsync(
+        Guid companyId, string packId, long sellerId,
+        long recipientUserId, string text,
+        CancellationToken ct = default) =>
+        throw new AppException(
+            "Integração local/mock ativa: a mensagem pós-venda não " +
+            "foi enviada ao Mercado Livre. Defina " +
+            "MERCADOLIVRE_USE_LOCAL=false na API e no Worker.");
 }

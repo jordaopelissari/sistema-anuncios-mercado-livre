@@ -119,4 +119,54 @@ public sealed class RateLimitedMercadoLivreIntegrationService(
             token => inner.GetDispatchTodayAsync(
                 companyId, mlUserId, token),
             ct);
+
+    public Task<IReadOnlyList<PostSaleOrderSnapshot>>
+        GetRecentOrdersForPostSaleAsync(
+            Guid companyId, long mlUserId,
+            CancellationToken ct = default) =>
+        limiter.ExecuteAsync(
+            companyId,
+            token => inner.GetRecentOrdersForPostSaleAsync(
+                companyId, mlUserId, token),
+            ct);
+
+    public Task<IReadOnlyList<PostSaleUnreadSnapshot>>
+        GetUnreadPostSaleAsync(
+            Guid companyId, long sellerId,
+            CancellationToken ct = default) =>
+        limiter.ExecuteAsync(
+            companyId,
+            token => inner.GetUnreadPostSaleAsync(
+                companyId, sellerId, token),
+            ct);
+
+    public Task<IReadOnlyList<PostSaleMessageSnapshot>>
+        GetPostSaleMessagesAsync(
+            Guid companyId, string packId, long sellerId,
+            CancellationToken ct = default) =>
+        limiter.ExecuteAsync(
+            companyId,
+            token => inner.GetPostSaleMessagesAsync(
+                companyId, packId, sellerId, token),
+            ct);
+
+    public Task<PostSaleMessageSnapshot?> GetPostSaleMessageAsync(
+        Guid companyId, string mlMessageId,
+        CancellationToken ct = default) =>
+        limiter.ExecuteAsync(
+            companyId,
+            token => inner.GetPostSaleMessageAsync(
+                companyId, mlMessageId, token),
+            ct);
+
+    public Task<PostSaleMessageSnapshot> SendPostSaleMessageAsync(
+        Guid companyId, string packId, long sellerId,
+        long recipientUserId, string text,
+        CancellationToken ct = default) =>
+        limiter.ExecuteAsync(
+            companyId,
+            token => inner.SendPostSaleMessageAsync(
+                companyId, packId, sellerId, recipientUserId, text,
+                token),
+            ct);
 }

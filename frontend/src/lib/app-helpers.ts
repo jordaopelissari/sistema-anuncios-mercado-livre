@@ -32,7 +32,7 @@ export type PermissionPatch = Omit<
   "storeId"
 >;
 
-export type Page = "home" | "signup" | "dashboard" | "registration" | "settings" | "prices" | "questions" | "reports" | "republish";
+export type Page = "home" | "signup" | "dashboard" | "registration" | "settings" | "prices" | "questions" | "post-sale" | "reports" | "republish";
 
 export type UserRole = "admin" | "comum";
 

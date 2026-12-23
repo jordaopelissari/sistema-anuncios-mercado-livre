@@ -16,6 +16,9 @@ import type {
   PriceAnalysisResponse,
   PriceQueuesResponse,
   QuestionsResponse,
+  PostSaleConversationDetail,
+  PostSaleConversationsResponse,
+  PostSaleMessage,
   DispatchTodayResponse,
   ReportResponse,
   RepublishResponse,
@@ -489,6 +492,56 @@ export const api = {
       query: { store_id: args.storeId },
       body: {},
     }),
+  listPostSaleConversations: (args: {
+    storeId: string;
+    search?: string;
+    filter?: string;
+    offset?: number;
+    limit?: number;
+  }) =>
+    rest<PostSaleConversationsResponse>(
+      "GET",
+      "/api/v1/post-sale/conversations",
+      {
+        query: {
+          store_id: args.storeId,
+          search: args.search,
+          filter: args.filter,
+          offset: args.offset,
+          limit: args.limit,
+        },
+      },
+    ),
+  getPostSaleConversation: (args: { id: string; storeId: string }) =>
+    rest<PostSaleConversationDetail>(
+      "GET",
+      `/api/v1/post-sale/conversations/${args.id}`,
+      { query: { store_id: args.storeId } },
+    ),
+  refreshPostSaleConversation: (args: { id: string; storeId: string }) =>
+    rest<PostSaleConversationDetail>(
+      "POST",
+      `/api/v1/post-sale/conversations/${args.id}/refresh`,
+      { query: { store_id: args.storeId }, body: {} },
+    ),
+  sendPostSaleMessage: (args: {
+    id: string;
+    companyId: string;
+    text: string;
+  }) => {
+    const { id, ...body } = args;
+    return rest<PostSaleMessage>(
+      "POST",
+      `/api/v1/post-sale/conversations/${id}/messages`,
+      { body },
+    );
+  },
+  retryPostSaleMessage: (args: { id: string; storeId: string }) =>
+    rest<PostSaleMessage>(
+      "POST",
+      `/api/v1/post-sale/messages/${args.id}/retry`,
+      { query: { store_id: args.storeId }, body: {} },
+    ),
   getPreference: (args: { storeId: string; key: string }) =>
     rest<{ key: string; value: string }>(
       "GET",

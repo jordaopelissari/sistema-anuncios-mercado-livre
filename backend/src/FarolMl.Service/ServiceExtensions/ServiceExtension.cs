@@ -40,6 +40,7 @@ public static class ServiceExtension
         services.AddScoped<IReportService, ReportService>();
         services.AddScoped<ISystemService, SystemService>();
         services.AddScoped<IQuestionService, QuestionService>();
+        services.AddScoped<IPostSaleService, PostSaleService>();
         services.AddScoped<IUserPreferenceService, UserPreferenceService>();
         services.AddScoped<ISignupService, SignupService>();
         services.AddScoped<IManagerAccessLinkService,

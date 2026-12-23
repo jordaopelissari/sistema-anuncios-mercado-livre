@@ -747,3 +747,69 @@ CREATE UNIQUE INDEX IF NOT EXISTS ix_manager_access_links_token_hash
     ON manager_access_links (token_hash);
 CREATE INDEX IF NOT EXISTS ix_manager_access_links_company_expires
     ON manager_access_links (company_id, expires_at DESC);
+
+CREATE TABLE IF NOT EXISTS post_sale_conversations (
+    id uuid NOT NULL DEFAULT fn_uuid_v7(),
+    company_id uuid NOT NULL,
+    pack_id text NOT NULL,
+    order_id text NOT NULL DEFAULT '',
+    buyer_id bigint NOT NULL DEFAULT 0,
+    buyer_nickname text NOT NULL DEFAULT '',
+    recipient_user_id bigint NOT NULL DEFAULT 0,
+    product_title text NOT NULL DEFAULT '',
+    ml_item_id text NOT NULL DEFAULT '',
+    order_status text NOT NULL DEFAULT '',
+    shipment_status text NOT NULL DEFAULT '',
+    shipment_substatus text NOT NULL DEFAULT '',
+    handling_deadline timestamp with time zone,
+    unread_count integer NOT NULL DEFAULT 0,
+    last_message_at timestamp with time zone,
+    last_message_text text NOT NULL DEFAULT '',
+    last_message_direction text NOT NULL DEFAULT '',
+    created_at timestamp with time zone NOT NULL,
+    updated_at timestamp with time zone NOT NULL,
+    CONSTRAINT pk_post_sale_conversations PRIMARY KEY (id),
+    CONSTRAINT fk_post_sale_conversations_companies_company_id
+        FOREIGN KEY (company_id) REFERENCES companies (id)
+        ON DELETE CASCADE
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ix_post_sale_conversations_company_pack
+    ON post_sale_conversations (company_id, pack_id);
+CREATE INDEX IF NOT EXISTS ix_post_sale_conversations_company_last
+    ON post_sale_conversations
+        (company_id, unread_count DESC, last_message_at DESC);
+
+CREATE TABLE IF NOT EXISTS post_sale_messages (
+    id uuid NOT NULL DEFAULT fn_uuid_v7(),
+    company_id uuid NOT NULL,
+    conversation_id uuid NOT NULL,
+    ml_message_id text NOT NULL DEFAULT '',
+    direction text NOT NULL DEFAULT '',
+    sender_user_id bigint NOT NULL DEFAULT 0,
+    recipient_user_id bigint NOT NULL DEFAULT 0,
+    message_text text NOT NULL DEFAULT '',
+    sync_status text NOT NULL DEFAULT '',
+    sync_message text NOT NULL DEFAULT '',
+    sent_by text NOT NULL DEFAULT '',
+    ml_created_at timestamp with time zone,
+    created_at timestamp with time zone NOT NULL,
+    updated_at timestamp with time zone NOT NULL,
+    CONSTRAINT pk_post_sale_messages PRIMARY KEY (id),
+    CONSTRAINT fk_post_sale_messages_companies_company_id
+        FOREIGN KEY (company_id) REFERENCES companies (id)
+        ON DELETE CASCADE,
+    CONSTRAINT fk_post_sale_messages_conversation_id
+        FOREIGN KEY (conversation_id)
+        REFERENCES post_sale_conversations (id) ON DELETE CASCADE,
+    CONSTRAINT ck_post_sale_messages_direction
+        CHECK (direction IN ('buyer', 'seller', 'agent')),
+    CONSTRAINT ck_post_sale_messages_sync_status
+        CHECK (sync_status IN
+            ('', 'queued', 'sending', 'sent', 'failed'))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ix_post_sale_messages_company_ml_id
+    ON post_sale_messages (company_id, ml_message_id)
+    WHERE ml_message_id <> '';
+CREATE INDEX IF NOT EXISTS ix_post_sale_messages_conversation_created
+    ON post_sale_messages
+        (conversation_id, ml_created_at, created_at, id);

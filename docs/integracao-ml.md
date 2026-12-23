@@ -137,7 +137,9 @@ Ao conectar (e no botão "Importar anúncios agora"):
   `item_competition`, `prices`/`items_prices` (relê o anúncio),
   `questions` (relê a pergunta; importa o anúncio antes se preciso),
   `orders`/`orders_v2` (hoje só marca movimento; a reconciliação
-  recolhe vendas/estoque — TODO ler o pedido e baixar na hora).
+  recolhe vendas/estoque — TODO ler o pedido e baixar na hora),
+  `messages`/`messages.created`/`messages.read` (pós-venda: relê as
+  não lidas e as conversas afetadas com o token da loja).
   Tópico sem tratamento conclui sem erro, para a assinatura ampla do
   DevCenter não encher a fila.
 - Retry com backoff exponencial (2, 4, 8… min, teto 60) e
@@ -245,6 +247,49 @@ ilegível) exercitados contra o receiver + fila em Postgres local;
 OAuth/importação/publicação contra um mock HTTP local da API do ML
 (`ApiBaseUrl`/`AuthBaseUrl` apontando para o mock). Evidências da
 rodada local ficam fora do repo (pasta de QA do Jordao).
+
+## Chat pós-venda
+
+- Tela própria **Pós-venda**, separada das Perguntas pré-venda, com
+  badge de não lidas, busca por comprador/pedido/produto, contexto do
+  pedido/envio e link para Despachar hoje. Permissão reutilizada:
+  `CanAnswerQuestions` (a mesma liberação de responder perguntas) —
+  criar permissão nova exigiria migração ampla em planos, teto do
+  plano, signup, seed e telas de liberações; se o pós-venda virar
+  produto à parte, separar depois com migração própria.
+- Descoberta de conversas: na reconciliação, pedidos pagos dos
+  últimos 60 dias (`GET /orders/search`) viram conversas por
+  `pack_id` (sem pack, `pack_id = order_id`), e
+  `GET /messages/unread?tag=post_sale&role=seller` aponta as não
+  lidas. Webhook de mensagens dispara a mesma releitura de não
+  lidas; abrir/atualizar uma conversa relê
+  `GET /messages/packs/{pack_id}/sellers/{seller_id}?tag=post_sale`.
+  Mensagens deduplicam por `(company_id, ml_message_id)`.
+- Envio só por clique humano revisado: a mensagem nasce local
+  `queued`, entra no outbox (`send_post_sale_message`) e só vira
+  `sent` após o ML aceitar
+  `POST /messages/packs/{pack_id}/sellers/{seller_id}?tag=post_sale`
+  com `{from:{user_id}, to:{user_id}, text}`. Estados na tela:
+  na fila/enviando/enviada/falhou, com motivo acionável (403 =
+  Comunicações escrita/reconectar; 429 = limite, retry automático) e
+  botão Reenviar quando o outbox desiste.
+- Limite de 350 caracteres e moderação: link, e-mail e rede social
+  são barrados antes de enfileirar, com aviso na tela (telefone
+  também é moderado pelo ML; o aviso cobre, sem barrar código de
+  peça só de dígitos).
+- Destinatário (`to.user_id`): o remetente da última mensagem
+  recebida da conversa — com a intermediação por agente de IA do ML
+  (Brasil/Chile, 2026), quem escreve pode ser o agente, não o
+  comprador; responder para o comprador nesse caso pode ser recusado
+  ou cair na conversa errada. Sem mensagem recebida, o destinatário
+  é o comprador do pedido. A direção gravada distingue
+  comprador/vendedor/agente (remetente que não é nenhum dos dois).
+- Não validado contra o ML real ainda: shape exato de
+  `/messages/unread`, do POST de envio e do webhook de mensagens
+  (parsing é defensivo e erro volta honesto para a tela, sem marcar
+  enviada). Marcar como lida é só local por enquanto (não chama o ML
+  para não esconder não-lida lá). Anexos recebidos aparecem como
+  aviso para abrir no ML; envio de anexo não implementado.
 
 ## Pendências do Jordao
 

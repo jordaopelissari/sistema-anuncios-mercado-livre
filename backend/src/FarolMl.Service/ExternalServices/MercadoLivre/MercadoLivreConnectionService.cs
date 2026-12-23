@@ -15,6 +15,7 @@ public sealed class MercadoLivreConnectionService(
     IMercadoLivreRepository mlData,
     IMercadoLivreIntegrationService integration,
     IMercadoLivreSyncService sync,
+    IPostSaleService postSale,
     IMercadoLivreTokenService tokens,
     IMercadoLivreTokenCrypto crypto,
     IHttpClientFactory httpFactory,
@@ -379,6 +380,7 @@ public sealed class MercadoLivreConnectionService(
     [
         "items", "catalog_item_competition", "item_competition",
         "prices", "items_prices", "questions", "orders", "orders_v2",
+        "messages", "messages.created", "messages.read",
     ];
 
     private static bool IsAllowedWebhookResource(string resource)
@@ -388,6 +390,7 @@ public sealed class MercadoLivreConnectionService(
         var parts = resource.Trim('/').Split('/');
         return parts.Length >= 2
             && parts[0] is "items" or "questions" or "orders" or "catalog"
+                or "messages"
             && parts.All(part => part.Length > 0
                 && part.All(c => char.IsAsciiLetterOrDigit(c)
                     || c is '-' or '_'));
@@ -546,6 +549,12 @@ public sealed class MercadoLivreConnectionService(
                 if (lastSegment.Length > 0)
                     await SyncQuestionAsync(
                         companyId, connection.MlUserId, lastSegment, ct);
+                break;
+            case "messages":
+            case "messages.created":
+            case "messages.read":
+                await postSale.SyncUnreadAsync(
+                    companyId, connection.MlUserId, ct);
                 break;
             case "orders":
             case "orders_v2":

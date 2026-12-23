@@ -147,6 +147,18 @@ public sealed class FakeOutboxService : IMercadoLivreOutboxService
         return Task.CompletedTask;
     }
 
+    public List<SendPostSaleMessageCommandPayload> PostSaleEnqueued
+    { get; } = [];
+
+    public Task EnqueueSendPostSaleMessageAsync(
+        Guid companyId, SendPostSaleMessageCommandPayload payload,
+        CancellationToken ct = default)
+    {
+        Enqueued++;
+        PostSaleEnqueued.Add(payload);
+        return Task.CompletedTask;
+    }
+
     public Task ProcessCommandsAsync(CancellationToken ct = default) =>
         Task.CompletedTask;
 }
@@ -219,6 +231,53 @@ public sealed class FakeIntegrationService : IMercadoLivreIntegrationService
         Guid companyId, long mlUserId,
         CancellationToken ct = default) =>
         Task.FromResult<IReadOnlyList<DispatchTodayItemDto>>(DispatchItems);
+
+    public List<PostSaleMessageSnapshot> PostSaleMessages { get; } = [];
+    public List<PostSaleUnreadSnapshot> PostSaleUnread { get; } = [];
+    public List<PostSaleOrderSnapshot> PostSaleOrders { get; } = [];
+    public Exception? SendPostSaleError { get; set; }
+    public List<(string PackId, long SellerId, long Recipient, string Text)>
+        SentPostSale { get; } = [];
+
+    public Task<IReadOnlyList<PostSaleOrderSnapshot>>
+        GetRecentOrdersForPostSaleAsync(
+            Guid companyId, long mlUserId,
+            CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<PostSaleOrderSnapshot>>(
+            PostSaleOrders);
+
+    public Task<IReadOnlyList<PostSaleUnreadSnapshot>>
+        GetUnreadPostSaleAsync(
+            Guid companyId, long sellerId,
+            CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<PostSaleUnreadSnapshot>>(
+            PostSaleUnread);
+
+    public Task<IReadOnlyList<PostSaleMessageSnapshot>>
+        GetPostSaleMessagesAsync(
+            Guid companyId, string packId, long sellerId,
+            CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<PostSaleMessageSnapshot>>(
+            PostSaleMessages);
+
+    public Task<PostSaleMessageSnapshot?> GetPostSaleMessageAsync(
+        Guid companyId, string mlMessageId,
+        CancellationToken ct = default) =>
+        Task.FromResult(PostSaleMessages.FirstOrDefault(
+            message => message.MlMessageId == mlMessageId));
+
+    public Task<PostSaleMessageSnapshot> SendPostSaleMessageAsync(
+        Guid companyId, string packId, long sellerId,
+        long recipientUserId, string text,
+        CancellationToken ct = default)
+    {
+        if (SendPostSaleError is not null)
+            throw SendPostSaleError;
+        SentPostSale.Add((packId, sellerId, recipientUserId, text));
+        return Task.FromResult(new PostSaleMessageSnapshot(
+            "ml-sent-1", sellerId, recipientUserId, text, "sent",
+            DateTime.UtcNow, packId));
+    }
 }
 
 public sealed class FakeConnectionService : IMercadoLivreConnectionService
@@ -598,4 +657,212 @@ public sealed class FakeCompanyService : ICompanyService
     public Task<string> GenerateNewPasswordAsync(
         string username, Guid companyId, string role,
         CancellationToken ct = default) => Task.FromResult("");
+}
+
+public sealed class FakePostSaleRepository : IPostSaleRepository
+{
+    public Dictionary<Guid, PostSaleConversationDto> Conversations
+    { get; } = [];
+    public Dictionary<Guid, PostSaleMessageDto> Messages { get; } = [];
+
+    public Task<Guid> UpsertConversationAsync(
+        PostSaleConversationDto conversation,
+        CancellationToken ct = default)
+    {
+        var existing = Conversations.Values.FirstOrDefault(c =>
+            c.CompanyId == conversation.CompanyId
+            && c.PackId == conversation.PackId);
+        if (existing is not null)
+        {
+            Conversations[existing.Id] = conversation with
+            {
+                Id = existing.Id,
+                UnreadCount = existing.UnreadCount,
+                LastMessageAt = existing.LastMessageAt,
+                LastMessageText = existing.LastMessageText,
+                LastMessageDirection = existing.LastMessageDirection,
+                RecipientUserId = conversation.RecipientUserId != 0
+                    ? conversation.RecipientUserId
+                    : existing.RecipientUserId,
+            };
+            return Task.FromResult(existing.Id);
+        }
+        var id = conversation.Id == Guid.Empty
+            ? Guid.CreateVersion7() : conversation.Id;
+        Conversations[id] = conversation with { Id = id };
+        return Task.FromResult(id);
+    }
+
+    public Task<(IReadOnlyList<PostSaleConversationDto> Conversations,
+        long Total, long UnreadTotal)> ListConversationsAsync(
+        Guid companyId, string search, string filter, int offset,
+        int limit, CancellationToken ct = default)
+    {
+        var rows = Conversations.Values
+            .Where(c => c.CompanyId == companyId)
+            .Where(c => filter != "unread" || c.UnreadCount > 0)
+            .OrderByDescending(c => c.UnreadCount > 0)
+            .ThenByDescending(c => c.LastMessageAt)
+            .Skip(offset).Take(limit).ToList();
+        return Task.FromResult<(
+            IReadOnlyList<PostSaleConversationDto>, long, long)>((
+            rows, rows.Count,
+            Conversations.Values
+                .Where(c => c.CompanyId == companyId)
+                .Sum(c => (long)c.UnreadCount)));
+    }
+
+    public Task<PostSaleConversationDto?> GetConversationAsync(
+        Guid id, CancellationToken ct = default) =>
+        Task.FromResult(Conversations.GetValueOrDefault(id));
+
+    public Task<PostSaleConversationDto?> GetConversationByPackAsync(
+        Guid companyId, string packId, CancellationToken ct = default) =>
+        Task.FromResult(Conversations.Values.FirstOrDefault(c =>
+            c.CompanyId == companyId && c.PackId == packId));
+
+    public Task<IReadOnlyList<PostSaleMessageDto>> ListMessagesAsync(
+        Guid conversationId, int offset, int limit,
+        CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<PostSaleMessageDto>>(
+            Messages.Values
+                .Where(m => m.ConversationId == conversationId)
+                .OrderBy(m => m.MlCreatedAt ?? m.CreatedAt)
+                .Skip(offset).Take(limit).ToList());
+
+    public Task<PostSaleMessageDto?> GetMessageAsync(
+        Guid id, CancellationToken ct = default) =>
+        Task.FromResult(Messages.GetValueOrDefault(id));
+
+    public Task UpsertMlMessageAsync(
+        PostSaleMessageDto message, CancellationToken ct = default)
+    {
+        var existing = Messages.Values.FirstOrDefault(m =>
+            m.CompanyId == message.CompanyId
+            && m.MlMessageId == message.MlMessageId
+            && message.MlMessageId.Length > 0);
+        if (existing is not null)
+        {
+            Messages[existing.Id] = message with { Id = existing.Id };
+            return Task.CompletedTask;
+        }
+        var id = Guid.CreateVersion7();
+        Messages[id] = message with { Id = id };
+        if (Conversations.TryGetValue(
+                message.ConversationId, out var conversation))
+            Conversations[conversation.Id] = conversation with
+            {
+                RecipientUserId = message.Direction != "seller"
+                    && message.SenderUserId != 0
+                        ? message.SenderUserId
+                        : conversation.RecipientUserId,
+                UnreadCount = message.Direction != "seller"
+                    ? conversation.UnreadCount + 1
+                    : conversation.UnreadCount,
+                LastMessageAt = message.MlCreatedAt,
+                LastMessageText = message.MessageText,
+                LastMessageDirection = message.Direction,
+            };
+        return Task.CompletedTask;
+    }
+
+    public Task CreateLocalMessageAsync(
+        PostSaleMessageDto message, CancellationToken ct = default)
+    {
+        Messages[message.Id] = message;
+        return Task.CompletedTask;
+    }
+
+    public Task SetMessageSyncAsync(
+        Guid messageId, string syncStatus, string syncMessage,
+        string mlMessageId, DateTime? mlCreatedAt,
+        CancellationToken ct = default)
+    {
+        if (Messages.TryGetValue(messageId, out var message))
+            Messages[messageId] = message with
+            {
+                SyncStatus = syncStatus,
+                SyncMessage = syncMessage,
+                MlMessageId = mlMessageId.Length > 0
+                    ? mlMessageId : message.MlMessageId,
+                MlCreatedAt = mlCreatedAt ?? message.MlCreatedAt,
+            };
+        return Task.CompletedTask;
+    }
+
+    public Task MarkConversationReadAsync(
+        Guid conversationId, CancellationToken ct = default)
+    {
+        if (Conversations.TryGetValue(
+                conversationId, out var conversation))
+            Conversations[conversationId] = conversation with
+            {
+                UnreadCount = 0,
+            };
+        return Task.CompletedTask;
+    }
+
+    public Task SetConversationUnreadAsync(
+        Guid companyId, string packId, int unreadCount,
+        CancellationToken ct = default)
+    {
+        var conversation = Conversations.Values.FirstOrDefault(c =>
+            c.CompanyId == companyId && c.PackId == packId);
+        if (conversation is not null)
+            Conversations[conversation.Id] = conversation with
+            {
+                UnreadCount = unreadCount,
+            };
+        return Task.CompletedTask;
+    }
+}
+
+public sealed class FakePostSaleService : IPostSaleService
+{
+    public int SyncCompanyCalls { get; private set; }
+    public int SyncUnreadCalls { get; private set; }
+
+    public Task<PostSaleConversationsResponseDto> ListAsync(
+        Guid companyId, string search, string filter, int offset,
+        int limit, CancellationToken ct = default) =>
+        throw new NotImplementedException();
+
+    public Task<PostSaleConversationDetailDto> GetAsync(
+        Guid conversationId, Guid companyId,
+        IReadOnlyCollection<Guid>? allowedStoreIds,
+        CancellationToken ct = default) =>
+        throw new NotImplementedException();
+
+    public Task<PostSaleConversationDetailDto> RefreshAsync(
+        Guid conversationId, Guid companyId,
+        IReadOnlyCollection<Guid>? allowedStoreIds,
+        CancellationToken ct = default) =>
+        throw new NotImplementedException();
+
+    public Task<PostSaleMessageDto> SendAsync(
+        Guid conversationId, string username,
+        SendPostSaleMessageDto dto,
+        IReadOnlyCollection<Guid>? allowedStoreIds,
+        CancellationToken ct = default) =>
+        throw new NotImplementedException();
+
+    public Task<PostSaleMessageDto> RetryAsync(
+        Guid messageId, Guid companyId, string username,
+        IReadOnlyCollection<Guid>? allowedStoreIds,
+        CancellationToken ct = default) =>
+        throw new NotImplementedException();
+
+    public Task SyncCompanyAsync(
+        Guid companyId, CancellationToken ct = default)
+    {
+        SyncCompanyCalls++;
+        return Task.CompletedTask;
+    }
+
+    public Task SyncUnreadAsync(
+        Guid companyId, long sellerId, CancellationToken ct = default)
+    {
+        SyncUnreadCalls++;
+        return Task.CompletedTask;
+    }
 }

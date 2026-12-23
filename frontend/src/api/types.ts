@@ -72,6 +72,8 @@ export interface DispatchTodayItem {
   handling_deadline: string | null;
   overdue: boolean;
   date_closed: string | null;
+  pack_id?: string;
+  buyer_id?: number;
 }
 
 export interface DispatchTodayResponse {
@@ -433,4 +435,56 @@ export interface MlConnectionStatus {
   link_gate_passed: boolean;
   sync_required: boolean;
   can_manage_connection: boolean;
+}
+
+export interface PostSaleConversation {
+  id: string;
+  company_id: string;
+  pack_id: string;
+  order_id: string;
+  buyer_id: number;
+  buyer_nickname: string;
+  recipient_user_id: number;
+  product_title: string;
+  ml_item_id: string;
+  order_status: string;
+  shipment_status: string;
+  shipment_substatus: string;
+  handling_deadline: string | null;
+  unread_count: number;
+  last_message_at: string | null;
+  last_message_text: string;
+  last_message_direction: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PostSaleMessage {
+  id: string;
+  company_id: string;
+  conversation_id: string;
+  ml_message_id: string;
+  direction: "buyer" | "seller" | "agent" | string;
+  sender_user_id: number;
+  recipient_user_id: number;
+  message_text: string;
+  sync_status: "" | "queued" | "sending" | "sent" | "failed" | string;
+  sync_message: string;
+  sent_by: string;
+  ml_created_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PostSaleConversationsResponse {
+  conversations: PostSaleConversation[];
+  total: number;
+  unread_total: number;
+  local_integration: boolean;
+}
+
+export interface PostSaleConversationDetail {
+  conversation: PostSaleConversation;
+  messages: PostSaleMessage[];
+  refresh_error: string;
 }
