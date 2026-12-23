@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using AutoMapper;
 using FarolMl.Domain;
 using FarolMl.Domain.Interfaces;
 using FarolMl.Service.ExternalServices.MercadoLivre;
@@ -151,10 +152,10 @@ public sealed class PublishApiTests
         var service = new AdService(
             ads,
             new FakeSettingsRepository(),
-            new AutoMapper.MapperConfiguration(
+            new MapperConfiguration(
                 cfg => cfg.AddProfile<
-                    FarolMl.Domain.Profiles.DtoMappingProfile>())
-                .CreateMapper(),
+                    FarolMl.Domain.Profiles.DtoMappingProfile>(),
+                NullLoggerFactory.Instance).CreateMapper(),
             new FakeIntegrationService(),
             new FakeConnectionService(),
             new FakeOutboxService(),
