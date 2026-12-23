@@ -7,6 +7,7 @@ import { AdHtmlPreview } from "../ads/AdHtmlPreview";
 import { parsePriceInput, priceStockErrors } from "../ads/ad-helpers";
 import { FIELDS, buildAdHtml, suggestedAdText, type AdTemplate, type LookupProduct } from "../../lib/app-helpers";
 import { PHOTOS } from "../../lib/photos";
+import { uploadStagedPhoto } from "../../lib/photo-upload";
 import { CatalogSheetPicker } from "./CatalogSheetPicker";
 import { ScreenTutorial } from "../tutorial/ScreenTutorial";
 import type { CatalogSheet } from "../../api/types";
@@ -59,7 +60,7 @@ export function QuickRegistrationPage(props: {
 
   const [catalogSheet, setCatalogSheet] = useState<CatalogSheet | null>(null);
 
-  type StagedPhoto = { id: string; src: string; label: string; exampleKey: string | null };
+  type StagedPhoto = { id: string; src: string; label: string; exampleKey: string | null; file?: File | null };
   const [staged, setStaged] = useState<StagedPhoto[]>(() =>
     editing?.photo_key && PHOTOS[editing.photo_key]
       ? [
@@ -84,6 +85,7 @@ export function QuickRegistrationPage(props: {
       src: URL.createObjectURL(file),
       label: file.name,
       exampleKey: null,
+      file,
     }));
     setStaged((prev) => [...prev, ...next]);
   }
@@ -246,10 +248,10 @@ export function QuickRegistrationPage(props: {
 
   const saveMutation = useMutation({
     mutationFn: async () => {
-      const firstExample = staged.find((p) => p.exampleKey)?.exampleKey ?? null;
+      const uploadedPhotoKey = await uploadStagedPhoto(staged);
       const payload = {
         title: title.trim(),
-        photoKey: firstExample ?? editing?.photo_key ?? null,
+        photoKey: uploadedPhotoKey ?? editing?.photo_key ?? null,
         price: finalPriceValue,
         stock: stock.trim() === "" ? null : Number(stock),
         sku: sku.trim() === "" ? null : sku.trim(),

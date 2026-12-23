@@ -11,6 +11,15 @@ namespace FarolMl.Api.Controllers.V1;
 [Route("api/v1/files")]
 public sealed class FilesController(IFileService files) : ControllerBase
 {
+    [HttpPost]
+    public async Task<ActionResult<object>> Upload(
+        [FromBody] UploadLogoDto dto, CancellationToken ct)
+    {
+        var key = await files.SaveImageAsync(
+            dto.DataBase64, dto.MimeType, ct);
+        return Ok(new { key });
+    }
+
     [HttpGet("{key:guid}")]
     [Microsoft.AspNetCore.Authorization.AllowAnonymous]
     [EnableRateLimiting(SecurityHardening.PublicRead)]

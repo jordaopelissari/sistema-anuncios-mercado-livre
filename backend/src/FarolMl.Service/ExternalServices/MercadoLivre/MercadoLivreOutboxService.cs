@@ -68,8 +68,8 @@ public sealed class MercadoLivreOutboxService(
                 await outbox.FailCommandAsync(
                     command.Id, ex.Message,
                     DateTime.UtcNow.Add(delay), dead, ct);
-                if (dead)
-                    await MarkDeadAsync(command, ex.Message, ct);
+                await MarkFailedAsync(
+                    command, ex.Message, attempts, dead, ct);
                 log.LogWarning(ex,
                     "Comando outbox {CommandId} falhou na tentativa {Attempts}.",
                     command.Id, attempts);
@@ -197,16 +197,22 @@ public sealed class MercadoLivreOutboxService(
                 "na API e no Worker e recrie os dois.");
     }
 
-    private async Task MarkDeadAsync(
-        MlOutboxCommandDto command, string error, CancellationToken ct)
+    private async Task MarkFailedAsync(
+        MlOutboxCommandDto command, string error, int attempts,
+        bool dead, CancellationToken ct)
     {
         if (command.AggregateType != "ad") return;
         var ad = await ads.GetAsync(command.AggregateId, ct);
         if (ad is null) return;
-        ad.MlSyncStatus = "falhou";
-        ad.MlSyncMessage =
-            "Não foi possível concluir a sincronização com o Mercado Livre. " +
-            error;
+        ad.MlSyncStatus = dead ? "falhou" : "pendente";
+        ad.MlSyncMessage = dead
+            ? "Não foi possível concluir a sincronização com o " +
+              "Mercado Livre. " + error
+            : $"Tentativa {attempts} de publicação recusada: {error} " +
+              "Nova tentativa automática em instantes.";
+        if (dead && command.CommandType == "publish_ad"
+            && ad.MlId.Length == 0)
+            ad.Stage = "revisao";
         ad.UpdatedAt = DateTime.UtcNow;
         await ads.UpdateAsync(ad, ct);
     }

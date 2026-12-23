@@ -235,6 +235,8 @@ export const api = {
       body,
     });
   },
+  uploadPhoto: (args: { dataBase64: string; mimeType: string }) =>
+    rest<{ key: string }>("POST", "/api/v1/files", { body: args }),
   uploadBannerLogo: (args: {
     storeId: string;
     dataBase64: string;

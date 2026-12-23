@@ -365,6 +365,7 @@ public sealed class MercadoLivreApiIntegrationService(
                 "são obrigatórios para publicar no Mercado Livre.");
         var description = ad.Notes.Length > 0 ? ad.Notes : ad.Title;
         var pictures = await PictureSourcesAsync(ad, ct)
+            ?? await CatalogPictureSourcesAsync(ad, ct)
             ?? throw new AppException(
                 "Foto do produto é obrigatória para publicar no " +
                 "Mercado Livre. Adicione uma foto e tente de novo.");
@@ -632,6 +633,32 @@ public sealed class MercadoLivreApiIntegrationService(
             throw new AppException(
                 "Mercado Livre não devolveu o código da foto enviada.");
         return new[] { new { id = pictureId } };
+    }
+
+    private async Task<object?> CatalogPictureSourcesAsync(
+        AdDto ad, CancellationToken ct)
+    {
+        if (!ad.CatalogListing || ad.CatalogProductId.Length == 0)
+            return null;
+        var result = await SellerCallAsync(
+            ad.CompanyId,
+            token => JsonRequest(
+                HttpMethod.Get,
+                $"{tokens.ApiBaseUrl}/products/" +
+                Uri.EscapeDataString(ad.CatalogProductId), token), ct);
+        if (result.Status is < 200 or >= 300) return null;
+        using var json = JsonDocument.Parse(result.Body);
+        if (!json.RootElement.TryGetProperty("pictures", out var pictures)
+            || pictures.ValueKind != JsonValueKind.Array)
+            return null;
+        foreach (var picture in pictures.EnumerateArray())
+        {
+            var url = Str(picture, "secure_url");
+            if (url.Length == 0) url = Str(picture, "url");
+            if (url.Length > 0)
+                return new[] { new { source = url } };
+        }
+        return null;
     }
 
     private async Task CapturePictureUrlAsync(
