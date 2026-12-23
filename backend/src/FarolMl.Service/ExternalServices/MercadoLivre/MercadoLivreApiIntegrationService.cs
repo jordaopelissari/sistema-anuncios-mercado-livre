@@ -119,8 +119,33 @@ public sealed class MercadoLivreApiIntegrationService(
                 $"Mercado Livre recusou {what} ({result.Status})." +
                 (result.Status == 403
                     ? " Pode ser permissão/escopo do aplicativo ou da loja."
-                    : ""));
+                    : "") + ErrorDetail(result.Body));
         return JsonDocument.Parse(result.Body);
+    }
+
+    private static string ErrorDetail(string body)
+    {
+        try
+        {
+            using var json = JsonDocument.Parse(body);
+            var parts = new List<string>();
+            var message = Str(json.RootElement, "message");
+            if (message.Length > 0) parts.Add(message);
+            if (json.RootElement.TryGetProperty("cause", out var causes)
+                && causes.ValueKind == JsonValueKind.Array)
+                foreach (var cause in causes.EnumerateArray())
+                {
+                    var text = cause.ValueKind == JsonValueKind.Object
+                        ? Str(cause, "message") : "";
+                    if (text.Length > 0 && !parts.Contains(text))
+                        parts.Add(text);
+                    if (parts.Count >= 3) break;
+                }
+            var detail = string.Join(" ", parts);
+            return detail.Length == 0 ? ""
+                : " " + (detail.Length > 300 ? detail[..300] : detail);
+        }
+        catch (JsonException) { return ""; }
     }
 
     private static string Str(JsonElement el, string name) =>
@@ -333,29 +358,42 @@ public sealed class MercadoLivreApiIntegrationService(
     public async Task<PublishResult> PublishAdAsync(
         AdDto ad, CancellationToken ct = default)
     {
-
+        if (ad.Title.Trim().Length == 0 || ad.Price is null or <= 0
+            || ad.Stock is null or < 1)
+            throw new AppException(
+                "Título, preço maior que zero e estoque de pelo menos 1 " +
+                "são obrigatórios para publicar no Mercado Livre.");
         var description = ad.Notes.Length > 0 ? ad.Notes : ad.Title;
+        var pictures = await PictureSourcesAsync(ad, ct)
+            ?? throw new AppException(
+                "Foto do produto é obrigatória para publicar no " +
+                "Mercado Livre. Adicione uma foto e tente de novo.");
         if (ad.MlId.Length == 0)
         {
-
-            var payload = JsonSerializer.Serialize(new Dictionary<string, object?>
-            {
-                ["title"] = ad.Title,
-                ["category_id"] = config["MercadoLivre:DefaultCategoryId"]
-                    ?? "MLB1747",
-                ["price"] = ad.Price ?? 0,
-                ["currency_id"] = "BRL",
-                ["available_quantity"] = ad.Stock ?? 1,
-                ["buying_mode"] = "buy_it_now",
-                ["condition"] = ad.Condition == "usado" ? "used" : "new",
-                ["listing_type_id"] = config["MercadoLivre:ListingTypeId"]
-                    ?? "gold_special",
-                ["seller_custom_field"] = ad.Sku,
-                ["catalog_product_id"] = ad.CatalogListing
-                    && ad.CatalogProductId.Length > 0
-                    ? ad.CatalogProductId : null,
-                ["pictures"] = await PictureSourcesAsync(ad, ct),
-            });
+            var (categoryId, attributes) =
+                await CategoryAndAttributesAsync(ad, ct);
+            var payload = JsonSerializer.Serialize(
+                new Dictionary<string, object?>
+                {
+                    ["title"] = ad.Title,
+                    ["category_id"] = categoryId,
+                    ["price"] = ad.Price.Value,
+                    ["currency_id"] = "BRL",
+                    ["available_quantity"] = ad.Stock.Value,
+                    ["buying_mode"] = "buy_it_now",
+                    ["condition"] = ad.Condition == "usado"
+                        ? "used" : "new",
+                    ["listing_type_id"] =
+                        config["MercadoLivre:ListingTypeId"]
+                        ?? "gold_special",
+                    ["seller_custom_field"] = ad.Sku.Length > 0
+                        ? ad.Sku : null,
+                    ["catalog_product_id"] = ad.CatalogListing
+                        && ad.CatalogProductId.Length > 0
+                        ? ad.CatalogProductId : null,
+                    ["attributes"] = attributes,
+                    ["pictures"] = pictures,
+                });
             var result = await SellerCallAsync(
                 ad.CompanyId,
                 token => JsonRequest(
@@ -363,19 +401,24 @@ public sealed class MercadoLivreApiIntegrationService(
                     token, payload), ct);
             using var json = ParseOk(result, "a publicação do anúncio");
             var mlId = Str(json.RootElement, "id");
+            if (mlId.Length == 0)
+                throw new AppException(
+                    "Mercado Livre aceitou a publicação sem devolver " +
+                    "o código do anúncio.");
             await CapturePictureUrlAsync(ad, mlId, ct);
             await SendDescriptionAsync(ad.CompanyId, mlId, description, ct);
             return new PublishResult(true, mlId,
-                "Mercado Livre: anúncio publicado.");
+                "Mercado Livre: anúncio publicado pela API.");
         }
-        var update = JsonSerializer.Serialize(new Dictionary<string, object?>
-        {
-            ["title"] = ad.Title,
-            ["price"] = ad.Price ?? 0,
-            ["available_quantity"] = ad.Stock ?? 1,
-            ["status"] = "active",
-            ["pictures"] = await PictureSourcesAsync(ad, ct),
-        });
+        var update = JsonSerializer.Serialize(
+            new Dictionary<string, object?>
+            {
+                ["title"] = ad.Title,
+                ["price"] = ad.Price.Value,
+                ["available_quantity"] = ad.Stock.Value,
+                ["status"] = "active",
+                ["pictures"] = pictures,
+            });
         var updated = await SellerCallAsync(
             ad.CompanyId,
             token => JsonRequest(
@@ -385,9 +428,162 @@ public sealed class MercadoLivreApiIntegrationService(
         await CapturePictureUrlAsync(ad, ad.MlId, ct);
         await SendDescriptionAsync(ad.CompanyId, ad.MlId, description, ct);
         return new PublishResult(true, ad.MlId,
-            "Mercado Livre: anúncio atualizado.");
+            "Mercado Livre: anúncio atualizado pela API.");
     }
 
+    private async Task<(string CategoryId, List<object> Attributes)>
+        CategoryAndAttributesAsync(AdDto ad, CancellationToken ct)
+    {
+        var categoryId = "";
+        var attributes = new List<Dictionary<string, object?>>();
+        if (ad.CatalogListing && ad.CatalogProductId.Length > 0)
+        {
+            var product = await SellerCallAsync(
+                ad.CompanyId,
+                token => JsonRequest(
+                    HttpMethod.Get,
+                    $"{tokens.ApiBaseUrl}/products/" +
+                    Uri.EscapeDataString(ad.CatalogProductId), token), ct);
+            if (product.Status is >= 200 and < 300)
+            {
+                using var json = JsonDocument.Parse(product.Body);
+                categoryId = Str(json.RootElement, "category_id");
+                AddAttributes(attributes, json.RootElement);
+            }
+        }
+        if (categoryId.Length == 0)
+        {
+            var url = tokens.ApiBaseUrl +
+                "/sites/MLB/domain_discovery/search?q=" +
+                Uri.EscapeDataString(ad.Title);
+            var predicted = await SellerCallAsync(
+                ad.CompanyId,
+                token => JsonRequest(HttpMethod.Get, url, token), ct);
+            if (predicted.Status is >= 200 and < 300)
+            {
+                using var json = JsonDocument.Parse(predicted.Body);
+                if (json.RootElement.ValueKind == JsonValueKind.Array
+                    && json.RootElement.GetArrayLength() > 0)
+                {
+                    var first = json.RootElement[0];
+                    categoryId = Str(first, "category_id");
+                    AddAttributes(attributes, first);
+                }
+            }
+        }
+        if (categoryId.Length == 0)
+            categoryId = config["MercadoLivre:DefaultCategoryId"]
+                ?? throw new AppException(
+                    "Não foi possível identificar a categoria do produto " +
+                    "no Mercado Livre. Revise o título ou vincule uma " +
+                    "ficha de catálogo e tente de novo.");
+        await AddRequiredAttributesAsync(ad, categoryId, attributes, ct);
+        return (categoryId,
+            attributes.Cast<object>().ToList());
+    }
+
+    private static void AddAttributes(
+        List<Dictionary<string, object?>> attributes, JsonElement owner)
+    {
+        if (!owner.TryGetProperty("attributes", out var list)
+            || list.ValueKind != JsonValueKind.Array) return;
+        foreach (var attribute in list.EnumerateArray())
+        {
+            var id = Str(attribute, "id");
+            if (id.Length == 0
+                || attributes.Any(a => Equals(a["id"], id))) continue;
+            var valueId = Str(attribute, "value_id");
+            var valueName = Str(attribute, "value_name");
+            if (valueId.Length == 0 && valueName.Length == 0) continue;
+            attributes.Add(new Dictionary<string, object?>
+            {
+                ["id"] = id,
+                ["value_id"] = valueId.Length > 0 ? valueId : null,
+                ["value_name"] = valueName.Length > 0 ? valueName : null,
+            });
+        }
+    }
+
+    private async Task AddRequiredAttributesAsync(
+        AdDto ad, string categoryId,
+        List<Dictionary<string, object?>> attributes,
+        CancellationToken ct)
+    {
+        var result = await SellerCallAsync(
+            ad.CompanyId,
+            token => JsonRequest(
+                HttpMethod.Get,
+                $"{tokens.ApiBaseUrl}/categories/{categoryId}/attributes",
+                token), ct);
+        if (result.Status is < 200 or >= 300) return;
+        using var json = JsonDocument.Parse(result.Body);
+        if (json.RootElement.ValueKind != JsonValueKind.Array) return;
+        foreach (var attribute in json.RootElement.EnumerateArray())
+        {
+            var id = Str(attribute, "id");
+            if (id.Length == 0
+                || attributes.Any(a => Equals(a["id"], id))) continue;
+            var required = attribute.TryGetProperty("tags", out var tags)
+                && tags.ValueKind == JsonValueKind.Object
+                && ((tags.TryGetProperty("required", out var flag)
+                        && flag.ValueKind == JsonValueKind.True)
+                    || (tags.TryGetProperty(
+                            "catalog_required", out var catalogFlag)
+                        && catalogFlag.ValueKind == JsonValueKind.True));
+            var known = KnownAttributeValue(ad, id);
+            if (!required && known.Length == 0) continue;
+            var valueName = known.Length > 0
+                ? known : FallbackAttributeValue(ad, attribute);
+            if (valueName.Length == 0) continue;
+            var valueId = MatchingValueId(attribute, valueName);
+            attributes.Add(new Dictionary<string, object?>
+            {
+                ["id"] = id,
+                ["value_id"] = valueId.Length > 0 ? valueId : null,
+                ["value_name"] = valueId.Length > 0 ? null : valueName,
+            });
+        }
+    }
+
+    private static string KnownAttributeValue(AdDto ad, string id) =>
+        id switch
+        {
+            "GTIN" or "EAN" => ad.Barcode,
+            "SELLER_SKU" => ad.Sku,
+            "PART_NUMBER" => ad.PartNumber,
+            "OEM_CODE" or "OEM_PART_NUMBER" => ad.OemCode,
+            "BRAND" => ad.Title.Split(' ',
+                StringSplitOptions.RemoveEmptyEntries)
+                .FirstOrDefault() ?? "",
+            "MODEL" => ad.Title.Length > 60
+                ? ad.Title[..60] : ad.Title,
+            _ => "",
+        };
+
+    private static string FallbackAttributeValue(
+        AdDto ad, JsonElement attribute)
+    {
+        var valueType = Str(attribute, "value_type");
+        if (valueType == "boolean") return "Não";
+        if (attribute.TryGetProperty("values", out var values)
+            && values.ValueKind == JsonValueKind.Array
+            && values.GetArrayLength() > 0)
+            return Str(values[0], "name");
+        return valueType is "number" or "number_unit"
+            ? "1" : "Não informado";
+    }
+
+    private static string MatchingValueId(
+        JsonElement attribute, string valueName)
+    {
+        if (!attribute.TryGetProperty("values", out var values)
+            || values.ValueKind != JsonValueKind.Array) return "";
+        foreach (var value in values.EnumerateArray())
+            if (string.Equals(Str(value, "name"), valueName,
+                    StringComparison.OrdinalIgnoreCase))
+                return Str(value, "id");
+        return "";
+    }
 
     private async Task<object?> PictureSourcesAsync(
         AdDto ad, CancellationToken ct)
@@ -398,9 +594,44 @@ public sealed class MercadoLivreApiIntegrationService(
         if (file.ExternalUrl.Length > 0)
             return new[] { new { source = file.ExternalUrl } };
         if (file.ContentBase64.Length == 0) return null;
-        var baseUrl = (config["Api:BaseUrl"]
-            ?? "https://api.farolml.com.br").TrimEnd('/');
-        return new[] { new { source = $"{baseUrl}/api/v1/files/{key}" } };
+        byte[] bytes;
+        try { bytes = Convert.FromBase64String(file.ContentBase64); }
+        catch (FormatException)
+        {
+            throw new AppException(
+                "A foto do anúncio está inválida. Envie a foto de novo.");
+        }
+        var extension = file.MimeType switch
+        {
+            "image/png" => "png",
+            "image/webp" => "webp",
+            _ => "jpg",
+        };
+        var result = await SellerCallAsync(
+            ad.CompanyId,
+            token =>
+            {
+                var request = new HttpRequestMessage(
+                    HttpMethod.Post,
+                    tokens.ApiBaseUrl + "/pictures/items/upload");
+                request.Headers.Authorization =
+                    new AuthenticationHeaderValue("Bearer", token);
+                var form = new MultipartFormDataContent();
+                var content = new ByteArrayContent(bytes);
+                content.Headers.ContentType =
+                    new MediaTypeHeaderValue(
+                        file.MimeType.Length > 0
+                            ? file.MimeType : "image/jpeg");
+                form.Add(content, "file", $"photo.{extension}");
+                request.Content = form;
+                return request;
+            }, ct);
+        using var json = ParseOk(result, "o envio da foto do anúncio");
+        var pictureId = Str(json.RootElement, "id");
+        if (pictureId.Length == 0)
+            throw new AppException(
+                "Mercado Livre não devolveu o código da foto enviada.");
+        return new[] { new { id = pictureId } };
     }
 
     private async Task CapturePictureUrlAsync(

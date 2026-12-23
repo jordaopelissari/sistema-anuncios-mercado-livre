@@ -85,6 +85,8 @@ public sealed class AdService(
             UpdatedAt = now,
         };
         ApplyFields(ad, dto);
+        ad.MlId = "";
+        if (ad.Stage is "publicado" or "pausado") ad.Stage = "revisao";
         ValidatePriceAndStock(ad);
         var id = await ads.CreateAsync(ad, ct);
         await cache.InvalidateAsync(CacheService.RepublishCountKey(dto.CompanyId), ct);
@@ -97,7 +99,11 @@ public sealed class AdService(
         CancellationToken ct = default)
     {
         var ad = await GetOwnedAsync(id, allowedStoreIds, ct);
+        var mlId = ad.MlId;
+        var stage = ad.Stage;
         ApplyFields(ad, dto);
+        ad.MlId = mlId;
+        if (ad.Stage is "publicado" or "pausado") ad.Stage = stage;
         ValidatePriceAndStock(ad);
         await ads.UpdateAsync(ad, ct);
         await cache.InvalidateAsync(CacheService.RepublishCountKey(ad.CompanyId), ct);

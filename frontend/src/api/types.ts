@@ -31,7 +31,7 @@ export interface Ad {
   template_outdated: boolean;
   template_republished_at: string | null;
   market_price: number | null;
-  ml_sync_status: "sincronizado" | "falhou" | null;
+  ml_sync_status: "sincronizado" | "pendente" | "falhou" | null;
   ml_sync_message: string | null;
   created_at: string;
   updated_at: string;
@@ -273,7 +273,7 @@ export interface PriceAnalysisItem {
   comparables: number;
   deviation_pct: number;
   status: "ok" | "acima" | "abaixo";
-  ml_sync_status: "sincronizado" | "falhou" | null;
+  ml_sync_status: "sincronizado" | "pendente" | "falhou" | null;
   ml_sync_message: string | null;
 }
 

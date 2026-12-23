@@ -1,0 +1,179 @@
+using System.Net;
+using System.Text;
+using System.Text.Json;
+using FarolMl.Domain;
+using FarolMl.Domain.Interfaces;
+using FarolMl.Service.ExternalServices.MercadoLivre;
+using FarolMl.Service.Services;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging.Abstractions;
+using Xunit;
+
+namespace FarolMl.Tests;
+
+public sealed class PublishApiTests
+{
+    private sealed class Handler : HttpMessageHandler
+    {
+        public List<(string Method, string Url, string Body)> Calls = [];
+
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken ct)
+        {
+            var body = request.Content is null
+                ? "" : await request.Content.ReadAsStringAsync(ct);
+            var url = request.RequestUri!.ToString();
+            Calls.Add((request.Method.Method, url, body));
+            var json = url switch
+            {
+                var u when u.Contains("domain_discovery") =>
+                    """[{"category_id":"MLB1055","attributes":[{"id":"BRAND","value_name":"Apple"}]}]""",
+                var u when u.Contains("/categories/") =>
+                    """[{"id":"MODEL","value_type":"string","tags":{"required":true}},{"id":"GTIN","value_type":"string","tags":{"required":true}}]""",
+                var u when u.Contains("/pictures/items/upload") =>
+                    """{"id":"PIC123"}""",
+                var u when u.EndsWith("/items") =>
+                    """{"id":"MLB1234567890"}""",
+                var u when u.Contains("attributes=pictures") =>
+                    """{"pictures":[{"secure_url":"https://http2.mlstatic.com/pic.jpg"}]}""",
+                _ => """{}""",
+            };
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(
+                    json, Encoding.UTF8, "application/json"),
+            };
+        }
+    }
+
+    private sealed class Factory(Handler handler) : IHttpClientFactory
+    {
+        public HttpClient CreateClient(string name) =>
+            new(handler, disposeHandler: false);
+    }
+
+    private sealed class Tokens : IMercadoLivreTokenService
+    {
+        public string ClientId => "1";
+        public string ClientSecret => "secret";
+        public string RedirectUri => "https://example.com/callback";
+        public string ApiBaseUrl => "https://api.mercadolibre.com";
+        public string AuthBaseUrl => "https://auth.mercadolivre.com.br";
+        public void EnsureConfigured() { }
+        public Task<(string, string, int, string, long)> RequestTokenAsync(
+            Dictionary<string, string> form,
+            CancellationToken ct = default) =>
+            Task.FromResult(("app", "", 3600, "", 1L));
+        public Task<string> GetSellerTokenAsync(
+            Guid companyId, CancellationToken ct = default) =>
+            Task.FromResult("seller-token");
+        public void Invalidate(Guid companyId) { }
+    }
+
+    private sealed class Files : IFileRepository
+    {
+        public string ExternalUrl = "";
+        public Task<StoredFileDto?> GetAsync(
+            Guid key, CancellationToken ct = default) =>
+            Task.FromResult<StoredFileDto?>(new StoredFileDto
+            {
+                Key = key,
+                MimeType = "image/jpeg",
+                ContentBase64 = Convert.ToBase64String([1, 2, 3]),
+                ExternalUrl = ExternalUrl,
+            });
+        public Task SaveAsync(
+            StoredFileDto file, CancellationToken ct = default) =>
+            Task.CompletedTask;
+        public Task SetExternalUrlAsync(
+            Guid key, string externalUrl,
+            CancellationToken ct = default)
+        {
+            ExternalUrl = externalUrl;
+            return Task.CompletedTask;
+        }
+    }
+
+    [Fact]
+    public async Task PublishPostsRealItemWithCategoryAttributesAndPhoto()
+    {
+        var handler = new Handler();
+        var files = new Files();
+        var service = new MercadoLivreApiIntegrationService(
+            new Factory(handler),
+            new ConfigurationBuilder().Build(),
+            new Tokens(),
+            files,
+            NullLogger<MercadoLivreApiIntegrationService>.Instance);
+        var ad = new AdDto
+        {
+            Id = Guid.CreateVersion7(),
+            CompanyId = Guid.CreateVersion7(),
+            Title = "Apple iPhone 16 Pro Max 256GB",
+            PhotoKey = Guid.CreateVersion7(),
+            Price = 9999m,
+            Stock = 2,
+            Sku = "IPH16",
+            Barcode = "7890000000000",
+            Notes = "Descricao do anuncio",
+        };
+
+        var result = await service.PublishAdAsync(ad);
+
+        Assert.True(result.Updated);
+        Assert.Equal("MLB1234567890", result.MlId);
+        var post = Assert.Single(handler.Calls,
+            c => c.Method == "POST" && c.Url.EndsWith("/items"));
+        using var payload = JsonDocument.Parse(post.Body);
+        Assert.Equal("MLB1055",
+            payload.RootElement.GetProperty("category_id").GetString());
+        Assert.Equal(9999m,
+            payload.RootElement.GetProperty("price").GetDecimal());
+        Assert.Equal("PIC123", payload.RootElement
+            .GetProperty("pictures")[0].GetProperty("id").GetString());
+        var attributes = payload.RootElement.GetProperty("attributes")
+            .EnumerateArray()
+            .Select(a => a.GetProperty("id").GetString())
+            .ToList();
+        Assert.Contains("BRAND", attributes);
+        Assert.Contains("MODEL", attributes);
+        Assert.Contains("GTIN", attributes);
+        Assert.Contains(handler.Calls,
+            c => c.Url.Contains("/pictures/items/upload"));
+        Assert.Contains(handler.Calls,
+            c => c.Method == "PUT" && c.Url.Contains("/description"));
+    }
+
+    [Fact]
+    public async Task CreateAdIgnoresClientInventedMlIdAndStage()
+    {
+        var ads = new FakeAdRepository();
+        var service = new AdService(
+            ads,
+            new FakeSettingsRepository(),
+            new AutoMapper.MapperConfiguration(
+                cfg => cfg.AddProfile<
+                    FarolMl.Domain.Profiles.DtoMappingProfile>())
+                .CreateMapper(),
+            new FakeIntegrationService(),
+            new FakeConnectionService(),
+            new FakeOutboxService(),
+            new FakeMlConnectionRepository(),
+            new FakeCacheService());
+        var companyId = Guid.CreateVersion7();
+
+        var id = await service.CreateAsync(new AdUpsertDto
+        {
+            CompanyId = companyId,
+            Title = "Produto",
+            Price = 100m,
+            Stock = 1,
+            MlId = "MLB9999999999",
+            Stage = "publicado",
+            SentFields = ["title", "price", "stock", "ml_id", "stage"],
+        }, [companyId]);
+
+        Assert.Equal("", ads.Ads[id].MlId);
+        Assert.Equal("revisao", ads.Ads[id].Stage);
+    }
+}

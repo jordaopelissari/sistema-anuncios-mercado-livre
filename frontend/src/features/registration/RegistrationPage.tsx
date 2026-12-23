@@ -71,6 +71,7 @@ export function RegistrationPage(props: {
   const [catalogSheet, setCatalogSheet] = useState<CatalogSheet | null>(null);
 
   const [mlb, setMlb] = useState<string | null>(editing?.ml_id ?? null);
+  const [publishStatus, setPublishStatus] = useState<string>("");
   const [saveError, setSaveError] = useState<string | null>(null);
 
   const barcodeRef = useRef<HTMLInputElement>(null);
@@ -203,7 +204,7 @@ export function RegistrationPage(props: {
   }
 
   const saveMutation = useMutation({
-    mutationFn: async (mlbValue: string) => {
+    mutationFn: async () => {
       const firstExample = staged.find((p) => p.exampleKey)?.exampleKey ?? null;
       const payload = {
         title: title.trim(),
@@ -214,20 +215,35 @@ export function RegistrationPage(props: {
         barcode: barcode.trim() === "" ? null : barcode.trim(),
         partNumber: partNumber.trim() === "" ? null : partNumber.trim(),
         oemCode: oem.trim() === "" ? null : oem.trim(),
-        mlId: mlbValue,
-        stage: "publicado" as Stage,
+        mlId: editing?.ml_id ?? "",
+        stage: "revisao" as Stage,
         notes: notes.trim() === "" ? null : notes.trim(),
         condition: condition.toLowerCase(),
         catalogProductId: catalogSheet?.catalog_product_id ?? "",
         catalogListing: catalogSheet != null,
       };
-      return editing
-        ? await api.updateAd({ id: editing.id, ...payload })
-        : await api.createAd({ storeId: props.storeId, ...payload });
+      const adId = editing
+        ? (await api.updateAd({ id: editing.id, ...payload }), editing.id)
+        : (await api.createAd({ storeId: props.storeId, ...payload })).id;
+      await api.setAdStage({ id: adId, stage: "publicado" });
+      setPublishStatus("Publicação enviada ao Mercado Livre pela API. Aguardando confirmação…");
+      for (let attempt = 0; attempt < 45; attempt++) {
+        const ad = await api.getAd({ id: adId });
+        if (ad.ml_id) setMlb(ad.ml_id);
+        if (ad.ml_sync_status === "sincronizado" && ad.ml_id) {
+          setPublishStatus("Anúncio publicado no Mercado Livre pela API.");
+          return ad;
+        }
+        if (ad.ml_sync_status === "falhou")
+          throw new Error(ad.ml_sync_message ?? "O Mercado Livre recusou a publicação.");
+        await new Promise((resolve) => window.setTimeout(resolve, 2000));
+      }
+      setPublishStatus("Publicação registrada na fila do sistema; o Mercado Livre ainda não confirmou. Confira no painel em instantes.");
+      return null;
     },
     onSuccess: () => setStep(6),
-    onError: () =>
-      setSaveError("Não foi possível salvar o anúncio. Confira os campos e tente de novo."),
+    onError: (error) =>
+      setSaveError(error instanceof Error && error.message ? error.message : "Não foi possível publicar o anúncio. Confira os campos e tente de novo."),
   });
 
   function handleConfirmPublish() {
@@ -244,10 +260,7 @@ export function RegistrationPage(props: {
       return;
     }
     setSaveError(null);
-    const mlbValue =
-      mlb ?? `MLB${Math.floor(1000000000 + Math.random() * 8999999999)}`;
-    setMlb(mlbValue);
-    saveMutation.mutate(mlbValue);
+    saveMutation.mutate();
   }
 
   const inputClass =
@@ -993,11 +1006,7 @@ export function RegistrationPage(props: {
                 Anúncio na etapa Publicado
               </h2>
               <p className="mx-auto mt-1 max-w-md text-sm leading-relaxed text-[var(--dim)]">
-                O registro ficou salvo no painel com o número do anúncio. A
-                publicação no Mercado Livre em si continua sendo feita na
-                conversa, com o Chrome logado na conta STAND_DAS_PECAS — o
-                sistema organiza o fluxo e guarda o registro, sem publicar
-                sozinho pela API.
+{publishStatus || "Publicação enviada ao Mercado Livre pela API."}
               </p>
               <div className="mx-auto mt-4 flex max-w-sm flex-col gap-2 rounded-lg bg-[var(--bg)] px-4 py-3 text-left">
                 <p className="flex items-center justify-between gap-2 text-sm">
@@ -1007,7 +1016,7 @@ export function RegistrationPage(props: {
                 <p className="flex items-center justify-between gap-2 text-sm">
                   <span className="font-bold text-[var(--dim)]">Status</span>
                   <span className="rounded-full bg-[var(--info)] px-2.5 py-0.5 text-xs font-extrabold text-white">
-                    Ativo
+                    {mlb ? "Ativo" : "Aguardando confirmação"}
                   </span>
                 </p>
                 <p className="flex items-center justify-between gap-2 text-sm">
