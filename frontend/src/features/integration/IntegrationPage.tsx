@@ -172,9 +172,9 @@ export function AdminIntegrationPage(props: {
       );
     } catch {
       setBalanceError(
-        "O Mercado Pago recusou o saldo. Confira se o ID é do " +
-          "comprador de teste criado por este aplicativo e tente uma " +
-          "única vez de novo, sem repetir em sequência.",
+        "Não foi possível adicionar o saldo. Confira se o ID é do " +
+          "comprador de teste e se um vendedor de teste deste " +
+          "aplicativo está conectado a uma loja; não repita em sequência.",
       );
     } finally {
       setAddingBalance(false);
@@ -551,9 +551,10 @@ export function AdminIntegrationPage(props: {
               </h3>
               <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
                 Adiciona saldo do Mercado Pago ao comprador de teste para
-                pagar com saldo da conta e aprovar a compra simulada. Para
-                comprador já criado, informe o ID numérico (o número após
-                TESTUSER no apelido).
+                pagar com saldo da conta e aprovar a compra simulada, usando
+                o token OAuth do vendedor de teste conectado a uma loja.
+                Para comprador já criado, informe o ID numérico (o número
+                após TESTUSER no apelido).
               </p>
               <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_160px_auto]">
                 <label className="text-sm font-bold">
