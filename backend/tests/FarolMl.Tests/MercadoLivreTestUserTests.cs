@@ -50,6 +50,7 @@ public sealed class MercadoLivreTestUserTests
         public string Authorization { get; private set; } = "";
         public string RequestBody { get; private set; } = "";
         public HttpMethod Method { get; private set; } = HttpMethod.Get;
+        public Exception? Failure { get; set; }
 
         protected override async Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request, CancellationToken ct)
@@ -61,6 +62,7 @@ public sealed class MercadoLivreTestUserTests
             RequestBody = request.Content is null
                 ? ""
                 : await request.Content.ReadAsStringAsync(ct);
+            if (Failure is not null) throw Failure;
             return new HttpResponseMessage(status)
             {
                 Content = new StringContent(
@@ -238,6 +240,22 @@ public sealed class MercadoLivreTestUserTests
         Assert.Contains("status 403", error.Message);
         Assert.Contains("PA_UNAUTHORIZED", error.Message);
         Assert.DoesNotContain("raw-secret-detail", error.Message);
+    }
+
+    [Fact]
+    public async Task BalanceNetworkFailureIsUnknownOutcome()
+    {
+        var handler = new StubHandler(HttpStatusCode.NoContent, "")
+        {
+            Failure = new HttpRequestException("connection reset"),
+        };
+        var error = await Assert.ThrowsAsync<AppException>(
+            () => Build(new FakeTokens(), handler).AddBalanceAsync(
+                new AddMercadoLivreTestUserBalanceDto("123", 1000m)));
+        Assert.Equal(502, error.StatusCode);
+        Assert.Equal("ml_test_user_balance_unknown", error.Code);
+        Assert.Contains("Resultado desconhecido", error.Message);
+        Assert.Contains("Não repita", error.Message);
     }
 
     [Fact]
