@@ -21,7 +21,7 @@ public sealed class GlobalExceptionHandler(
             return true;
         if (http.Response.HasStarted) return false;
         var correlationId = ApiEnvelopeMiddleware.CorrelationId(http);
-        var (status, code, message) = Map(exception);
+        var (status, code, message) = Map(exception, http.Request.Path);
         if (status >= 500)
             log.LogError(exception,
                 "Falha não tratada. CorrelationId {CorrelationId} " +
@@ -34,6 +34,8 @@ public sealed class GlobalExceptionHandler(
                 correlationId, http.Request.Method, http.Request.Path,
                 status, code);
         http.Response.StatusCode = status;
+        if (code == "auth_unavailable")
+            http.Response.Headers.RetryAfter = "10";
         http.Response.ContentType = "application/json; charset=utf-8";
         await http.Response.WriteAsJsonAsync(
             ApiResult.Fail(code, message, correlationId), JsonOptions, ct);
@@ -41,8 +43,12 @@ public sealed class GlobalExceptionHandler(
     }
 
     private static (int Status, string Code, string Message) Map(
-        Exception exception) => exception switch
+        Exception exception, PathString path) => exception switch
     {
+        _ when IsAuthUnavailable(exception, path) =>
+            (StatusCodes.Status503ServiceUnavailable, "auth_unavailable",
+                "O login está temporariamente indisponível. " +
+                "Aguarde alguns segundos e tente de novo."),
         AppException app => (app.StatusCode, app.Code, app.Message),
         BadHttpRequestException bad => MapBadRequest(bad.StatusCode),
         JsonException or FormatException or OverflowException =>
@@ -51,6 +57,21 @@ public sealed class GlobalExceptionHandler(
         _ => (StatusCodes.Status500InternalServerError, "internal_error",
             "Algo deu errado ao processar a chamada."),
     };
+
+    private static bool IsAuthUnavailable(
+        Exception exception, PathString path)
+    {
+        if (!path.StartsWithSegments("/api/v1/auth")) return false;
+        for (var current = exception; current is not null;
+             current = current.InnerException)
+        {
+            if (current is HttpRequestException) return true;
+            if (current.Message.Contains("IDX20803")
+                || current.Message.Contains("IDX20804"))
+                return true;
+        }
+        return false;
+    }
 
     private static (int Status, string Code, string Message) MapBadRequest(
         int status) => status switch
