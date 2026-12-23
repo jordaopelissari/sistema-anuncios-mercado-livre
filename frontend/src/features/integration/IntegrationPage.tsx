@@ -171,12 +171,21 @@ export function AdminIntegrationPage(props: {
           "pague com saldo do Mercado Pago (account_money).",
       );
     } catch (error) {
+      const networkFailure =
+        error instanceof TypeError ||
+        (error instanceof Error &&
+          /load failed|failed to fetch|network/i.test(error.message));
       setBalanceError(
-        error instanceof Error && error.message
-          ? error.message
-          : "Não foi possível adicionar o saldo. Confira se o ID é " +
-              "do comprador de teste e se um vendedor de teste deste " +
-              "aplicativo está conectado a uma loja; não repita em sequência.",
+        networkFailure
+          ? "Resultado desconhecido: a conexão com a API caiu sem " +
+              "resposta e o saldo pode ou não ter sido creditado. " +
+              "Não repita a adição; confira o saldo do comprador de " +
+              "teste no checkout antes de tentar de novo."
+          : error instanceof Error && error.message
+            ? error.message
+            : "Não foi possível adicionar o saldo. Confira se o ID é " +
+                "do comprador de teste e se um vendedor de teste deste " +
+                "aplicativo está conectado a uma loja; não repita em sequência.",
       );
     } finally {
       setAddingBalance(false);

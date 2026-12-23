@@ -121,7 +121,34 @@ public sealed class MercadoLivreTestUserService(
         };
         request.Headers.Authorization =
             new AuthenticationHeaderValue("Bearer", accessToken);
-        using var response = await http.SendAsync(request, ct);
+        log.LogInformation(
+            "Adicionando saldo fictício de {Amount} ao comprador de " +
+            "teste {BuyerId} com o vendedor de teste {SellerId}.",
+            input.Amount, userId, seller.MlUserId);
+        HttpResponseMessage response;
+        try
+        {
+            response = await http.SendAsync(request, ct);
+        }
+        catch (Exception error) when (
+            error is HttpRequestException
+            || (error is TaskCanceledException
+                && !ct.IsCancellationRequested))
+        {
+            log.LogError(error,
+                "Resultado desconhecido ao adicionar saldo fictício " +
+                "de {Amount} ao comprador de teste {BuyerId} com o " +
+                "vendedor de teste {SellerId}: a chamada ao Mercado " +
+                "Pago falhou sem resposta.",
+                input.Amount, userId, seller.MlUserId);
+            throw new AppException(
+                "Resultado desconhecido: a chamada ao Mercado Pago " +
+                "falhou sem resposta e o saldo pode ou não ter sido " +
+                "creditado. Não repita a adição; confira o saldo do " +
+                "comprador de teste no checkout antes de tentar de novo.",
+                "ml_test_user_balance_unknown", 502);
+        }
+        using var _ = response;
         if (!response.IsSuccessStatusCode)
         {
             var providerCode = ProviderCode(
@@ -143,8 +170,11 @@ public sealed class MercadoLivreTestUserService(
                 "ml_test_user_balance_failed", 502);
         }
         log.LogInformation(
-            "Saldo fictício adicionado ao usuário de teste do " +
-            "Mercado Pago.");
+            "Saldo fictício de {Amount} adicionado ao comprador de " +
+            "teste {BuyerId} com o vendedor de teste {SellerId} " +
+            "(status {Status}).",
+            input.Amount, userId, seller.MlUserId,
+            (int)response.StatusCode);
         return input;
     }
 
