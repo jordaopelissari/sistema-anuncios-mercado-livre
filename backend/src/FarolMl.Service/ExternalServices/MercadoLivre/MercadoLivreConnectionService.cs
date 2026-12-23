@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Diagnostics.Metrics;
 using System.Text.Json;
 using Microsoft.Extensions.Configuration;
+using FarolMl.Service.ServiceExtensions;
 using Microsoft.Extensions.Logging;
 using FarolMl.Domain;
 
@@ -254,6 +255,10 @@ public sealed class MercadoLivreConnectionService(
         Guid companyId, Guid jobId, string kind,
         CancellationToken ct = default)
     {
+        using var partScope = LogPart.Scope(log, LogPart.Sync);
+        log.LogInformation(
+            "Sync: job {Kind} {JobId} empresa {CompanyId} iniciado.",
+            kind, jobId, companyId);
         var job = new MlImportJobDto
         {
             Id = jobId, CompanyId = companyId, Kind = kind,
@@ -296,6 +301,10 @@ public sealed class MercadoLivreConnectionService(
             await connections.UpdateImportJobAsync(job, ct);
             await connections.TouchSyncAsync(companyId, DateTime.UtcNow, ct);
             await linkGate.InvalidateAsync(companyId, ct);
+            log.LogInformation(
+                "Sync: job {Kind} {JobId} concluído, " +
+                "{Imported}/{Total} anúncio(s).",
+                kind, jobId, job.ImportedItems, job.TotalItems);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -330,6 +339,7 @@ public sealed class MercadoLivreConnectionService(
 
     public async Task RefreshTokensAsync(CancellationToken ct = default)
     {
+        using var partScope = LogPart.Scope(log, LogPart.Auth);
         if (IsLocal) return;
         foreach (var connection in await connections.ListConnectedAsync(ct))
         {
@@ -444,8 +454,13 @@ public sealed class MercadoLivreConnectionService(
     public async Task ProcessWebhookEventsAsync(
         CancellationToken ct = default)
     {
+        using var partScope = LogPart.Scope(log, LogPart.Webhook);
         var events = await connections.ClaimWebhookEventsAsync(
             50, DateTime.UtcNow, ct);
+        if (events.Count > 0)
+            log.LogInformation(
+                "Webhook: {Count} evento(s) reivindicado(s).",
+                events.Count);
         foreach (var webhookEvent in events)
         {
 

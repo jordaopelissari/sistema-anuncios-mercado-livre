@@ -10,7 +10,8 @@ public sealed class SystemService(
     ISystemRepository system,
     IMapper mapper,
     IConfiguration config,
-    ICacheService cache) : ISystemService
+    ICacheService cache,
+    IMlOutboxRepository outbox) : ISystemService
 {
     private string Mode =>
         config.GetValue("MercadoLivre:UseLocalIntegration", true)
@@ -48,6 +49,10 @@ public sealed class SystemService(
                 "Identificação simulada pela base de consulta (ICatalogAiService)."),
         ]);
     }
+
+    public Task<IReadOnlyList<OutboxCommandStatusDto>> GetOutboxAsync(
+        CancellationToken ct = default) =>
+        outbox.ListRecentAsync(50, ct);
 
     public async Task<CountsDto> GetCountsAsync(CancellationToken ct = default)
     {

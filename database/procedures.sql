@@ -1386,6 +1386,23 @@ BEGIN
 END;
 $$;
 
+CREATE OR REPLACE FUNCTION sp_ml_outbox_commands_recent(
+    p_limit integer)
+RETURNS TABLE (
+    id uuid, company_id uuid, aggregate_type text,
+    aggregate_id uuid, command_type text, status text,
+    attempts integer, last_error text, created_at timestamptz,
+    updated_at timestamptz, next_attempt_at timestamptz,
+    processed_at timestamptz)
+LANGUAGE sql AS $$
+    SELECT id, company_id, aggregate_type, aggregate_id,
+           command_type, status, attempts, last_error,
+           created_at, updated_at, next_attempt_at, processed_at
+    FROM ml_outbox_commands
+    ORDER BY created_at DESC, id DESC
+    LIMIT GREATEST(1, LEAST(p_limit, 100));
+$$;
+
 CREATE OR REPLACE PROCEDURE sp_ml_outbox_command_complete(
     p_id uuid, p_now timestamptz)
 LANGUAGE sql AS $$
