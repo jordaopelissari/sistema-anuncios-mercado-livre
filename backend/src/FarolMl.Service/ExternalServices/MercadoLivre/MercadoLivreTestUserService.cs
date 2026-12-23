@@ -105,8 +105,32 @@ public sealed class MercadoLivreTestUserService(
                 "loja antes de adicionar saldo: o Mercado Pago exige " +
                 "o token OAuth desse vendedor.",
                 "ml_test_seller_not_connected", 409);
-        var accessToken = await tokens.GetSellerTokenAsync(
-            seller.CompanyId, ct);
+        string accessToken;
+        using (var tokenTimeout = CancellationTokenSource
+                   .CreateLinkedTokenSource(ct))
+        {
+            tokenTimeout.CancelAfter(TimeSpan.FromSeconds(20));
+            try
+            {
+                accessToken = await tokens.GetSellerTokenAsync(
+                    seller.CompanyId, tokenTimeout.Token);
+            }
+            catch (Exception error) when (
+                error is HttpRequestException
+                || (error is TaskCanceledException
+                    && !ct.IsCancellationRequested))
+            {
+                log.LogError(error,
+                    "Timeout ao obter token do vendedor de teste " +
+                    "{SellerId} para adicionar saldo; nenhuma chamada " +
+                    "de saldo foi feita.", seller.MlUserId);
+                throw new AppException(
+                    "Não foi possível obter o token do vendedor de " +
+                    "teste a tempo. Nenhum saldo foi adicionado; " +
+                    "tente uma única vez de novo.",
+                    "ml_test_seller_token_timeout", 502);
+            }
+        }
         EnsureSellerTokenRelation(accessToken, seller);
         using var http = httpFactory.CreateClient("mercadolivre");
         using var request = new HttpRequestMessage(
@@ -116,7 +140,7 @@ public sealed class MercadoLivreTestUserService(
             "/account_money")
         {
             Content = new StringContent(
-                JsonSerializer.Serialize(new { amount = input.Amount.ToString("0.00", CultureInfo.InvariantCulture) }),
+                JsonSerializer.Serialize(new { amount = input.Amount }),
                 Encoding.UTF8, "application/json"),
         };
         request.Headers.Authorization =
@@ -126,9 +150,15 @@ public sealed class MercadoLivreTestUserService(
             "teste {BuyerId} com o vendedor de teste {SellerId}.",
             input.Amount, userId, seller.MlUserId);
         HttpResponseMessage response;
+        var startedAt = DateTime.UtcNow;
+        using var timeout = CancellationTokenSource
+            .CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(20));
         try
         {
-            response = await http.SendAsync(request, ct);
+            response = await http.SendAsync(
+                request, HttpCompletionOption.ResponseHeadersRead,
+                timeout.Token);
         }
         catch (Exception error) when (
             error is HttpRequestException
@@ -139,8 +169,9 @@ public sealed class MercadoLivreTestUserService(
                 "Resultado desconhecido ao adicionar saldo fictício " +
                 "de {Amount} ao comprador de teste {BuyerId} com o " +
                 "vendedor de teste {SellerId}: a chamada ao Mercado " +
-                "Pago falhou sem resposta.",
-                input.Amount, userId, seller.MlUserId);
+                "Pago falhou sem resposta em {ElapsedMs} ms.",
+                input.Amount, userId, seller.MlUserId,
+                (long)(DateTime.UtcNow - startedAt).TotalMilliseconds);
             throw new AppException(
                 "Resultado desconhecido: a chamada ao Mercado Pago " +
                 "falhou sem resposta e o saldo pode ou não ter sido " +
@@ -151,8 +182,15 @@ public sealed class MercadoLivreTestUserService(
         using var _ = response;
         if (!response.IsSuccessStatusCode)
         {
-            var providerCode = ProviderCode(
-                await response.Content.ReadAsStringAsync(ct));
+            var providerCode = "";
+            try
+            {
+                providerCode = ProviderCode(await response.Content
+                    .ReadAsStringAsync(timeout.Token));
+            }
+            catch (Exception error) when (
+                error is HttpRequestException
+                || error is TaskCanceledException) { }
             log.LogWarning(
                 "Mercado Pago recusou adicionar saldo ao usuário de " +
                 "teste com status {Status} e código {ProviderCode} " +

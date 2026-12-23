@@ -172,7 +172,7 @@ public sealed class MercadoLivreTestUserTests
         Assert.Equal(TestSellerCompanyId, tokens.SellerCompanyId);
         Assert.Equal("Bearer APP_USR-999-123-hash-456",
             handler.Authorization);
-        Assert.Contains("\"amount\":\"20000.00\"", handler.RequestBody);
+        Assert.Contains("\"amount\":20000", handler.RequestBody);
         Assert.Equal(20000m, result.Amount);
     }
 
