@@ -81,7 +81,6 @@ export const api = {
     companyName: string;
     ownerName: string;
     email: string;
-    password: string;
     plan: string;
     connectionMethod: string;
     secondFactor: "none" | "totp";

@@ -1,7 +1,9 @@
-# E-mail do sistema (reset de senha) — Resend
+# E-mail do sistema (ativação e reset de senha) — Resend
 
-O "Esqueci minha senha" e os e-mails de conta saem pelo Keycloak
-(realm `MP-IA`, tema de e-mail `mpia`, identidade FarolML).
+O e-mail de ativação do cadastro (confirmar endereço e criar a
+senha), o "Esqueci minha senha" e os demais e-mails de conta saem
+pelo Keycloak (realm `MP-IA`, tema de e-mail `mpia`, identidade
+FarolML).
 
 - **Desenvolvimento local:** MailHog, como sempre — nada muda. O
   e-mail aparece em http://localhost:8025.
@@ -78,8 +80,9 @@ Tudo no código já está pronto; só faltam os cadastros externos.
 1. Resend: conta, domínio `farolml.com.br` verificado (DKIM/SPF/
    DMARC no DNS), API key de envio.
 2. `.env` da VPS: `RESEND_API_KEY`, `EMAIL_FROM` e
-   `EMAIL_FROM_NAME` preenchidos; reiniciar a infra e testar o
-   reset de senha de ponta a ponta.
+   `EMAIL_FROM_NAME` preenchidos; reiniciar a infra e testar reset
+   de senha e ativação de cadastro de ponta a ponta. Só então ligar
+   `SIGNUP_EMAIL_ACTIVATION_ENABLED=true` e recriar a API.
 3. Google Cloud: projeto, consentimento OAuth publicado e OAuth
    client Web com as origens e o redirect de
    `docs/cadastro-planos-conexao.md`.

@@ -1,21 +1,39 @@
 # Cadastro público, planos e formas de conexão
 
+Jornada do cliente: compra o plano, cria a conta da loja, recebe um
+e-mail para confirmar o endereço e criar a senha, entra no painel,
+abre **Configurações** e conecta o Mercado Livre. O dashboard mostra
+o passo “Falta conectar o Mercado Livre” enquanto a loja não estiver
+conectada e o usuário tiver essa liberação.
+
 Botão **Assinar** da home abre o cadastro público: nome da loja,
 responsável, e-mail, forma de conexão e plano. Ao concluir, nasce a
 loja (company) e o usuário principal (super) já com as liberações do
 plano escolhido.
 
-## Pagamento: gancho pronto, cobrança depois
+## Pagamento: gate fechado até existir gateway
 
 Antes de criar a loja, o cadastro consulta
-`POST /api/v1/signup/payment-verification`. Hoje a implementação
-(`AlwaysPaidPaymentVerificationService`, atrás de
-`IPaymentVerificationService`) **sempre entende como pago e devolve o
-e-mail cadastrado** — decisão do Jordao em 2026-12-17 para o fluxo
-funcionar inteiro antes do gateway. Quando o pagamento real entrar,
-troca-se só essa implementação (checkout/webhook do gateway): o
-contrato continua "devolve o e-mail pago", e o cadastro só cria a
-loja com o e-mail que a verificação devolver.
+`POST /api/v1/signup/payment-verification` e o servidor re-verifica
+antes de gravar. Hoje **não há checkout/gateway real integrado**: a
+implementação (`ConfigurablePaymentVerificationService`, atrás de
+`IPaymentVerificationService`) só considera pago em ambiente local ou
+com `SIGNUP_ALLOW_UNVERIFIED_PAYMENT=true` (teste). Sem gateway, o
+cadastro pago fica fechado com erro honesto, mesmo se
+`SIGNUP_PUBLIC_ENABLED=true`.
+
+Flags de produção, todas fail-closed por padrão:
+
+- `SIGNUP_PUBLIC_ENABLED=true` abre a tela de cadastro.
+- `SIGNUP_ALLOW_UNVERIFIED_PAYMENT=true` é só para teste controlado;
+  nunca deixar ligada vendendo de verdade.
+- `SIGNUP_PAYMENT_GATEWAY_ENABLED=true` só depois de integrar
+  checkout, webhook e conciliação do gateway.
+- `SIGNUP_EMAIL_ACTIVATION_ENABLED=true` só depois de Resend
+  verificado e e-mail de ativação testado de ponta a ponta.
+
+`GET /api/v1/signup/options` expõe essa prontidão para a tela não
+prometer uma jornada que o servidor vai recusar.
 
 ## Planos = liberações iniciais do super usuário
 
@@ -36,17 +54,23 @@ loja com o e-mail que a verificação devolver.
 
 ## Forma de conexão (ninguém obrigado a duplo fator)
 
-No cadastro a pessoa escolhe como entra, e pode trocar depois em
-**Configurações → Plano e forma de conexão**:
+No cadastro a pessoa escolhe como entra. A escolha fica fixa depois
+do cadastro; Configurações mostra a forma atual em leitura.
 
-- **E-mail de conta Google** → oferece **Entrar com Google** (SSO).
-  A conta da loja nasce sem senha; o login Google é vinculado pelo
-  mesmo e-mail, sem duplicar conta.
-- **E-mail e senha** + duplo fator à escolha: **Google
-  Authenticator** (TOTP), **biometria/passkey** (WebAuthn — digital
-  ou rosto do aparelho) ou **nenhum por enquanto**. A escolha fica
-  registrada e o autenticador/biometria é ligado no primeiro acesso,
-  na tela segura de login.
+- **E-mail e senha** → o formulário **não pede senha**. O Keycloak
+  cria o super usuário sem credencial, com e-mail não verificado, e
+  envia `execute-actions-email` com `VERIFY_EMAIL` +
+  `UPDATE_PASSWORD` (link de 24 horas). Se o envio falhar, o usuário
+  recém-criado é removido e a loja não nasce. Duplo fator opcional:
+  **autenticador** (TOTP) ou **nenhum por enquanto**; TOTP escolhido
+  entra como `CONFIGURE_TOTP` no primeiro acesso.
+- **E-mail de conta Google** → oferece **Entrar com Google** (SSO),
+  quando ligado. A conta da loja nasce sem senha; o login Google é
+  vinculado pelo mesmo e-mail, sem duplicar conta.
+
+Sem `SIGNUP_EMAIL_ACTIVATION_ENABLED=true`, cadastro com senha é
+recusado antes de criar loja ou usuário: cliente pago não pode ficar
+preso sem receber o link de senha.
 
 ## Ligar o Google de verdade
 

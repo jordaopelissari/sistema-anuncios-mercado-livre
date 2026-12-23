@@ -20,7 +20,15 @@ public sealed class SignupService(
 {
 
     private bool PublicEnabled =>
-        config.GetValue("Signup:PublicEnabled", true);
+        config.GetValue("Signup:PublicEnabled", false);
+
+    private bool EmailActivationAvailable =>
+        config.GetValue("Signup:EmailActivationEnabled", false);
+
+    private bool PaymentAvailable =>
+        config.GetValue("MercadoLivre:UseLocalIntegration", true)
+        || config.GetValue("Signup:AllowUnverifiedPayment", false)
+        || config.GetValue("Signup:PaymentGatewayEnabled", false);
 
     private string EffectivePlan(string requested)
     {
@@ -34,13 +42,32 @@ public sealed class SignupService(
         if (!PublicEnabled)
             throw new AppException(
                 "O cadastro público está temporariamente fechado. " +
-                "Fale com a equipe do FarolML para assinar.");
+                "Fale com a equipe do FarolML para assinar.",
+                "signup_closed", 503);
+        if (!PaymentAvailable)
+            throw new AppException(
+                "A cobrança dos planos ainda não está liberada. " +
+                "Fale com a equipe do FarolML para assinar.",
+                "payment_not_available", 503);
+    }
+
+    private void EnsureEmailActivationAvailable()
+    {
+        if (!EmailActivationAvailable)
+            throw new AppException(
+                "O e-mail de ativação ainda não está liberado. " +
+                "Fale com a equipe do FarolML para assinar.",
+                "email_activation_not_available", 503);
     }
 
     private bool GoogleSsoAvailable =>
         (config["Auth:Google:ClientId"] ?? "").Length > 0;
 
-    public SignupOptionsDto GetOptions() => new(GoogleSsoAvailable);
+    public SignupOptionsDto GetOptions() => new(
+        GoogleSsoAvailable,
+        PublicEnabled,
+        EmailActivationAvailable,
+        PaymentAvailable);
 
     public Task<PaymentVerificationDto> VerifyPaymentAsync(
         string email, string plan, CancellationToken ct = default)
@@ -73,8 +100,8 @@ public sealed class SignupService(
             throw new AppException("Escolha como você vai entrar: Google ou e-mail e senha.");
         if (secondFactor is not ("none" or "totp"))
             throw new AppException("Escolha o duplo fator: nenhum ou autenticador.");
-        if (connection == "password" && dto.Password.Length < 8)
-            throw new AppException("A senha precisa de pelo menos 8 caracteres.");
+        if (connection == "password")
+            EnsureEmailActivationAvailable();
         if (connection == "google" && !GoogleSsoAvailable)
             throw new AppException(
                 "A entrada com Google ainda não está ligada — cadastre com e-mail e senha.");
@@ -93,9 +120,7 @@ public sealed class SignupService(
                 "conflict", 409);
 
         var now = DateTime.UtcNow;
-        var credentialPassword = connection == "google"
-            ? PasswordService.GeneratePassword(32)
-            : dto.Password;
+        var credentialPassword = PasswordService.GeneratePassword(32);
         var passwordHash = PasswordService.Hash(credentialPassword);
         var slug = Slugify(companyName);
         if (slug.Length < 2) slug = "loja";
@@ -104,13 +129,16 @@ public sealed class SignupService(
             ? Array.Empty<string>()
             : secondFactor switch
             {
-                "totp" => ["CONFIGURE_TOTP"],
-                _ => Array.Empty<string>(),
+                "totp" => ["VERIFY_EMAIL", "UPDATE_PASSWORD", "CONFIGURE_TOTP"],
+                _ => ["VERIFY_EMAIL", "UPDATE_PASSWORD"],
             };
-        var provisioning = await keycloak.CreateUserAsync(
-            email, email,
-            connection == "google" ? "" : dto.Password,
-            "comum", companyId, ct, ownerName, requiredActions);
+        var provisioning = connection == "google"
+            ? await keycloak.CreateUserAsync(
+                email, email, "", "comum", companyId, ct,
+                ownerName, requiredActions)
+            : await keycloak.CreateUserWithPasswordSetupEmailAsync(
+                email, email, "comum", companyId, ct,
+                ownerName, requiredActions);
         if (provisioning == KeycloakProvisioningStatus.Conflict)
             throw new AppException(
                 "Este e-mail já tem um acesso criado — entre com ele ou fale com a equipe do FarolML.",
@@ -159,7 +187,7 @@ public sealed class SignupService(
         return new SignupResponseDto(
             true, companyId, companyName, email, email, plan,
             connection, connection == "google" ? "none" : secondFactor,
-            true, GoogleSsoAvailable);
+            true, GoogleSsoAvailable, connection == "password");
     }
 
     private static string Slugify(string text)

@@ -168,12 +168,14 @@ Nenhuma chave versionada. Sem as variáveis, dev local segue igual.
 - CSP `default-src 'none'` nas respostas da API (exceto `/swagger`,
   só em dev/exposto de propósito). HTTPS forçado no host da API é
   regra da Cloudflare, fora do código.
-- Cadastro público fail-closed até existir gateway: em produção
-  `SIGNUP_PUBLIC_ENABLED=false` por padrão; pagamento só é
-  considerado pago com o mock ligado ou
-  `SIGNUP_ALLOW_UNVERIFIED_PAYMENT=true` (teste), e o signup
-  re-verifica o pagamento no servidor antes de criar a loja numa
-  única procedure transacional (`sp_signup_create_company`).
+- Cadastro público fail-closed até existir gateway e e-mail de
+  ativação: em produção `SIGNUP_PUBLIC_ENABLED=false`,
+  `SIGNUP_ALLOW_UNVERIFIED_PAYMENT=false`,
+  `SIGNUP_PAYMENT_GATEWAY_ENABLED=false` e
+  `SIGNUP_EMAIL_ACTIVATION_ENABLED=false` por padrão. Pagamento só é
+  considerado pago com o mock ligado ou a flag de teste; cadastro com
+  senha só abre com ativação por e-mail ligada. O signup re-verifica
+  pagamento e prontidão no servidor antes de criar a loja.
   `SIGNUP_FORCED_PLAN` trava o plano de todo cadastro.
 - Webhook do Mercado Livre só enfileira evento de `user_id` com loja
   conectada, `application_id` conferido quando o ClientId está

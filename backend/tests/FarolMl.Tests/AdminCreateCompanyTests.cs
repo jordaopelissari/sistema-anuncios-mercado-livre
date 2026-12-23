@@ -52,6 +52,18 @@ public sealed class AdminCreateCompanyTests
             return Task.FromResult(Status);
         }
 
+        public Task<KeycloakProvisioningStatus>
+            CreateUserWithPasswordSetupEmailAsync(
+                string username, string email, string role,
+                Guid companyId, CancellationToken ct = default,
+                string displayName = "", string[]? requiredActions = null)
+        {
+            RequiredActions = requiredActions ?? [];
+            CompanyId = companyId;
+            CreatedPassword = "";
+            return Task.FromResult(Status);
+        }
+
         public Task<bool> UpdatePasswordAsync(
             string username, string newPassword,
             CancellationToken ct = default, bool temporary = false)
