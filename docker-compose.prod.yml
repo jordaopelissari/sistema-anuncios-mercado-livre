@@ -120,6 +120,7 @@ services:
       Cache__Redis: redis:6379
     volumes:
       - apikeys:/app/data-protection-keys
+      - logs:/app/logs
     depends_on:
       redis:
         condition: service_healthy
@@ -173,6 +174,8 @@ services:
       QuartzJobs__OutboxProcessing__Enabled: ${WORKER_OUTBOX_ENABLED:-true}
       QuartzJobs__TokenRefresh__Enabled: ${WORKER_TOKEN_REFRESH_ENABLED:-true}
       QuartzJobs__Import__Enabled: ${WORKER_IMPORT_ENABLED:-true}
+    volumes:
+      - logs:/app/logs
     restart: unless-stopped
     networks:
       - mpia-net
@@ -186,3 +189,4 @@ services:
 
 volumes:
   apikeys:
+  logs:

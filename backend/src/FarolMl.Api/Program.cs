@@ -3,7 +3,9 @@ using FarolMl.Service.ServiceExtensions;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Logging.AddLogs(builder.Configuration);
+builder.Services.AddSerilogLogs(builder.Configuration,
+    LogPart.Api, builder.Environment.EnvironmentName,
+    initializeSentrySdk: false);
 builder.AddFarolMlApi();
 builder.Services.AddCache(builder.Configuration);
 builder.Services.AddRepositories();
