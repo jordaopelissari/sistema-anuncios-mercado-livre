@@ -13,13 +13,15 @@ public sealed class MercadoLivreTestUserTests
 {
     private sealed class FakeTokens : IMercadoLivreTokenService
     {
-        public string ClientId => "app-id";
+        public string ClientId => "999";
         public string ClientSecret => "app-secret";
         public string RedirectUri => "https://example.com/callback";
         public string ApiBaseUrl => "https://api.example.com";
         public string AuthBaseUrl => "https://auth.example.com";
         public Dictionary<string, string> Form { get; private set; } = [];
         public Guid SellerCompanyId { get; private set; }
+        public string SellerToken { get; set; } =
+            "APP_USR-999-123-hash-456";
         public void EnsureConfigured() { }
 
         public Task<(string AccessToken, string RefreshToken, int ExpiresIn,
@@ -35,7 +37,7 @@ public sealed class MercadoLivreTestUserTests
             Guid companyId, CancellationToken ct = default)
         {
             SellerCompanyId = companyId;
-            return Task.FromResult("seller-oauth-token");
+            return Task.FromResult(SellerToken);
         }
 
         public void Invalidate(Guid companyId) { }
@@ -166,8 +168,9 @@ public sealed class MercadoLivreTestUserTests
             handler.Url);
         Assert.Empty(tokens.Form);
         Assert.Equal(TestSellerCompanyId, tokens.SellerCompanyId);
-        Assert.Equal("Bearer seller-oauth-token", handler.Authorization);
-        Assert.Contains("\"amount\":20000", handler.RequestBody);
+        Assert.Equal("Bearer APP_USR-999-123-hash-456",
+            handler.Authorization);
+        Assert.Contains("\"amount\":\"20000.00\"", handler.RequestBody);
         Assert.Equal(20000m, result.Amount);
     }
 
@@ -227,11 +230,28 @@ public sealed class MercadoLivreTestUserTests
     public async Task BalanceErrorDoesNotLeakBody()
     {
         var handler = new StubHandler(HttpStatusCode.Forbidden,
-            "{\"message\":\"raw-secret-detail\"}");
+            "{\"code\":\"PA_UNAUTHORIZED\",\"message\":\"raw-secret-detail\"}");
         var error = await Assert.ThrowsAsync<AppException>(
             () => Build(new FakeTokens(), handler).AddBalanceAsync(
                 new AddMercadoLivreTestUserBalanceDto("123", 1000m)));
         Assert.Equal(502, error.StatusCode);
+        Assert.Contains("status 403", error.Message);
+        Assert.Contains("PA_UNAUTHORIZED", error.Message);
         Assert.DoesNotContain("raw-secret-detail", error.Message);
+    }
+
+    [Fact]
+    public async Task BalanceRefusesTokenFromAnotherSeller()
+    {
+        var handler = new StubHandler(HttpStatusCode.NoContent, "");
+        var tokens = new FakeTokens
+        {
+            SellerToken = "APP_USR-999-123-hash-789",
+        };
+        var error = await Assert.ThrowsAsync<AppException>(
+            () => Build(tokens, handler).AddBalanceAsync(
+                new AddMercadoLivreTestUserBalanceDto("123", 1000m)));
+        Assert.Equal("ml_test_seller_token_mismatch", error.Code);
+        Assert.Equal("", handler.Url);
     }
 }

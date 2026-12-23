@@ -170,11 +170,13 @@ export function AdminIntegrationPage(props: {
         "Saldo fictício adicionado. No checkout do comprador de teste, " +
           "pague com saldo do Mercado Pago (account_money).",
       );
-    } catch {
+    } catch (error) {
       setBalanceError(
-        "Não foi possível adicionar o saldo. Confira se o ID é do " +
-          "comprador de teste e se um vendedor de teste deste " +
-          "aplicativo está conectado a uma loja; não repita em sequência.",
+        error instanceof Error && error.message
+          ? error.message
+          : "Não foi possível adicionar o saldo. Confira se o ID é " +
+              "do comprador de teste e se um vendedor de teste deste " +
+              "aplicativo está conectado a uma loja; não repita em sequência.",
       );
     } finally {
       setAddingBalance(false);
