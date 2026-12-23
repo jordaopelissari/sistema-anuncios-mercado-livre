@@ -30,6 +30,23 @@ public sealed class SignupController(
         return await service.VerifyPaymentAsync(dto.Email, dto.Plan, ct);
     }
 
+    [HttpPost("payment-checkout")]
+    [EnableRateLimiting(SecurityHardening.SignupPayment)]
+    [RequestSizeLimit(16 * 1024)]
+    public async Task<ActionResult<PaymentCheckoutResponseDto>>
+        CreatePaymentCheckout(
+            [FromBody] SignupRequestDto dto, CancellationToken ct)
+    {
+        EnsureAnonymous();
+        var ip = SecurityHardening.ClientIp(HttpContext, config);
+        if (!await turnstile.ValidateAsync(dto.TurnstileToken, ip, ct))
+            throw new AppException(
+                "Confirme que você não é um robô e tente de novo.",
+                "captcha_failed", StatusCodes.Status400BadRequest);
+        return await service.CreatePaymentCheckoutAsync(
+            dto.Email, dto.Plan, ct);
+    }
+
     [HttpPost]
     [EnableRateLimiting(SecurityHardening.SignupCreate)]
     [RequestSizeLimit(16 * 1024)]

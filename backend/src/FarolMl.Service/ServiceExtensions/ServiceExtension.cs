@@ -7,6 +7,7 @@ using FarolMl.Domain.Profiles;
 using FarolMl.Repository.Profiles;
 using FarolMl.Service.ExternalServices;
 using FarolMl.Service.ExternalServices.MercadoLivre;
+using FarolMl.Service.ExternalServices.MercadoPago;
 using FarolMl.Service.Services;
 
 namespace FarolMl.Service.ServiceExtensions;
@@ -47,6 +48,16 @@ public static class ServiceExtension
             ManagerAccessLinkService>();
         services.AddScoped<IPaymentVerificationService,
             ConfigurablePaymentVerificationService>();
+        services.AddScoped<IPaymentCheckoutService,
+            PaymentCheckoutService>();
+        services.AddScoped<IPaymentWebhookService,
+            PaymentWebhookService>();
+        services.AddScoped<IPaymentReconciliationService,
+            PaymentReconciliationService>();
+        services.AddScoped<IMercadoPagoGatewayService,
+            MercadoPagoGatewayService>();
+        services.AddHttpClient("mercadopago", client =>
+            client.Timeout = TimeSpan.FromSeconds(15));
         services.AddScoped<ICatalogAiService, CatalogAiService>();
         services.AddScoped<IKeycloakProvisioningService,
             KeycloakProvisioningService>();

@@ -24,6 +24,7 @@ import type {
   SalesStatusResponse,
   ReportResponse,
   RepublishResponse,
+  PaymentCheckout,
   PaymentVerification,
   SignupOptions,
   SignupResponse,
@@ -80,6 +81,15 @@ export const api = {
     rest<SignupOptions>("GET", "/api/v1/signup/options", { public: true }),
   verifySignupPayment: (args: { email: string; plan: string }) =>
     rest<PaymentVerification>("POST", "/api/v1/signup/payment-verification", {
+      body: args,
+      public: true,
+    }),
+  createSignupPaymentCheckout: (args: {
+    email: string;
+    plan: string;
+    turnstileToken?: string;
+  }) =>
+    rest<PaymentCheckout>("POST", "/api/v1/signup/payment-checkout", {
       body: args,
       public: true,
     }),

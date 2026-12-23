@@ -37,7 +37,11 @@ export function App() {
   const queryClient = useQueryClient();
   const [session, setSession] = useState<SessionUser | null>(null);
   const [sessionChecked, setSessionChecked] = useState(false);
-  const [page, setPage] = useState<Page>("home");
+  const [page, setPage] = useState<Page>(() =>
+    new URLSearchParams(window.location.search).has("payment")
+      ? "signup"
+      : "home",
+  );
   const [filter, setFilter] = useState<Stage | "all">("all");
   const [search, setSearch] = useState("");
 
@@ -46,7 +50,19 @@ export function App() {
   const [registrationMode, setRegistrationMode] = useState<RegistrationMode | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<Ad | null>(null);
 
-  const [signupPlan, setSignupPlan] = useState<PlanId>("medium");
+  const [signupPlan, setSignupPlan] = useState<PlanId>(() => {
+    const draft = sessionStorage.getItem("farolml-signup-draft");
+    if (draft) {
+      try {
+        const plan = (JSON.parse(draft) as { plan?: string }).plan;
+        if (plan === "basic" || plan === "medium" || plan === "complete")
+          return plan;
+      } catch {
+        sessionStorage.removeItem("farolml-signup-draft");
+      }
+    }
+    return "medium";
+  });
   const [loginError, setLoginError] = useState(false);
 
   const [descriptionAd, setDescriptionAd] = useState<Ad | null>(null);

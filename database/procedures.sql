@@ -2226,3 +2226,246 @@ LANGUAGE sql AS $$
         updated_at = p_now
     WHERE company_id = p_company AND pack_id = p_pack_id;
 $$;
+
+CREATE OR REPLACE PROCEDURE sp_payment_checkout_create(
+    p_id uuid, p_email text, p_plan text, p_amount numeric,
+    p_currency text, p_external_reference text,
+    p_expires_at timestamptz, p_now timestamptz)
+LANGUAGE sql AS $$
+    INSERT INTO payment_checkouts (
+        id, email, plan, amount, currency, external_reference,
+        preference_id, init_point, status, expires_at,
+        created_at, updated_at)
+    VALUES (
+        p_id, lower(p_email), p_plan, p_amount, p_currency,
+        p_external_reference, '', '', 'pending', p_expires_at,
+        p_now, p_now)
+    ON CONFLICT (external_reference) DO NOTHING;
+$$;
+
+CREATE OR REPLACE PROCEDURE sp_payment_checkout_set_preference(
+    p_id uuid, p_preference_id text, p_init_point text,
+    p_now timestamptz)
+LANGUAGE sql AS $$
+    UPDATE payment_checkouts
+    SET preference_id = p_preference_id,
+        init_point = p_init_point,
+        updated_at = p_now
+    WHERE id = p_id AND status = 'pending';
+$$;
+
+CREATE OR REPLACE PROCEDURE sp_payment_checkout_set_status(
+    p_id uuid, p_status text, p_now timestamptz)
+LANGUAGE sql AS $$
+    UPDATE payment_checkouts
+    SET status = p_status, updated_at = p_now
+    WHERE id = p_id AND status = 'pending';
+$$;
+
+CREATE OR REPLACE FUNCTION sp_payment_checkout_get_open(
+    p_email text, p_plan text, p_amount numeric, p_currency text,
+    p_now timestamptz)
+RETURNS TABLE (
+    id uuid, email text, plan text, amount numeric, currency text,
+    external_reference text, preference_id text, init_point text,
+    status text, expires_at timestamptz, paid_at timestamptz,
+    consumed_at timestamptz, created_at timestamptz,
+    updated_at timestamptz)
+LANGUAGE sql AS $$
+    SELECT c.id, c.email, c.plan, c.amount, c.currency,
+           c.external_reference, c.preference_id, c.init_point,
+           c.status, c.expires_at, c.paid_at, c.consumed_at,
+           c.created_at, c.updated_at
+    FROM payment_checkouts c
+    WHERE lower(c.email) = lower(p_email)
+      AND c.plan = p_plan
+      AND c.amount = p_amount
+      AND c.currency = p_currency
+      AND c.status = 'pending'
+      AND c.preference_id <> ''
+      AND c.init_point <> ''
+      AND c.expires_at > p_now
+    ORDER BY c.created_at DESC
+    LIMIT 1;
+$$;
+
+CREATE OR REPLACE FUNCTION sp_payment_checkout_get_by_external_reference(
+    p_external_reference text)
+RETURNS TABLE (
+    id uuid, email text, plan text, amount numeric, currency text,
+    external_reference text, preference_id text, init_point text,
+    status text, expires_at timestamptz, paid_at timestamptz,
+    consumed_at timestamptz, created_at timestamptz,
+    updated_at timestamptz)
+LANGUAGE sql AS $$
+    SELECT c.id, c.email, c.plan, c.amount, c.currency,
+           c.external_reference, c.preference_id, c.init_point,
+           c.status, c.expires_at, c.paid_at, c.consumed_at,
+           c.created_at, c.updated_at
+    FROM payment_checkouts c
+    WHERE c.external_reference = p_external_reference
+    LIMIT 1;
+$$;
+
+CREATE OR REPLACE FUNCTION sp_payment_checkout_get_paid(
+    p_email text, p_plan text)
+RETURNS TABLE (
+    id uuid, email text, plan text, amount numeric, currency text,
+    external_reference text, preference_id text, init_point text,
+    status text, expires_at timestamptz, paid_at timestamptz,
+    consumed_at timestamptz, created_at timestamptz,
+    updated_at timestamptz)
+LANGUAGE sql AS $$
+    SELECT c.id, c.email, c.plan, c.amount, c.currency,
+           c.external_reference, c.preference_id, c.init_point,
+           c.status, c.expires_at, c.paid_at, c.consumed_at,
+           c.created_at, c.updated_at
+    FROM payment_checkouts c
+    WHERE lower(c.email) = lower(p_email)
+      AND c.plan = p_plan
+      AND c.status = 'paid'
+      AND c.consumed_at IS NULL
+      AND EXISTS (
+          SELECT 1 FROM payment_transactions t
+          WHERE t.checkout_id = c.id
+            AND t.status = 'approved'
+            AND t.currency = c.currency
+            AND t.amount >= c.amount)
+    ORDER BY c.paid_at DESC NULLS LAST, c.created_at DESC
+    LIMIT 1;
+$$;
+
+CREATE OR REPLACE FUNCTION sp_payment_checkout_claim_reconciliation(
+    p_email text, p_plan text, p_now timestamptz)
+RETURNS TABLE (
+    id uuid, email text, plan text, amount numeric, currency text,
+    external_reference text, preference_id text, init_point text,
+    status text, expires_at timestamptz, paid_at timestamptz,
+    consumed_at timestamptz, created_at timestamptz,
+    updated_at timestamptz)
+LANGUAGE plpgsql AS $$
+BEGIN
+    RETURN QUERY
+    UPDATE payment_checkouts c
+    SET last_reconciled_at = p_now, updated_at = p_now
+    WHERE c.id = (
+        SELECT p.id FROM payment_checkouts p
+        WHERE lower(p.email) = lower(p_email)
+          AND p.plan = p_plan
+          AND p.status = 'pending'
+          AND (p.last_reconciled_at IS NULL
+               OR p.last_reconciled_at <= p_now - interval '30 seconds')
+        ORDER BY p.created_at DESC
+        LIMIT 1
+        FOR UPDATE SKIP LOCKED)
+    RETURNING c.id, c.email, c.plan, c.amount, c.currency,
+              c.external_reference, c.preference_id, c.init_point,
+              c.status, c.expires_at, c.paid_at, c.consumed_at,
+              c.created_at, c.updated_at;
+END;
+$$;
+
+CREATE OR REPLACE PROCEDURE sp_payment_transaction_upsert(
+    p_checkout_id uuid, p_provider_payment_id text,
+    p_external_reference text, p_email text, p_plan text,
+    p_amount numeric, p_currency text, p_status text,
+    p_status_detail text, p_approved_at timestamptz,
+    p_now timestamptz)
+LANGUAGE plpgsql AS $$
+BEGIN
+    INSERT INTO payment_transactions (
+        checkout_id, provider, provider_payment_id,
+        external_reference, email, plan, amount, currency,
+        status, status_detail, approved_at, created_at, updated_at)
+    VALUES (
+        p_checkout_id, 'mercadopago', p_provider_payment_id,
+        COALESCE(p_external_reference, ''), lower(COALESCE(p_email, '')),
+        COALESCE(p_plan, ''), COALESCE(p_amount, 0),
+        COALESCE(p_currency, ''), COALESCE(p_status, ''),
+        COALESCE(p_status_detail, ''), p_approved_at, p_now, p_now)
+    ON CONFLICT (provider, provider_payment_id) DO UPDATE SET
+        checkout_id = COALESCE(
+            EXCLUDED.checkout_id, payment_transactions.checkout_id),
+        external_reference = CASE
+            WHEN EXCLUDED.external_reference <> ''
+            THEN EXCLUDED.external_reference
+            ELSE payment_transactions.external_reference END,
+        email = CASE
+            WHEN EXCLUDED.email <> '' THEN EXCLUDED.email
+            ELSE payment_transactions.email END,
+        plan = CASE
+            WHEN EXCLUDED.plan <> '' THEN EXCLUDED.plan
+            ELSE payment_transactions.plan END,
+        amount = EXCLUDED.amount,
+        currency = EXCLUDED.currency,
+        status = EXCLUDED.status,
+        status_detail = EXCLUDED.status_detail,
+        approved_at = COALESCE(
+            EXCLUDED.approved_at, payment_transactions.approved_at),
+        updated_at = p_now;
+    IF p_checkout_id IS NOT NULL THEN
+        UPDATE payment_checkouts c
+        SET status = CASE
+                WHEN c.consumed_at IS NOT NULL THEN 'consumed'
+                WHEN EXISTS (
+                    SELECT 1 FROM payment_transactions t
+                    WHERE t.checkout_id = c.id
+                      AND t.status = 'approved'
+                      AND t.currency = c.currency
+                      AND t.amount >= c.amount)
+                THEN 'paid'
+                WHEN c.status = 'paid' THEN 'pending'
+                ELSE c.status END,
+            paid_at = CASE
+                WHEN EXISTS (
+                    SELECT 1 FROM payment_transactions t
+                    WHERE t.checkout_id = c.id
+                      AND t.status = 'approved'
+                      AND t.currency = c.currency
+                      AND t.amount >= c.amount)
+                THEN COALESCE(c.paid_at, p_approved_at, p_now)
+                ELSE c.paid_at END,
+            updated_at = p_now
+        WHERE c.id = p_checkout_id;
+    END IF;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION sp_payment_checkout_consume(
+    p_email text, p_plan text, p_now timestamptz)
+RETURNS boolean
+LANGUAGE plpgsql AS $$
+DECLARE
+    v_updated integer;
+BEGIN
+    UPDATE payment_checkouts c
+    SET status = 'consumed', consumed_at = p_now, updated_at = p_now
+    WHERE c.id = (
+        SELECT p.id FROM payment_checkouts p
+        WHERE lower(p.email) = lower(p_email)
+          AND p.plan = p_plan
+          AND p.status = 'paid'
+          AND p.consumed_at IS NULL
+        ORDER BY p.paid_at DESC NULLS LAST, p.created_at DESC
+        LIMIT 1
+        FOR UPDATE SKIP LOCKED);
+    GET DIAGNOSTICS v_updated = ROW_COUNT;
+    RETURN v_updated > 0;
+END;
+$$;
+
+CREATE OR REPLACE PROCEDURE sp_payment_webhook_event_record(
+    p_request_id text, p_provider_payment_id text, p_action text,
+    p_result text, p_now timestamptz)
+LANGUAGE sql AS $$
+    INSERT INTO payment_webhook_events (
+        provider, request_id, provider_payment_id, action, result,
+        received_at)
+    VALUES (
+        'mercadopago', COALESCE(p_request_id, ''),
+        COALESCE(p_provider_payment_id, ''),
+        COALESCE(p_action, ''), COALESCE(p_result, ''), p_now)
+    ON CONFLICT (provider, request_id) WHERE request_id <> ''
+    DO UPDATE SET result = EXCLUDED.result,
+                  received_at = EXCLUDED.received_at;
+$$;

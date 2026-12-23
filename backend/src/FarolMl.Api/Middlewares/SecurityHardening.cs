@@ -11,6 +11,8 @@ public static class SecurityHardening
     public const string SignupPayment = "public-signup-payment";
     public const string LegacyLogin = "public-legacy-login";
     public const string Webhook = "public-ml-webhook";
+    public const string MercadoPagoWebhook =
+        "public-mercadopago-webhook";
     public const string PublicRead = "public-read";
     public const string Health = "public-health";
     public const string ManualSync = "authenticated-ml-manual-sync";
@@ -77,6 +79,9 @@ public static class SecurityHardening
                 permitLimit: 10, windowSeconds: 60);
 
             AddPolicy(o, config, Webhook,
+                permitLimit: 600, windowSeconds: 60);
+
+            AddPolicy(o, config, MercadoPagoWebhook,
                 permitLimit: 600, windowSeconds: 60);
 
             AddPolicy(o, config, PublicRead,

@@ -15,6 +15,7 @@ public sealed class SignupService(
     ISignupRepository signup,
     IKeycloakProvisioningService keycloak,
     IPaymentVerificationService payment,
+    IPaymentCheckoutService paymentCheckout,
     ICacheService cache,
     IConfiguration config) : ISignupService
 {
@@ -28,7 +29,7 @@ public sealed class SignupService(
     private bool PaymentAvailable =>
         config.GetValue("MercadoLivre:UseLocalIntegration", true)
         || config.GetValue("Signup:AllowUnverifiedPayment", false)
-        || config.GetValue("Signup:PaymentGatewayEnabled", false);
+        || payment.CheckoutAvailable;
 
     private string EffectivePlan(string requested)
     {
@@ -67,7 +68,8 @@ public sealed class SignupService(
         GoogleSsoAvailable,
         PublicEnabled,
         EmailActivationAvailable,
-        PaymentAvailable);
+        PaymentAvailable,
+        payment.CheckoutAvailable);
 
     public Task<PaymentVerificationDto> VerifyPaymentAsync(
         string email, string plan, CancellationToken ct = default)
@@ -76,7 +78,19 @@ public sealed class SignupService(
         ValidateEmail(email);
         var effectivePlan = EffectivePlan(plan.Trim().ToLowerInvariant());
         ValidatePlan(effectivePlan);
-        return payment.VerifyAsync(email, effectivePlan, ct);
+        return payment.VerifyAsync(
+            email.Trim().ToLowerInvariant(), effectivePlan, ct);
+    }
+
+    public Task<PaymentCheckoutResponseDto> CreatePaymentCheckoutAsync(
+        string email, string plan, CancellationToken ct = default)
+    {
+        EnsurePublicEnabled();
+        ValidateEmail(email);
+        var effectivePlan = EffectivePlan(plan.Trim().ToLowerInvariant());
+        ValidatePlan(effectivePlan);
+        return paymentCheckout.CreateCheckoutAsync(
+            email.Trim().ToLowerInvariant(), effectivePlan, ct);
     }
 
     public async Task<SignupResponseDto> SignupAsync(
@@ -183,6 +197,7 @@ public sealed class SignupService(
             throw new AppException(
                 "Não foi possível criar a loja agora. Tente de novo.");
 
+        await payment.ConsumeAsync(email, plan, ct);
         await cache.InvalidateAsync(CacheService.CompaniesKey, ct);
         return new SignupResponseDto(
             true, companyId, companyName, email, email, plan,

@@ -40,29 +40,36 @@ responsável, e-mail, forma de conexão e plano. Ao concluir, nasce a
 loja (company) e o usuário principal (super) já com as liberações do
 plano escolhido.
 
-## Pagamento: gate fechado até existir gateway
+## Pagamento: gateway Mercado Pago pronto, desligado por padrão
 
 Antes de criar a loja, o cadastro consulta
 `POST /api/v1/signup/payment-verification` e o servidor re-verifica
-antes de gravar. Hoje **não há checkout/gateway real integrado**: a
-implementação (`ConfigurablePaymentVerificationService`, atrás de
-`IPaymentVerificationService`) só considera pago em ambiente local ou
-com `SIGNUP_ALLOW_UNVERIFIED_PAYMENT=true` (teste). Sem gateway, o
-cadastro pago fica fechado com erro honesto, mesmo se
-`SIGNUP_PUBLIC_ENABLED=true`.
+antes de gravar. O gateway do Mercado Pago (Checkout Pro, webhook
+com assinatura validada e conciliação idempotente) está
+implementado atrás de `IPaymentVerificationService` — detalhe e
+checklist de ativação em `docs/mercado-pago-gateway.md`. Ele nasce
+**desligado** (fail-closed): sem as flags e segredos, nenhum
+checkout é criado e só ambiente local ou
+`SIGNUP_ALLOW_UNVERIFIED_PAYMENT=true` (teste) considera pago.
+Com o gateway ligado, a tela manda o cliente para o checkout do
+Mercado Pago e só libera a criação da loja com pagamento aprovado
+consultado no servidor para aquele e-mail e plano; o checkout é
+consumido quando a loja nasce.
 
 Flags de produção, todas fail-closed por padrão:
 
 - `SIGNUP_PUBLIC_ENABLED=true` abre a tela de cadastro.
 - `SIGNUP_ALLOW_UNVERIFIED_PAYMENT=true` é só para teste controlado;
   nunca deixar ligada vendendo de verdade.
-- `SIGNUP_PAYMENT_GATEWAY_ENABLED=true` só depois de integrar
-  checkout, webhook e conciliação do gateway.
+- `SIGNUP_PAYMENT_GATEWAY_ENABLED=true` + `MERCADOPAGO_ENABLED=true`
+  só depois de preencher token/segredo, cadastrar o webhook e
+  testar com credenciais de teste (ver o checklist do gateway).
 - `SIGNUP_EMAIL_ACTIVATION_ENABLED=true` só depois de Resend
   verificado e e-mail de ativação testado de ponta a ponta.
 
-`GET /api/v1/signup/options` expõe essa prontidão para a tela não
-prometer uma jornada que o servidor vai recusar.
+`GET /api/v1/signup/options` expõe essa prontidão (incluindo
+`payment_checkout_available`) para a tela não prometer uma jornada
+que o servidor vai recusar.
 
 ## Planos = liberações iniciais do super usuário
 
@@ -128,7 +135,9 @@ sem elas, nada quebra e o login segue e-mail e senha.
 ## Endpoints
 
 - `GET /api/v1/signup/options` — se o SSO Google está ligado.
-- `POST /api/v1/signup/payment-verification` — gancho de pagamento.
+- `POST /api/v1/signup/payment-verification` — pagamento aprovado?
+- `POST /api/v1/signup/payment-checkout` — cria o checkout do plano.
+- `POST /api/v1/payments/mercadopago/webhook` — webhook assinado.
 - `POST /api/v1/signup` — cria loja + super usuário.
 - `PATCH /api/v1/companies/{id}/plan` — troca de plano (só admin).
 - `PATCH /api/v1/companies/{id}/users/{username}/connection` — forma de

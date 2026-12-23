@@ -26,6 +26,8 @@ public static class RepositoryExtension
         services.AddScoped<ISignupRepository, SignupRepository>();
         services.AddScoped<IManagerAccessLinkRepository,
             ManagerAccessLinkRepository>();
+        services.AddScoped<IPaymentCheckoutRepository,
+            PaymentCheckoutRepository>();
         return services;
     }
 }

@@ -54,6 +54,13 @@ services:
   keycloak-realm-theme:
     environment:
       BFF_CLIENT_SECRET: ${BFF_CLIENT_SECRET:?defina BFF_CLIENT_SECRET no .env da VPS}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+      EMAIL_FROM_NAME: ${EMAIL_FROM_NAME:-FarolML}
+      EMAIL_REPLY_TO: ${EMAIL_REPLY_TO:-}
+      EMAIL_REQUIRED: ${EMAIL_REQUIRED:-false}
+      SMTP_HOST: ${SMTP_HOST:-smtp.resend.com}
+      SMTP_PORT: ${SMTP_PORT:-465}
       KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN_USERNAME:-administradorFarol}
       PLATFORM_ADMIN_OTAVIO_PASSWORD: ${PLATFORM_ADMIN_OTAVIO_PASSWORD:-}
       PLATFORM_ADMIN_JORDAO_PASSWORD: ${PLATFORM_ADMIN_JORDAO_PASSWORD:-}
@@ -106,6 +113,18 @@ services:
       Signup__EmailActivationEnabled: ${SIGNUP_EMAIL_ACTIVATION_ENABLED:-false}
       Signup__PaymentGatewayEnabled: ${SIGNUP_PAYMENT_GATEWAY_ENABLED:-false}
       Signup__ActivationRedirectUri: ${SIGNUP_ACTIVATION_REDIRECT_URI:-https://www.farolml.com.br/}
+      MercadoPago__Enabled: ${MERCADOPAGO_ENABLED:-false}
+      MercadoPago__AccessToken: ${MERCADOPAGO_ACCESS_TOKEN:-}
+      MercadoPago__WebhookSecret: ${MERCADOPAGO_WEBHOOK_SECRET:-}
+      MercadoPago__NotificationUrl: ${MERCADOPAGO_NOTIFICATION_URL:-https://api.farolml.com.br/api/v1/payments/mercadopago/webhook}
+      MercadoPago__SuccessUrl: ${MERCADOPAGO_SUCCESS_URL:-https://www.farolml.com.br/?payment=success}
+      MercadoPago__PendingUrl: ${MERCADOPAGO_PENDING_URL:-https://www.farolml.com.br/?payment=pending}
+      MercadoPago__FailureUrl: ${MERCADOPAGO_FAILURE_URL:-https://www.farolml.com.br/?payment=failure}
+      MercadoPago__UseSandboxInitPoint: ${MERCADOPAGO_USE_SANDBOX_INIT_POINT:-false}
+      MercadoPago__CheckoutExpiresMinutes: ${MERCADOPAGO_CHECKOUT_EXPIRES_MINUTES:-60}
+      MercadoPago__PlanPrices__basic: ${MERCADOPAGO_PLAN_PRICE_BASIC:-49}
+      MercadoPago__PlanPrices__medium: ${MERCADOPAGO_PLAN_PRICE_MEDIUM:-99}
+      MercadoPago__PlanPrices__complete: ${MERCADOPAGO_PLAN_PRICE_COMPLETE:-199}
       AllowedHosts: api.farolml.com.br;localhost;127.0.0.1
       # Em produção, log de autenticação em Information (o Debug do dev
       # expõe detalhe de token no log sem necessidade).

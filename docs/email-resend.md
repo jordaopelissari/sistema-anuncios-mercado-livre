@@ -23,8 +23,10 @@ chat.**
 | `RESEND_API_KEY` | API key do Resend (começa com `re_`) | sim |
 | `EMAIL_FROM` | remetente no domínio verificado, `nao-responda@farolml.com.br` | sim |
 | `EMAIL_FROM_NAME` | nome exibido (padrão `FarolML`) | não |
+| `EMAIL_REPLY_TO` | endereço de resposta (opcional) | não |
+| `EMAIL_REQUIRED` | `true` só depois de verificado/testado: a infra falha ao subir sem Resend, em vez de cair no MailHog | não |
 | `SMTP_HOST` | padrão `smtp.resend.com` | não |
-| `SMTP_PORT` | padrão `465` (SSL) | não |
+| `SMTP_PORT` | `465` (SSL, padrão) ou `587` (STARTTLS); outra porta faz o job falhar | não |
 
 O usuário SMTP do Resend é sempre `resend` e a senha é a API key —
 isso já está fixo no job, não precisa configurar.
@@ -50,10 +52,20 @@ isso já está fixo no job, não precisa configurar.
    e `EMAIL_FROM_NAME=FarolML`. Depois reiniciar a infra:
 
    ```bash
+   # desenvolvimento:
    docker compose -f docker-compose.infra.yml up -d
    docker compose -f docker-compose.infra.yml logs keycloak-realm-theme
+   # produção (VPS, os três composes juntos):
+   docker compose -f docker-compose.infra.yml \
+     -f docker-compose.app.yml -f docker-compose.prod.yml \
+     up -d keycloak-realm-theme
    # esperado: "MP-IA realm: SMTP Resend aplicado (...)"
    ```
+
+   Definir só uma das duas (`RESEND_API_KEY` sem `EMAIL_FROM`)
+   faz o job falhar com erro claro, em vez de manter o MailHog em
+   silêncio. Depois do primeiro teste de ponta a ponta, ligar
+   `EMAIL_REQUIRED=true` para qualquer subida sem Resend falhar.
 
 ## Testar o reset de ponta a ponta
 
@@ -80,9 +92,11 @@ Tudo no código já está pronto; só faltam os cadastros externos.
 1. Resend: conta, domínio `farolml.com.br` verificado (DKIM/SPF/
    DMARC no DNS), API key de envio.
 2. `.env` da VPS: `RESEND_API_KEY`, `EMAIL_FROM` e
-   `EMAIL_FROM_NAME` preenchidos; reiniciar a infra e testar reset
-   de senha e ativação de cadastro de ponta a ponta. Só então ligar
-   `SIGNUP_EMAIL_ACTIVATION_ENABLED=true` e recriar a API.
+   `EMAIL_FROM_NAME` preenchidos; reiniciar a infra (os três
+   composes em produção) e testar reset de senha e ativação de
+   cadastro de ponta a ponta. Só então ligar
+   `EMAIL_REQUIRED=true`, `SIGNUP_EMAIL_ACTIVATION_ENABLED=true` e
+   recriar a API.
 3. Google Cloud: projeto, consentimento OAuth publicado e OAuth
    client Web com as origens e o redirect de
    `docs/cadastro-planos-conexao.md`.
