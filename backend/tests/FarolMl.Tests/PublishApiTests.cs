@@ -17,6 +17,8 @@ public sealed class PublishApiTests
     private sealed class Handler : HttpMessageHandler
     {
         public List<(string Method, string Url, string Body)> Calls = [];
+        public bool UserProductSeller;
+        public bool RejectTitleOnce;
 
         protected override async Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request, CancellationToken ct)
@@ -25,14 +27,28 @@ public sealed class PublishApiTests
                 ? "" : await request.Content.ReadAsStringAsync(ct);
             var url = request.RequestUri!.ToString();
             Calls.Add((request.Method.Method, url, body));
+            if (RejectTitleOnce && request.Method == HttpMethod.Post
+                && url.EndsWith("/items") && body.Contains("\"title\""))
+            {
+                RejectTitleOnce = false;
+                return new HttpResponseMessage(HttpStatusCode.BadRequest)
+                {
+                    Content = new StringContent(
+                        """{"message":"family_name is required","cause":[{"message":"The fields [title] are invalid"}]}""",
+                        Encoding.UTF8, "application/json"),
+                };
+            }
             var json = url switch
             {
+                var u when u.Contains("/users/me") => UserProductSeller
+                    ? """{"id":1,"tags":["user_product_seller"]}"""
+                    : """{"id":1,"tags":[]}""",
                 var u when u.Contains("domain_discovery") =>
                     """[{"category_id":"MLB1055","attributes":[{"id":"BRAND","value_name":"Apple"}]}]""",
                 var u when u.Contains("/categories/") =>
                     """[{"id":"MODEL","value_type":"string","tags":{"required":true}},{"id":"GTIN","value_type":"string","tags":{"required":true}}]""",
                 var u when u.Contains("/products/") =>
-                    """{"category_id":"MLB1055","pictures":[{"secure_url":"https://http2.mlstatic.com/catalog.jpg"}],"attributes":[{"id":"BRAND","value_name":"Orgus"}]}""",
+                    """{"name":"Par Farol Milha Gol Parati Saveiro G3 Orgus Original Novo Lado Direito","category_id":"MLB1055","pictures":[{"secure_url":"https://http2.mlstatic.com/catalog.jpg"}],"attributes":[{"id":"BRAND","value_name":"Orgus"}]}""",
                 var u when u.Contains("/pictures/items/upload") =>
                     """{"id":"PIC123"}""",
                 var u when u.EndsWith("/items") =>
@@ -179,6 +195,81 @@ public sealed class PublishApiTests
             "https://http2.mlstatic.com/catalog.jpg",
             payload.RootElement.GetProperty("pictures")[0]
                 .GetProperty("source").GetString());
+    }
+
+    [Fact]
+    public async Task PublishCatalogForUserProductSellerSendsFamilyName()
+    {
+        var handler = new Handler { UserProductSeller = true };
+        var service = new MercadoLivreApiIntegrationService(
+            new Factory(handler),
+            new ConfigurationBuilder().Build(),
+            new Tokens(),
+            new Files(),
+            NullLogger<MercadoLivreApiIntegrationService>.Instance);
+        var ad = new AdDto
+        {
+            Id = Guid.CreateVersion7(),
+            CompanyId = Guid.CreateVersion7(),
+            Title = "Par Farol Milha Gol Parati Saveiro G3 Orgus",
+            PhotoKey = null,
+            Price = 9599m,
+            Stock = 2,
+            CatalogListing = true,
+            CatalogProductId = "MLB5836240951",
+        };
+
+        var result = await service.PublishAdAsync(ad);
+
+        Assert.Equal("MLB1234567890", result.MlId);
+        var post = Assert.Single(handler.Calls,
+            c => c.Method == "POST" && c.Url.EndsWith("/items"));
+        using var payload = JsonDocument.Parse(post.Body);
+        Assert.False(payload.RootElement.TryGetProperty(
+            "title", out _));
+        var familyName = payload.RootElement
+            .GetProperty("family_name").GetString();
+        Assert.Equal(
+            "Par Farol Milha Gol Parati Saveiro G3 Orgus Original Novo",
+            familyName);
+        Assert.True(familyName!.Length <= 60);
+        Assert.Equal("MLB5836240951", payload.RootElement
+            .GetProperty("catalog_product_id").GetString());
+    }
+
+    [Fact]
+    public async Task PublishRetriesWithFamilyNameAfterMl400()
+    {
+        var handler = new Handler { RejectTitleOnce = true };
+        var service = new MercadoLivreApiIntegrationService(
+            new Factory(handler),
+            new ConfigurationBuilder().Build(),
+            new Tokens(),
+            new Files(),
+            NullLogger<MercadoLivreApiIntegrationService>.Instance);
+        var ad = new AdDto
+        {
+            Id = Guid.CreateVersion7(),
+            CompanyId = Guid.CreateVersion7(),
+            Title = "Farol Principal Uno Fiorino 2011 Vivace",
+            PhotoKey = Guid.CreateVersion7(),
+            Price = 9599m,
+            Stock = 2,
+        };
+
+        var result = await service.PublishAdAsync(ad);
+
+        Assert.Equal("MLB1234567890", result.MlId);
+        var posts = handler.Calls
+            .Where(c => c.Method == "POST" && c.Url.EndsWith("/items"))
+            .ToList();
+        Assert.Equal(2, posts.Count);
+        using var first = JsonDocument.Parse(posts[0].Body);
+        Assert.True(first.RootElement.TryGetProperty("title", out _));
+        using var second = JsonDocument.Parse(posts[1].Body);
+        Assert.False(second.RootElement.TryGetProperty("title", out _));
+        Assert.Equal(ad.Title, second.RootElement
+            .GetProperty("family_name").GetString());
     }
 
     [Fact]
