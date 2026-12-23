@@ -221,6 +221,12 @@ public sealed class ManualSyncTests
             Guid companyId, string mlQuestionId,
             CancellationToken ct = default) =>
             throw new NotImplementedException();
+
+        public Task<IReadOnlyList<DispatchTodayItemDto>>
+            GetDispatchTodayAsync(
+                Guid companyId, long mlUserId,
+                CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<DispatchTodayItemDto>>([]);
     }
 
     private sealed class FakeConnectionRepository : IMlConnectionRepository

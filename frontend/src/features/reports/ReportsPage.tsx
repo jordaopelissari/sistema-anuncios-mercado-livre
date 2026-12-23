@@ -1,13 +1,19 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from "@tanstack/react-query";
-import { ArrowLeft, CircleDollarSign, ClipboardList, FileSpreadsheet, FileText, ImageOff, LogOut } from "lucide-react";
+import { ArrowLeft, CircleDollarSign, ClipboardList, FileSpreadsheet, FileText, ImageOff, LogOut, PackageCheck, RefreshCw, Truck } from "lucide-react";
 import { api } from "../../api/client";
 import { WaitPopup, ComboSelect, LIST_SORT_OPTIONS, ListPager, PagerPlaceholder, SkeletonRows, SortSelect, formatPrice, formatUpdated, holdPagerInPlace, pagerGoesUp, scrollToListTop, stageMeta, type Ad, type ListSort, type PagerVia, type Stage } from "../../components/shared";
 import { FIELDS } from "../../lib/app-helpers";
 import { photoSrc } from "../../lib/photos";
 import { ScreenTutorial } from "../tutorial/ScreenTutorial";
 
-export type ReportKind = "abertos" | "publicados" | "pausados" | "finalizados" | "vendas";
+export type ReportKind =
+  | "despachar"
+  | "abertos"
+  | "publicados"
+  | "pausados"
+  | "finalizados"
+  | "vendas";
 
 export const REPORT_DEFS: Array<{
   key: ReportKind;
@@ -15,6 +21,12 @@ export const REPORT_DEFS: Array<{
   hint: string;
   stages: Stage[];
 }> = [
+  {
+    key: "despachar",
+    label: "Despachar hoje",
+    hint: "Produtos de vendas pagas/concluídas ainda não despachadas, com prazo de postagem de hoje, atrasado ou sem prazo informado pelo Mercado Livre.",
+    stages: [],
+  },
   {
     key: "abertos",
     label: "Abertos",
@@ -88,6 +100,28 @@ function reportExportTable(
     ];
   });
   return { header, rows };
+}
+
+function dispatchStatusLabel(status: string, substatus: string): string {
+  if (status === "ready_to_ship") return "Pronto para despachar";
+  if (status === "handling") return "Preparando envio";
+  if (status === "pending") return "Envio pendente";
+  if (status === "") return "Aguardando despacho";
+  return substatus ? `${status} · ${substatus}` : status;
+}
+
+function dispatchDeadlineLabel(item: {
+  handling_deadline: string | null;
+  overdue: boolean;
+}): string {
+  if (!item.handling_deadline) return "Sem prazo informado";
+  const when = new Date(item.handling_deadline).toLocaleString("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  return item.overdue ? `Atrasado · prazo ${when}` : `Prazo hoje · ${when}`;
 }
 
 function downloadBlob(blob: Blob, filename: string) {
@@ -464,6 +498,7 @@ function exportReportPdf(args: {
 }
 
 export function ReportsPage(props: {
+  initialReport?: ReportKind;
   storeId: string;
   ads: Ad[];
   salesFeePercent: number;
@@ -473,7 +508,9 @@ export function ReportsPage(props: {
   onLogout: () => void;
 }) {
   const queryClient = useQueryClient();
-  const [report, setReport] = useState<ReportKind>("abertos");
+  const [report, setReport] = useState<ReportKind>(
+    props.initialReport ?? "despachar",
+  );
   const [feeInput, setFeeInput] = useState(
     String(props.salesFeePercent).replace(".", ","),
   );
@@ -536,7 +573,16 @@ export function ReportsPage(props: {
       }),
 
     placeholderData: keepPreviousData,
+    enabled: report !== "despachar",
   });
+  const isDispatch = report === "despachar";
+  const dispatchQuery = useQuery({
+    queryKey: ["dispatch-today", props.storeId],
+    queryFn: () => api.getDispatchToday({ storeId: props.storeId }),
+    enabled: isDispatch,
+    staleTime: 60_000,
+  });
+  const dispatchItems = dispatchQuery.data?.items ?? [];
   const rows = reportQuery.data?.ads ?? [];
   const reportTotal = reportQuery.data?.total ?? 0;
   const reportPages = Math.max(1, Math.ceil(reportTotal / props.pageSize));
@@ -592,6 +638,51 @@ export function ReportsPage(props: {
     setExporting(format);
     setExportError(null);
     try {
+      if (isDispatch) {
+        const table = {
+          header: [
+            "Produto",
+            "Quantidade",
+            "SKU",
+            "ML ID",
+            "Pedido",
+            "Comprador",
+            "Prazo",
+            "Situação do envio",
+            "Preço",
+          ],
+          rows: dispatchItems.map((item) => [
+            item.product_title,
+            String(item.quantity),
+            item.sku,
+            item.ml_item_id,
+            item.order_id,
+            item.buyer_nickname,
+            dispatchDeadlineLabel(item),
+            dispatchStatusLabel(
+              item.shipment_status,
+              item.shipment_substatus,
+            ),
+            format === "excel"
+              ? String(Math.round(item.total_amount * 100) / 100)
+              : formatPrice(item.total_amount),
+          ]),
+        };
+        if (format === "excel") {
+          exportReportExcel(table, "relatorio-despachar-hoje.xlsx");
+        } else {
+          exportReportPdf({
+            title: "Relatório — Despachar hoje",
+            subtitle: `Gerado em ${new Date().toLocaleDateString("pt-BR")} · ${dispatchQuery.data?.total_orders ?? 0} pedido(s) · ${dispatchQuery.data?.total_units ?? 0} unidade(s)`,
+            header: table.header,
+            rows: table.rows,
+            colWidths: [210, 62, 76, 92, 92, 104, 116, 118, 70],
+            summary: `Total das vendas para despachar: ${formatPrice(dispatchQuery.data?.total_amount ?? 0)}`,
+            filename: "relatorio-despachar-hoje.pdf",
+          });
+        }
+        return;
+      }
       const all = await fetchAllReportAds();
       if (format === "excel") {
         const table = reportExportTable(
@@ -659,7 +750,7 @@ export function ReportsPage(props: {
                 Relatórios
               </h1>
               <p className="truncate text-xs opacity-70">
-                Escolha o relatório: abertos, publicados, pausados,
+                Despachar hoje, abertos, publicados, pausados,
                 finalizados ou vendas.
               </p>
             </div>
@@ -683,7 +774,7 @@ export function ReportsPage(props: {
                 <button
                   type="button"
                   onClick={() => exportReport("pdf")}
-                  disabled={exporting != null || reportTotal === 0}
+                  disabled={exporting != null || (isDispatch ? dispatchItems.length === 0 : reportTotal === 0)}
                   className="flex items-center gap-1.5 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-sm font-bold disabled:opacity-60"
                 >
                   <FileText size={16} aria-hidden />
@@ -692,7 +783,7 @@ export function ReportsPage(props: {
                 <button
                   type="button"
                   onClick={() => exportReport("excel")}
-                  disabled={exporting != null || reportTotal === 0}
+                  disabled={exporting != null || (isDispatch ? dispatchItems.length === 0 : reportTotal === 0)}
                   className="flex items-center gap-1.5 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-sm font-bold disabled:opacity-60"
                 >
                   <FileSpreadsheet size={16} aria-hidden />
@@ -700,9 +791,9 @@ export function ReportsPage(props: {
                 </button>
               </div>
               <p className="mt-2 text-xs leading-relaxed text-[var(--dim)]">
-                A exportação traz o relatório inteiro ({reportTotal}{" "}
-                anúncio(s)), na ordem escolhida — não só a página que está
-                na tela.
+                {isDispatch
+                  ? `A exportação traz todos os produtos para despachar hoje (${dispatchItems.length} item(ns) de venda).`
+                  : `A exportação traz o relatório inteiro (${reportTotal} anúncio(s)), na ordem escolhida — não só a página que está na tela.`}
               </p>
               {exportError ? (
                 <p className="mt-1.5 text-sm text-[var(--danger)]" role="alert">
@@ -715,7 +806,45 @@ export function ReportsPage(props: {
               {def.hint}
             </p>
 
-            {report === "vendas" ? (
+            {isDispatch ? (
+              <section
+                className="grid grid-cols-2 gap-3 sm:grid-cols-4"
+                aria-label="Totais para despachar hoje"
+              >
+                <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4">
+                  <p className="text-xs font-bold tracking-wide uppercase text-[var(--dim)]">
+                    Pedidos
+                  </p>
+                  <p className="mt-1 text-2xl font-extrabold">
+                    {dispatchQuery.data?.total_orders ?? 0}
+                  </p>
+                </div>
+                <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4">
+                  <p className="text-xs font-bold tracking-wide uppercase text-[var(--dim)]">
+                    Unidades
+                  </p>
+                  <p className="mt-1 text-2xl font-extrabold">
+                    {dispatchQuery.data?.total_units ?? 0}
+                  </p>
+                </div>
+                <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4">
+                  <p className="text-xs font-bold tracking-wide uppercase text-[var(--dim)]">
+                    Atrasados
+                  </p>
+                  <p className="mt-1 text-2xl font-extrabold text-[var(--danger)]">
+                    {dispatchItems.filter((item) => item.overdue).length}
+                  </p>
+                </div>
+                <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4">
+                  <p className="text-xs font-bold tracking-wide uppercase text-[var(--dim)]">
+                    Total vendido
+                  </p>
+                  <p className="mt-1 text-2xl font-extrabold">
+                    {formatPrice(dispatchQuery.data?.total_amount ?? 0)}
+                  </p>
+                </div>
+              </section>
+            ) : report === "vendas" ? (
               <>
                 <section
                   className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4"
@@ -852,9 +981,25 @@ export function ReportsPage(props: {
                 onChange={(v) => pickReport(v as ReportKind)}
                 options={REPORT_DEFS.map((r) => ({
                   value: r.key,
-                  label: `${r.label} (${props.ads.filter((ad) => r.stages.includes(ad.stage)).length})`,
+                  label:
+                    r.key === "despachar"
+                      ? r.label
+                      : `${r.label} (${props.ads.filter((ad) => r.stages.includes(ad.stage)).length})`,
                 }))}
               />
+              {isDispatch ? (
+                <button
+                  type="button"
+                  onClick={() => void dispatchQuery.refetch()}
+                  disabled={dispatchQuery.isFetching}
+                  className="flex items-center gap-1.5 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-sm font-bold disabled:opacity-60"
+                >
+                  <RefreshCw size={16} aria-hidden />
+                  {dispatchQuery.isFetching
+                    ? "Atualizando…"
+                    : "Atualizar vendas"}
+                </button>
+              ) : (
               <SortSelect
                 value={sort}
                 onChange={(next) => {
@@ -863,8 +1008,91 @@ export function ReportsPage(props: {
                 }}
                 ariaLabel="Ordenar o relatório"
               />
+              )}
             </div>
 
+            {isDispatch ? (
+              <div className="flex flex-col gap-3">
+                {dispatchQuery.isPending ? (
+                  <>
+                    <SkeletonRows count={props.pageSize} />
+                    <WaitPopup />
+                  </>
+                ) : dispatchQuery.isError ? (
+                  <p
+                    className="rounded-[var(--radius)] border border-dashed border-[var(--border)] px-4 py-8 text-center text-sm text-[var(--danger)]"
+                    role="alert"
+                  >
+                    Não foi possível ler as vendas concluídas no Mercado
+                    Livre agora. Toque em Atualizar vendas para tentar de
+                    novo.
+                  </p>
+                ) : dispatchQuery.data?.local_integration ? (
+                  <p className="rounded-[var(--radius)] border border-dashed border-[var(--border)] px-4 py-8 text-center text-sm text-[var(--dim)]">
+                    A integração local está ativa: não há vendas reais
+                    para despachar. Conecte a loja ao Mercado Livre em
+                    modo real para esta lista funcionar.
+                  </p>
+                ) : dispatchItems.length === 0 ? (
+                  <p className="flex items-center justify-center gap-2 rounded-[var(--radius)] border border-dashed border-[var(--border)] px-4 py-8 text-center text-sm text-[var(--dim)]">
+                    <PackageCheck size={18} aria-hidden />
+                    Nenhum produto para despachar hoje. Venda paga e
+                    ainda não despachada aparece aqui.
+                  </p>
+                ) : (
+                  <ul className="no-scroll-anchor flex flex-col gap-2">
+                    {dispatchItems.map((item, i) => (
+                      <li
+                        key={`${item.order_id}-${item.ml_item_id}-${i}`}
+                        className="pager-card-enter flex items-center gap-3 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5"
+                      >
+                        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-[var(--bg)] text-[var(--dim)]">
+                          <Truck size={20} aria-hidden />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-bold">
+                            {item.quantity}× {item.product_title}
+                          </p>
+                          <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[var(--dim)]">
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-bold ${
+                                item.overdue
+                                  ? "bg-[var(--danger-soft)] text-[var(--danger)]"
+                                  : "bg-[var(--warning-soft)] text-[var(--warning)]"
+                              }`}
+                            >
+                              {dispatchDeadlineLabel(item)}
+                            </span>
+                            <span>
+                              {dispatchStatusLabel(
+                                item.shipment_status,
+                                item.shipment_substatus,
+                              )}
+                            </span>
+                            {item.sku ? <span>SKU {item.sku}</span> : null}
+                            {item.ml_item_id ? (
+                              <span>ML {item.ml_item_id}</span>
+                            ) : null}
+                            <span>Pedido {item.order_id}</span>
+                            {item.buyer_nickname ? (
+                              <span>Comprador {item.buyer_nickname}</span>
+                            ) : null}
+                          </p>
+                        </div>
+                        <div className="shrink-0 text-right">
+                          <p className="text-sm font-extrabold">
+                            {formatPrice(item.total_amount)}
+                          </p>
+                          <p className="mt-0.5 text-xs text-[var(--dim)]">
+                            venda concluída
+                          </p>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            ) : (
             <div className="flex flex-col gap-3">
               {reportQuery.isPending ? (
                 <PagerPlaceholder />
@@ -967,6 +1195,7 @@ export function ReportsPage(props: {
                 />
               )}
             </div>
+            )}
           </div>
       </main>
       <ScreenTutorial storeId={props.storeId} tutorial="reports" />

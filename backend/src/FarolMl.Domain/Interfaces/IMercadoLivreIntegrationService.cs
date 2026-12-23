@@ -47,4 +47,8 @@ public interface IMercadoLivreIntegrationService
     Task<MlQuestionSnapshot?> GetQuestionAsync(
         Guid companyId, string mlQuestionId,
         CancellationToken ct = default);
+
+    Task<IReadOnlyList<DispatchTodayItemDto>> GetDispatchTodayAsync(
+        Guid companyId, long mlUserId,
+        CancellationToken ct = default);
 }

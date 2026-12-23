@@ -12,6 +12,20 @@ de novo na tela de sincronização até ela concluir. Só então o painel
 abre. Admin da plataforma não passa pelo gate; integração local/mock
 também não.
 
+Ao inativar uma conta, o admin é perguntado se quer remover também o
+vínculo do Mercado Livre. Removendo, o vendedor fica liberado para
+vincular em outra loja; se a conta for reativada depois, ela volta
+para a tela de vínculo e sincronização obrigatória. Conta já
+inativada que ainda guarda vínculo mostra o aviso e o botão de
+remover o vínculo e liberar o vendedor.
+
+**Despachar hoje**: o painel e o relatório de mesmo nome listam os
+produtos de vendas pagas/concluídas ainda não despachadas, lidas do
+Mercado Livre (`GET /api/v1/reports/dispatch-today`), com prazo de
+postagem de hoje, atrasado ou sem prazo informado, quantidade, SKU,
+pedido e comprador. O relatório exporta em PDF e Excel. Em
+integração local a lista vem vazia e sinalizada, sem venda inventada.
+
 Botão **Assinar** da home abre o cadastro público: nome da loja,
 responsável, e-mail, forma de conexão e plano. Ao concluir, nasce a
 loja (company) e o usuário principal (super) já com as liberações do

@@ -155,6 +155,7 @@ public sealed class FakeIntegrationService : IMercadoLivreIntegrationService
 {
     public bool IsLocal { get; set; } = true;
     public MlItemSnapshot? Item { get; set; }
+    public List<DispatchTodayItemDto> DispatchItems { get; } = [];
 
     public Task<CatalogSheetSearchResultDto> SearchCatalogSheetsAsync(
         Guid companyId, string query, int offset, int limit,
@@ -213,11 +214,17 @@ public sealed class FakeIntegrationService : IMercadoLivreIntegrationService
         Guid companyId, string mlQuestionId,
         CancellationToken ct = default) =>
         Task.FromResult<MlQuestionSnapshot?>(null);
+
+    public Task<IReadOnlyList<DispatchTodayItemDto>> GetDispatchTodayAsync(
+        Guid companyId, long mlUserId,
+        CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<DispatchTodayItemDto>>(DispatchItems);
 }
 
 public sealed class FakeConnectionService : IMercadoLivreConnectionService
 {
     public bool Connected { get; set; } = true;
+    public int Disconnects { get; private set; }
 
     public Task<MlConnectionStatusDto> GetStatusAsync(
         Guid companyId, CancellationToken ct = default) =>
@@ -231,8 +238,12 @@ public sealed class FakeConnectionService : IMercadoLivreConnectionService
         CancellationToken ct = default) => Task.FromResult(Guid.Empty);
 
     public Task DisconnectAsync(
-        Guid companyId, CancellationToken ct = default) =>
-        Task.CompletedTask;
+        Guid companyId, CancellationToken ct = default)
+    {
+        Disconnects++;
+        Connected = false;
+        return Task.CompletedTask;
+    }
 
     public Task<MlImportStatusDto> StartImportAsync(
         Guid companyId, CancellationToken ct = default) =>
@@ -568,6 +579,7 @@ public sealed class FakeCompanyService : ICompanyService
 
     public Task<IReadOnlyList<string>> SetActiveAsync(
         Guid companyId, bool active, string reason,
+        bool removeMercadoLivreLink = false,
         CancellationToken ct = default) =>
         Task.FromResult<IReadOnlyList<string>>([]);
 

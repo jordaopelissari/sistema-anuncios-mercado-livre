@@ -16,6 +16,7 @@ import type {
   PriceAnalysisResponse,
   PriceQueuesResponse,
   QuestionsResponse,
+  DispatchTodayResponse,
   ReportResponse,
   RepublishResponse,
   PaymentVerification,
@@ -170,6 +171,12 @@ export const api = {
         sort: args.sort,
       },
     }),
+  getDispatchToday: (args: { storeId: string }) =>
+    rest<DispatchTodayResponse>(
+      "GET",
+      "/api/v1/reports/dispatch-today",
+      { query: { store_id: args.storeId } },
+    ),
   getRepublishQueue: (args: {
     storeId: string;
     offset: number;
@@ -279,11 +286,20 @@ export const api = {
     storeId: string;
     active: boolean;
     reason?: string | null;
+    removeMercadoLivreLink?: boolean;
   }) => {
-    const { storeId, ...body } = args;
-    return rest<{ ok: boolean }>("PATCH", `/api/v1/companies/${storeId}/active`, {
-      body,
-    });
+    const { storeId, removeMercadoLivreLink, ...restBody } = args;
+    return rest<{ ok: boolean; ml_link_removed: boolean }>(
+      "PATCH",
+      `/api/v1/companies/${storeId}/active`,
+      {
+        body: {
+          ...restBody,
+          remove_mercado_livre_link:
+            removeMercadoLivreLink ?? false,
+        },
+      },
+    );
   },
   setStoreManagerDisabled: (args: { storeId: string; disabled: boolean }) => {
     const { storeId, ...body } = args;

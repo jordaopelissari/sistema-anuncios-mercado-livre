@@ -11,6 +11,12 @@ namespace FarolMl.Api.Controllers.V1;
 public sealed class ReportsController(IReportService service) : ControllerBase
 {
 
+    [HttpGet("api/v1/reports/dispatch-today")]
+    public async Task<DispatchTodayResponseDto> DispatchToday(
+        [FromQuery(Name = "store_id")] Guid storeId,
+        CancellationToken ct = default) =>
+        await service.GetDispatchTodayAsync(storeId, ct);
+
     [HttpGet("api/v1/reports")]
     public async Task<ReportResponseDto> Report(
         [FromQuery(Name = "store_id")] Guid storeId,

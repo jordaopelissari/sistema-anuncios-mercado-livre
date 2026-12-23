@@ -60,4 +60,6 @@ public sealed class CacheService(IDistributedCache cache, IConfiguration config)
     public static string BannerKey(Guid companyId) => "banner:v2:" + companyId;
     public static string RepublishCountKey(Guid companyId) =>
         "republish:count:v2:" + companyId;
+    public static string DispatchTodayKey(Guid companyId, string date) =>
+        "dispatch:today:v1:" + companyId + ":" + date;
 }

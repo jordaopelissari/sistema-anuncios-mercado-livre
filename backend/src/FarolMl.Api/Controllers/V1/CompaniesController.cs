@@ -144,11 +144,15 @@ public sealed class CompaniesController(
         if (!ControllerUtil.IsPlatformAdmin(User))
             return ControllerUtil.PlatformAdminOnly(this);
         var active = ControllerUtil.Bool(body, "active") ?? true;
+        var removeLink = !active
+            && (ControllerUtil.Bool(
+                body, "remove_mercado_livre_link") ?? false);
         var revoked = await service.SetActiveAsync(
-            id, active, ControllerUtil.Str(body, "reason"), ct);
+            id, active, ControllerUtil.Str(body, "reason"),
+            removeLink, ct);
         foreach (var username in revoked)
             await sessions.RevokeUserSessionsAsync(username, ct);
-        return Ok(new { ok = true });
+        return Ok(new { ok = true, ml_link_removed = removeLink });
     }
 
     [HttpPatch("{id:guid}/manager/access")]

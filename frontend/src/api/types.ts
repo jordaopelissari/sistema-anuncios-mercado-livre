@@ -56,6 +56,34 @@ export interface ReportResponse {
   total: number;
 }
 
+export interface DispatchTodayItem {
+  order_id: string;
+  shipment_id: string;
+  buyer_nickname: string;
+  product_title: string;
+  ml_item_id: string;
+  sku: string;
+  quantity: number;
+  unit_price: number;
+  total_amount: number;
+  order_status: string;
+  shipment_status: string;
+  shipment_substatus: string;
+  handling_deadline: string | null;
+  overdue: boolean;
+  date_closed: string | null;
+}
+
+export interface DispatchTodayResponse {
+  items: DispatchTodayItem[];
+  total_orders: number;
+  total_units: number;
+  total_amount: number;
+  date: string;
+  generated_at: string;
+  local_integration: boolean;
+}
+
 export interface RepublishResult {
   id: string;
   republished: boolean;
