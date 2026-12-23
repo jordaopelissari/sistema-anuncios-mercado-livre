@@ -107,6 +107,7 @@ public sealed class MercadoLivreTestUserService(
                 "ml_test_seller_not_connected", 409);
         var accessToken = await tokens.GetSellerTokenAsync(
             seller.CompanyId, ct);
+        EnsureSellerTokenRelation(accessToken, seller);
         using var http = httpFactory.CreateClient("mercadolivre");
         using var request = new HttpRequestMessage(
             HttpMethod.Put,
@@ -115,7 +116,7 @@ public sealed class MercadoLivreTestUserService(
             "/account_money")
         {
             Content = new StringContent(
-                JsonSerializer.Serialize(new { amount = input.Amount }),
+                JsonSerializer.Serialize(new { amount = input.Amount.ToString("0.00", CultureInfo.InvariantCulture) }),
                 Encoding.UTF8, "application/json"),
         };
         request.Headers.Authorization =
@@ -123,21 +124,82 @@ public sealed class MercadoLivreTestUserService(
         using var response = await http.SendAsync(request, ct);
         if (!response.IsSuccessStatusCode)
         {
+            var providerCode = ProviderCode(
+                await response.Content.ReadAsStringAsync(ct));
             log.LogWarning(
                 "Mercado Pago recusou adicionar saldo ao usuário de " +
-                "teste com status {Status}.",
-                (int)response.StatusCode);
+                "teste com status {Status} e código {ProviderCode} " +
+                "(app {ClientId}, vendedor {SellerId}, comprador {BuyerId}).",
+                (int)response.StatusCode, providerCode, tokens.ClientId,
+                seller.MlUserId, userId);
             throw new AppException(
                 "Mercado Pago recusou adicionar o saldo de teste " +
-                $"({(int)response.StatusCode}). Confira se o ID é do " +
-                "comprador de teste e se o vendedor de teste conectado " +
-                "foi criado por este aplicativo; não repita em sequência.",
+                $"(status {(int)response.StatusCode}" +
+                (providerCode.Length > 0
+                    ? $", código {providerCode}" : "") +
+                "). Confira se o ID é do comprador de teste e se o " +
+                "vendedor de teste conectado foi criado por este " +
+                "aplicativo; não repita em sequência.",
                 "ml_test_user_balance_failed", 502);
         }
         log.LogInformation(
             "Saldo fictício adicionado ao usuário de teste do " +
             "Mercado Pago.");
         return input;
+    }
+
+    private void EnsureSellerTokenRelation(
+        string accessToken, MlConnectionDto seller)
+    {
+        var parts = accessToken.Split('-');
+        if (parts.Length < 5 || parts[0] != "APP_USR"
+            || parts[1] != tokens.ClientId
+            || parts[^1] != seller.MlUserId.ToString(
+                CultureInfo.InvariantCulture))
+            throw new AppException(
+                "O token OAuth conectado não pertence ao vendedor de " +
+                "teste deste aplicativo. Reconecte o vendedor de teste " +
+                "antes de adicionar saldo.",
+                "ml_test_seller_token_mismatch", 409);
+    }
+
+    private static string ProviderCode(string body)
+    {
+        try
+        {
+            using var json = JsonDocument.Parse(body);
+            var root = json.RootElement;
+            foreach (var name in new[] { "code", "error" })
+                if (root.TryGetProperty(name, out var value))
+                {
+                    var code = SafeCode(value);
+                    if (code.Length > 0) return code;
+                }
+            if (root.TryGetProperty("cause", out var cause)
+                && cause.ValueKind == JsonValueKind.Array)
+                foreach (var item in cause.EnumerateArray())
+                    if (item.TryGetProperty("code", out var value))
+                    {
+                        var code = SafeCode(value);
+                        if (code.Length > 0) return code;
+                    }
+        }
+        catch (JsonException) { }
+        return "";
+    }
+
+    private static string SafeCode(JsonElement value)
+    {
+        var raw = value.ValueKind switch
+        {
+            JsonValueKind.String => value.GetString() ?? "",
+            JsonValueKind.Number => value.GetRawText(),
+            _ => "",
+        };
+        var safe = new string(raw.Where(ch =>
+            char.IsAsciiLetterOrDigit(ch) || ch is '_' or '-' or '.')
+            .Take(64).ToArray());
+        return safe == raw ? safe : "";
     }
 
     private void EnsureRealIntegration()
