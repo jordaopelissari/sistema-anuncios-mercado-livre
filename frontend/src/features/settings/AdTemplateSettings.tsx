@@ -5,7 +5,10 @@ import { api } from "../../api/client";
 import { AdHtmlPreview } from "../ads/AdHtmlPreview";
 import { FIELDS, buildAdHtml, type AdTemplate } from "../../lib/app-helpers";
 
-export function AdTemplateSettings(props: { template: AdTemplate }) {
+export function AdTemplateSettings(props: {
+  storeId: string;
+  template: AdTemplate;
+}) {
   const queryClient = useQueryClient();
   const [enabled, setEnabled] = useState(props.template.enabled);
   const [html, setHtml] = useState(props.template.html);
@@ -19,7 +22,7 @@ export function AdTemplateSettings(props: { template: AdTemplate }) {
     mutationFn: async (vars: {
       adTemplateEnabled?: boolean;
       adTemplateHtml?: string;
-    }) => await api.updateSettings(vars),
+    }) => await api.updateSettings({ ...vars, storeId: props.storeId }),
     onSuccess: (data, vars) => {
       if (
         vars.adTemplateHtml !== undefined ||

@@ -8,7 +8,7 @@ namespace FarolMl.Service.Services;
 
 public sealed class ReportService(
     IAdRepository ads,
-    ISettingsRepository settings,
+    ICompanyRepository companies,
     IMapper mapper,
     ICacheService cache,
     IMlConnectionRepository connections,
@@ -172,13 +172,15 @@ public sealed class ReportService(
     {
         if (ids.Count is < 1 or > 500)
             throw new AppException("Envie de 1 a 500 anúncios por vez.");
-        var cfg = await settings.GetAsync(ct) ?? new SettingsDto { Id = SeedIds.SettingsId };
+        var company = await companies.GetAsync(companyId, ct);
+        var templateVersion = company?.TemplateVersion ?? 1;
         var results = await ads.RepublishBatchAsync(
-            companyId, ids, cfg.TemplateVersion, cfg.TemplateActive, DateTime.UtcNow, ct);
+            companyId, ids, templateVersion,
+            company?.TemplateActive ?? true, DateTime.UtcNow, ct);
         await cache.InvalidateAsync(CacheService.RepublishCountKey(companyId), ct);
         return new RepublishResponseDto(
             mapper.Map<IReadOnlyList<RepublishItemDto>>(results),
             results.Count(r => r.Republished),
-            cfg.TemplateVersion);
+            templateVersion);
     }
 }

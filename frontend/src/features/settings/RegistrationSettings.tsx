@@ -3,12 +3,18 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api/client";
 import { START_FIELDS, type StartField } from "../../lib/app-helpers";
 
-export function RegistrationSettings(props: { startField: StartField }) {
+export function RegistrationSettings(props: {
+  storeId: string;
+  startField: StartField;
+}) {
   const queryClient = useQueryClient();
   const [savedNote, setSavedNote] = useState(false);
   const mutation = useMutation({
     mutationFn: async (field: StartField) =>
-      await api.updateSettings({ registrationStartField: field }),
+      await api.updateSettings({
+        registrationStartField: field,
+        storeId: props.storeId,
+      }),
     onSuccess: () => {
       setSavedNote(true);
       queryClient.invalidateQueries({ queryKey: ["settings"] });

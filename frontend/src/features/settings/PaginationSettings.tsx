@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api/client";
 
 export function PaginationSettings(props: {
+  storeId: string;
   pageSize: number;
   pricePageSize: number;
   reportPageSize: number;
@@ -27,7 +28,7 @@ export function PaginationSettings(props: {
       reportPageSize?: 10 | 20 | 50;
       republishPageSize?: 10 | 20 | 50;
       catalogPageSize?: 5 | 10 | 15;
-    }) => await api.updateSettings(vars),
+    }) => await api.updateSettings({ ...vars, storeId: props.storeId }),
     onSuccess: (_data, vars) => {
       setSavedWhich(
         vars.pageSize !== undefined

@@ -8,6 +8,7 @@ public interface ICompanyRepository
     Task<CompanyDto?> GetAsync(Guid id, CancellationToken ct = default);
     Task CreateAsync(CompanyDto company, CancellationToken ct = default);
     Task UpdateAsync(CompanyDto company, CancellationToken ct = default);
+    Task UpdateSettingsAsync(CompanyDto company, CancellationToken ct = default);
     Task SetPlanAsync(Guid companyId, string plan, DateTime now,
         CancellationToken ct = default);
 

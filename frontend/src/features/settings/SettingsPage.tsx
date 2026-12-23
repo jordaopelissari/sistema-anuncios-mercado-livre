@@ -192,7 +192,10 @@ export function SettingsPage(props: {
             onToggle={() => toggle("registration")}
           >
             {props.isStoreManager ? (
-              <RegistrationSettings startField={props.startField} />
+              <RegistrationSettings
+                storeId={props.storeId}
+                startField={props.startField}
+              />
             ) : (
               <LockedSettingsCard
                 title="Cadastro padrão"
@@ -215,6 +218,7 @@ export function SettingsPage(props: {
               onToggle={() => toggle("pagination")}
             >
               <PaginationSettings
+                storeId={props.storeId}
                 key={`${props.pagination.page_size}|${props.pagination.price_page_size}|${props.pagination.report_page_size}|${props.pagination.republish_page_size}|${props.pagination.catalog_page_size}`}
                 pageSize={props.pagination.page_size}
                 pricePageSize={props.pagination.price_page_size}
@@ -278,6 +282,7 @@ export function SettingsPage(props: {
           >
             {props.canEditIdentity ? (
               <AdTemplateSettings
+                storeId={props.storeId}
                 key={`${props.adTemplate.enabled}|${props.adTemplate.html.length}`}
                 template={props.adTemplate}
               />

@@ -7,7 +7,7 @@ namespace FarolMl.Service.Services;
 
 public sealed class AdService(
     IAdRepository ads,
-    ISettingsRepository settings,
+    ICompanyRepository companies,
     IMapper mapper,
     IMercadoLivreIntegrationService integration,
     IMercadoLivreConnectionService connection,
@@ -160,9 +160,9 @@ public sealed class AdService(
         if (stage == "publicado")
         {
             ValidatePriceAndStock(ad, publishing: true);
-            var cfg = await GetSettingsAsync(ct);
-            ad.TemplateVersion = cfg.TemplateVersion;
-            ad.TemplateActive = cfg.TemplateActive;
+            var company = await companies.GetAsync(ad.CompanyId, ct);
+            ad.TemplateVersion = company?.TemplateVersion ?? 1;
+            ad.TemplateActive = company?.TemplateActive ?? true;
 
             if (integration.IsLocal
                 && await connections.GetConnectionAsync(ad.CompanyId, ct)
@@ -319,16 +319,5 @@ public sealed class AdService(
             }, ct);
         }
         return (missing, currentTotal + missing);
-    }
-
-    private async Task<SettingsDto> GetSettingsAsync(CancellationToken ct)
-    {
-        var cfg = await settings.GetAsync(ct);
-        if (cfg is null)
-        {
-            await settings.EnsureAsync(ct);
-            cfg = await settings.GetAsync(ct) ?? new SettingsDto { Id = SeedIds.SettingsId };
-        }
-        return cfg;
     }
 }

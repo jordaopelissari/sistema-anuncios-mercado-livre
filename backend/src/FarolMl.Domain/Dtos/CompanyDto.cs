@@ -1,6 +1,8 @@
+using FarolMl.Domain.Interfaces;
+
 namespace FarolMl.Domain;
 
-public class CompanyDto
+public class CompanyDto : IMerchantSettings
 {
     public Guid Id { get; set; }
     public string Slug { get; set; } = "";
@@ -22,6 +24,18 @@ public class CompanyDto
     public int PhotosPerAdLimit { get; set; } = 50;
     public int MaxPhotosLimit { get; set; } = 50;
     public double AiConfidenceIndex { get; set; } = 0.65;
+
+    public string InitialRegistrationField { get; set; } = "fotos";
+    public string Appearance { get; set; } = "preto";
+    public bool TemplateActive { get; set; } = true;
+    public string TemplateHtml { get; set; } = "";
+    public int TemplateVersion { get; set; } = 1;
+    public decimal SaleFeePercent { get; set; } = 17m;
+    public int ItemsPerPage { get; set; } = 10;
+    public int ItemsPerPagePrices { get; set; } = 10;
+    public int ItemsPerPageReports { get; set; } = 10;
+    public int ItemsPerPageRepublish { get; set; } = 10;
+    public int ItemsPerPageCatalog { get; set; } = 5;
 
     public double? MlRequestsPerSecondOverride { get; set; }
     public int? MlMaxConcurrentOverride { get; set; }
