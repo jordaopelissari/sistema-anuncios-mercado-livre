@@ -31,6 +31,8 @@ public sealed class PublishApiTests
                     """[{"category_id":"MLB1055","attributes":[{"id":"BRAND","value_name":"Apple"}]}]""",
                 var u when u.Contains("/categories/") =>
                     """[{"id":"MODEL","value_type":"string","tags":{"required":true}},{"id":"GTIN","value_type":"string","tags":{"required":true}}]""",
+                var u when u.Contains("/products/") =>
+                    """{"category_id":"MLB1055","pictures":[{"secure_url":"https://http2.mlstatic.com/catalog.jpg"}],"attributes":[{"id":"BRAND","value_name":"Orgus"}]}""",
                 var u when u.Contains("/pictures/items/upload") =>
                     """{"id":"PIC123"}""",
                 var u when u.EndsWith("/items") =>
@@ -146,6 +148,40 @@ public sealed class PublishApiTests
     }
 
     [Fact]
+    public async Task PublishWithoutPhotoKeyUsesCatalogPicture()
+    {
+        var handler = new Handler();
+        var service = new MercadoLivreApiIntegrationService(
+            new Factory(handler),
+            new ConfigurationBuilder().Build(),
+            new Tokens(),
+            new Files(),
+            NullLogger<MercadoLivreApiIntegrationService>.Instance);
+        var ad = new AdDto
+        {
+            Id = Guid.CreateVersion7(),
+            CompanyId = Guid.CreateVersion7(),
+            Title = "Par Farol Milha Gol Parati Saveiro G3 Orgus",
+            PhotoKey = null,
+            Price = 9599m,
+            Stock = 2,
+            CatalogListing = true,
+            CatalogProductId = "MLB5836240951",
+        };
+
+        var result = await service.PublishAdAsync(ad);
+
+        Assert.Equal("MLB1234567890", result.MlId);
+        var post = Assert.Single(handler.Calls,
+            c => c.Method == "POST" && c.Url.EndsWith("/items"));
+        using var payload = JsonDocument.Parse(post.Body);
+        Assert.Equal(
+            "https://http2.mlstatic.com/catalog.jpg",
+            payload.RootElement.GetProperty("pictures")[0]
+                .GetProperty("source").GetString());
+    }
+
+    [Fact]
     public async Task CreateAdIgnoresClientInventedMlIdAndStage()
     {
         var ads = new FakeAdRepository();
@@ -176,5 +212,52 @@ public sealed class PublishApiTests
 
         Assert.Equal("", ads.Ads[id].MlId);
         Assert.Equal("revisao", ads.Ads[id].Stage);
+    }
+}
+
+
+public sealed class PublishPhotoTests
+{
+    private sealed class MemoryFiles : IFileRepository
+    {
+        public StoredFileDto? Saved;
+        public Task<StoredFileDto?> GetAsync(
+            Guid key, CancellationToken ct = default) =>
+            Task.FromResult<StoredFileDto?>(null);
+        public Task SaveAsync(
+            StoredFileDto file, CancellationToken ct = default)
+        {
+            Saved = file;
+            return Task.CompletedTask;
+        }
+        public Task SetExternalUrlAsync(
+            Guid key, string externalUrl,
+            CancellationToken ct = default) => Task.CompletedTask;
+    }
+
+    [Fact]
+    public async Task SaveImageStoresRealPhotoFile()
+    {
+        var files = new MemoryFiles();
+        var service = new FileService(files);
+        var jpeg = Convert.ToBase64String(
+            [0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3]);
+
+        var key = await service.SaveImageAsync(jpeg, "image/jpeg");
+
+        Assert.NotEqual(Guid.Empty, key);
+        Assert.Equal(key, files.Saved!.Key);
+        Assert.Equal("image/jpeg", files.Saved.MimeType);
+    }
+
+    [Fact]
+    public async Task SaveImageRejectsNonImage()
+    {
+        var service = new FileService(new MemoryFiles());
+        var text = Convert.ToBase64String(
+            System.Text.Encoding.UTF8.GetBytes("not an image"));
+
+        await Assert.ThrowsAsync<AppException>(
+            () => service.SaveImageAsync(text, "image/jpeg"));
     }
 }
