@@ -97,6 +97,22 @@ public sealed class FakeCacheService : ICacheService
         string key, CancellationToken ct = default) => Task.CompletedTask;
 }
 
+public sealed class FakeLinkGateService : IMercadoLivreLinkGateService
+{
+    public int Invalidations { get; private set; }
+
+    public Task<MlLinkGateDto> GetGateAsync(
+        Guid companyId, CancellationToken ct = default) =>
+        Task.FromResult(new MlLinkGateDto(true, false, true));
+
+    public Task InvalidateAsync(
+        Guid companyId, CancellationToken ct = default)
+    {
+        Invalidations++;
+        return Task.CompletedTask;
+    }
+}
+
 public sealed class FakeOutboxService : IMercadoLivreOutboxService
 {
     public int Enqueued { get; private set; }
@@ -332,6 +348,7 @@ public sealed class FakePermissionService : IPermissionService
 public sealed class FakeMlConnectionRepository : IMlConnectionRepository
 {
     public MlConnectionDto? Connection { get; set; }
+    public Dictionary<string, MlImportJobDto> Jobs { get; } = [];
     public List<MlWebhookEventDto> Events { get; } = [];
     public int Imported { get; private set; }
 
@@ -406,7 +423,7 @@ public sealed class FakeMlConnectionRepository : IMlConnectionRepository
 
     public Task<MlImportJobDto?> GetLatestImportJobAsync(
         Guid companyId, string kind, CancellationToken ct = default) =>
-        Task.FromResult<MlImportJobDto?>(null);
+        Task.FromResult(Jobs.GetValueOrDefault(kind));
 
     public Task<Guid> UpsertImportedAdAsync(
         Guid companyId, MlItemSnapshot item, DateTime now,

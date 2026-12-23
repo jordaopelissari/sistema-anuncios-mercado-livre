@@ -24,8 +24,14 @@ public sealed class MercadoLivreConnectionController(
 
     [HttpGet]
     public async Task<IActionResult> Status(
-        [FromQuery(Name = "store_id")] Guid storeId, CancellationToken ct) =>
-        Ok(await connection.GetStatusAsync(storeId, ct));
+        [FromQuery(Name = "store_id")] Guid storeId, CancellationToken ct)
+    {
+        var status = await connection.GetStatusAsync(storeId, ct);
+        return Ok(status with
+        {
+            CanManageConnection = await CanManageAsync(storeId, ct),
+        });
+    }
 
     [HttpPost("start")]
     [RequireStepUp]
@@ -68,7 +74,8 @@ public sealed class MercadoLivreConnectionController(
                         "conectar o Mercado Livre, pode desconectar a conta.",
             });
         await connection.DisconnectAsync(storeId, ct);
-        return Ok(await connection.GetStatusAsync(storeId, ct));
+        var status = await connection.GetStatusAsync(storeId, ct);
+        return Ok(status with { CanManageConnection = true });
     }
 
     [HttpPost("import")]

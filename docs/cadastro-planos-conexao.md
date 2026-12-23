@@ -1,10 +1,16 @@
 # Cadastro público, planos e formas de conexão
 
 Jornada do cliente: compra o plano, cria a conta da loja, recebe um
-e-mail para confirmar o endereço e criar a senha, entra no painel,
-abre **Configurações** e conecta o Mercado Livre. O dashboard mostra
-o passo “Falta conectar o Mercado Livre” enquanto a loja não estiver
-conectada e o usuário tiver essa liberação.
+e-mail para confirmar o endereço e criar a senha e entra. Sem vínculo
+com o Mercado Livre não existe área logada: o usuário cai sempre na
+tela de vínculo, e o servidor responde 403 (`ml_link_required`) em
+todos os endpoints da loja, liberando só sessão, logout e os
+endpoints de vínculo/status do Mercado Livre. Depois de vincular, a
+sincronização inicial é obrigatória (`ml_sync_required`): o job roda
+no Worker, sobrevive a fechar a página e, ao voltar, o usuário cai
+de novo na tela de sincronização até ela concluir. Só então o painel
+abre. Admin da plataforma não passa pelo gate; integração local/mock
+também não.
 
 Botão **Assinar** da home abre o cadastro público: nome da loja,
 responsável, e-mail, forma de conexão e plano. Ao concluir, nasce a

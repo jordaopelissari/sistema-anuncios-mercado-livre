@@ -85,6 +85,8 @@ public static class ServiceExtension
             MercadoLivreTokenCrypto>();
         services.AddSingleton<IMercadoLivreTokenService,
             MercadoLivreTokenService>();
+        services.AddScoped<IMercadoLivreLinkGateService,
+            MercadoLivreLinkGateService>();
         services.AddScoped<IMercadoLivreConnectionService,
             MercadoLivreConnectionService>();
         services.AddScoped<IMercadoLivreSyncService,

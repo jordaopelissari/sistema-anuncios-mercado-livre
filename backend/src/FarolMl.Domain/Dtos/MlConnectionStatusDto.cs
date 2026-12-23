@@ -13,4 +13,7 @@ public record MlConnectionStatusDto(
     DateTime? LastSyncAt,
     string LastError,
     MlImportStatusDto? LatestImport,
-    MlImportStatusDto? LatestSync);
+    MlImportStatusDto? LatestSync,
+    bool LinkGatePassed = false,
+    bool SyncRequired = false,
+    bool CanManageConnection = false);
