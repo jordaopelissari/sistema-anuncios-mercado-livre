@@ -139,7 +139,7 @@ public sealed class DispatchAndDisableTests
         };
         var service = new ReportService(
             new FakeAdRepository(),
-            new FakeSettingsRepository(),
+            new FakeCompanyRepository(),
             new MapperConfiguration(
                 cfg => cfg.AddProfile<DtoMappingProfile>(),
                 NullLoggerFactory.Instance).CreateMapper(),

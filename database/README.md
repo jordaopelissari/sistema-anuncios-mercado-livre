@@ -28,12 +28,12 @@
 
 | Table | Contents |
 |---|---|
-| `companies` | The companies (multi-company). Banner, control super user, photo limits and the AI index are PER COMPANY. |
+| `companies` | The companies (multi-company). Banner, control super user, photo limits, the AI index and the merchant settings (initial registration field, appearance, HTML identity template + version, sales fee and the five pagination sizes) are PER COMPANY. Existing companies are backfilled once from the global `settings` row by `schema.sql`; new companies copy the current global defaults in `sp_company_create` / `sp_signup_create_company`. |
 | `ads` | Products/ads of a company: funnel (`fotos → cadastro → revisao → publicado/pausado/finalizado`), MLB, market price and publish result. Stage values are stored data and stay in Portuguese (`fotos`, `cadastro`, `revisao`, `publicado`, `pausado`, `finalizado`) — the API contract with the front is unchanged. |
 | `user_permissions` | The 10 permission flags of each user INSIDE each company (unique per company+user). |
 | `credentials` | Panel user base: username, company, role (`admin`/`comum`) and **only the password hash** (SHA-256 of `painel-ml-mvp-v1:senha`). The main login is Keycloak (see `docs/ARQUITETURA.md`); this table stays for panel user registration and for the dev fallback switched off by default (`Auth:LegacyLogin`). |
 | `credential_requests` | Password/login change requests waiting for admin approval. |
-| `settings` | Single row: initial registration field, appearance, HTML identity template (+version), sales fee and the five pagination sizes (cards 10/20/50, prices 5/10/15, reports 10/20/50, republish 10/20/50, catalog sheets 5/10/15). |
+| `settings` | Single global row: the platform Mercado Livre rate limits plus the merchant-settings defaults copied into each new company. Only the platform admin edits it (settings update without `store_id`); a store update with `store_id` writes to `companies` via `sp_company_settings_update`. |
 | `catalog_lookup` | Simple lookup base by SKU/barcode. |
 | `files` | Files the backend sends to the front, **in base64**, keyed by GUID (`key uuid`): the banner's custom logo, the default logos and the **sample ad photos**. The seed already brings the 18 images with fixed UUIDv7 keys; the API serves each one at `GET /api/v1/files/{key:guid}`. |
 

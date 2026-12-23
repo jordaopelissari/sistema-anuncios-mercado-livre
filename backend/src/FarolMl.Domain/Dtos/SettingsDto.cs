@@ -1,6 +1,8 @@
+using FarolMl.Domain.Interfaces;
+
 namespace FarolMl.Domain;
 
-public class SettingsDto
+public class SettingsDto : IMerchantSettings
 {
     public Guid Id { get; set; } = SeedIds.SettingsId;
     public string InitialRegistrationField { get; set; } = "fotos";

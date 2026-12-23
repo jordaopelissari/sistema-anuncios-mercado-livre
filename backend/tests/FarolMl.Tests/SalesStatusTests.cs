@@ -13,7 +13,7 @@ public sealed class SalesStatusTests
         FakeIntegrationService integration,
         FakeMlConnectionRepository connections) => new(
         new FakeAdRepository(),
-        new FakeSettingsRepository(),
+        new FakeCompanyRepository(),
         new MapperConfiguration(
             cfg => cfg.AddProfile<DtoMappingProfile>(),
             NullLoggerFactory.Instance).CreateMapper(),

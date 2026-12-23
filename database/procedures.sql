@@ -296,6 +296,7 @@ LANGUAGE sql STABLE AS $$
     ORDER BY l.id;
 $$;
 
+DROP FUNCTION IF EXISTS sp_company_get(uuid);
 CREATE OR REPLACE FUNCTION sp_company_get(p_id uuid)
 RETURNS TABLE (
     id uuid, slug text, name text, tagline text, theme text, logo text,
@@ -305,14 +306,25 @@ RETURNS TABLE (
     photos_per_ad_limit integer, max_photos_limit integer,
     ai_confidence_index double precision, updated_at timestamptz,
     ml_requests_per_second_override double precision,
-    ml_max_concurrent_override integer, plan text)
+    ml_max_concurrent_override integer, plan text,
+    initial_registration_field text, appearance text,
+    template_active boolean, template_html text,
+    template_version integer, sale_fee_percent numeric,
+    items_per_page integer, items_per_page_prices integer,
+    items_per_page_reports integer, items_per_page_republish integer,
+    items_per_page_catalog integer)
 LANGUAGE sql STABLE AS $$
     SELECT id, slug, name, tagline, theme, logo, custom_logo_key,
            super_user_username, COALESCE(super_user_email, ''),
            super_user_disabled, active, COALESCE(inactive_reason, ''),
            photos_per_ad_limit, max_photos_limit, ai_confidence_index,
            updated_at, ml_requests_per_second_override,
-           ml_max_concurrent_override, plan
+           ml_max_concurrent_override, plan,
+           initial_registration_field, appearance, template_active,
+           COALESCE(template_html, ''), template_version,
+           sale_fee_percent, items_per_page, items_per_page_prices,
+           items_per_page_reports, items_per_page_republish,
+           items_per_page_catalog
     FROM companies WHERE id = p_id;
 $$;
 
@@ -573,6 +585,39 @@ BEGIN
         updated_at = p_updated_at
     WHERE id = p_id;
 END;
+$$;
+
+CREATE OR REPLACE PROCEDURE sp_company_settings_update(
+    p_id uuid, p_initial_field text, p_appearance text,
+    p_template_active boolean, p_template_html text,
+    p_template_version integer, p_sale_fee_percent numeric,
+    p_items_per_page integer, p_items_per_page_prices integer,
+    p_items_per_page_reports integer, p_items_per_page_republish integer,
+    p_items_per_page_catalog integer, p_photos_per_ad_limit integer,
+    p_max_photos_limit integer, p_ai_confidence_index double precision,
+    p_ml_requests_per_second_override double precision,
+    p_ml_max_concurrent_override integer, p_updated_at timestamptz)
+LANGUAGE sql AS $$
+    UPDATE companies SET
+        initial_registration_field = p_initial_field,
+        appearance = p_appearance,
+        template_active = p_template_active,
+        template_html = p_template_html,
+        template_version = p_template_version,
+        sale_fee_percent = p_sale_fee_percent,
+        items_per_page = p_items_per_page,
+        items_per_page_prices = p_items_per_page_prices,
+        items_per_page_reports = p_items_per_page_reports,
+        items_per_page_republish = p_items_per_page_republish,
+        items_per_page_catalog = p_items_per_page_catalog,
+        photos_per_ad_limit = p_photos_per_ad_limit,
+        max_photos_limit = p_max_photos_limit,
+        ai_confidence_index = p_ai_confidence_index,
+        ml_requests_per_second_override =
+            p_ml_requests_per_second_override,
+        ml_max_concurrent_override = p_ml_max_concurrent_override,
+        updated_at = p_updated_at
+    WHERE id = p_id;
 $$;
 
 CREATE OR REPLACE PROCEDURE sp_company_delete_permissions(p_company uuid)
@@ -1649,14 +1694,32 @@ LANGUAGE sql AS $$
         id, slug, name, tagline, theme, logo, custom_logo_key,
         super_user_username, super_user_email, super_user_disabled,
         active, inactive_reason, photos_per_ad_limit, max_photos_limit,
-        ai_confidence_index, updated_at, plan)
-    VALUES (
+        ai_confidence_index, updated_at, plan,
+        initial_registration_field, appearance, template_active,
+        template_html, template_version, sale_fee_percent,
+        items_per_page, items_per_page_prices, items_per_page_reports,
+        items_per_page_republish, items_per_page_catalog)
+    SELECT
         COALESCE(NULLIF(p_id, '00000000-0000-0000-0000-000000000000'::uuid),
                  fn_uuid_v7()),
         p_slug, p_name, p_tagline, 'preto', 'sem-logo', NULL,
         p_super_user_username, p_super_user_email, false,
         true, NULL, 50, 50, 0.65, p_updated_at,
-        COALESCE(NULLIF(p_plan, ''), 'basic'));
+        COALESCE(NULLIF(p_plan, ''), 'basic'),
+           COALESCE(s.initial_registration_field, 'fotos'),
+           COALESCE(s.appearance, 'preto'),
+           COALESCE(s.template_active, true),
+           COALESCE(s.template_html, ''),
+           COALESCE(s.template_version, 1),
+           COALESCE(s.sale_fee_percent, 17),
+           COALESCE(s.items_per_page, 10),
+           COALESCE(s.items_per_page_prices, 10),
+           COALESCE(s.items_per_page_reports, 10),
+           COALESCE(s.items_per_page_republish, 10),
+           COALESCE(s.items_per_page_catalog, 5)
+    FROM (SELECT 1) AS seed
+    LEFT JOIN settings s
+      ON s.id = '01a28b99-2801-7001-8000-000000000001';
 $$;
 
 CREATE OR REPLACE PROCEDURE sp_company_set_plan(
@@ -1704,11 +1767,29 @@ BEGIN
         id, slug, name, tagline, theme, logo, custom_logo_key,
         super_user_username, super_user_email, super_user_disabled,
         active, inactive_reason, photos_per_ad_limit, max_photos_limit,
-        ai_confidence_index, updated_at, plan)
-    VALUES (
+        ai_confidence_index, updated_at, plan,
+        initial_registration_field, appearance, template_active,
+        template_html, template_version, sale_fee_percent,
+        items_per_page, items_per_page_prices, items_per_page_reports,
+        items_per_page_republish, items_per_page_catalog)
+    SELECT
         p_company_id, p_slug, p_company_name, p_tagline, 'preto', 'sem-logo', NULL,
         p_email, p_email, false, true, NULL, 50, 50, 0.65, p_now,
-        COALESCE(NULLIF(p_plan, ''), 'basic'));
+        COALESCE(NULLIF(p_plan, ''), 'basic'),
+           COALESCE(s.initial_registration_field, 'fotos'),
+           COALESCE(s.appearance, 'preto'),
+           COALESCE(s.template_active, true),
+           COALESCE(s.template_html, ''),
+           COALESCE(s.template_version, 1),
+           COALESCE(s.sale_fee_percent, 17),
+           COALESCE(s.items_per_page, 10),
+           COALESCE(s.items_per_page_prices, 10),
+           COALESCE(s.items_per_page_reports, 10),
+           COALESCE(s.items_per_page_republish, 10),
+           COALESCE(s.items_per_page_catalog, 5)
+    FROM (SELECT 1) AS seed
+    LEFT JOIN settings s
+      ON s.id = '01a28b99-2801-7001-8000-000000000001';
     INSERT INTO user_permissions (
         company_id, username, email, can_create_ads, can_publish_ads,
         can_change_price, can_edit_identity, can_edit_banner, can_edit_margin,

@@ -45,6 +45,33 @@ public sealed class CompanyRepository(IDbConnectionFactory factory, IMapper mapp
                 p_plan = company.Plan,
             }, ct);
 
+    public Task UpdateSettingsAsync(CompanyDto company, CancellationToken ct = default) =>
+        ExecuteProcedureAsync(
+            "CALL sp_company_settings_update(@p_id, @p_initial_field, @p_appearance, @p_template_active, @p_template_html, @p_template_version, @p_sale_fee_percent, @p_items_per_page, @p_items_per_page_prices, @p_items_per_page_reports, @p_items_per_page_republish, @p_items_per_page_catalog, @p_photos_per_ad_limit, @p_max_photos_limit, @p_ai_confidence_index, @p_ml_requests_per_second_override, @p_ml_max_concurrent_override, @p_updated_at)",
+            new
+            {
+                p_id = company.Id,
+                p_initial_field = company.InitialRegistrationField,
+                p_appearance = company.Appearance,
+                p_template_active = company.TemplateActive,
+                p_template_html = company.TemplateHtml,
+                p_template_version = company.TemplateVersion,
+                p_sale_fee_percent = company.SaleFeePercent,
+                p_items_per_page = company.ItemsPerPage,
+                p_items_per_page_prices = company.ItemsPerPagePrices,
+                p_items_per_page_reports = company.ItemsPerPageReports,
+                p_items_per_page_republish = company.ItemsPerPageRepublish,
+                p_items_per_page_catalog = company.ItemsPerPageCatalog,
+                p_photos_per_ad_limit = company.PhotosPerAdLimit,
+                p_max_photos_limit = company.MaxPhotosLimit,
+                p_ai_confidence_index = company.AiConfidenceIndex,
+                p_ml_requests_per_second_override =
+                    company.MlRequestsPerSecondOverride,
+                p_ml_max_concurrent_override =
+                    company.MlMaxConcurrentOverride,
+                p_updated_at = company.UpdatedAt,
+            }, ct);
+
     public Task CreateAsync(CompanyDto company, CancellationToken ct = default) =>
         ExecuteProcedureAsync(
             "CALL sp_company_create(@p_id, @p_slug, @p_name, @p_tagline, @p_super_user_username, @p_super_user_email, @p_plan, @p_updated_at)",

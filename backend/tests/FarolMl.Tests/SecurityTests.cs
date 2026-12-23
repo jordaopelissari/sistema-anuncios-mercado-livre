@@ -39,7 +39,7 @@ public sealed class SecurityTests
     }
 
     private static AdService Ads(FakeAdRepository ads) => new(
-        ads, new FakeSettingsRepository(), Mapper(),
+        ads, new FakeCompanyRepository(), Mapper(),
         new FakeIntegrationService(), new FakeConnectionService(),
         new FakeOutboxService(), new FakeMlConnectionRepository(),
         new FakeCacheService());
