@@ -26,6 +26,15 @@ postagem de hoje, atrasado ou sem prazo informado, quantidade, SKU,
 pedido e comprador. O relatório exporta em PDF e Excel. Em
 integração local a lista vem vazia e sinalizada, sem venda inventada.
 
+**Status das vendas**: `GET /api/v1/reports/sales-status?store_id=...&days=30`
+(days de 1 a 90) lista os itens de venda do período lidos do Mercado
+Livre (`orders/search` do vendedor, até 200 pedidos, com `truncated`
+quando o período tem mais), classificados em `cancelled`, `returned`
+(substatus de envio com retorno), `not_delivered` ou o status do
+pedido (ex.: `paid`), com resumo por categoria. Devolução aqui é o
+retorno do envio; reclamação/claim de pós-venda ainda não é lida.
+Em integração local a lista vem vazia e sinalizada.
+
 Botão **Assinar** da home abre o cadastro público: nome da loja,
 responsável, e-mail, forma de conexão e plano. Ao concluir, nasce a
 loja (company) e o usuário principal (super) já com as liberações do

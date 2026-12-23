@@ -73,4 +73,8 @@ public interface IMercadoLivreIntegrationService
         Guid companyId, string packId, long sellerId,
         long recipientUserId, string text,
         CancellationToken ct = default);
+
+    Task<SalesStatusFetchDto> GetSalesStatusAsync(
+        Guid companyId, long mlUserId, int periodDays,
+        CancellationToken ct = default);
 }

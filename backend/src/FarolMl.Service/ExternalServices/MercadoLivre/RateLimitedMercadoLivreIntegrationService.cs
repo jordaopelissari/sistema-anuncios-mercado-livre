@@ -169,4 +169,13 @@ public sealed class RateLimitedMercadoLivreIntegrationService(
                 companyId, packId, sellerId, recipientUserId, text,
                 token),
             ct);
+
+    public Task<SalesStatusFetchDto> GetSalesStatusAsync(
+        Guid companyId, long mlUserId, int periodDays,
+        CancellationToken ct = default) =>
+        limiter.ExecuteAsync(
+            companyId,
+            token => inner.GetSalesStatusAsync(
+                companyId, mlUserId, periodDays, token),
+            ct);
 }

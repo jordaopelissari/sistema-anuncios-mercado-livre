@@ -9,6 +9,7 @@ import { ScreenTutorial } from "../tutorial/ScreenTutorial";
 
 export type ReportKind =
   | "despachar"
+  | "status-vendas"
   | "abertos"
   | "publicados"
   | "pausados"
@@ -25,6 +26,12 @@ export const REPORT_DEFS: Array<{
     key: "despachar",
     label: "Despachar hoje",
     hint: "Produtos de vendas pagas/concluídas ainda não despachadas, com prazo de postagem de hoje, atrasado ou sem prazo informado pelo Mercado Livre.",
+    stages: [],
+  },
+  {
+    key: "status-vendas",
+    label: "Status das vendas",
+    hint: "Pedidos dos últimos 30 dias por status do pedido e do envio, com cancelamentos, devoluções e não entregues separados.",
     stages: [],
   },
   {
@@ -108,6 +115,19 @@ function dispatchStatusLabel(status: string, substatus: string): string {
   if (status === "pending") return "Envio pendente";
   if (status === "") return "Aguardando despacho";
   return substatus ? `${status} · ${substatus}` : status;
+}
+
+function salesCategoryLabel(category: string): string {
+  if (category === "cancelled") return "Cancelado";
+  if (category === "returned") return "Devolução";
+  if (category === "not_delivered") return "Não entregue";
+  if (category === "paid") return "Pago";
+  if (category === "payment_required") return "Aguardando pagamento";
+  if (category === "payment_in_process") return "Pagamento em análise";
+  if (category === "confirmed") return "Confirmado";
+  if (category === "invalid") return "Inválido";
+  if (category === "unknown") return "Sem status";
+  return category;
 }
 
 function dispatchDeadlineLabel(item: {
@@ -573,7 +593,7 @@ export function ReportsPage(props: {
       }),
 
     placeholderData: keepPreviousData,
-    enabled: report !== "despachar",
+    enabled: report !== "despachar" && report !== "status-vendas",
   });
   const isDispatch = report === "despachar";
   const dispatchQuery = useQuery({
@@ -583,6 +603,14 @@ export function ReportsPage(props: {
     staleTime: 60_000,
   });
   const dispatchItems = dispatchQuery.data?.items ?? [];
+  const isSalesStatus = report === "status-vendas";
+  const salesStatusQuery = useQuery({
+    queryKey: ["sales-status", props.storeId, 30],
+    queryFn: () => api.getSalesStatus({ storeId: props.storeId, days: 30 }),
+    enabled: isSalesStatus,
+    staleTime: 60_000,
+  });
+  const salesStatusItems = salesStatusQuery.data?.items ?? [];
   const rows = reportQuery.data?.ads ?? [];
   const reportTotal = reportQuery.data?.total ?? 0;
   const reportPages = Math.max(1, Math.ceil(reportTotal / props.pageSize));
@@ -638,6 +666,38 @@ export function ReportsPage(props: {
     setExporting(format);
     setExportError(null);
     try {
+      if (isSalesStatus) {
+        const table = {
+          header: ["Categoria", "Produto", "Quantidade", "SKU", "ML ID", "Pedido", "Comprador", "Status do pedido", "Status do envio", "Data", "Preço"],
+          rows: salesStatusItems.map((item) => [
+            salesCategoryLabel(item.category),
+            item.product_title,
+            String(item.quantity),
+            item.sku,
+            item.ml_item_id,
+            item.order_id,
+            item.buyer_nickname,
+            item.order_status,
+            item.shipment_substatus ? `${item.shipment_status} · ${item.shipment_substatus}` : item.shipment_status,
+            item.date_created ? new Date(item.date_created).toLocaleDateString("pt-BR") : "",
+            format === "excel" ? String(Math.round(item.total_amount * 100) / 100) : formatPrice(item.total_amount),
+          ]),
+        };
+        if (format === "excel") {
+          exportReportExcel(table, "relatorio-status-vendas.xlsx");
+        } else {
+          exportReportPdf({
+            title: "Relatório — Status das vendas",
+            subtitle: `Gerado em ${new Date().toLocaleDateString("pt-BR")} · últimos ${salesStatusQuery.data?.period_days ?? 30} dias · ${salesStatusQuery.data?.total_orders ?? 0} pedido(s)`,
+            header: table.header,
+            rows: table.rows,
+            colWidths: [82, 170, 54, 66, 82, 82, 92, 92, 92, 66, 64],
+            summary: (salesStatusQuery.data?.summary ?? []).map((row) => `${salesCategoryLabel(row.category)}: ${row.total_orders} pedido(s), ${formatPrice(row.total_amount)}`).join(" · "),
+            filename: "relatorio-status-vendas.pdf",
+          });
+        }
+        return;
+      }
       if (isDispatch) {
         const table = {
           header: [
@@ -774,7 +834,7 @@ export function ReportsPage(props: {
                 <button
                   type="button"
                   onClick={() => exportReport("pdf")}
-                  disabled={exporting != null || (isDispatch ? dispatchItems.length === 0 : reportTotal === 0)}
+                  disabled={exporting != null || (isSalesStatus ? salesStatusItems.length === 0 : isDispatch ? dispatchItems.length === 0 : reportTotal === 0)}
                   className="flex items-center gap-1.5 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-sm font-bold disabled:opacity-60"
                 >
                   <FileText size={16} aria-hidden />
@@ -783,7 +843,7 @@ export function ReportsPage(props: {
                 <button
                   type="button"
                   onClick={() => exportReport("excel")}
-                  disabled={exporting != null || (isDispatch ? dispatchItems.length === 0 : reportTotal === 0)}
+                  disabled={exporting != null || (isSalesStatus ? salesStatusItems.length === 0 : isDispatch ? dispatchItems.length === 0 : reportTotal === 0)}
                   className="flex items-center gap-1.5 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-sm font-bold disabled:opacity-60"
                 >
                   <FileSpreadsheet size={16} aria-hidden />
@@ -791,7 +851,9 @@ export function ReportsPage(props: {
                 </button>
               </div>
               <p className="mt-2 text-xs leading-relaxed text-[var(--dim)]">
-                {isDispatch
+                {isSalesStatus
+                  ? `A exportação traz os pedidos dos últimos 30 dias (${salesStatusItems.length} item(ns) de venda), incluindo cancelamentos e devoluções.`
+                  : isDispatch
                   ? `A exportação traz todos os produtos para despachar hoje (${dispatchItems.length} item(ns) de venda).`
                   : `A exportação traz o relatório inteiro (${reportTotal} anúncio(s)), na ordem escolhida — não só a página que está na tela.`}
               </p>
@@ -806,7 +868,26 @@ export function ReportsPage(props: {
               {def.hint}
             </p>
 
-            {isDispatch ? (
+            {isSalesStatus ? (
+              <section className="flex flex-col gap-3" aria-label="Totais por status das vendas">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4"><p className="text-xs font-bold tracking-wide uppercase text-[var(--dim)]">Pedidos</p><p className="mt-1 text-2xl font-extrabold">{salesStatusQuery.data?.total_orders ?? 0}</p></div>
+                  <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4"><p className="text-xs font-bold tracking-wide uppercase text-[var(--dim)]">Unidades</p><p className="mt-1 text-2xl font-extrabold">{salesStatusQuery.data?.total_units ?? 0}</p></div>
+                  <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4"><p className="text-xs font-bold tracking-wide uppercase text-[var(--dim)]">Cancelados</p><p className="mt-1 text-2xl font-extrabold text-[var(--danger)]">{salesStatusQuery.data?.summary.find((row) => row.category === "cancelled")?.total_orders ?? 0}</p></div>
+                  <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4"><p className="text-xs font-bold tracking-wide uppercase text-[var(--dim)]">Devoluções</p><p className="mt-1 text-2xl font-extrabold text-[var(--warning)]">{salesStatusQuery.data?.summary.find((row) => row.category === "returned")?.total_orders ?? 0}</p></div>
+                </div>
+                {(salesStatusQuery.data?.summary ?? []).length > 0 ? (
+                  <ul className="flex flex-wrap gap-2" aria-label="Resumo por categoria">
+                    {salesStatusQuery.data!.summary.map((row) => (
+                      <li key={row.category} className="rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-bold">
+                        {salesCategoryLabel(row.category)}: {row.total_orders} pedido(s) · {row.total_units} un. · {formatPrice(row.total_amount)}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+                {salesStatusQuery.data?.truncated ? <p className="text-xs text-[var(--warning)]" role="status">Período com muitos pedidos: mostrando os mais recentes de {salesStatusQuery.data.total_orders_in_period} no período.</p> : null}
+              </section>
+            ) : isDispatch ? (
               <section
                 className="grid grid-cols-2 gap-3 sm:grid-cols-4"
                 aria-label="Totais para despachar hoje"
@@ -982,12 +1063,17 @@ export function ReportsPage(props: {
                 options={REPORT_DEFS.map((r) => ({
                   value: r.key,
                   label:
-                    r.key === "despachar"
+                    r.key === "despachar" || r.key === "status-vendas"
                       ? r.label
                       : `${r.label} (${props.ads.filter((ad) => r.stages.includes(ad.stage)).length})`,
                 }))}
               />
-              {isDispatch ? (
+              {isSalesStatus ? (
+                <button type="button" onClick={() => void salesStatusQuery.refetch()} disabled={salesStatusQuery.isFetching} className="flex items-center gap-1.5 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-sm font-bold disabled:opacity-60">
+                  <RefreshCw size={16} aria-hidden />
+                  {salesStatusQuery.isFetching ? "Atualizando…" : "Atualizar vendas"}
+                </button>
+              ) : isDispatch ? (
                 <button
                   type="button"
                   onClick={() => void dispatchQuery.refetch()}
@@ -1011,7 +1097,38 @@ export function ReportsPage(props: {
               )}
             </div>
 
-            {isDispatch ? (
+            {isSalesStatus ? (
+              <div className="flex flex-col gap-3">
+                {salesStatusQuery.isPending ? (<><SkeletonRows count={props.pageSize} /><WaitPopup /></>) : salesStatusQuery.isError ? (
+                  <p className="rounded-[var(--radius)] border border-dashed border-[var(--border)] px-4 py-8 text-center text-sm text-[var(--danger)]" role="alert">Não foi possível ler o status das vendas no Mercado Livre agora. Toque em Atualizar vendas para tentar de novo.</p>
+                ) : salesStatusQuery.data?.local_integration ? (
+                  <p className="rounded-[var(--radius)] border border-dashed border-[var(--border)] px-4 py-8 text-center text-sm text-[var(--dim)]">A integração local está ativa: não há vendas reais. Conecte a loja ao Mercado Livre em modo real para este relatório funcionar.</p>
+                ) : salesStatusItems.length === 0 ? (
+                  <p className="rounded-[var(--radius)] border border-dashed border-[var(--border)] px-4 py-8 text-center text-sm text-[var(--dim)]">Nenhum pedido nos últimos 30 dias. Vendas, cancelamentos e devoluções aparecem aqui.</p>
+                ) : (
+                  <ul className="no-scroll-anchor flex flex-col gap-2">
+                    {salesStatusItems.map((item, i) => (
+                      <li key={`${item.order_id}-${item.ml_item_id}-${i}`} className="pager-card-enter flex items-center gap-3 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5">
+                        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-[var(--bg)] text-[var(--dim)]"><ClipboardList size={20} aria-hidden /></span>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-bold">{item.quantity}× {item.product_title}</p>
+                          <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[var(--dim)]">
+                            <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-bold ${item.category === "cancelled" ? "bg-[var(--danger-soft)] text-[var(--danger)]" : item.category === "returned" || item.category === "not_delivered" ? "bg-[var(--warning-soft)] text-[var(--warning)]" : "bg-[var(--success-soft)] text-[var(--success)]"}`}>{salesCategoryLabel(item.category)}</span>
+                            <span>Pedido {item.order_id}</span>
+                            {item.buyer_nickname ? <span>Comprador {item.buyer_nickname}</span> : null}
+                            {item.sku ? <span>SKU {item.sku}</span> : null}
+                            {item.ml_item_id ? <span>ML {item.ml_item_id}</span> : null}
+                            <span>{item.order_status}{item.shipment_status ? ` · envio ${item.shipment_status}` : ""}{item.shipment_substatus ? ` · ${item.shipment_substatus}` : ""}</span>
+                            {item.date_created ? <span>{new Date(item.date_created).toLocaleDateString("pt-BR")}</span> : null}
+                          </p>
+                        </div>
+                        <div className="shrink-0 text-right"><p className="text-sm font-extrabold">{formatPrice(item.total_amount)}</p><p className="mt-0.5 text-xs text-[var(--dim)]">status do pedido</p></div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            ) : isDispatch ? (
               <div className="flex flex-col gap-3">
                 {dispatchQuery.isPending ? (
                   <>

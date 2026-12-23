@@ -17,6 +17,14 @@ public sealed class ReportsController(IReportService service) : ControllerBase
         CancellationToken ct = default) =>
         await service.GetDispatchTodayAsync(storeId, ct);
 
+    [HttpGet("api/v1/reports/sales-status")]
+    public async Task<SalesStatusResponseDto> SalesStatus(
+        [FromQuery(Name = "store_id")] Guid storeId,
+        [FromQuery] int days = 30,
+        CancellationToken ct = default) =>
+        await service.GetSalesStatusAsync(
+            storeId, Math.Clamp(days, 1, 90), ct);
+
     [HttpGet("api/v1/reports")]
     public async Task<ReportResponseDto> Report(
         [FromQuery(Name = "store_id")] Guid storeId,

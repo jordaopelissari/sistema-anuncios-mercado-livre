@@ -69,6 +69,68 @@ public sealed class ReportService(
             ct);
     }
 
+    public async Task<SalesStatusResponseDto> GetSalesStatusAsync(
+        Guid companyId, int periodDays, CancellationToken ct = default)
+    {
+        var days = Math.Clamp(periodDays, 1, 90);
+        if (integration.IsLocal)
+            return new SalesStatusResponseDto(
+                [], [], 0, 0, 0, 0, false, days, DateTime.UtcNow, true);
+        var connection = await connections.GetConnectionAsync(companyId, ct);
+        if (connection is not { Status: "connected" })
+            throw new AppException(
+                "Conecte a loja ao Mercado Livre para ver o status " +
+                "das vendas, cancelamentos e devoluções.",
+                "ml_link_required", 403);
+        var date = TimeZoneInfo.ConvertTimeFromUtc(
+            DateTime.UtcNow, SaoPauloZone()).ToString("yyyy-MM-dd");
+        return await cache.GetOrCreateAsync(
+            CacheService.SalesStatusKey(companyId, days, date),
+            async () =>
+            {
+                var fetch = await integration.GetSalesStatusAsync(
+                    companyId, connection.MlUserId, days, ct);
+                var items = fetch.Items
+                    .OrderByDescending(item =>
+                        item.DateCreated ?? item.DateClosed)
+                    .ThenBy(item => item.ProductTitle)
+                    .ToList();
+                var summary = items
+                    .GroupBy(item => item.Category)
+                    .Select(group => new SalesStatusSummaryDto(
+                        group.Key,
+                        group.Select(item => item.OrderId)
+                            .Distinct().Count(),
+                        group.Sum(item => item.Quantity),
+                        group.Sum(item => item.TotalAmount)))
+                    .OrderBy(row => CategoryOrder(row.Category))
+                    .ThenBy(row => row.Category)
+                    .ToList();
+                return new SalesStatusResponseDto(
+                    items,
+                    summary,
+                    items.Select(item => item.OrderId).Distinct().Count(),
+                    items.Sum(item => item.Quantity),
+                    items.Sum(item => item.TotalAmount),
+                    fetch.TotalOrdersInPeriod,
+                    fetch.Truncated,
+                    days,
+                    DateTime.UtcNow,
+                    false);
+            },
+            TimeSpan.FromMinutes(2),
+            ct);
+    }
+
+    private static int CategoryOrder(string category) => category switch
+    {
+        "cancelled" => 0,
+        "returned" => 1,
+        "not_delivered" => 2,
+        "paid" => 3,
+        _ => 4,
+    };
+
     private static TimeZoneInfo SaoPauloZone()
     {
         try

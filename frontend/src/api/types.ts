@@ -86,6 +86,44 @@ export interface DispatchTodayResponse {
   local_integration: boolean;
 }
 
+export interface SalesStatusItem {
+  order_id: string;
+  shipment_id: string;
+  buyer_nickname: string;
+  product_title: string;
+  ml_item_id: string;
+  sku: string;
+  quantity: number;
+  unit_price: number;
+  total_amount: number;
+  order_status: string;
+  shipment_status: string;
+  shipment_substatus: string;
+  category: string;
+  date_created: string | null;
+  date_closed: string | null;
+}
+
+export interface SalesStatusSummary {
+  category: string;
+  total_orders: number;
+  total_units: number;
+  total_amount: number;
+}
+
+export interface SalesStatusResponse {
+  items: SalesStatusItem[];
+  summary: SalesStatusSummary[];
+  total_orders: number;
+  total_units: number;
+  total_amount: number;
+  total_orders_in_period: number;
+  truncated: boolean;
+  period_days: number;
+  generated_at: string;
+  local_integration: boolean;
+}
+
 export interface RepublishResult {
   id: string;
   republished: boolean;

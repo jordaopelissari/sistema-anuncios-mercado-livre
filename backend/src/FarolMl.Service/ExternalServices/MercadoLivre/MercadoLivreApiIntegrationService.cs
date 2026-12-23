@@ -1441,6 +1441,106 @@ public sealed class MercadoLivreApiIntegrationService(
         return items;
     }
 
+
+    public async Task<SalesStatusFetchDto> GetSalesStatusAsync(
+        Guid companyId, long mlUserId, int periodDays,
+        CancellationToken ct = default)
+    {
+        var days = Math.Clamp(periodDays, 1, 90);
+        var from = DateTime.UtcNow.AddDays(-days)
+            .ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture);
+        var items = new List<SalesStatusItemDto>();
+        var totalOrders = 0;
+        var fetchedOrders = 0;
+        for (var offset = 0; offset < 200; offset += 50)
+        {
+            if (offset > 0) await PaceAsync(ct);
+            var url = tokens.ApiBaseUrl + "/orders/search" +
+                $"?seller={mlUserId}" +
+                "&order.date_created.from=" + Uri.EscapeDataString(from) +
+                $"&sort=date_desc&limit=50&offset={offset}";
+            var result = await SellerCallAsync(
+                companyId,
+                token => JsonRequest(HttpMethod.Get, url, token), ct);
+            using var json = ParseOk(result, "a listagem de vendas");
+            var root = json.RootElement;
+            if (root.TryGetProperty("paging", out var paging)
+                && paging.ValueKind == JsonValueKind.Object)
+                totalOrders = Int(paging, "total");
+            if (!root.TryGetProperty("results", out var orders)
+                || orders.ValueKind != JsonValueKind.Array
+                || orders.GetArrayLength() == 0)
+                break;
+            fetchedOrders += orders.GetArrayLength();
+            foreach (var order in orders.EnumerateArray())
+                AddSalesStatusItems(order, items);
+            if (fetchedOrders >= totalOrders) break;
+        }
+        return new SalesStatusFetchDto(
+            items,
+            Math.Max(totalOrders, fetchedOrders),
+            totalOrders > fetchedOrders);
+    }
+
+    private static void AddSalesStatusItems(
+        JsonElement order, List<SalesStatusItemDto> items)
+    {
+        var shipping = order.TryGetProperty("shipping", out var ship)
+            ? ship : default;
+        var shipmentId = shipping.ValueKind == JsonValueKind.Object
+            && shipping.TryGetProperty("id", out var shipId)
+                ? shipId.ToString() : "";
+        var shipmentStatus = shipping.ValueKind == JsonValueKind.Object
+            ? Str(shipping, "status") : "";
+        var shipmentSubstatus = shipping.ValueKind == JsonValueKind.Object
+            ? Str(shipping, "substatus") : "";
+        var orderStatus = Str(order, "status");
+        var buyer = order.TryGetProperty("buyer", out var buyerElement)
+            ? Str(buyerElement, "nickname") : "";
+        DateTime? dateCreated = null;
+        if (DateTime.TryParse(Str(order, "date_created"), out var created))
+            dateCreated = created.ToUniversalTime();
+        DateTime? dateClosed = null;
+        if (DateTime.TryParse(Str(order, "date_closed"), out var closed))
+            dateClosed = closed.ToUniversalTime();
+        var orderId = order.TryGetProperty("id", out var orderIdElement)
+            ? orderIdElement.ToString() : "";
+        if (!order.TryGetProperty("order_items", out var orderItems)
+            || orderItems.ValueKind != JsonValueKind.Array)
+            return;
+        foreach (var orderItem in orderItems.EnumerateArray())
+        {
+            var product = orderItem.TryGetProperty("item", out var item)
+                ? item : default;
+            var quantity = Math.Max(1, Int(orderItem, "quantity"));
+            var unitPrice = Dec(orderItem, "unit_price") ?? 0;
+            var sku = product.ValueKind == JsonValueKind.Object
+                ? Str(product, "seller_sku") : "";
+            if (sku.Length == 0
+                && product.ValueKind == JsonValueKind.Object)
+                sku = Str(product, "seller_custom_field");
+            items.Add(new SalesStatusItemDto(
+                orderId,
+                shipmentId,
+                buyer,
+                product.ValueKind == JsonValueKind.Object
+                    ? Str(product, "title") : "",
+                product.ValueKind == JsonValueKind.Object
+                    ? Str(product, "id") : "",
+                sku,
+                quantity,
+                unitPrice,
+                unitPrice * quantity,
+                orderStatus,
+                shipmentStatus,
+                shipmentSubstatus,
+                SalesStatusCategory.Of(
+                    orderStatus, shipmentStatus, shipmentSubstatus),
+                dateCreated,
+                dateClosed));
+        }
+    }
+
     private static DateTime? HandlingDeadline(JsonElement root)
     {
         string[] paths =

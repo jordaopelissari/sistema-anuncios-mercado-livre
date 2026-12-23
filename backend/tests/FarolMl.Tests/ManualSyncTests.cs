@@ -256,6 +256,11 @@ public sealed class ManualSyncTests
             long recipientUserId, string text,
             CancellationToken ct = default) =>
             throw new NotImplementedException();
+
+        public Task<SalesStatusFetchDto> GetSalesStatusAsync(
+            Guid companyId, long mlUserId, int periodDays,
+            CancellationToken ct = default) =>
+            Task.FromResult(new SalesStatusFetchDto([], 0, false));
     }
 
     private sealed class FakeConnectionRepository : IMlConnectionRepository
