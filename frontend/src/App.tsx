@@ -265,6 +265,21 @@ export function App() {
     : null;
   const canCreate = isAdmin || (myPermissions?.create_ads ?? false);
   const canPublish = isAdmin || (myPermissions?.publish_ads ?? false);
+  const canConnectMercadoLivre =
+    isAdmin || (myPermissions?.connect_mercado_livre ?? false);
+  const mlConnectionQuery = useQuery({
+    queryKey: ["ml-connection", storeId],
+    queryFn: () => api.getMlConnection({ storeId: effectiveStoreId }),
+    enabled: !!session && !!storeId && !isAdmin,
+  });
+  const showMercadoLivreOnboarding =
+    !!session &&
+    !!storeId &&
+    !isAdmin &&
+    canConnectMercadoLivre &&
+    !!mlConnectionQuery.data &&
+    !mlConnectionQuery.data.connected &&
+    !mlConnectionQuery.data.local_integration;
   const canChangePrice = isAdmin || (myPermissions?.change_price ?? false);
   const canEditIdentity = isAdmin || (myPermissions?.edit_identity ?? false);
   const canEditBanner = isAdmin || (myPermissions?.edit_banner ?? false);
@@ -1092,6 +1107,29 @@ export function App() {
             </button>
             </div>
           </div>
+
+          {showMercadoLivreOnboarding ? (
+            <section
+              aria-label="Conectar o Mercado Livre"
+              className="mt-4 rounded-[var(--radius)] border border-[var(--accent-strong)] bg-[var(--accent)]/10 px-4 py-4"
+            >
+              <h2 className="text-base font-extrabold">
+                Falta conectar o Mercado Livre
+              </h2>
+              <p className="mt-1 text-sm leading-relaxed opacity-80">
+                Autorize a conta vendedora da loja para importar os
+                anúncios e começar a usar o FarolML. A senha do Mercado
+                Livre nunca passa pelo FarolML.
+              </p>
+              <button
+                type="button"
+                onClick={() => setPage("settings")}
+                className="mt-3 flex min-h-11 items-center justify-center rounded-[var(--radius)] bg-[var(--accent)] px-4 py-2.5 text-sm font-extrabold text-[var(--accent-ink)]"
+              >
+                Configurar Mercado Livre
+              </button>
+            </section>
+          ) : null}
 
           {session ? (
             <p className="mt-3 hidden text-xs opacity-70 sm:block">

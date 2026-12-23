@@ -8,6 +8,10 @@ public interface IKeycloakProvisioningService
         string username, string email, string password, string role,
         Guid companyId, CancellationToken ct = default,
         string displayName = "", string[]? requiredActions = null);
+    Task<KeycloakProvisioningStatus> CreateUserWithPasswordSetupEmailAsync(
+        string username, string email, string role,
+        Guid companyId, CancellationToken ct = default,
+        string displayName = "", string[]? requiredActions = null);
     Task<bool> UpdatePasswordAsync(
         string username, string newPassword, CancellationToken ct = default,
         bool temporary = false);

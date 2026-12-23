@@ -123,6 +123,9 @@ export interface UserPermissions {
 
 export interface SignupOptions {
   google_sso_available: boolean;
+  public_enabled: boolean;
+  email_activation_available: boolean;
+  payment_available: boolean;
 }
 
 export interface PaymentVerification {
@@ -142,6 +145,7 @@ export interface SignupResponse {
   second_factor: "none" | "totp";
   keycloak_provisioned: boolean;
   google_sso_available: boolean;
+  activation_email_sent: boolean;
 }
 
 export interface UserPermissionsResponse {

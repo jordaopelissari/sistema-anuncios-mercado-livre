@@ -21,10 +21,28 @@ public sealed class KeycloakProvisioningService(
 
     private string Realm => config["Keycloak:Realm"] ?? "MP-IA";
 
-    public async Task<KeycloakProvisioningStatus> CreateUserAsync(
+    public Task<KeycloakProvisioningStatus> CreateUserAsync(
         string username, string email, string password, string role,
         Guid companyId, CancellationToken ct = default,
-        string displayName = "", string[]? requiredActions = null)
+        string displayName = "", string[]? requiredActions = null) =>
+        CreateUserCoreAsync(
+            username, email, password, role, companyId, ct,
+            displayName, requiredActions, true, false);
+
+    public Task<KeycloakProvisioningStatus>
+        CreateUserWithPasswordSetupEmailAsync(
+            string username, string email, string role,
+            Guid companyId, CancellationToken ct = default,
+            string displayName = "", string[]? requiredActions = null) =>
+        CreateUserCoreAsync(
+            username, email, "", role, companyId, ct,
+            displayName, requiredActions, false, true);
+
+    private async Task<KeycloakProvisioningStatus> CreateUserCoreAsync(
+        string username, string email, string password, string role,
+        Guid companyId, CancellationToken ct,
+        string displayName, string[]? requiredActions,
+        bool emailVerified, bool sendPasswordSetupEmail)
     {
         if (!Enabled)
         {
@@ -46,7 +64,7 @@ public sealed class KeycloakProvisioningService(
                 username,
                 email,
                 enabled = true,
-                emailVerified = true,
+                emailVerified,
                 firstName = nameParts.Length > 0 ? nameParts[0] : "",
                 lastName = nameParts.Length > 1 ? nameParts[1] : "",
                 attributes = companyId == Guid.Empty
@@ -94,6 +112,7 @@ public sealed class KeycloakProvisioningService(
                 log.LogWarning(
                     "Keycloak: realm role {Role} lookup failed ({Status}) for user {Username}.",
                     realmRole, roleResp.StatusCode, username);
+                await DeleteUserAsync(http, id, ct);
                 return KeycloakProvisioningStatus.Failed;
             }
             var roleJson = await roleResp.Content.ReadFromJsonAsync<JsonElement>(ct);
@@ -105,6 +124,13 @@ public sealed class KeycloakProvisioningService(
                 log.LogWarning(
                     "Keycloak: assigning role {Role} to user {Username} failed ({Status}).",
                     realmRole, username, assign.StatusCode);
+                await DeleteUserAsync(http, id, ct);
+                return KeycloakProvisioningStatus.Failed;
+            }
+            if (sendPasswordSetupEmail
+                && !await SendPasswordSetupEmailAsync(http, id, ct))
+            {
+                await DeleteUserAsync(http, id, ct);
                 return KeycloakProvisioningStatus.Failed;
             }
             return KeycloakProvisioningStatus.Created;
@@ -113,6 +139,39 @@ public sealed class KeycloakProvisioningService(
         {
             log.LogWarning(ex, "Keycloak: creating user {Username} failed.", username);
             return KeycloakProvisioningStatus.Failed;
+        }
+    }
+
+    private async Task<bool> SendPasswordSetupEmailAsync(
+        HttpClient http, string id, CancellationToken ct)
+    {
+        var redirectUri = config["Signup:ActivationRedirectUri"]
+            ?? "https://www.farolml.com.br/";
+        var url = $"{BaseUrl}/admin/realms/{Realm}/users/{id}"
+            + "/execute-actions-email?client_id=mpia-front"
+            + $"&redirect_uri={Uri.EscapeDataString(redirectUri)}"
+            + "&lifespan=86400";
+        var resp = await http.PutAsJsonAsync(
+            url,
+            new[] { "VERIFY_EMAIL", "UPDATE_PASSWORD" },
+            ct);
+        if (!resp.IsSuccessStatusCode)
+            log.LogWarning(
+                "Keycloak: password setup email failed ({Status}): {Error}.",
+                resp.StatusCode, await ReadErrorAsync(resp, ct));
+        return resp.IsSuccessStatusCode;
+    }
+
+    private async Task DeleteUserAsync(
+        HttpClient http, string id, CancellationToken ct)
+    {
+        try
+        {
+            await http.DeleteAsync(
+                $"{BaseUrl}/admin/realms/{Realm}/users/{id}", ct);
+        }
+        catch
+        {
         }
     }
 

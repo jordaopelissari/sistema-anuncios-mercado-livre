@@ -12,4 +12,5 @@ public record SignupResponseDto(
     string ConnectionMethod,
     string SecondFactor,
     bool KeycloakProvisioned,
-    bool GoogleSsoAvailable);
+    bool GoogleSsoAvailable,
+    bool ActivationEmailSent);

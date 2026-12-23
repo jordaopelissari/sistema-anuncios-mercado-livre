@@ -105,6 +105,9 @@ services:
       Signup__PublicEnabled: ${SIGNUP_PUBLIC_ENABLED:-false}
       Signup__ForcedPlan: ${SIGNUP_FORCED_PLAN:-}
       Signup__AllowUnverifiedPayment: ${SIGNUP_ALLOW_UNVERIFIED_PAYMENT:-false}
+      Signup__EmailActivationEnabled: ${SIGNUP_EMAIL_ACTIVATION_ENABLED:-false}
+      Signup__PaymentGatewayEnabled: ${SIGNUP_PAYMENT_GATEWAY_ENABLED:-false}
+      Signup__ActivationRedirectUri: ${SIGNUP_ACTIVATION_REDIRECT_URI:-https://www.farolml.com.br/}
       AllowedHosts: api.farolml.com.br;localhost;127.0.0.1
       # Em produção, log de autenticação em Information (o Debug do dev
       # expõe detalhe de token no log sem necessidade).

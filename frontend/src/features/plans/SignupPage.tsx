@@ -37,7 +37,6 @@ export function SignupPage(props: {
   const [companyName, setCompanyName] = useState("");
   const [ownerName, setOwnerName] = useState("");
   const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
   const [connectionChoice, setConnectionChoice] =
     useState<Connection | null>(null);
   const [secondFactor, setSecondFactor] = useState<SecondFactor>("none");
@@ -64,6 +63,20 @@ export function SignupPage(props: {
     retry: false,
   });
   const googleAvailable = optionsQuery.data?.google_sso_available ?? false;
+  const journeyReady =
+    (optionsQuery.data?.public_enabled ?? false) &&
+    (optionsQuery.data?.payment_available ?? false) &&
+    ((optionsQuery.data?.email_activation_available ?? false) ||
+      googleAvailable);
+  const journeyUnavailableMessage = !optionsQuery.data
+    ? null
+    : !optionsQuery.data.public_enabled
+      ? "O cadastro público está temporariamente fechado. Fale com a equipe do FarolML para assinar."
+      : !optionsQuery.data.payment_available
+        ? "A cobrança dos planos ainda não está liberada. Fale com a equipe do FarolML para assinar."
+        : !optionsQuery.data.email_activation_available && !googleAvailable
+          ? "O e-mail de ativação ainda não está liberado. Fale com a equipe do FarolML para assinar."
+          : null;
   const googleEmail = useMemo(() => isGoogleEmail(email), [email]);
 
   const connection: Connection =
@@ -85,7 +98,6 @@ export function SignupPage(props: {
         companyName: companyName.trim(),
         ownerName: ownerName.trim(),
         email: verification.email,
-        password: connection === "google" ? "" : password,
         plan,
         connectionMethod: connection,
         secondFactor: connection === "google" ? "none" : secondFactor,
@@ -115,8 +127,18 @@ export function SignupPage(props: {
     if (ownerName.trim().length < 2)
       return setError("Digite o nome do responsável pela loja.");
     if (!email.includes("@")) return setError("Digite um e-mail válido.");
-    if (connection === "password" && password.length < 8)
-      return setError("A senha precisa de pelo menos 8 caracteres.");
+    if (!journeyReady)
+      return setError(
+        journeyUnavailableMessage ??
+          "O cadastro ainda não está liberado. Tente de novo em alguns instantes.",
+      );
+    if (
+      connection === "password" &&
+      !(optionsQuery.data?.email_activation_available ?? false)
+    )
+      return setError(
+        "O e-mail de ativação ainda não está liberado para cadastro com senha.",
+      );
     if (turnstileSiteKey && !turnstileToken)
       return setError("Confirme que você não é um robô para continuar.");
     setError(null);
@@ -186,10 +208,8 @@ export function SignupPage(props: {
               Plano <strong className="text-[var(--text)]">{planName(done.plan)}</strong>{" "}
               ativo para <strong className="text-[var(--text)]">{done.email}</strong>.
               {done.connection_method === "google"
-                ? " Entre com a sua conta Google — é a mesma do cadastro."
-                : done.second_factor === "totp"
-                  ? " No primeiro acesso, o sistema pede para ligar o autenticador que você escolheu."
-                  : " Entre com o seu e-mail e a senha que você criou."}
+                ? " Entre com a sua conta Google — é a mesma do cadastro. Depois, abra Configurações e conecte o Mercado Livre da loja."
+                : " Enviamos um e-mail para você confirmar o endereço e criar a sua senha. O link vale por 24 horas; confira também a caixa de spam. Depois de criar a senha, entre e abra Configurações para conectar o Mercado Livre da loja."}
             </p>
             {!done.keycloak_provisioned ? (
               <p
@@ -216,7 +236,7 @@ export function SignupPage(props: {
               <Lock size={17} aria-hidden />
               {done.connection_method === "google"
                 ? "Entrar com Google"
-                : "Acessar o sistema"}
+                : "Já criei minha senha — acessar"}
             </button>
           </section>
         ) : (
@@ -225,9 +245,19 @@ export function SignupPage(props: {
               Assinar o FarolML
             </h1>
             <p className="mt-2 max-w-xl text-base leading-relaxed text-[var(--dim)]">
-              Crie a conta da sua loja em um minuto: escolha o plano,
-              como você vai entrar e pronto — sem fidelidade.
+              Escolha o plano e crie a conta da loja. Você recebe um
+              e-mail para criar a senha, entra no painel e conecta o
+              Mercado Livre em Configurações.
             </p>
+
+            {journeyUnavailableMessage ? (
+              <p
+                role="alert"
+                className="mt-6 rounded-[var(--radius)] border border-[var(--warning-border)] bg-[var(--warning-soft)] px-4 py-3 text-sm font-semibold text-[var(--warning)]"
+              >
+                {journeyUnavailableMessage}
+              </p>
+            ) : null}
 
             <form onSubmit={handleSubmit} className="mt-7 flex flex-col gap-6">
               <fieldset>
@@ -324,7 +354,7 @@ export function SignupPage(props: {
                   placeholder="voce@sualoja.com.br"
                 />
                 <p className="mt-1.5 text-sm text-[var(--dim)]">
-                  É com ele que você entra e recebe o reset de senha.
+                  É para ele que enviamos o link para confirmar o endereço e criar a sua senha.
                 </p>
               </div>
 
@@ -379,8 +409,8 @@ export function SignupPage(props: {
                         E-mail e senha
                       </span>
                       <span className="mt-1 block text-sm leading-relaxed text-[var(--dim)]">
-                        Você cria a senha aqui e, se quiser, liga um
-                        duplo fator. Esta escolha fica fixa depois do cadastro.
+                        Você recebe um e-mail para confirmar o endereço
+                        e criar a senha. Esta escolha fica fixa depois do cadastro.
                       </span>
                     </span>
                   </button>
@@ -389,20 +419,6 @@ export function SignupPage(props: {
 
               {connection === "password" ? (
                 <>
-                  <div>
-                    <label htmlFor="signup-password" className={labelClass}>
-                      Senha
-                    </label>
-                    <input
-                      id="signup-password"
-                      type="password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      className={inputClass}
-                      autoComplete="new-password"
-                      placeholder="Pelo menos 8 caracteres"
-                    />
-                  </div>
                   <fieldset>
                     <legend className={labelClass}>
                       Duplo fator (opcional)
@@ -469,7 +485,7 @@ export function SignupPage(props: {
 
               <button
                 type="submit"
-                disabled={signupMutation.isPending}
+                disabled={signupMutation.isPending || !journeyReady}
                 className="flex w-full items-center justify-center gap-2 rounded-[var(--radius)] bg-[var(--accent)] px-6 py-4 text-base font-extrabold text-[var(--accent-ink)] disabled:opacity-60"
               >
                 {signupMutation.isPending
