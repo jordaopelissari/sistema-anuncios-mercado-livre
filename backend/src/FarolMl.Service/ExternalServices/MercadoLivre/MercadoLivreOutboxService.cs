@@ -113,9 +113,7 @@ public sealed class MercadoLivreOutboxService(
                 var payload = Deserialize<PublishAdCommandPayload>(command);
                 var current = await ads.GetAsync(payload.Ad.Id, ct);
                 if (current is null) return;
-                payload.Ad.MlId = current.MlId.Length > 0
-                    ? current.MlId : payload.Ad.MlId;
-                var result = await integration.PublishAdAsync(payload.Ad, ct);
+                var result = await integration.PublishAdAsync(current, ct);
                 EnsureUpdated(result);
                 current.MlId = result.MlId.Length > 0
                     ? result.MlId : current.MlId;
