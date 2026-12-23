@@ -295,4 +295,26 @@ public sealed class Sync410Tests
         Assert.Equal("Sim, serve.", question.AnswerText);
         Assert.NotNull(question.AnsweredAt);
     }
+
+    [Fact]
+    public async Task GetItemsSumsVariationStockWhenItemStockIsZero()
+    {
+        var json = "{\"id\":\"MLB1\",\"family_name\":\"Farol\"," +
+            "\"price\":10,\"available_quantity\":0," +
+            "\"status\":\"active\",\"condition\":\"new\"," +
+            "\"sold_quantity\":0,\"seller_id\":7," +
+            "\"variations\":[{\"available_quantity\":2}]}";
+        var handler = new Handler
+        {
+            Route = url => url.Contains("/items/bulk?ids=MLB1")
+                ? (HttpStatusCode.OK,
+                    "[{\"code\":200,\"body\":" + json + "}]")
+                : (HttpStatusCode.Gone, "{}"),
+        };
+        var items = await Create(handler).GetItemsAsync(
+            Guid.CreateVersion7(), ["MLB1"]);
+        var item = Assert.Single(items);
+        Assert.Equal(2, item.Stock);
+        Assert.Equal("Farol", item.Title);
+    }
 }

@@ -1594,11 +1594,22 @@ public sealed class MercadoLivreApiIntegrationService(
         DateTime? publishedAt = null;
         if (DateTime.TryParse(Str(el, "date_created"), out var created))
             publishedAt = created.ToUniversalTime();
+        var stock = Int(el, "available_quantity");
+        if (el.TryGetProperty("variations", out var variations)
+            && variations.ValueKind == JsonValueKind.Array)
+        {
+            var variationStock = 0;
+            foreach (var variation in variations.EnumerateArray())
+                variationStock += Int(variation, "available_quantity");
+            stock = Math.Max(stock, variationStock);
+        }
+        var title = Str(el, "title");
+        if (title.Length == 0) title = Str(el, "family_name");
         return new MlItemSnapshot(
             mlId,
-            Str(el, "title"),
+            title,
             Dec(el, "price") ?? 0,
-            Int(el, "available_quantity"),
+            stock,
             sku,
             Str(el, "condition") == "used" ? "usado" : "novo",
             catalogProductId,
