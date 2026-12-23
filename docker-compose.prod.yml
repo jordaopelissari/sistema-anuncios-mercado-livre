@@ -76,6 +76,7 @@ services:
     image: ghcr.io/jordaopelissari/farolml-api:${FAROLML_IMAGE_TAG:-latest}
     environment:
       ASPNETCORE_ENVIRONMENT: Production
+      Build__Sha: ${FAROLML_IMAGE_TAG:-latest}
       ConnectionStrings__Postgres: "Host=postgres;Port=5432;Database=mpia;Username=mpia;Password=${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env da VPS}"
       Api__BaseUrl: https://api.farolml.com.br
       # O issuer do token é o hostname público (é ele que o navegador

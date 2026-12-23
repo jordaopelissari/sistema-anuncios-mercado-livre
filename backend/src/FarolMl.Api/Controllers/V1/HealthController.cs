@@ -16,5 +16,6 @@ public sealed class HealthController(IConfiguration config) : ControllerBase
     public ActionResult<HealthResponse> Get() => new HealthResponse(
         true,
         config.GetValue("MercadoLivre:UseLocalIntegration", true)
-            ? "mock" : "real");
+            ? "mock" : "real",
+        config["Build:Sha"] ?? "dev");
 }

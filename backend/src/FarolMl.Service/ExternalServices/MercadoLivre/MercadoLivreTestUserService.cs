@@ -90,7 +90,10 @@ public sealed class MercadoLivreTestUserService(
                 "R$ 100 e R$ 50.000 por adição.",
                 "invalid_test_user_amount");
         EnsureRealIntegration();
-        var seller = (await connections.ListConnectedAsync(ct))
+        using var deadline = CancellationTokenSource
+            .CreateLinkedTokenSource(ct);
+        deadline.CancelAfter(TimeSpan.FromSeconds(20));
+        var seller = (await connections.ListConnectedAsync(deadline.Token))
             .Where(connection =>
                 connection.Status == "connected"
                 && connection.MlUserId != userId
@@ -107,9 +110,9 @@ public sealed class MercadoLivreTestUserService(
                 "ml_test_seller_not_connected", 409);
         string accessToken;
         using (var tokenTimeout = CancellationTokenSource
-                   .CreateLinkedTokenSource(ct))
+                   .CreateLinkedTokenSource(deadline.Token))
         {
-            tokenTimeout.CancelAfter(TimeSpan.FromSeconds(20));
+            tokenTimeout.CancelAfter(TimeSpan.FromSeconds(8));
             try
             {
                 accessToken = await tokens.GetSellerTokenAsync(
@@ -152,8 +155,7 @@ public sealed class MercadoLivreTestUserService(
         HttpResponseMessage response;
         var startedAt = DateTime.UtcNow;
         using var timeout = CancellationTokenSource
-            .CreateLinkedTokenSource(ct);
-        timeout.CancelAfter(TimeSpan.FromSeconds(20));
+            .CreateLinkedTokenSource(deadline.Token);
         try
         {
             response = await http.SendAsync(
