@@ -31,7 +31,7 @@ public sealed class MercadoLivreRepository(IDbConnectionFactory factory, IMapper
     public Task UpsertQuestionAsync(
         AdQuestionDto question, CancellationToken ct = default) =>
         ExecuteProcedureAsync(
-            "CALL sp_question_upsert(@p_company, @p_ad_id, @p_ml_question_id, @p_buyer, @p_text, @p_status, @p_created_at, @p_updated_at)",
+            "CALL sp_question_upsert(@p_company, @p_ad_id, @p_ml_question_id, @p_buyer, @p_text, @p_status, @p_created_at, @p_updated_at, @p_answer_text, @p_answered_at)",
             new
             {
                 p_company = question.CompanyId,
@@ -42,6 +42,19 @@ public sealed class MercadoLivreRepository(IDbConnectionFactory factory, IMapper
                 p_status = question.Status,
                 p_created_at = question.CreatedAt,
                 p_updated_at = question.UpdatedAt,
+                p_answer_text = question.AnswerText,
+                p_answered_at = question.AnsweredAt,
+            }, ct);
+
+    public Task SetQuestionAnswerSyncAsync(
+        Guid questionId, string status, string message,
+        CancellationToken ct = default) =>
+        ExecuteProcedureAsync(
+            "CALL sp_question_answer_sync_set(@p_id, @p_status, @p_message, @p_now)",
+            new
+            {
+                p_id = questionId, p_status = status,
+                p_message = message, p_now = DateTime.UtcNow,
             }, ct);
 
     public async Task<(IReadOnlyList<QuestionRow> Questions, long Total, long Pending)>

@@ -315,7 +315,12 @@ public sealed class MercadoLivreApiIntegrationService(
                     snapshot.MlQuestionId, snapshot.BuyerUsername,
                     snapshot.QuestionText, snapshot.Status,
                     snapshot.CreatedAt, DateTime.UtcNow,
-                    "", "", "", null);
+                    snapshot.AnswerText,
+                    snapshot.AnswerText.Length > 0
+                        ? "Mercado Livre" : "",
+                    snapshot.AnswerText.Length > 0
+                        ? "mercado_livre" : "",
+                    snapshot.AnsweredAt);
             }
         }
         return byQuestionId.Values.ToList();
@@ -339,11 +344,22 @@ public sealed class MercadoLivreApiIntegrationService(
         var created = DateTime.UtcNow;
         if (DateTime.TryParse(Str(el, "date_created"), out var parsed))
             created = parsed.ToUniversalTime();
+        var answerText = "";
+        DateTime? answeredAt = null;
+        if (el.TryGetProperty("answer", out var answer)
+            && answer.ValueKind == JsonValueKind.Object)
+        {
+            answerText = Str(answer, "text");
+            if (DateTime.TryParse(
+                    Str(answer, "date_created"), out var answerDate))
+                answeredAt = answerDate.ToUniversalTime();
+        }
         var status = Str(el, "status") == "ANSWERED"
+                     || answerText.Length > 0
             ? "answered" : "pending";
         return new MlQuestionSnapshot(
             id, Str(el, "item_id"), buyer, Str(el, "text"),
-            status, created);
+            status, created, answerText, answeredAt);
     }
 
     public async Task<MlQuestionSnapshot?> GetQuestionAsync(
@@ -384,8 +400,43 @@ public sealed class MercadoLivreApiIntegrationService(
         var url = tokens.ApiBaseUrl + "/answers";
         var result = await SellerCallAsync(
             companyId,
-            token => JsonRequest(HttpMethod.Post, url, token, payload), ct);
-        using var json = ParseOk(result, "o envio da resposta");
+            token => JsonRequest(HttpMethod.Post, url, token, payload),
+            ct);
+        if (result.Status is >= 200 and < 300)
+        {
+            log.LogInformation(
+                "Resposta da pergunta {MlQuestionId} aceita pelo " +
+                "Mercado Livre ({Status}).",
+                mlQuestionId, result.Status);
+            return;
+        }
+        try
+        {
+            var after = await GetQuestionAsync(
+                companyId, mlQuestionId, ct);
+            if (after is { Status: "answered" })
+            {
+                log.LogWarning(
+                    "Resposta da pergunta {MlQuestionId} recusada " +
+                    "({Status}), mas a pergunta já consta respondida " +
+                    "no Mercado Livre; reconciliando localmente.",
+                    mlQuestionId, result.Status);
+                return;
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            log.LogWarning(ex,
+                "Pergunta {MlQuestionId} não relida após recusa " +
+                "da resposta ({Status}).",
+                mlQuestionId, result.Status);
+        }
+        throw new AppException(
+            $"Mercado Livre recusou o envio da resposta " +
+            $"({result.Status})." +
+            (result.Status == 403
+                ? " Pode ser permissão/escopo do aplicativo ou da loja."
+                : "") + ErrorDetail(result.Body));
     }
 
     public async Task<decimal?> GetPriceSuggestionAsync(

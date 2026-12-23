@@ -110,6 +110,8 @@ public sealed class MercadoLivreSyncService(
                     Status = question.Status,
                     CreatedAt = question.CreatedAt,
                     UpdatedAt = question.UpdatedAt,
+                    AnswerText = question.AnswerText,
+                    AnsweredAt = question.AnsweredAt,
                 }, ct);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

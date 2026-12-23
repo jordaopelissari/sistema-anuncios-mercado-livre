@@ -221,6 +221,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS ix_ad_questions_ml_question_id
 CREATE INDEX IF NOT EXISTS ix_ad_questions_company_status
     ON ad_questions (company_id, status, created_at DESC);
 CREATE INDEX IF NOT EXISTS ix_ad_questions_ad_id ON ad_questions (ad_id);
+ALTER TABLE ad_questions
+    ADD COLUMN IF NOT EXISTS answer_sync_status text NOT NULL DEFAULT '',
+    ADD COLUMN IF NOT EXISTS answer_sync_message text NOT NULL DEFAULT '';
 
 CREATE TABLE IF NOT EXISTS ad_question_answers (
     id uuid NOT NULL DEFAULT fn_uuid_v7(),

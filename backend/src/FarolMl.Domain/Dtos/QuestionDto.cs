@@ -14,4 +14,6 @@ public record QuestionDto(
     string AnswerText,
     string AnsweredBy,
     string AnswerSource,
-    DateTime? AnsweredAt);
+    DateTime? AnsweredAt,
+    string AnswerSyncStatus = "",
+    string AnswerSyncMessage = "");
