@@ -168,6 +168,9 @@ public sealed class FakeIntegrationService : IMercadoLivreIntegrationService
     public bool IsLocal { get; set; } = true;
     public MlItemSnapshot? Item { get; set; }
     public List<DispatchTodayItemDto> DispatchItems { get; } = [];
+    public List<SalesStatusItemDto> SalesStatusItems { get; } = [];
+    public int SalesStatusTotalOrders { get; set; }
+    public bool SalesStatusTruncated { get; set; }
 
     public Task<CatalogSheetSearchResultDto> SearchCatalogSheetsAsync(
         Guid companyId, string query, int offset, int limit,
@@ -278,6 +281,16 @@ public sealed class FakeIntegrationService : IMercadoLivreIntegrationService
             "ml-sent-1", sellerId, recipientUserId, text, "sent",
             DateTime.UtcNow, packId));
     }
+    public Task<SalesStatusFetchDto> GetSalesStatusAsync(
+        Guid companyId, long mlUserId, int periodDays,
+        CancellationToken ct = default) =>
+        Task.FromResult(new SalesStatusFetchDto(
+            SalesStatusItems,
+            SalesStatusTotalOrders > 0
+                ? SalesStatusTotalOrders
+                : SalesStatusItems.Select(item => item.OrderId)
+                    .Distinct().Count(),
+            SalesStatusTruncated));
 }
 
 public sealed class FakeConnectionService : IMercadoLivreConnectionService

@@ -386,4 +386,8 @@ public sealed class LocalMercadoLivreIntegrationService
             "Integração local/mock ativa: a mensagem pós-venda não " +
             "foi enviada ao Mercado Livre. Defina " +
             "MERCADOLIVRE_USE_LOCAL=false na API e no Worker.");
+    public Task<SalesStatusFetchDto> GetSalesStatusAsync(
+        Guid companyId, long mlUserId, int periodDays,
+        CancellationToken ct = default) =>
+        Task.FromResult(new SalesStatusFetchDto([], 0, false));
 }

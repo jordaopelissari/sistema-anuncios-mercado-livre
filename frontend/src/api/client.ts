@@ -20,6 +20,7 @@ import type {
   PostSaleConversationsResponse,
   PostSaleMessage,
   DispatchTodayResponse,
+  SalesStatusResponse,
   ReportResponse,
   RepublishResponse,
   PaymentVerification,
@@ -180,6 +181,10 @@ export const api = {
       "/api/v1/reports/dispatch-today",
       { query: { store_id: args.storeId } },
     ),
+  getSalesStatus: (args: { storeId: string; days?: number }) =>
+    rest<SalesStatusResponse>("GET", "/api/v1/reports/sales-status", {
+      query: { store_id: args.storeId, days: args.days ?? 30 },
+    }),
   getRepublishQueue: (args: {
     storeId: string;
     offset: number;

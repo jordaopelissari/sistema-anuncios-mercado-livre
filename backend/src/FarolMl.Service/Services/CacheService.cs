@@ -62,4 +62,7 @@ public sealed class CacheService(IDistributedCache cache, IConfiguration config)
         "republish:count:v2:" + companyId;
     public static string DispatchTodayKey(Guid companyId, string date) =>
         "dispatch:today:v1:" + companyId + ":" + date;
+    public static string SalesStatusKey(
+        Guid companyId, int periodDays, string date) =>
+        "sales:status:v1:" + companyId + ":" + periodDays + ":" + date;
 }
