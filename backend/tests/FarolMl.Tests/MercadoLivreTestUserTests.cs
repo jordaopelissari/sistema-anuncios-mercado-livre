@@ -43,10 +43,12 @@ public sealed class MercadoLivreTestUserTests
         public string Url { get; private set; } = "";
         public string Authorization { get; private set; } = "";
         public string RequestBody { get; private set; } = "";
+        public HttpMethod Method { get; private set; } = HttpMethod.Get;
 
         protected override async Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request, CancellationToken ct)
         {
+            Method = request.Method;
             Url = request.RequestUri?.ToString() ?? "";
             Authorization =
                 request.Headers.Authorization?.ToString() ?? "";
@@ -130,5 +132,46 @@ public sealed class MercadoLivreTestUserTests
             () => Build(new FakeTokens(), handler).CreateAsync("admin"));
         Assert.Equal("invalid_test_user_role", error.Code);
         Assert.Equal("", handler.Url);
+    }
+
+    [Fact]
+    public async Task AddsBalanceWithAppToken()
+    {
+        var tokens = new FakeTokens();
+        var handler = new StubHandler(HttpStatusCode.NoContent, "");
+        var result = await Build(tokens, handler).AddBalanceAsync(
+            new AddMercadoLivreTestUserBalanceDto("123", 20000m));
+        Assert.Equal(HttpMethod.Put, handler.Method);
+        Assert.Equal(
+            "https://api.mercadopago.com/test_user/123/account_money",
+            handler.Url);
+        Assert.Equal("Bearer app-token", handler.Authorization);
+        Assert.Contains("\"amount\":20000", handler.RequestBody);
+        Assert.Equal(20000m, result.Amount);
+    }
+
+    [Theory]
+    [InlineData("0", 1000)]
+    [InlineData("123", 99)]
+    [InlineData("123", 50001)]
+    public async Task InvalidBalanceIsRefused(string userId, decimal amount)
+    {
+        var handler = new StubHandler(HttpStatusCode.NoContent, "");
+        await Assert.ThrowsAsync<AppException>(
+            () => Build(new FakeTokens(), handler).AddBalanceAsync(
+                new AddMercadoLivreTestUserBalanceDto(userId, amount)));
+        Assert.Equal("", handler.Url);
+    }
+
+    [Fact]
+    public async Task BalanceErrorDoesNotLeakBody()
+    {
+        var handler = new StubHandler(HttpStatusCode.Forbidden,
+            "{\"message\":\"raw-secret-detail\"}");
+        var error = await Assert.ThrowsAsync<AppException>(
+            () => Build(new FakeTokens(), handler).AddBalanceAsync(
+                new AddMercadoLivreTestUserBalanceDto("123", 1000m)));
+        Assert.Equal(502, error.StatusCode);
+        Assert.DoesNotContain("raw-secret-detail", error.Message);
     }
 }

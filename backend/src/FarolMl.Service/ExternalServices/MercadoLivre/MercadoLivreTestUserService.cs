@@ -1,4 +1,5 @@
 using System.Net.Http.Headers;
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Configuration;
@@ -23,20 +24,8 @@ public sealed class MercadoLivreTestUserService(
             throw new AppException(
                 "Papel de teste inválido: use vendedor ou comprador.",
                 "invalid_test_user_role");
-        if (config.GetValue("MercadoLivre:UseLocalIntegration", true))
-            throw new AppException(
-                "Usuário de teste do Mercado Livre só pode ser criado " +
-                "com a integração real ligada " +
-                "(MercadoLivre:UseLocalIntegration=false).",
-                "ml_local_integration", 409);
-        tokens.EnsureConfigured();
-        var token = await tokens.RequestTokenAsync(
-            new Dictionary<string, string>
-            {
-                ["grant_type"] = "client_credentials",
-                ["client_id"] = tokens.ClientId,
-                ["client_secret"] = tokens.ClientSecret,
-            }, ct);
+        EnsureRealIntegration();
+        var token = await RequestAppTokenAsync(ct);
         using var http = httpFactory.CreateClient("mercadolivre");
         using var request = new HttpRequestMessage(
             HttpMethod.Post, tokens.ApiBaseUrl + "/users/test_user")
@@ -83,6 +72,78 @@ public sealed class MercadoLivreTestUserService(
             "{Role}.", normalizedRole);
         return user;
     }
+
+    public async Task<AddMercadoLivreTestUserBalanceDto> AddBalanceAsync(
+        AddMercadoLivreTestUserBalanceDto input,
+        CancellationToken ct = default)
+    {
+        if (!long.TryParse(input.UserId, NumberStyles.None,
+                CultureInfo.InvariantCulture, out var userId)
+            || userId <= 0)
+            throw new AppException(
+                "Informe o ID numérico do usuário de teste.",
+                "invalid_test_user_id");
+        if (input.Amount is < 100m or > 50000m)
+            throw new AppException(
+                "O saldo de teste no Brasil deve ficar entre " +
+                "R$ 100 e R$ 50.000 por adição.",
+                "invalid_test_user_amount");
+        EnsureRealIntegration();
+        var token = await RequestAppTokenAsync(ct);
+        using var http = httpFactory.CreateClient("mercadolivre");
+        using var request = new HttpRequestMessage(
+            HttpMethod.Put,
+            "https://api.mercadopago.com/test_user/" +
+            userId.ToString(CultureInfo.InvariantCulture) +
+            "/account_money")
+        {
+            Content = new StringContent(
+                JsonSerializer.Serialize(new { amount = input.Amount }),
+                Encoding.UTF8, "application/json"),
+        };
+        request.Headers.Authorization =
+            new AuthenticationHeaderValue("Bearer", token.AccessToken);
+        using var response = await http.SendAsync(request, ct);
+        if (!response.IsSuccessStatusCode)
+        {
+            log.LogWarning(
+                "Mercado Pago recusou adicionar saldo ao usuário de " +
+                "teste com status {Status}.",
+                (int)response.StatusCode);
+            throw new AppException(
+                "Mercado Pago recusou adicionar o saldo de teste " +
+                $"({(int)response.StatusCode}). Confira se o ID é de " +
+                "um usuário de teste criado por este aplicativo e " +
+                "tente de novo sem repetir em sequência.",
+                "ml_test_user_balance_failed", 502);
+        }
+        log.LogInformation(
+            "Saldo fictício adicionado ao usuário de teste do " +
+            "Mercado Pago.");
+        return input;
+    }
+
+    private void EnsureRealIntegration()
+    {
+        if (config.GetValue("MercadoLivre:UseLocalIntegration", true))
+            throw new AppException(
+                "Usuário de teste do Mercado Livre só pode ser usado " +
+                "com a integração real ligada " +
+                "(MercadoLivre:UseLocalIntegration=false).",
+                "ml_local_integration", 409);
+        tokens.EnsureConfigured();
+    }
+
+    private Task<(string AccessToken, string RefreshToken, int ExpiresIn,
+        string Scope, long UserId)> RequestAppTokenAsync(
+        CancellationToken ct) =>
+        tokens.RequestTokenAsync(
+            new Dictionary<string, string>
+            {
+                ["grant_type"] = "client_credentials",
+                ["client_id"] = tokens.ClientId,
+                ["client_secret"] = tokens.ClientSecret,
+            }, ct);
 
     private static string Text(JsonElement root, string name) =>
         root.TryGetProperty(name, out var value)

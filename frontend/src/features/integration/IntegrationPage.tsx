@@ -116,6 +116,11 @@ export function AdminIntegrationPage(props: {
   const [testUserError, setTestUserError] = useState<string | null>(null);
   const [creatingTestUsers, setCreatingTestUsers] = useState(false);
   const [testUsersCopied, setTestUsersCopied] = useState(false);
+  const [balanceUserId, setBalanceUserId] = useState("");
+  const [balanceAmount, setBalanceAmount] = useState("20000");
+  const [addingBalance, setAddingBalance] = useState(false);
+  const [balanceMessage, setBalanceMessage] = useState<string | null>(null);
+  const [balanceError, setBalanceError] = useState<string | null>(null);
 
   async function createTestUsers() {
     setCreatingTestUsers(true);
@@ -133,6 +138,7 @@ export function AdminIntegrationPage(props: {
         ...current.filter((user) => user.role !== "buyer"),
         buyer,
       ]);
+      setBalanceUserId(buyer.nickname.replace(/^TESTUSER/, ""));
     } catch {
       setTestUserError(
         "Não foi possível criar os usuários de teste agora. " +
@@ -141,6 +147,37 @@ export function AdminIntegrationPage(props: {
       );
     } finally {
       setCreatingTestUsers(false);
+    }
+  }
+
+  async function addTestUserBalance() {
+    const userId = balanceUserId.trim();
+    const amount = Number(balanceAmount.replace(",", "."));
+    setBalanceMessage(null);
+    setBalanceError(null);
+    if (!/^\d+$/.test(userId)) {
+      setBalanceError("Informe o ID numérico do comprador de teste.");
+      return;
+    }
+    if (!Number.isFinite(amount) || amount < 100 || amount > 50000) {
+      setBalanceError("O valor deve ficar entre R$ 100 e R$ 50.000.");
+      return;
+    }
+    setAddingBalance(true);
+    try {
+      await api.addMercadoLivreTestUserBalance({ userId, amount });
+      setBalanceMessage(
+        "Saldo fictício adicionado. No checkout do comprador de teste, " +
+          "pague com saldo do Mercado Pago (account_money).",
+      );
+    } catch {
+      setBalanceError(
+        "O Mercado Pago recusou o saldo. Confira se o ID é do " +
+          "comprador de teste criado por este aplicativo e tente uma " +
+          "única vez de novo, sem repetir em sequência.",
+      );
+    } finally {
+      setAddingBalance(false);
     }
   }
 
@@ -508,6 +545,62 @@ export function AdminIntegrationPage(props: {
                 </div>
               </div>
             ) : null}
+            <div className="mt-5 border-t border-[var(--border)] pt-4">
+              <h3 className="text-sm font-extrabold">
+                Saldo fictício do comprador de teste
+              </h3>
+              <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
+                Adiciona saldo do Mercado Pago ao comprador de teste para
+                pagar com saldo da conta e aprovar a compra simulada. Para
+                comprador já criado, informe o ID numérico (o número após
+                TESTUSER no apelido).
+              </p>
+              <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_160px_auto]">
+                <label className="text-sm font-bold">
+                  ID do comprador de teste
+                  <input
+                    value={balanceUserId}
+                    onChange={(event) =>
+                      setBalanceUserId(event.target.value)
+                    }
+                    inputMode="numeric"
+                    autoComplete="off"
+                    className="mt-1 w-full rounded-[var(--radius)] border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 font-mono text-sm"
+                    placeholder="ID numérico"
+                  />
+                </label>
+                <label className="text-sm font-bold">
+                  Valor fictício (R$)
+                  <input
+                    value={balanceAmount}
+                    onChange={(event) =>
+                      setBalanceAmount(event.target.value)
+                    }
+                    inputMode="decimal"
+                    autoComplete="off"
+                    className="mt-1 w-full rounded-[var(--radius)] border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-sm"
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={addTestUserBalance}
+                  disabled={addingBalance}
+                  className="self-end rounded-[var(--radius)] bg-[var(--accent)] px-4 py-2.5 text-sm font-bold text-[var(--accent-ink)] disabled:opacity-60"
+                >
+                  {addingBalance ? "Adicionando…" : "Adicionar saldo"}
+                </button>
+              </div>
+              {balanceMessage ? (
+                <p className="mt-2 text-sm text-[var(--ok)]" role="status">
+                  {balanceMessage}
+                </p>
+              ) : null}
+              {balanceError ? (
+                <p className="mt-2 text-sm text-[var(--danger)]" role="alert">
+                  {balanceError}
+                </p>
+              ) : null}
+            </div>
           </section>
 
           <section className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-5">
