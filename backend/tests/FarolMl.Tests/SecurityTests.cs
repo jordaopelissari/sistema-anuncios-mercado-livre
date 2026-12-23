@@ -41,7 +41,8 @@ public sealed class SecurityTests
     private static AdService Ads(FakeAdRepository ads) => new(
         ads, new FakeSettingsRepository(), Mapper(),
         new FakeIntegrationService(), new FakeConnectionService(),
-        new FakeOutboxService(), new FakeCacheService());
+        new FakeOutboxService(), new FakeMlConnectionRepository(),
+        new FakeCacheService());
 
     [Fact]
     public async Task AdFromAnotherStoreIsNotFound()

@@ -12,6 +12,7 @@ public sealed class AdService(
     IMercadoLivreIntegrationService integration,
     IMercadoLivreConnectionService connection,
     IMercadoLivreOutboxService outbox,
+    IMlConnectionRepository connections,
     ICacheService cache) : IAdService
 {
     public async Task<ListAdsResponseDto> ListAsync(
@@ -157,6 +158,13 @@ public sealed class AdService(
             ad.TemplateVersion = cfg.TemplateVersion;
             ad.TemplateActive = cfg.TemplateActive;
 
+            if (integration.IsLocal
+                && await connections.GetConnectionAsync(ad.CompanyId, ct)
+                    is { Status: "connected" })
+                throw new AppException(
+                    "Integração local/mock ativa com loja conectada ao " +
+                    "Mercado Livre real: publicação recusada para não " +
+                    "gerar anúncio falso.");
             if (!integration.IsLocal
                 && !await connection.IsConnectedAsync(ad.CompanyId, ct))
                 throw new AppException(
