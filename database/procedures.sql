@@ -822,7 +822,12 @@ BEGIN
     ON CONFLICT (ml_question_id) DO UPDATE SET
         question_text = EXCLUDED.question_text,
         buyer_username = EXCLUDED.buyer_username,
-        status = EXCLUDED.status,
+        status = CASE
+            WHEN ad_questions.status = 'answered'
+                 AND EXCLUDED.status = 'pending'
+            THEN 'answered'
+            ELSE EXCLUDED.status
+        END,
         updated_at = EXCLUDED.updated_at;
 END;
 $$;

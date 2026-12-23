@@ -274,29 +274,51 @@ public sealed class MercadoLivreApiIntegrationService(
             .Where(a => a.MlId.Length > 0)
             .GroupBy(a => a.MlId)
             .ToDictionary(g => g.Key, g => g.First());
-        var rows = new List<QuestionRow>();
-        var url = tokens.ApiBaseUrl +
-            "/my/received_questions/search?status=UNANSWERED" +
-            "&sort_fields=date_created&sort_types=DESC&limit=50";
-        var result = await SellerCallAsync(
-            companyId,
-            token => JsonRequest(HttpMethod.Get, url, token), ct);
-        using var json = ParseOk(result, "a listagem de perguntas");
-        if (!json.RootElement.TryGetProperty("questions", out var questions))
-            return rows;
-        foreach (var question in questions.EnumerateArray())
+        var byQuestionId = new Dictionary<string, QuestionRow>();
+        var firstStatus = true;
+        foreach (var status in new[] { "UNANSWERED", "ANSWERED" })
         {
-            var snapshot = ParseQuestion(question);
-            if (snapshot is null
-                || !adByMlId.TryGetValue(snapshot.MlItemId, out var ad))
+            if (!firstStatus) await PaceAsync(ct);
+            firstStatus = false;
+            var url = tokens.ApiBaseUrl +
+                "/my/received_questions/search?status=" + status +
+                "&sort_fields=date_created&sort_types=DESC&limit=50";
+            var result = await SellerCallAsync(
+                companyId,
+                token => JsonRequest(HttpMethod.Get, url, token), ct);
+            if (status == "ANSWERED"
+                && result.Status is < 200 or >= 300)
+            {
+                log.LogWarning(
+                    "Sync: perguntas respondidas não reconciliadas " +
+                    "nesta rodada ({Status}); pendentes seguem.",
+                    result.Status);
                 continue;
-            rows.Add(new QuestionRow(
-                Guid.Empty, companyId, ad.Id, ad.Title, null, snapshot.MlQuestionId,
-                snapshot.BuyerUsername, snapshot.QuestionText,
-                snapshot.Status, snapshot.CreatedAt, DateTime.UtcNow,
-                "", "", "", null));
+            }
+            using var json = ParseOk(result, "a listagem de perguntas");
+            if (!json.RootElement.TryGetProperty(
+                    "questions", out var questions))
+                continue;
+            foreach (var question in questions.EnumerateArray())
+            {
+                var snapshot = ParseQuestion(question);
+                if (snapshot is null
+                    || !adByMlId.TryGetValue(snapshot.MlItemId, out var ad))
+                    continue;
+                if (byQuestionId.TryGetValue(
+                        snapshot.MlQuestionId, out var existing)
+                    && existing.Status == "answered"
+                    && snapshot.Status != "answered")
+                    continue;
+                byQuestionId[snapshot.MlQuestionId] = new QuestionRow(
+                    Guid.Empty, companyId, ad.Id, ad.Title, null,
+                    snapshot.MlQuestionId, snapshot.BuyerUsername,
+                    snapshot.QuestionText, snapshot.Status,
+                    snapshot.CreatedAt, DateTime.UtcNow,
+                    "", "", "", null);
+            }
         }
-        return rows;
+        return byQuestionId.Values.ToList();
     }
 
     private static MlQuestionSnapshot? ParseQuestion(JsonElement el)
@@ -331,7 +353,7 @@ public sealed class MercadoLivreApiIntegrationService(
         var result = await SellerCallAsync(
             companyId,
             token => JsonRequest(HttpMethod.Get, url, token), ct);
-        if (result.Status == 404) return null;
+        if (result.Status is 404 or 410) return null;
         using var json = ParseOk(result, "a consulta da pergunta");
         return ParseQuestion(json.RootElement);
     }
@@ -340,6 +362,19 @@ public sealed class MercadoLivreApiIntegrationService(
         Guid companyId, string mlQuestionId, string answerText,
         CancellationToken ct = default)
     {
+        try
+        {
+            var current = await GetQuestionAsync(
+                companyId, mlQuestionId, ct);
+            if (current is { Status: "answered" }) return;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            log.LogWarning(ex,
+                "Pergunta {MlQuestionId} não relida antes da " +
+                "resposta; tentando enviar mesmo assim.",
+                mlQuestionId);
+        }
         var payload = JsonSerializer.Serialize(new
         {
             question_id = long.TryParse(mlQuestionId, out var numericId)
@@ -362,7 +397,7 @@ public sealed class MercadoLivreApiIntegrationService(
             ad.CompanyId,
             token => JsonRequest(HttpMethod.Get, url, token), ct);
 
-        if (result.Status is 404 or 403) return null;
+        if (result.Status is 404 or 403 or 410) return null;
         using var json = ParseOk(result, "a sugestão de preço");
         return Dec(json.RootElement, "suggested_price")
             ?? Dec(json.RootElement, "price");
@@ -831,29 +866,49 @@ public sealed class MercadoLivreApiIntegrationService(
             ? id.GetInt64() : 0;
         var ids = new List<string>();
         var scrollId = "";
+        var useOffset = false;
 
         for (var page = 0; page < 1000; page++)
         {
             var url = $"{tokens.ApiBaseUrl}/users/{sellerId}/items/search" +
-                "?search_type=scan&limit=100" +
-                (scrollId.Length > 0
-                    ? "&scroll_id=" + Uri.EscapeDataString(scrollId) : "");
+                (useOffset
+                    ? $"?limit=100&offset={ids.Count}"
+                    : "?search_type=scan&limit=100" +
+                      (scrollId.Length > 0
+                          ? "&scroll_id=" + Uri.EscapeDataString(scrollId)
+                          : ""));
             var result = await SellerCallAsync(
                 companyId,
                 token => JsonRequest(HttpMethod.Get, url, token), ct);
+            if (!useOffset && result.Status is 404 or 410)
+            {
+                log.LogWarning(
+                    "Sync: listagem scan de anúncios respondeu " +
+                    "{Status}; usando paginação por offset.",
+                    result.Status);
+                useOffset = true;
+                ids.Clear();
+                scrollId = "";
+                await PaceAsync(ct);
+                continue;
+            }
             using var json = ParseOk(result, "a listagem de anúncios da loja");
             var root = json.RootElement;
             var pageIds = new List<string>();
             if (root.TryGetProperty("results", out var results))
                 foreach (var item in results.EnumerateArray())
-                    if (item.GetString() is { Length: > 0 } itemId)
+                    if (item.ValueKind == JsonValueKind.String
+                        && item.GetString() is { Length: > 0 } itemId)
                         pageIds.Add(itemId);
             ids.AddRange(pageIds);
             scrollId = Str(root, "scroll_id");
-            if (pageIds.Count == 0 || scrollId.Length == 0) break;
+            if (pageIds.Count == 0
+                || (!useOffset && scrollId.Length == 0)
+                || (useOffset && pageIds.Count < 100))
+                break;
             await PaceAsync(ct);
         }
-        return ids;
+        return ids.Distinct().ToList();
     }
 
     public async Task<IReadOnlyList<MlItemSnapshot>> GetItemsAsync(
@@ -867,15 +922,36 @@ public sealed class MercadoLivreApiIntegrationService(
         {
             if (!firstBatch) await PaceAsync(ct);
             firstBatch = false;
-            var url = tokens.ApiBaseUrl + "/items?ids=" +
+            var url = tokens.ApiBaseUrl + "/items/bulk?ids=" +
                 string.Join(",", batch.Select(Uri.EscapeDataString));
             var result = await SellerCallAsync(
                 companyId,
                 token => JsonRequest(HttpMethod.Get, url, token), ct);
+            if (result.Status is 404 or 410)
+            {
+                log.LogWarning(
+                    "Sync: leitura em lote de anúncios respondeu " +
+                    "{Status}; lendo anúncio por anúncio.",
+                    result.Status);
+                var firstItem = true;
+                foreach (var mlId in batch)
+                {
+                    if (!firstItem) await PaceAsync(ct);
+                    firstItem = false;
+                    var snapshot = await GetItemAsync(companyId, mlId, ct);
+                    if (snapshot is not null)
+                        snapshots.Add(snapshot);
+                }
+                continue;
+            }
             using var json = ParseOk(result, "a leitura dos anúncios");
+            if (json.RootElement.ValueKind != JsonValueKind.Array)
+                continue;
             foreach (var entry in json.RootElement.EnumerateArray())
             {
-                if (Int(entry, "code") != 200) continue;
+                var code = Int(entry, "code");
+                if (code == 0) code = Int(entry, "status_code");
+                if (code is not (0 or 200)) continue;
                 if (entry.TryGetProperty("body", out var body)
                     && ParseItem(body) is { } snapshot)
                     snapshots.Add(snapshot);
@@ -892,7 +968,7 @@ public sealed class MercadoLivreApiIntegrationService(
         var result = await SellerCallAsync(
             companyId,
             token => JsonRequest(HttpMethod.Get, url, token), ct);
-        if (result.Status == 404) return null;
+        if (result.Status is 404 or 410) return null;
         using var json = ParseOk(result, "a leitura do anúncio");
         return ParseItem(json.RootElement);
     }

@@ -266,31 +266,50 @@ public sealed class MercadoLivreConnectionService(
         };
         try
         {
-            var connection = await connections.GetConnectionAsync(
-                companyId, ct);
-            var ids = await integration.ListSellerItemIdsAsync(companyId, ct);
-            job.TotalItems = ids.Count;
-            await connections.UpdateImportJobAsync(job, ct);
-            foreach (var batch in ids.Chunk(20))
+            var importError = "";
+            try
             {
-
-                var items = await integration.GetItemsAsync(
-                    companyId, batch, ct);
-                foreach (var item in items)
-                {
-                    if (!BelongsToSeller(item, connection?.MlUserId ?? 0))
-                    {
-                        DiscardWebhook("seller_mismatch");
-                        continue;
-                    }
-                    await connections.UpsertImportedAdAsync(
-                        companyId, item, DateTime.UtcNow, ct);
-                    job.ImportedItems++;
-                }
+                var connection = await connections.GetConnectionAsync(
+                    companyId, ct);
+                var ids = await integration.ListSellerItemIdsAsync(
+                    companyId, ct);
+                job.TotalItems = ids.Count;
                 await connections.UpdateImportJobAsync(job, ct);
+                foreach (var batch in ids.Chunk(20))
+                {
+                    var items = await integration.GetItemsAsync(
+                        companyId, batch, ct);
+                    foreach (var item in items)
+                    {
+                        if (!BelongsToSeller(
+                                item, connection?.MlUserId ?? 0))
+                        {
+                            DiscardWebhook("seller_mismatch");
+                            continue;
+                        }
+                        await connections.UpsertImportedAdAsync(
+                            companyId, item, DateTime.UtcNow, ct);
+                        job.ImportedItems++;
+                    }
+                    await connections.UpdateImportJobAsync(job, ct);
+                }
+            }
+            catch (Exception ex)
+                when (kind == "sync"
+                      && ex is not OperationCanceledException)
+            {
+                importError = ex.Message;
+                log.LogWarning(ex,
+                    "Sync: leitura de anúncios da empresa {CompanyId} " +
+                    "falhou; perguntas e métricas seguem mesmo assim.",
+                    companyId);
             }
             if (kind == "sync")
                 await sync.SyncCompanyAsync(companyId, ct);
+            if (importError.Length > 0)
+                throw new AppException(
+                    "Perguntas sincronizadas, mas a leitura de " +
+                    "anúncios falhou: " + importError);
             job.Status = "done";
             job.Message = kind == "sync"
                 ? $"{job.ImportedItems} anúncio(s) sincronizado(s) " +
