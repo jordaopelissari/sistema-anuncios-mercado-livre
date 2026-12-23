@@ -4,6 +4,7 @@ import { ImagePlus, RotateCcw, Upload } from "lucide-react";
 import { fileToBase64 } from "../../lib/space-sdk/client";
 import { api } from "../../api/client";
 import logoUniao from "../../assets-base64/logo-uniao";
+import { useAbsoluteFileUrl } from "../../lib/photos";
 import { BANNER_BAR_CLASS, DEFAULT_BANNER, FIELDS, LOGO_CLASS, LOGO_SIZE_PX, bannerLogoSrc, type Banner, type BannerLogo } from "../../lib/app-helpers";
 
 export function BannerSettings(props: { banner: Banner }) {
@@ -93,10 +94,12 @@ export function BannerSettings(props: { banner: Banner }) {
     logo,
     custom_logo_url: previewUrl ?? customUrl,
   };
-  const previewSrc =
+  const previewSrc = useAbsoluteFileUrl(
     logo === "personalizado" && previewUrl
       ? previewUrl
-      : bannerLogoSrc(previewBanner);
+      : bannerLogoSrc(previewBanner),
+  );
+  const customLogoSrc = useAbsoluteFileUrl(previewUrl ?? customUrl);
 
   const inputClass =
     "w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm";
@@ -216,9 +219,9 @@ export function BannerSettings(props: { banner: Banner }) {
             {logo === "personalizado" ? (
               <div className="mt-2 rounded-lg border border-[var(--border)] p-2.5">
                 <div className="flex items-center gap-3">
-                  {previewUrl ?? customUrl ? (
+                  {customLogoSrc ? (
                     <img
-                      src={(previewUrl ?? customUrl)!}
+                      src={customLogoSrc}
                       alt="Seu logo enviado"
                       width={LOGO_SIZE_PX}
                       height={LOGO_SIZE_PX}

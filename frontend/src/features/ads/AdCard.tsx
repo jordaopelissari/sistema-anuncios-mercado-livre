@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 import { AlertTriangle, ArrowRight, BadgeCheck, CircleDollarSign, Eye, ImageOff, Pencil, RefreshCw, Trash2 } from "lucide-react";
 import { STAGES, formatPrice, formatUpdated, stageMeta, type Ad, type Stage } from "../../components/shared";
 import { nextStage } from "../../lib/app-helpers";
-import { photoSrc } from "../../lib/photos";
+import { AdPhoto } from "../../components/AdPhoto";
 
 export function AdCard(props: {
   ad: Ad;
@@ -24,7 +24,6 @@ export function AdCard(props: {
   const meta = stageMeta(ad.stage);
   const StageIcon = meta.icon;
   const next = nextStage(ad.stage);
-  const src = photoSrc(ad.photo_key);
 
   return (
     <li
@@ -35,21 +34,19 @@ export function AdCard(props: {
       }
       className={`card-clickable flex h-full min-w-0 gap-3 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-3 pager-card-enter`}
     >
-      {src ? (
-        <img
-          src={src}
-          alt={`Foto de ${ad.title}`}
-          className="h-[72px] w-[72px] shrink-0 self-start rounded-lg bg-white object-contain min-[400px]:h-20 min-[400px]:w-20 sm:h-24 sm:w-24"
-          loading="lazy"
-        />
-      ) : (
-        <div
-          className="flex h-[72px] w-[72px] shrink-0 items-center justify-center self-start rounded-lg bg-[var(--bg)] text-[var(--dim)] min-[400px]:h-20 min-[400px]:w-20 sm:h-24 sm:w-24"
-          aria-hidden
-        >
-          <ImageOff size={26} />
-        </div>
-      )}
+      <AdPhoto
+        photoKey={ad.photo_key}
+        alt={`Foto de ${ad.title}`}
+        className="h-[72px] w-[72px] shrink-0 self-start rounded-lg bg-white object-contain min-[400px]:h-20 min-[400px]:w-20 sm:h-24 sm:w-24"
+        fallback={
+          <div
+            className="flex h-[72px] w-[72px] shrink-0 items-center justify-center self-start rounded-lg bg-[var(--bg)] text-[var(--dim)] min-[400px]:h-20 min-[400px]:w-20 sm:h-24 sm:w-24"
+            aria-hidden
+          >
+            <ImageOff size={26} />
+          </div>
+        }
+      />
 
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex items-start justify-between gap-2">

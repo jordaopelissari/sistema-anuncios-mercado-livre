@@ -4,7 +4,7 @@ import { AlertTriangle, ArrowLeft, BadgeCheck, CheckCircle2, Eye, ImageOff, Load
 import { api } from "../../api/client";
 import { WaitPopup, ListPager, PagerPlaceholder, SkeletonRows, SortSelect, formatPrice, holdPagerInPlace, pagerGoesUp, scrollToListTop, stageMeta, type ListSort, type PagerVia } from "../../components/shared";
 import { buildAdHtml, type AdTemplate } from "../../lib/app-helpers";
-import { photoSrc } from "../../lib/photos";
+import { AdPhoto } from "../../components/AdPhoto";
 import { AdHtmlPreview } from "../ads/AdHtmlPreview";
 import { adStoredDescription } from "../ads/ad-helpers";
 import { ScreenTutorial } from "../tutorial/ScreenTutorial";
@@ -360,7 +360,6 @@ export function RepublishPage(props: {
                 {rows.map((ad, i) => {
                   const meta = stageMeta(ad.stage);
                   const StageIcon = meta.icon;
-                  const src = photoSrc(ad.photo_key);
                   const publishedVersion = ad.template_version ?? 1;
                   const publishedEnabled = ad.template_enabled ?? true;
                   const previewOpen = previewId === ad.id;
@@ -384,21 +383,19 @@ export function RepublishPage(props: {
                           className="mt-1 h-5 w-5 shrink-0"
                           style={{ accentColor: "var(--text)" }}
                         />
-                        {src ? (
-                          <img
-                            src={src}
-                            alt={`Foto de ${ad.title}`}
-                            className="h-16 w-16 shrink-0 rounded-lg bg-white object-contain"
-                            loading="lazy"
-                          />
-                        ) : (
-                          <div
-                            className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-[var(--bg)] text-[var(--dim)]"
-                            aria-hidden
-                          >
-                            <ImageOff size={22} />
-                          </div>
-                        )}
+                        <AdPhoto
+                          photoKey={ad.photo_key}
+                          alt={`Foto de ${ad.title}`}
+                          className="h-16 w-16 shrink-0 rounded-lg bg-white object-contain"
+                          fallback={
+                            <div
+                              className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-[var(--bg)] text-[var(--dim)]"
+                              aria-hidden
+                            >
+                              <ImageOff size={22} />
+                            </div>
+                          }
+                        />
                         <div className="min-w-0 flex-1">
                           <div className="flex items-start justify-between gap-2">
                             <h3 className="line-clamp-2 text-sm leading-snug font-semibold">

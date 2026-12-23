@@ -10,6 +10,7 @@ import type {
   UserPermissions as ApiUserPermissions,
 } from "../api/types";
 import logoIstranhu from "../assets-base64/logo-istranhu";
+import { absoluteFileUrl } from "./photos";
 import logoUniao from "../assets-base64/logo-uniao";
 import { STAGES, type Stage } from "../components/shared";
 
@@ -193,14 +194,14 @@ export const BANNER_BAR_CLASS =
 export function bannerLogoSrc(banner: Banner): string | null {
   if (banner.logo === "sem-logo") return null;
   if (banner.logo === "personalizado" && banner.custom_logo_url)
-    return banner.custom_logo_url;
+    return absoluteFileUrl(banner.custom_logo_url);
   return storeDefaultLogo(banner.store_id);
 }
 
 export function storeLogoSrc(store: Store): string | null {
   if (store.logo === "sem-logo") return null;
   if (store.logo === "personalizado" && store.custom_logo_url)
-    return store.custom_logo_url;
+    return absoluteFileUrl(store.custom_logo_url);
   return storeDefaultLogo(store.id);
 }
 

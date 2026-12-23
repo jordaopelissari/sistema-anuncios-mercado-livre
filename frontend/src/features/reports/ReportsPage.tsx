@@ -4,7 +4,7 @@ import { ArrowLeft, CircleDollarSign, ClipboardList, FileSpreadsheet, FileText, 
 import { api } from "../../api/client";
 import { WaitPopup, ComboSelect, LIST_SORT_OPTIONS, ListPager, PagerPlaceholder, SkeletonRows, SortSelect, formatPrice, formatUpdated, holdPagerInPlace, pagerGoesUp, scrollToListTop, stageMeta, type Ad, type ListSort, type PagerVia, type Stage } from "../../components/shared";
 import { FIELDS } from "../../lib/app-helpers";
-import { photoSrc } from "../../lib/photos";
+import { AdPhoto } from "../../components/AdPhoto";
 import { ScreenTutorial } from "../tutorial/ScreenTutorial";
 
 export type ReportKind =
@@ -1137,17 +1137,16 @@ export function ReportsPage(props: {
                       }
                       className="pager-card-enter flex items-center gap-3 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5"
                     >
-                      {photoSrc(ad.photo_key) ? (
-                        <img
-                          src={photoSrc(ad.photo_key)!}
-                          alt=""
-                          className="h-12 w-12 shrink-0 rounded-lg object-cover"
-                        />
-                      ) : (
-                        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-[var(--bg)] text-[var(--dim)]">
-                          <ImageOff size={18} aria-hidden />
-                        </span>
-                      )}
+                      <AdPhoto
+                        photoKey={ad.photo_key}
+                        alt=""
+                        className="h-12 w-12 shrink-0 rounded-lg object-cover"
+                        fallback={
+                          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-[var(--bg)] text-[var(--dim)]">
+                            <ImageOff size={18} aria-hidden />
+                          </span>
+                        }
+                      />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-bold">{ad.title}</p>
                         <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[var(--dim)]">

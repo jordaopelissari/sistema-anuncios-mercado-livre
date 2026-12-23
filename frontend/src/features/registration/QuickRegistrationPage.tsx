@@ -6,7 +6,13 @@ import { brl, type Ad, type Stage } from "../../components/shared";
 import { AdHtmlPreview } from "../ads/AdHtmlPreview";
 import { parsePriceInput, priceStockErrors } from "../ads/ad-helpers";
 import { FIELDS, buildAdHtml, suggestedAdText, type AdTemplate, type LookupProduct } from "../../lib/app-helpers";
-import { PHOTOS } from "../../lib/photos";
+import { AdPhoto } from "../../components/AdPhoto";
+import {
+  SEED_PHOTOS,
+  photoSrc,
+  resolvePhotoSrc,
+  seedPhotoLabel,
+} from "../../lib/photos";
 import { uploadStagedPhoto } from "../../lib/photo-upload";
 import { CatalogSheetPicker } from "./CatalogSheetPicker";
 import { ScreenTutorial } from "../tutorial/ScreenTutorial";
@@ -62,17 +68,34 @@ export function QuickRegistrationPage(props: {
 
   type StagedPhoto = { id: string; src: string; label: string; exampleKey: string | null; file?: File | null };
   const [staged, setStaged] = useState<StagedPhoto[]>(() =>
-    editing?.photo_key && PHOTOS[editing.photo_key]
+    editing?.photo_key
       ? [
           {
             id: "existente",
-            src: PHOTOS[editing.photo_key]!.src,
-            label: PHOTOS[editing.photo_key]!.label,
+            src: photoSrc(editing.photo_key) ?? "",
+            label:
+              seedPhotoLabel(editing.photo_key) ?? "Foto atual do anúncio",
             exampleKey: editing.photo_key,
           },
         ]
       : [],
   );
+  const editingPhotoKey = editing?.photo_key ?? null;
+  useEffect(() => {
+    if (!editingPhotoKey) return;
+    let cancelled = false;
+    void resolvePhotoSrc(editingPhotoKey).then((src) => {
+      if (cancelled || !src) return;
+      setStaged((prev) =>
+        prev.map((photo) =>
+          photo.id === "existente" && !photo.src ? { ...photo, src } : photo,
+        ),
+      );
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [editingPhotoKey]);
   const cameraRef = useRef<HTMLInputElement>(null);
   const galleryRef = useRef<HTMLInputElement>(null);
 
@@ -90,13 +113,19 @@ export function QuickRegistrationPage(props: {
     setStaged((prev) => [...prev, ...next]);
   }
 
-  function addExamplePhoto(key: string) {
-    const photo = PHOTOS[key];
-    if (!photo || staged.length >= 50) return;
-    setStaged((prev) => [
-      ...prev,
-      { id: `ex-${key}-${prev.length}`, src: photo.src, label: photo.label, exampleKey: key },
-    ]);
+  async function addExamplePhoto(key: string) {
+    const label = seedPhotoLabel(key);
+    if (!label || staged.length >= 50) return;
+    const src = await resolvePhotoSrc(key);
+    if (!src) return;
+    setStaged((prev) =>
+      prev.length >= 50
+        ? prev
+        : [
+            ...prev,
+            { id: `ex-${key}-${prev.length}`, src, label, exampleKey: key },
+          ],
+    );
   }
 
   function removeStaged(id: string) {
@@ -109,20 +138,24 @@ export function QuickRegistrationPage(props: {
       setTitle(sheet.title);
       setCondition("Novo");
       if (sheet.part_number) setPartNumber(sheet.part_number);
-      if (sheet.photo_key && PHOTOS[sheet.photo_key]) {
-        const photo = PHOTOS[sheet.photo_key]!;
-        setStaged((prev) =>
-          prev.length > 0
-            ? prev
-            : [
-                {
-                  id: "sheet",
-                  src: photo.src,
-                  label: photo.label,
-                  exampleKey: sheet.photo_key,
-                },
-              ],
-        );
+      if (sheet.photo_key) {
+        const key = sheet.photo_key;
+        void resolvePhotoSrc(key).then((src) => {
+          if (!src) return;
+          setStaged((prev) =>
+            prev.length > 0
+              ? prev
+              : [
+                  {
+                    id: "sheet",
+                    src,
+                    label:
+                      seedPhotoLabel(key) ?? "Foto da ficha do catálogo",
+                    exampleKey: key,
+                  },
+                ],
+          );
+        });
       }
     }
   }
@@ -147,20 +180,25 @@ export function QuickRegistrationPage(props: {
         setSku(p.sku);
         setBarcode(p.barcode);
 
-        if (p.photo_key && PHOTOS[p.photo_key]) {
-          const photo = PHOTOS[p.photo_key]!;
-          setStaged((prev) =>
-            prev.length > 0
-              ? prev
-              : [
-                  {
-                    id: "lookup",
-                    src: photo.src,
-                    label: photo.label,
-                    exampleKey: p.photo_key,
-                  },
-                ],
-          );
+        if (p.photo_key) {
+          const key = p.photo_key;
+          void resolvePhotoSrc(key).then((src) => {
+            if (!src) return;
+            setStaged((prev) =>
+              prev.length > 0
+                ? prev
+                : [
+                    {
+                      id: "lookup",
+                      src,
+                      label:
+                        seedPhotoLabel(key) ??
+                        "Foto do produto encontrado",
+                      exampleKey: key,
+                    },
+                  ],
+            );
+          });
         }
       } else {
         setFoundProduct(null);
@@ -532,13 +570,14 @@ export function QuickRegistrationPage(props: {
                     Peça encontrada na consulta
                   </p>
                   <div className="mt-2 flex gap-3">
-                    {foundProduct.photo_key && PHOTOS[foundProduct.photo_key] ? (
-                      <img
-                        src={PHOTOS[foundProduct.photo_key]!.src}
-                        alt={PHOTOS[foundProduct.photo_key]!.label}
-                        className="h-16 w-16 shrink-0 rounded-lg border border-[var(--border)] bg-white object-contain"
-                      />
-                    ) : null}
+                    <AdPhoto
+                      photoKey={foundProduct.photo_key}
+                      alt={
+                        seedPhotoLabel(foundProduct.photo_key) ??
+                        "Foto do produto encontrado"
+                      }
+                      className="h-16 w-16 shrink-0 rounded-lg border border-[var(--border)] bg-white object-contain"
+                    />
                     <div className="min-w-0 text-sm">
                       <p className="font-bold">{foundProduct.title}</p>
                       <p className="text-[var(--dim)]">
@@ -762,11 +801,20 @@ export function QuickRegistrationPage(props: {
                 <ul className="mt-3 grid grid-cols-3 gap-2" aria-label="Fotos escolhidas">
                   {staged.map((photo, i) => (
                     <li key={photo.id} className="relative">
-                      <img
-                        src={photo.src}
-                        alt={`Foto ${i + 1}: ${photo.label}`}
-                        className="aspect-square w-full rounded-lg border border-[var(--border)] bg-white object-contain"
-                      />
+                      {photo.src ? (
+                        <img
+                          src={photo.src}
+                          alt={`Foto ${i + 1}: ${photo.label}`}
+                          className="aspect-square w-full rounded-lg border border-[var(--border)] bg-white object-contain"
+                        />
+                      ) : (
+                        <div
+                          className="flex aspect-square w-full items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--bg)] text-[var(--dim)]"
+                          aria-hidden
+                        >
+                          <Loader2 size={20} className="animate-spin" />
+                        </div>
+                      )}
                       {i === 0 ? (
                         <span className="absolute top-1.5 left-1.5 rounded-full bg-[var(--text)] px-2 py-0.5 text-xs font-bold text-[var(--bg)]">
                           Capa
@@ -788,19 +836,26 @@ export function QuickRegistrationPage(props: {
                 <div className="mt-3">
                   <p className={labelClass}>Sem fotos à mão? Use uma foto de exemplo</p>
                   <div className="mt-1.5 grid grid-cols-4 gap-2">
-                    {Object.entries(PHOTOS).slice(0, 8).map(([key, photo]) => (
+                    {SEED_PHOTOS.slice(0, 8).map((photo) => (
                       <button
-                        key={key}
+                        key={photo.key}
                         type="button"
-                        onClick={() => addExamplePhoto(key)}
+                        onClick={() => void addExamplePhoto(photo.key)}
                         aria-label={`Usar foto de exemplo: ${photo.label}`}
                         className="overflow-hidden rounded-lg border border-[var(--border)] bg-white"
                       >
-                        <img
-                          src={photo.src}
+                        <AdPhoto
+                          photoKey={photo.key}
                           alt={photo.label}
                           className="aspect-square w-full object-contain"
-                          loading="lazy"
+                          fallback={
+                            <span
+                              className="flex aspect-square w-full items-center justify-center bg-[var(--bg)] text-[var(--dim)]"
+                              aria-hidden
+                            >
+                              <Loader2 size={18} className="animate-spin" />
+                            </span>
+                          }
                         />
                       </button>
                     ))}
@@ -825,11 +880,20 @@ export function QuickRegistrationPage(props: {
                 <ul className="mt-4 grid grid-cols-4 gap-2" aria-label="Fotos do anúncio">
                   {staged.slice(0, 8).map((photo, i) => (
                     <li key={photo.id} className="relative">
-                      <img
-                        src={photo.src}
-                        alt={`Foto ${i + 1}: ${photo.label}`}
-                        className="aspect-square w-full rounded-lg border border-[var(--border)] bg-white object-contain"
-                      />
+                      {photo.src ? (
+                        <img
+                          src={photo.src}
+                          alt={`Foto ${i + 1}: ${photo.label}`}
+                          className="aspect-square w-full rounded-lg border border-[var(--border)] bg-white object-contain"
+                        />
+                      ) : (
+                        <div
+                          className="flex aspect-square w-full items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--bg)] text-[var(--dim)]"
+                          aria-hidden
+                        >
+                          <Loader2 size={20} className="animate-spin" />
+                        </div>
+                      )}
                       {i === 0 ? (
                         <span className="absolute top-1 left-1 rounded-full bg-[var(--text)] px-1.5 py-0.5 text-xs font-bold text-[var(--bg)]">
                           Capa
