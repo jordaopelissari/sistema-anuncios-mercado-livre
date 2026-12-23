@@ -10,8 +10,80 @@ public sealed class ReportService(
     IAdRepository ads,
     ISettingsRepository settings,
     IMapper mapper,
-    ICacheService cache) : IReportService
+    ICacheService cache,
+    IMlConnectionRepository connections,
+    IMercadoLivreIntegrationService integration) : IReportService
 {
+    public async Task<DispatchTodayResponseDto> GetDispatchTodayAsync(
+        Guid companyId, CancellationToken ct = default)
+    {
+        var zone = SaoPauloZone();
+        var today = TimeZoneInfo.ConvertTimeFromUtc(
+            DateTime.UtcNow, zone).Date;
+        var date = today.ToString("yyyy-MM-dd");
+        if (integration.IsLocal)
+            return new DispatchTodayResponseDto(
+                [], 0, 0, 0, date, DateTime.UtcNow, true);
+        var connection = await connections.GetConnectionAsync(companyId, ct);
+        if (connection is not { Status: "connected" })
+            throw new AppException(
+                "Conecte a loja ao Mercado Livre para ver os produtos " +
+                "para despachar hoje.",
+                "ml_link_required", 403);
+        return await cache.GetOrCreateAsync(
+            CacheService.DispatchTodayKey(companyId, date),
+            async () =>
+            {
+                var candidates = await integration.GetDispatchTodayAsync(
+                    companyId, connection.MlUserId, ct);
+                var items = candidates
+                    .Where(item => item.HandlingDeadline is null
+                        || TimeZoneInfo.ConvertTimeFromUtc(
+                            DateTime.SpecifyKind(
+                                item.HandlingDeadline.Value,
+                                DateTimeKind.Utc),
+                            zone).Date <= today)
+                    .Select(item => item with
+                    {
+                        Overdue = item.HandlingDeadline is not null
+                            && TimeZoneInfo.ConvertTimeFromUtc(
+                                DateTime.SpecifyKind(
+                                    item.HandlingDeadline.Value,
+                                    DateTimeKind.Utc),
+                                zone).Date < today,
+                    })
+                    .OrderBy(item => item.HandlingDeadline is null)
+                    .ThenBy(item => item.HandlingDeadline)
+                    .ThenBy(item => item.ProductTitle)
+                    .ToList();
+                return new DispatchTodayResponseDto(
+                    items,
+                    items.Select(item => item.OrderId).Distinct().Count(),
+                    items.Sum(item => item.Quantity),
+                    items.Sum(item => item.TotalAmount),
+                    date,
+                    DateTime.UtcNow,
+                    false);
+            },
+            TimeSpan.FromMinutes(2),
+            ct);
+    }
+
+    private static TimeZoneInfo SaoPauloZone()
+    {
+        try
+        {
+            return TimeZoneInfo.FindSystemTimeZoneById(
+                "America/Sao_Paulo");
+        }
+        catch (TimeZoneNotFoundException)
+        {
+            return TimeZoneInfo.CreateCustomTimeZone(
+                "America/Sao_Paulo", TimeSpan.FromHours(-3),
+                "America/Sao_Paulo", "America/Sao_Paulo");
+        }
+    }
+
     public async Task<ReportResponseDto> GetReportAdsAsync(
         Guid companyId, string report, string sort,
         int offset, int limit, CancellationToken ct = default)

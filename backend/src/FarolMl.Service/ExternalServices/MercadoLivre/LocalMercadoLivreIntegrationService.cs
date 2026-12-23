@@ -349,4 +349,9 @@ public sealed class LocalMercadoLivreIntegrationService
         Guid companyId, string mlQuestionId,
         CancellationToken ct = default) =>
         Task.FromResult<MlQuestionSnapshot?>(null);
+
+    public Task<IReadOnlyList<DispatchTodayItemDto>> GetDispatchTodayAsync(
+        Guid companyId, long mlUserId,
+        CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<DispatchTodayItemDto>>([]);
 }

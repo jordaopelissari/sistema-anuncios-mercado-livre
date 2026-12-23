@@ -20,6 +20,15 @@ export function AdminStoreDetail(props: {
     queryFn: () => api.getUserPermissions({ storeId: store.id }),
   });
 
+  const mlConnectionQuery = useQuery({
+    queryKey: ["ml-connection", store.id],
+    queryFn: () => api.getMlConnection({ storeId: store.id }),
+  });
+  const mlLinked =
+    mlConnectionQuery.data?.connected === true ||
+    mlConnectionQuery.data?.status === "needs_reconnect";
+  const mlNickname = mlConnectionQuery.data?.nickname ?? "";
+
   const settingsQuery = useQuery({
     queryKey: ["settings", store.id],
     queryFn: () => api.getSettings({ storeId: store.id }),
@@ -53,6 +62,8 @@ export function AdminStoreDetail(props: {
   }, [permsQuery.data, store.manager_username]);
   const [showInactivate, setShowInactivate] = useState(false);
   const [inactiveReason, setInactiveReason] = useState("");
+  const [removeMlLink, setRemoveMlLink] = useState(true);
+  const [showRemoveMlLink, setShowRemoveMlLink] = useState(false);
 
   const planMutation = useMutation({
     mutationFn: (plan: string) => api.setStorePlan({ storeId: store.id, plan }),
@@ -188,17 +199,26 @@ export function AdminStoreDetail(props: {
   }
 
   const activeMutation = useMutation({
-    mutationFn: async (vars: { active: boolean; reason?: string }) =>
-      await api.setStoreActive({ storeId: store.id, ...vars }),
-    onSuccess: (_d, vars) => {
+    mutationFn: async (vars: {
+      active: boolean;
+      reason?: string;
+      removeMercadoLivreLink?: boolean;
+    }) => await api.setStoreActive({ storeId: store.id, ...vars }),
+    onSuccess: (data, vars) => {
       invalidateAll();
+      queryClient.invalidateQueries({
+        queryKey: ["ml-connection", store.id],
+      });
       setError(null);
       setShowInactivate(false);
+      setShowRemoveMlLink(false);
       setInactiveReason("");
       setNotice(
         vars.active
-          ? "Conta reativada: o pessoal dela já consegue entrar de novo."
-          : "Conta inativada: ninguém entra nas publicações dela até você reativar.",
+          ? "Conta reativada: o pessoal dela já consegue entrar de novo. Se o vínculo do Mercado Livre foi removido, ela cai na tela de vínculo e sincronização antes de usar o sistema."
+          : data.ml_link_removed
+            ? "Conta inativada e vínculo do Mercado Livre removido: o vendedor está liberado para vincular em outra loja."
+            : "Conta inativada: ninguém entra nas publicações dela até você reativar. O vínculo do Mercado Livre foi mantido.",
       );
     },
     onError: fail,
@@ -540,6 +560,31 @@ export function AdminStoreDetail(props: {
                   placeholder="ex.: falta de pagamento"
                   className={`${inputClass} mt-1`}
                 />
+                {mlLinked ? (
+                  <label className="mt-3 flex cursor-pointer items-start gap-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 text-sm leading-relaxed">
+                    <input
+                      type="checkbox"
+                      checked={removeMlLink}
+                      onChange={(e) =>
+                        setRemoveMlLink(e.target.checked)
+                      }
+                      className="mt-0.5 h-4 w-4 shrink-0"
+                    />
+                    <span>
+                      <strong>
+                        Remover também o vínculo do Mercado Livre
+                        {mlNickname ? ` (${mlNickname})` : ""}
+                      </strong>
+                      <span className="block text-[var(--dim)]">
+                        Libera esse vendedor para vincular em outra
+                        loja. Se reativar esta conta depois, ela terá
+                        de vincular e sincronizar de novo antes de
+                        usar o sistema. Desmarque só se quiser manter
+                        o vendedor preso a esta conta inativada.
+                      </span>
+                    </span>
+                  </label>
+                ) : null}
                 <div className="mt-3 flex gap-2">
                   <button
                     type="button"
@@ -548,6 +593,8 @@ export function AdminStoreDetail(props: {
                       activeMutation.mutate({
                         active: false,
                         reason: inactiveReason.trim() || undefined,
+                        removeMercadoLivreLink:
+                          mlLinked && removeMlLink,
                       })
                     }
                     className="rounded-[var(--radius)] bg-[var(--danger)] px-3.5 py-2 text-sm font-bold text-white disabled:opacity-60"
@@ -580,6 +627,55 @@ export function AdminStoreDetail(props: {
               {store.inactive_reason ? ` — ${store.inactive_reason}` : ""}.
               Ninguém entra nas publicações dela enquanto estiver assim.
             </p>
+            {mlLinked ? (
+              <div className="mt-3 rounded-lg bg-[var(--bg)] px-3 py-3">
+                <p className="text-sm leading-relaxed">
+                  Esta conta inativada ainda está vinculada ao
+                  Mercado Livre
+                  {mlNickname ? (
+                    <>
+                      {" "}
+                      como <strong>{mlNickname}</strong>
+                    </>
+                  ) : null}
+                  . Enquanto o vínculo existir, esse vendedor não
+                  consegue vincular em outra loja.
+                </p>
+                {showRemoveMlLink ? (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      disabled={activeMutation.isPending}
+                      onClick={() =>
+                        activeMutation.mutate({
+                          active: false,
+                          reason: store.inactive_reason ?? undefined,
+                          removeMercadoLivreLink: true,
+                        })
+                      }
+                      className="rounded-[var(--radius)] bg-[var(--danger)] px-3.5 py-2 text-sm font-bold text-white disabled:opacity-60"
+                    >
+                      Remover vínculo e liberar vendedor
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowRemoveMlLink(false)}
+                      className="rounded-[var(--radius)] border border-[var(--border)] px-3.5 py-2 text-sm font-bold"
+                    >
+                      Cancelar
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setShowRemoveMlLink(true)}
+                    className="mt-2 text-sm font-bold text-[var(--danger)] underline underline-offset-2"
+                  >
+                    Remover vínculo do Mercado Livre
+                  </button>
+                )}
+              </div>
+            ) : null}
             <button
               type="button"
               disabled={activeMutation.isPending}

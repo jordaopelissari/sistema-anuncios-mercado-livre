@@ -110,4 +110,13 @@ public sealed class RateLimitedMercadoLivreIntegrationService(
             companyId,
             token => inner.GetQuestionAsync(companyId, mlQuestionId, token),
             ct);
+
+    public Task<IReadOnlyList<DispatchTodayItemDto>> GetDispatchTodayAsync(
+        Guid companyId, long mlUserId,
+        CancellationToken ct = default) =>
+        limiter.ExecuteAsync(
+            companyId,
+            token => inner.GetDispatchTodayAsync(
+                companyId, mlUserId, token),
+            ct);
 }

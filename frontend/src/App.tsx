@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from "@tanstack/react-query";
-import { AlertTriangle, ChevronDown, FileCode2, ListChecks, ListFilter, Lock, LogOut, Menu, Plus, RefreshCw, Search, MessageCircleQuestion, Settings, ShieldCheck, TrendingUp, X } from "lucide-react";
+import { AlertTriangle, ChevronDown, FileCode2, ListChecks, ListFilter, Lock, LogOut, Menu, Plus, RefreshCw, Search, MessageCircleQuestion, Settings, ShieldCheck, TrendingUp, Truck, X } from "lucide-react";
 import { api } from "./api/client";
 import { WaitPopup, BodyPortal, ComboSelect, ListPager, PagerPlaceholder, STAGES, SkeletonBlock, SkeletonCards, SortSelect, holdPagerInPlace, openPopupAtTop, pagerGoesUp, scrollToListTop, type Ad, type ListSort, type PaginationConfig, type PagerVia, type Stage } from "./components/shared";
 import { AdminStoresPage } from "./features/admin/AdminStoresPage";
@@ -24,7 +24,7 @@ import { ScreenTutorial } from "./features/tutorial/ScreenTutorial";
 import { PriceAnalysisPage } from "./features/prices/PriceAnalysisPage";
 import { QuestionsPage } from "./features/questions/QuestionsPage";
 import { RepublishPage } from "./features/republish/RepublishPage";
-import { ReportsPage } from "./features/reports/ReportsPage";
+import { ReportsPage, type ReportKind } from "./features/reports/ReportsPage";
 import {
   logout as keycloakLogout,
   startKeycloakLogin,
@@ -50,6 +50,8 @@ export function App() {
 
   const [descriptionAd, setDescriptionAd] = useState<Ad | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [initialReport, setInitialReport] =
+    useState<ReportKind>("despachar");
   const [funnelOpen, setFunnelOpen] = useState(false);
 
   const storeId = session?.storeId ?? null;
@@ -327,6 +329,14 @@ export function App() {
     }
 
   }, [page, storeId]);
+
+  const dispatchTodayQuery = useQuery({
+    queryKey: ["dispatch-today", storeId],
+    queryFn: () => api.getDispatchToday({ storeId: effectiveStoreId }),
+    enabled:
+      !!storeId && mlGatePassed && canViewReports && page === "dashboard",
+    staleTime: 60_000,
+  });
 
   useEffect(() => {
     if (!session && page !== "home" && page !== "signup") {
@@ -901,7 +911,8 @@ export function App() {
         className={`min-h-screen bg-[var(--bg)] text-[var(--text)] ${pageAnimClass}`}
       >
         <ReportsPage
-          key={salesFeePercent}
+          key={`${salesFeePercent}-${initialReport}`}
+          initialReport={initialReport}
           storeId={effectiveStoreId}
           ads={reportsAdsQuery.data?.ads ?? []}
           salesFeePercent={salesFeePercent}
@@ -1093,7 +1104,10 @@ export function App() {
             {canViewReports ? (
               <button
                 type="button"
-                onClick={() => setPage("reports")}
+                onClick={() => {
+                  setInitialReport("despachar");
+                  setPage("reports");
+                }}
                 className="flex min-h-12 w-full items-center justify-start gap-2 rounded-[var(--radius)] border border-[var(--header-border)] px-4 py-3 text-base font-bold whitespace-nowrap sm:w-auto sm:flex-1 sm:justify-center"
               >
                 <ListChecks size={19} aria-hidden />
@@ -1239,6 +1253,42 @@ export function App() {
       <main className="mx-auto w-full max-w-5xl px-4 pt-4 pb-10">
         {session ? (
           <CredentialApprovalCard username={session.username} />
+        ) : null}
+        {canViewReports ? (
+          <button
+            type="button"
+            onClick={() => {
+              setInitialReport("despachar");
+              setPage("reports");
+            }}
+            className="mb-4 flex w-full items-center gap-3 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-4 py-3.5 text-left"
+            aria-label="Abrir produtos para despachar hoje"
+          >
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--warning-soft)] text-[var(--warning)]">
+              <Truck size={21} aria-hidden />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-base font-extrabold">
+                Despachar hoje
+              </span>
+              <span className="block truncate text-sm text-[var(--dim)]">
+                {dispatchTodayQuery.isPending
+                  ? "Lendo vendas concluídas no Mercado Livre…"
+                  : dispatchTodayQuery.isError
+                    ? "Não foi possível ler as vendas agora — toque para abrir e tentar de novo."
+                    : dispatchTodayQuery.data?.local_integration
+                      ? "Integração local ativa: sem vendas reais para despachar."
+                      : (dispatchTodayQuery.data?.total_units ?? 0) === 0
+                        ? "Nenhum produto aguardando despacho hoje."
+                        : `${dispatchTodayQuery.data?.total_units ?? 0} unidade(s) em ${dispatchTodayQuery.data?.total_orders ?? 0} pedido(s) pago(s) aguardando despacho.`}
+              </span>
+            </span>
+            {(dispatchTodayQuery.data?.total_units ?? 0) > 0 ? (
+              <span className="shrink-0 rounded-full bg-[var(--warning-soft)] px-2.5 py-1 text-sm font-extrabold text-[var(--warning)]">
+                {dispatchTodayQuery.data?.total_units}
+              </span>
+            ) : null}
+          </button>
         ) : null}
         {adsQuery.isPending ? (
           <>

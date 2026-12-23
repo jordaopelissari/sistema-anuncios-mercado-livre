@@ -17,7 +17,8 @@ public sealed class CompanyService(
     IConfiguration config,
     IKeycloakProvisioningService keycloak,
     ISignupRepository signup,
-    ICacheService cache) : ICompanyService
+    ICacheService cache,
+    IMercadoLivreConnectionService mercadoLivre) : ICompanyService
 {
     private int GeneratedPasswordLength => config.GetValue("Passwords:GeneratedLength", 3);
 
@@ -289,9 +290,12 @@ public sealed class CompanyService(
 
     public async Task<IReadOnlyList<string>> SetActiveAsync(
         Guid companyId, bool active, string reason,
+        bool removeMercadoLivreLink = false,
         CancellationToken ct = default)
     {
         var company = await GetCompanyAsync(companyId, ct);
+        if (!active && removeMercadoLivreLink)
+            await mercadoLivre.DisconnectAsync(companyId, ct);
         company.Active = active;
         company.InactiveReason = active ? "" : reason;
         company.UpdatedAt = DateTime.UtcNow;

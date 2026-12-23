@@ -172,7 +172,7 @@ public sealed class AdminCreateCompanyTests
             cfg => cfg.AddProfile<DtoMappingProfile>(),
             NullLoggerFactory.Instance).CreateMapper(),
         new ConfigurationBuilder().Build(), keycloak, signup,
-        new FakeCacheService());
+        new FakeCacheService(), new FakeConnectionService());
 
     private static CreateCompanyRequestDto Request() => new()
     {

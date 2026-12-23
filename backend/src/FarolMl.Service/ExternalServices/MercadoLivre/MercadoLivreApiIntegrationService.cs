@@ -565,6 +565,156 @@ public sealed class MercadoLivreApiIntegrationService(
         return ParseItem(json.RootElement);
     }
 
+    public async Task<IReadOnlyList<DispatchTodayItemDto>>
+        GetDispatchTodayAsync(
+            Guid companyId, long mlUserId,
+            CancellationToken ct = default)
+    {
+        var from = DateTime.UtcNow.AddDays(-30)
+            .ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture);
+        var url = tokens.ApiBaseUrl + "/orders/search" +
+            $"?seller={mlUserId}&order.status=paid" +
+            "&order.date_closed.from=" + Uri.EscapeDataString(from) +
+            "&sort=date_asc&limit=50&offset=0";
+        var result = await SellerCallAsync(
+            companyId,
+            token => JsonRequest(HttpMethod.Get, url, token), ct);
+        using var json = ParseOk(result, "a listagem de vendas concluídas");
+        var items = new List<DispatchTodayItemDto>();
+        if (!json.RootElement.TryGetProperty("results", out var orders)
+            || orders.ValueKind != JsonValueKind.Array)
+            return items;
+        var firstShipment = true;
+        foreach (var order in orders.EnumerateArray())
+        {
+            if (Str(order, "status") != "paid") continue;
+            var shipping = order.TryGetProperty("shipping", out var ship)
+                ? ship : default;
+            var shipmentId = shipping.ValueKind == JsonValueKind.Object
+                && shipping.TryGetProperty("id", out var shipId)
+                    ? shipId.ToString() : "";
+            var shipmentStatus = shipping.ValueKind == JsonValueKind.Object
+                ? Str(shipping, "status") : "";
+            var shipmentSubstatus = shipping.ValueKind == JsonValueKind.Object
+                ? Str(shipping, "substatus") : "";
+            if (shipmentStatus is "shipped" or "delivered"
+                or "cancelled" or "not_delivered")
+                continue;
+            DateTime? handlingDeadline = null;
+            if (shipmentId.Length > 0 && shipmentId != "0")
+            {
+                if (!firstShipment) await PaceAsync(ct);
+                firstShipment = false;
+                var shipmentUrl =
+                    $"{tokens.ApiBaseUrl}/shipments/{shipmentId}";
+                var shipmentResult = await SellerCallAsync(
+                    companyId,
+                    token =>
+                    {
+                        var request = JsonRequest(
+                            HttpMethod.Get, shipmentUrl, token);
+                        request.Headers.Add("x-format-new", "true");
+                        return request;
+                    }, ct);
+                if (shipmentResult.Status is >= 200 and < 300)
+                {
+                    using var shipmentJson =
+                        JsonDocument.Parse(shipmentResult.Body);
+                    var root = shipmentJson.RootElement;
+                    shipmentStatus = Str(root, "status") is
+                        { Length: > 0 } status ? status : shipmentStatus;
+                    shipmentSubstatus = Str(root, "substatus") is
+                        { Length: > 0 } substatus
+                            ? substatus : shipmentSubstatus;
+                    handlingDeadline = HandlingDeadline(root);
+                }
+                else
+                {
+                    log.LogWarning(
+                        "Envio {ShipmentId} não lido para despachar hoje " +
+                        "({Status}); venda mantida na fila.",
+                        shipmentId, shipmentResult.Status);
+                }
+            }
+            if (shipmentStatus is "shipped" or "delivered"
+                or "cancelled" or "not_delivered")
+                continue;
+            var buyer = order.TryGetProperty("buyer", out var buyerElement)
+                ? Str(buyerElement, "nickname") : "";
+            DateTime? dateClosed = null;
+            if (DateTime.TryParse(Str(order, "date_closed"), out var closed))
+                dateClosed = closed.ToUniversalTime();
+            var orderId = order.TryGetProperty("id", out var orderIdElement)
+                ? orderIdElement.ToString() : "";
+            if (!order.TryGetProperty("order_items", out var orderItems)
+                || orderItems.ValueKind != JsonValueKind.Array)
+                continue;
+            foreach (var orderItem in orderItems.EnumerateArray())
+            {
+                var product = orderItem.TryGetProperty("item", out var item)
+                    ? item : default;
+                var quantity = Math.Max(1, Int(orderItem, "quantity"));
+                var unitPrice = Dec(orderItem, "unit_price") ?? 0;
+                var sku = product.ValueKind == JsonValueKind.Object
+                    ? Str(product, "seller_sku") : "";
+                if (sku.Length == 0
+                    && product.ValueKind == JsonValueKind.Object)
+                    sku = Str(product, "seller_custom_field");
+                items.Add(new DispatchTodayItemDto(
+                    orderId,
+                    shipmentId,
+                    buyer,
+                    product.ValueKind == JsonValueKind.Object
+                        ? Str(product, "title") : "",
+                    product.ValueKind == JsonValueKind.Object
+                        ? Str(product, "id") : "",
+                    sku,
+                    quantity,
+                    unitPrice,
+                    unitPrice * quantity,
+                    Str(order, "status"),
+                    shipmentStatus,
+                    shipmentSubstatus,
+                    handlingDeadline,
+                    false,
+                    dateClosed));
+            }
+        }
+        return items;
+    }
+
+    private static DateTime? HandlingDeadline(JsonElement root)
+    {
+        string[] paths =
+        [
+            "estimated_handling_limit.date",
+            "handling_deadline",
+            "estimated_handling_deadline",
+            "lead_time.estimated_handling_limit.date",
+            "shipping_option.estimated_handling_limit.date",
+            "shipping_option.estimated_delivery_time.handling",
+        ];
+        foreach (var path in paths)
+        {
+            var current = root;
+            var found = true;
+            foreach (var part in path.Split('.'))
+            {
+                if (current.ValueKind != JsonValueKind.Object
+                    || !current.TryGetProperty(part, out current))
+                {
+                    found = false;
+                    break;
+                }
+            }
+            if (found
+                && current.ValueKind == JsonValueKind.String
+                && DateTime.TryParse(current.GetString(), out var parsed))
+                return parsed.ToUniversalTime();
+        }
+        return null;
+    }
+
     private static MlItemSnapshot? ParseItem(JsonElement el)
     {
         var mlId = Str(el, "id");

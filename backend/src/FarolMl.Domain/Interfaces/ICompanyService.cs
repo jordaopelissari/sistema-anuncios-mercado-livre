@@ -17,6 +17,7 @@ public interface ICompanyService
         Guid companyId, string newUsername, CancellationToken ct = default);
     Task<IReadOnlyList<string>> SetActiveAsync(
         Guid companyId, bool active, string reason,
+        bool removeMercadoLivreLink = false,
         CancellationToken ct = default);
 
     Task SetPlanAsync(Guid companyId, string plan, CancellationToken ct = default);
