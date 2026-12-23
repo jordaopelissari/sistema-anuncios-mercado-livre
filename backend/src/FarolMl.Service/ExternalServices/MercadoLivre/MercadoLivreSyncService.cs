@@ -95,19 +95,31 @@ public sealed class MercadoLivreSyncService(
 
             ads = ads.Where(a => a.MlId.Length > 0).ToList();
 
-        foreach (var question in await integration.FetchQuestionsAsync(
-                     companyId, ads, ct))
-            await ml.UpsertQuestionAsync(new AdQuestionDto
-            {
-                CompanyId = companyId,
-                AdId = question.AdId,
-                MlQuestionId = question.MlQuestionId,
-                BuyerUsername = question.BuyerUsername,
-                QuestionText = question.QuestionText,
-                Status = question.Status,
-                CreatedAt = question.CreatedAt,
-                UpdatedAt = question.UpdatedAt,
-            }, ct);
+        var questionError = "";
+        try
+        {
+            foreach (var question in await integration.FetchQuestionsAsync(
+                         companyId, ads, ct))
+                await ml.UpsertQuestionAsync(new AdQuestionDto
+                {
+                    CompanyId = companyId,
+                    AdId = question.AdId,
+                    MlQuestionId = question.MlQuestionId,
+                    BuyerUsername = question.BuyerUsername,
+                    QuestionText = question.QuestionText,
+                    Status = question.Status,
+                    CreatedAt = question.CreatedAt,
+                    UpdatedAt = question.UpdatedAt,
+                }, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            questionError = ex.Message;
+            log.LogWarning(ex,
+                "Sync: perguntas da empresa {CompanyId} não " +
+                "reconciliadas nesta rodada; anúncios seguem.",
+                companyId);
+        }
 
         foreach (var ad in ads)
         {
@@ -129,6 +141,10 @@ public sealed class MercadoLivreSyncService(
                 ad.Id, ad.MlId);
           }
         }
+        if (questionError.Length > 0)
+            throw new AppException(
+                "Anúncios sincronizados, mas as perguntas não: " +
+                questionError);
     }
 
     private async Task<PriceDiagnosticDto> CatalogDiagnosticAsync(

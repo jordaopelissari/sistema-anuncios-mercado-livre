@@ -109,9 +109,14 @@ Ao conectar (e no botão "Importar anúncios agora"):
 
 - `GET /users/{id}/items/search?search_type=scan&limit=100` com
   `scroll_id` — passa do teto de offset sem paginar na mão.
-- Multiget `GET /items?ids=` de 20 em 20 (teto da API), cada lote
-  pelo limitador da loja; páginas/lotes internos espaçados na taxa
-  por loja.
+- Multiget `GET /items/bulk?ids=` de 20 em 20 (teto da API; o
+  antigo `GET /items?ids=` responde 410), cada lote pelo limitador
+  da loja; páginas/lotes internos espaçados na taxa por loja. Se o
+  lote responder 404/410, lê anúncio por anúncio
+  (`GET /items/{id}`, 404/410 = anúncio ausente). A listagem scan
+  também cai para paginação por offset se responder 404/410, e uma
+  falha na leitura de anúncios não bloqueia a reconciliação de
+  perguntas do sync manual.
 - Upsert idempotente por `(company_id, ml_id)`
   (`sp_ml_ad_upsert`): título, preço, estoque, SKU, condição,
   catálogo e estágio (active→publicado, paused→pausado, resto→
@@ -152,10 +157,13 @@ Ao conectar (e no botão "Importar anúncios agora"):
     frete detalhado). Categoria/frete/fotos reais dependem do
     cadastro completo da loja — próximo passo, com erro do ML
     voltando claro para a tela enquanto isso.
-- Perguntas: polling `GET /my/received_questions/search` (não
-  respondidas) + webhook; responder `POST /answers` com o token do
-  vendedor, sempre com aprovação humana (a sugestão de IA continua
-  só sugerindo).
+- Perguntas: polling `GET /my/received_questions/search` com
+  `status=UNANSWERED` e `status=ANSWERED` (reconcilia resposta já
+  enviada que ainda consta pendente no painel) + webhook; responder
+  `POST /answers` com o token do vendedor, sempre com aprovação
+  humana (a sugestão de IA continua só sugerindo). Antes de enviar,
+  relê a pergunta e não reenvia se já estiver respondida; o upsert
+  nunca rebaixa `answered` para `pending`.
 - `price_to_win`: `GET /items/{id}/price_to_win?version=v2` com token
   do vendedor, na reconciliação dos anúncios de catálogo.
 - Sugestão de preço: `GET /suggestions/items/{id}/details`; 404/403
