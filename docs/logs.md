@@ -28,3 +28,31 @@ Segredos continuam redigidos pelo formatador antes de imprimir. Status,
 tentativas, próxima tentativa e último erro da fila também aparecem no
 admin em Integração → Fila de publicação (outbox), e no card do anúncio
 quando a publicação está pendente ou falhou.
+
+## Serilog: console, arquivo e Sentry
+
+Api e Worker usam Serilog com três destinos ao mesmo tempo:
+
+- **Console** (`docker logs`), no formato de linha única acima.
+- **Arquivo** com rotação diária, retenção de 14 arquivos e teto de
+  10 MB por arquivo: `/app/logs/farolml-api-AAAAMMDD.log` e
+  `/app/logs/farolml-worker-AAAAMMDD.log`, no volume `logs` do compose
+  (sobrevive a deploy/recriação do container). Caminho, retenção e teto
+  são configuráveis em `Logging:FilePath`,
+  `Logging:RetainedFileCountLimit` e `Logging:FileSizeLimitBytes`.
+- **Sentry** (projeto farolml-backend): breadcrumbs a partir de
+  Information (anexados ao próximo evento) e evento/issue a partir de
+  Error, com as propriedades `Part` (api, worker, outbox, ml, publish,
+  sync, webhook, auth) e `HostPart` (api/worker). Api e Worker mandam
+  para o mesmo projeto. DSN vem de `Sentry:Dsn`
+  (`SENTRY_DSN_BACKEND` no compose, com o DSN do projeto como padrão);
+  DSN vazio no `appsettings.json` sem a variável desliga o destino.
+  Mensagem, exceção, extras, tags e breadcrumbs passam pela mesma
+  redação de segredos do console/arquivo antes do envio.
+
+Na VPS, arquivo do dia:
+
+```bash
+docker exec farolml-worker-1 sh -c 'grep "\[publish\]" /app/logs/farolml-worker-$(date -u +%Y%m%d).log'
+docker exec farolml-api-1 sh -c 'ls -la /app/logs'
+```
