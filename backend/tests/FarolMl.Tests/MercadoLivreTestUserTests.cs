@@ -19,6 +19,7 @@ public sealed class MercadoLivreTestUserTests
         public string ApiBaseUrl => "https://api.example.com";
         public string AuthBaseUrl => "https://auth.example.com";
         public Dictionary<string, string> Form { get; private set; } = [];
+        public Guid SellerCompanyId { get; private set; }
         public void EnsureConfigured() { }
 
         public Task<(string AccessToken, string RefreshToken, int ExpiresIn,
@@ -31,8 +32,11 @@ public sealed class MercadoLivreTestUserTests
         }
 
         public Task<string> GetSellerTokenAsync(
-            Guid companyId, CancellationToken ct = default) =>
-            Task.FromResult("");
+            Guid companyId, CancellationToken ct = default)
+        {
+            SellerCompanyId = companyId;
+            return Task.FromResult("seller-oauth-token");
+        }
 
         public void Invalidate(Guid companyId) { }
     }
@@ -69,8 +73,12 @@ public sealed class MercadoLivreTestUserTests
         public HttpClient CreateClient(string name) => new(handler);
     }
 
+    private static readonly Guid TestSellerCompanyId =
+        Guid.Parse("01900000-0000-7000-8000-000000000001");
+
     private static MercadoLivreTestUserService Build(
-        FakeTokens tokens, StubHandler handler, bool useLocal = false)
+        FakeTokens tokens, StubHandler handler, bool useLocal = false,
+        FakeMlConnectionRepository? connections = null)
     {
         var config = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
@@ -79,8 +87,19 @@ public sealed class MercadoLivreTestUserTests
                     useLocal ? "true" : "false",
             })
             .Build();
+        connections ??= new FakeMlConnectionRepository
+        {
+            Connection = new MlConnectionDto
+            {
+                CompanyId = TestSellerCompanyId,
+                MlUserId = 456,
+                Nickname = "TESTUSER456",
+                Status = "connected",
+                RefreshTokenEncrypted = "encrypted",
+            },
+        };
         return new MercadoLivreTestUserService(
-            new StubFactory(handler), config, tokens,
+            new StubFactory(handler), config, tokens, connections,
             NullLogger<MercadoLivreTestUserService>.Instance);
     }
 
@@ -135,7 +154,7 @@ public sealed class MercadoLivreTestUserTests
     }
 
     [Fact]
-    public async Task AddsBalanceWithAppToken()
+    public async Task AddsBalanceWithConnectedTestSellerOAuthToken()
     {
         var tokens = new FakeTokens();
         var handler = new StubHandler(HttpStatusCode.NoContent, "");
@@ -145,9 +164,50 @@ public sealed class MercadoLivreTestUserTests
         Assert.Equal(
             "https://api.mercadopago.com/test_user/123/account_money",
             handler.Url);
-        Assert.Equal("Bearer app-token", handler.Authorization);
+        Assert.Empty(tokens.Form);
+        Assert.Equal(TestSellerCompanyId, tokens.SellerCompanyId);
+        Assert.Equal("Bearer seller-oauth-token", handler.Authorization);
         Assert.Contains("\"amount\":20000", handler.RequestBody);
         Assert.Equal(20000m, result.Amount);
+    }
+
+    [Fact]
+    public async Task BalanceWithoutConnectedTestSellerIsRefused()
+    {
+        var handler = new StubHandler(HttpStatusCode.NoContent, "");
+        var error = await Assert.ThrowsAsync<AppException>(
+            () => Build(
+                    new FakeTokens(), handler,
+                    connections: new FakeMlConnectionRepository())
+                .AddBalanceAsync(
+                    new AddMercadoLivreTestUserBalanceDto("123", 1000m)));
+        Assert.Equal("ml_test_seller_not_connected", error.Code);
+        Assert.Equal(409, error.StatusCode);
+        Assert.Equal("", handler.Url);
+    }
+
+    [Fact]
+    public async Task BalanceDoesNotUseConnectedRealSellerToken()
+    {
+        var handler = new StubHandler(HttpStatusCode.NoContent, "");
+        var connections = new FakeMlConnectionRepository
+        {
+            Connection = new MlConnectionDto
+            {
+                CompanyId = TestSellerCompanyId,
+                MlUserId = 456,
+                Nickname = "LOJA_REAL",
+                Status = "connected",
+                RefreshTokenEncrypted = "encrypted",
+            },
+        };
+        var error = await Assert.ThrowsAsync<AppException>(
+            () => Build(new FakeTokens(), handler,
+                    connections: connections)
+                .AddBalanceAsync(
+                    new AddMercadoLivreTestUserBalanceDto("123", 1000m)));
+        Assert.Equal("ml_test_seller_not_connected", error.Code);
+        Assert.Equal("", handler.Url);
     }
 
     [Theory]

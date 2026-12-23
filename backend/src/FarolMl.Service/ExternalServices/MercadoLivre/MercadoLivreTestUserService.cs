@@ -13,6 +13,7 @@ public sealed class MercadoLivreTestUserService(
     IHttpClientFactory httpFactory,
     IConfiguration config,
     IMercadoLivreTokenService tokens,
+    IMlConnectionRepository connections,
     ILogger<MercadoLivreTestUserService> log)
     : IMercadoLivreTestUserService
 {
@@ -89,7 +90,23 @@ public sealed class MercadoLivreTestUserService(
                 "R$ 100 e R$ 50.000 por adição.",
                 "invalid_test_user_amount");
         EnsureRealIntegration();
-        var token = await RequestAppTokenAsync(ct);
+        var seller = (await connections.ListConnectedAsync(ct))
+            .Where(connection =>
+                connection.Status == "connected"
+                && connection.MlUserId != userId
+                && connection.RefreshTokenEncrypted.Length > 0
+                && connection.Nickname.StartsWith(
+                    "TESTUSER", StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(connection => connection.ConnectedAt)
+            .ThenByDescending(connection => connection.UpdatedAt)
+            .FirstOrDefault()
+            ?? throw new AppException(
+                "Conecte um vendedor de teste do Mercado Livre a uma " +
+                "loja antes de adicionar saldo: o Mercado Pago exige " +
+                "o token OAuth desse vendedor.",
+                "ml_test_seller_not_connected", 409);
+        var accessToken = await tokens.GetSellerTokenAsync(
+            seller.CompanyId, ct);
         using var http = httpFactory.CreateClient("mercadolivre");
         using var request = new HttpRequestMessage(
             HttpMethod.Put,
@@ -102,7 +119,7 @@ public sealed class MercadoLivreTestUserService(
                 Encoding.UTF8, "application/json"),
         };
         request.Headers.Authorization =
-            new AuthenticationHeaderValue("Bearer", token.AccessToken);
+            new AuthenticationHeaderValue("Bearer", accessToken);
         using var response = await http.SendAsync(request, ct);
         if (!response.IsSuccessStatusCode)
         {
@@ -112,9 +129,9 @@ public sealed class MercadoLivreTestUserService(
                 (int)response.StatusCode);
             throw new AppException(
                 "Mercado Pago recusou adicionar o saldo de teste " +
-                $"({(int)response.StatusCode}). Confira se o ID é de " +
-                "um usuário de teste criado por este aplicativo e " +
-                "tente de novo sem repetir em sequência.",
+                $"({(int)response.StatusCode}). Confira se o ID é do " +
+                "comprador de teste e se o vendedor de teste conectado " +
+                "foi criado por este aplicativo; não repita em sequência.",
                 "ml_test_user_balance_failed", 502);
         }
         log.LogInformation(
