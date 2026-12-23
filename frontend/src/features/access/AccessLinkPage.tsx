@@ -6,9 +6,14 @@ import { ThemeToggle, useAppearance } from "../../components/ThemeToggle";
 
 export function AccessLinkPage() {
   const [appearance, toggleAppearance] = useAppearance();
-  const [token] = useState(() =>
-    decodeURIComponent(window.location.hash.replace(/^#/, "")).trim(),
-  );
+  const [token] = useState(() => {
+    const raw = window.location.hash.replace(/^#/, "").trim();
+    try {
+      return decodeURIComponent(raw).trim();
+    } catch {
+      return raw;
+    }
+  });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
