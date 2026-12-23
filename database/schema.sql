@@ -877,3 +877,75 @@ ALTER TABLE companies
     ALTER COLUMN items_per_page_republish SET NOT NULL,
     ALTER COLUMN items_per_page_catalog SET DEFAULT 5,
     ALTER COLUMN items_per_page_catalog SET NOT NULL;
+
+CREATE TABLE IF NOT EXISTS payment_checkouts (
+    id uuid NOT NULL DEFAULT fn_uuid_v7(),
+    email text NOT NULL,
+    plan text NOT NULL,
+    amount numeric(12,2) NOT NULL,
+    currency text NOT NULL DEFAULT 'BRL',
+    external_reference text NOT NULL,
+    preference_id text NOT NULL DEFAULT '',
+    init_point text NOT NULL DEFAULT '',
+    status text NOT NULL DEFAULT 'pending',
+    expires_at timestamp with time zone NOT NULL,
+    paid_at timestamp with time zone,
+    consumed_at timestamp with time zone,
+    last_reconciled_at timestamp with time zone,
+    created_at timestamp with time zone NOT NULL,
+    updated_at timestamp with time zone NOT NULL,
+    CONSTRAINT pk_payment_checkouts PRIMARY KEY (id),
+    CONSTRAINT ck_payment_checkouts_plan
+        CHECK (plan IN ('basic', 'medium', 'complete')),
+    CONSTRAINT ck_payment_checkouts_amount CHECK (amount > 0),
+    CONSTRAINT ck_payment_checkouts_status
+        CHECK (status IN
+            ('pending', 'paid', 'failed', 'expired', 'consumed'))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ix_payment_checkouts_external_reference
+    ON payment_checkouts (external_reference);
+CREATE INDEX IF NOT EXISTS ix_payment_checkouts_email_plan_status
+    ON payment_checkouts (lower(email), plan, status, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS payment_transactions (
+    id uuid NOT NULL DEFAULT fn_uuid_v7(),
+    checkout_id uuid,
+    provider text NOT NULL DEFAULT 'mercadopago',
+    provider_payment_id text NOT NULL,
+    external_reference text NOT NULL DEFAULT '',
+    email text NOT NULL DEFAULT '',
+    plan text NOT NULL DEFAULT '',
+    amount numeric(12,2) NOT NULL DEFAULT 0,
+    currency text NOT NULL DEFAULT '',
+    status text NOT NULL DEFAULT '',
+    status_detail text NOT NULL DEFAULT '',
+    approved_at timestamp with time zone,
+    created_at timestamp with time zone NOT NULL,
+    updated_at timestamp with time zone NOT NULL,
+    CONSTRAINT pk_payment_transactions PRIMARY KEY (id),
+    CONSTRAINT fk_payment_transactions_checkout_id
+        FOREIGN KEY (checkout_id) REFERENCES payment_checkouts (id)
+        ON DELETE SET NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ix_payment_transactions_provider_payment
+    ON payment_transactions (provider, provider_payment_id);
+CREATE INDEX IF NOT EXISTS ix_payment_transactions_external_reference
+    ON payment_transactions (external_reference);
+CREATE INDEX IF NOT EXISTS ix_payment_transactions_checkout_status
+    ON payment_transactions (checkout_id, status);
+
+CREATE TABLE IF NOT EXISTS payment_webhook_events (
+    id uuid NOT NULL DEFAULT fn_uuid_v7(),
+    provider text NOT NULL DEFAULT 'mercadopago',
+    request_id text NOT NULL DEFAULT '',
+    provider_payment_id text NOT NULL DEFAULT '',
+    action text NOT NULL DEFAULT '',
+    result text NOT NULL DEFAULT '',
+    received_at timestamp with time zone NOT NULL,
+    CONSTRAINT pk_payment_webhook_events PRIMARY KEY (id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ix_payment_webhook_events_request
+    ON payment_webhook_events (provider, request_id)
+    WHERE request_id <> '';
+CREATE INDEX IF NOT EXISTS ix_payment_webhook_events_payment
+    ON payment_webhook_events (provider_payment_id, received_at DESC);

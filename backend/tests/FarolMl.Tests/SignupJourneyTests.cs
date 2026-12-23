@@ -25,9 +25,24 @@ public sealed class SignupJourneyTests
 
     private sealed class FakePayment : IPaymentVerificationService
     {
+        public bool CheckoutAvailable => false;
+
         public Task<PaymentVerificationDto> VerifyAsync(
             string email, string plan, CancellationToken ct = default) =>
             Task.FromResult(new PaymentVerificationDto(true, email, plan));
+
+        public Task ConsumeAsync(
+            string email, string plan, CancellationToken ct = default) =>
+            Task.CompletedTask;
+    }
+
+    private sealed class FakePaymentCheckout : IPaymentCheckoutService
+    {
+        public Task<PaymentCheckoutResponseDto> CreateCheckoutAsync(
+            string email, string plan, CancellationToken ct = default) =>
+            throw new AppException(
+                "A cobrança dos planos ainda não está liberada.",
+                "payment_not_available", 503);
     }
 
     private sealed class FakeKeycloak : IKeycloakProvisioningService
@@ -82,6 +97,7 @@ public sealed class SignupJourneyTests
             signup,
             keycloak,
             new FakePayment(),
+            new FakePaymentCheckout(),
             new FakeCacheService(),
             new ConfigurationBuilder()
                 .AddInMemoryCollection(values)
@@ -146,7 +162,7 @@ public sealed class SignupJourneyTests
         var keycloak = new FakeKeycloak();
         var config = ReadyConfig();
         config["Signup:AllowUnverifiedPayment"] = "false";
-        config["Signup:PaymentGatewayEnabled"] = "false";
+        config["Signup:PaymentGatewayEnabled"] = "true";
         var service = Service(signup, keycloak, config);
 
         var error = await Assert.ThrowsAsync<AppException>(

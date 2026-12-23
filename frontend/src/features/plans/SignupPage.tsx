@@ -33,13 +33,39 @@ export function SignupPage(props: {
   onBack: () => void;
   onEnterSystem: () => void;
 }) {
-  const [plan, setPlan] = useState<PlanId>(props.initialPlan);
-  const [companyName, setCompanyName] = useState("");
-  const [ownerName, setOwnerName] = useState("");
-  const [email, setEmail] = useState("");
+  const draft = (() => {
+    try {
+      const raw = sessionStorage.getItem("farolml-signup-draft");
+      return raw
+        ? (JSON.parse(raw) as {
+            plan?: PlanId;
+            companyName?: string;
+            ownerName?: string;
+            email?: string;
+            connection?: Connection;
+            secondFactor?: SecondFactor;
+          })
+        : null;
+    } catch {
+      return null;
+    }
+  })();
+  const paymentReturn = new URLSearchParams(
+    window.location.search,
+  ).get("payment");
+  const [plan, setPlan] = useState<PlanId>(
+    draft?.plan ?? props.initialPlan,
+  );
+  const [companyName, setCompanyName] = useState(
+    draft?.companyName ?? "",
+  );
+  const [ownerName, setOwnerName] = useState(draft?.ownerName ?? "");
+  const [email, setEmail] = useState(draft?.email ?? "");
   const [connectionChoice, setConnectionChoice] =
-    useState<Connection | null>(null);
-  const [secondFactor, setSecondFactor] = useState<SecondFactor>("none");
+    useState<Connection | null>(draft?.connection ?? null);
+  const [secondFactor, setSecondFactor] = useState<SecondFactor>(
+    draft?.secondFactor ?? "none",
+  );
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<SignupResponse | null>(null);
 
@@ -90,10 +116,35 @@ export function SignupPage(props: {
         email: email.trim().toLowerCase(),
         plan,
       });
-      if (!verification.paid)
+      if (!verification.paid) {
+        if (optionsQuery.data?.payment_checkout_available) {
+          const checkout = await api.createSignupPaymentCheckout({
+            email: email.trim().toLowerCase(),
+            plan,
+            turnstileToken,
+          });
+          if (checkout.status === "paid" || !checkout.checkout_url)
+            throw new Error(
+              "Pagamento confirmado. Toque em assinar de novo para criar a loja.",
+            );
+          sessionStorage.setItem(
+            "farolml-signup-draft",
+            JSON.stringify({
+              plan,
+              companyName: companyName.trim(),
+              ownerName: ownerName.trim(),
+              email: email.trim().toLowerCase(),
+              connection,
+              secondFactor,
+            }),
+          );
+          window.location.assign(checkout.checkout_url);
+          return new Promise<never>(() => {});
+        }
         throw new Error(
           "Não encontramos o pagamento deste plano para este e-mail.",
         );
+      }
       return api.signup({
         companyName: companyName.trim(),
         ownerName: ownerName.trim(),
@@ -105,6 +156,7 @@ export function SignupPage(props: {
       });
     },
     onSuccess: (data) => {
+      sessionStorage.removeItem("farolml-signup-draft");
       setError(null);
       setDone(data);
       window.scrollTo({ top: 0 });
@@ -249,6 +301,33 @@ export function SignupPage(props: {
               e-mail para criar a senha, entra no painel e conecta o
               Mercado Livre em Configurações.
             </p>
+
+            {paymentReturn === "success" ? (
+              <p
+                role="status"
+                className="mt-6 rounded-[var(--radius)] border border-[var(--success)] bg-[var(--surface)] px-4 py-3 text-sm font-semibold"
+              >
+                Pagamento recebido pelo Mercado Pago. Confira os dados,
+                confirme o captcha e toque em assinar para criar a loja —
+                o servidor confere o pagamento aprovado antes de liberar.
+              </p>
+            ) : paymentReturn === "pending" ? (
+              <p
+                role="status"
+                className="mt-6 rounded-[var(--radius)] border border-[var(--warning-border)] bg-[var(--warning-soft)] px-4 py-3 text-sm font-semibold text-[var(--warning)]"
+              >
+                Pagamento em análise no Mercado Pago. Aguarde a aprovação
+                e toque em assinar de novo com o mesmo e-mail e plano.
+              </p>
+            ) : paymentReturn === "failure" ? (
+              <p
+                role="alert"
+                className="mt-6 rounded-[var(--radius)] border border-[var(--danger-border)] bg-[var(--danger-soft)] px-4 py-3 text-sm font-semibold text-[var(--danger)]"
+              >
+                O pagamento não foi concluído. Você pode tentar de novo
+                com o mesmo e-mail e plano.
+              </p>
+            ) : null}
 
             {journeyUnavailableMessage ? (
               <p
@@ -489,8 +568,11 @@ export function SignupPage(props: {
                 className="flex w-full items-center justify-center gap-2 rounded-[var(--radius)] bg-[var(--accent)] px-6 py-4 text-base font-extrabold text-[var(--accent-ink)] disabled:opacity-60"
               >
                 {signupMutation.isPending
-                  ? "Criando a sua loja…"
-                  : `Assinar o plano ${planName(plan)}`}
+                  ? "Aguarde…"
+                  : optionsQuery.data?.payment_checkout_available &&
+                      paymentReturn !== "success"
+                    ? `Pagar e assinar o plano ${planName(plan)}`
+                    : `Assinar o plano ${planName(plan)}`}
               </button>
               <p className="text-center text-sm text-[var(--dim)]">
                 Sem fidelidade · cancele quando quiser · já tem conta?{" "}

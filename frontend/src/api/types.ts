@@ -194,6 +194,18 @@ export interface SignupOptions {
   public_enabled: boolean;
   email_activation_available: boolean;
   payment_available: boolean;
+  payment_checkout_available: boolean;
+}
+
+export interface PaymentCheckout {
+  status: string;
+  checkout_url: string;
+  external_reference: string;
+  email: string;
+  plan: string;
+  amount: number;
+  currency: string;
+  expires_at: string;
 }
 
 export interface PaymentVerification {

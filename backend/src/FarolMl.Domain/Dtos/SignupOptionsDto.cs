@@ -4,4 +4,5 @@ public record SignupOptionsDto(
     bool GoogleSsoAvailable,
     bool PublicEnabled,
     bool EmailActivationAvailable,
-    bool PaymentAvailable);
+    bool PaymentAvailable,
+    bool PaymentCheckoutAvailable);

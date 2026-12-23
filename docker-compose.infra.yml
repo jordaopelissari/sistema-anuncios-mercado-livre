@@ -164,6 +164,8 @@ services:
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       EMAIL_FROM: ${EMAIL_FROM:-}
       EMAIL_FROM_NAME: ${EMAIL_FROM_NAME:-FarolML}
+      EMAIL_REPLY_TO: ${EMAIL_REPLY_TO:-}
+      EMAIL_REQUIRED: ${EMAIL_REQUIRED:-false}
       SMTP_HOST: ${SMTP_HOST:-smtp.resend.com}
       SMTP_PORT: ${SMTP_PORT:-465}
       # Entrada com Google (SSO): so quando GOOGLE_CLIENT_ID e
@@ -350,18 +352,42 @@ services:
         # and rotating the key is just changing the variable and
         # restarting the infra. Without the variables, dev keeps
         # MailHog exactly as before.
+        if [ -n "$$RESEND_API_KEY" ] && [ -z "$$EMAIL_FROM" ]; then
+          echo "ERRO MP-IA realm: RESEND_API_KEY definida sem EMAIL_FROM — defina as duas ou nenhuma" >&2
+          exit 1
+        fi
+        if [ -z "$$RESEND_API_KEY" ] && [ -n "$$EMAIL_FROM" ] && [ "$$EMAIL_REQUIRED" = "true" ]; then
+          echo "ERRO MP-IA realm: EMAIL_REQUIRED=true sem RESEND_API_KEY" >&2
+          exit 1
+        fi
+        if [ "$$EMAIL_REQUIRED" = "true" ] && { [ -z "$$RESEND_API_KEY" ] || [ -z "$$EMAIL_FROM" ]; }; then
+          echo "ERRO MP-IA realm: EMAIL_REQUIRED=true exige RESEND_API_KEY e EMAIL_FROM" >&2
+          exit 1
+        fi
         if [ -n "$$RESEND_API_KEY" ] && [ -n "$$EMAIL_FROM" ]; then
+          case "$$EMAIL_FROM" in
+            *@*.*) ;;
+            *) echo "ERRO MP-IA realm: EMAIL_FROM inválido" >&2; exit 1 ;;
+          esac
+          case "$$SMTP_PORT" in
+            465) SMTP_SSL=true; SMTP_STARTTLS=false ;;
+            587) SMTP_SSL=false; SMTP_STARTTLS=true ;;
+            *) echo "ERRO MP-IA realm: SMTP_PORT deve ser 465 (SSL) ou 587 (STARTTLS)" >&2; exit 1 ;;
+          esac
           /opt/keycloak/bin/kcadm.sh update realms/MP-IA \
             --config /tmp/kcadm.config \
             -s "smtpServer.host=$$SMTP_HOST" \
             -s "smtpServer.port=$$SMTP_PORT" \
-            -s smtpServer.ssl=true \
-            -s smtpServer.starttls=false \
+            -s "smtpServer.ssl=$$SMTP_SSL" \
+            -s "smtpServer.starttls=$$SMTP_STARTTLS" \
             -s smtpServer.auth=true \
             -s smtpServer.user=resend \
             -s "smtpServer.password=$$RESEND_API_KEY" \
             -s "smtpServer.from=$$EMAIL_FROM" \
-            -s "smtpServer.fromDisplayName=$$EMAIL_FROM_NAME"
+            -s "smtpServer.fromDisplayName=$$EMAIL_FROM_NAME" \
+            -s "smtpServer.replyTo=$$EMAIL_REPLY_TO" \
+            -s "smtpServer.replyToDisplayName=$$EMAIL_FROM_NAME" \
+            -s "smtpServer.envelopeFrom=$$EMAIL_FROM"
           echo "MP-IA realm: SMTP Resend aplicado ($$SMTP_HOST:$$SMTP_PORT, from $$EMAIL_FROM)"
         else
           echo "MP-IA realm: RESEND_API_KEY/EMAIL_FROM não definidos — SMTP de dev (MailHog) mantido"
