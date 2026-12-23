@@ -9,6 +9,7 @@ import type {
   LookupProduct,
   Me,
   MercadoLivreTestUser,
+  MercadoLivreTestUserBalance,
   SessionStatus,
   AnswerSuggestion,
   BuyerQuestion,
@@ -427,6 +428,16 @@ export const api = {
       "POST",
       `/api/v1/system/mercado-livre/test-users/${role}`,
       { body: {} },
+    ),
+
+  addMercadoLivreTestUserBalance: (args: {
+    userId: string;
+    amount: number;
+  }) =>
+    rest<MercadoLivreTestUserBalance>(
+      "POST",
+      "/api/v1/system/mercado-livre/test-users/balance",
+      { body: { user_id: args.userId, amount: args.amount } },
     ),
 
   lookupByCode: (args: { mode: string; code: string; storeId?: string }) =>

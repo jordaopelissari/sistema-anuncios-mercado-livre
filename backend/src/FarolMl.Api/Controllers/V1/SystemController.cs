@@ -59,6 +59,19 @@ public sealed class SystemController(
         return await testUsers.CreateAsync(role, ct);
     }
 
+    [HttpPost("mercado-livre/test-users/balance")]
+    [RequireStepUp]
+    [EnableRateLimiting(SecurityHardening.MlTestUserCreate)]
+    public async Task<ActionResult<AddMercadoLivreTestUserBalanceDto>>
+        AddMercadoLivreTestUserBalance(
+            [FromBody] AddMercadoLivreTestUserBalanceDto dto,
+            CancellationToken ct)
+    {
+        if (!ControllerUtil.IsPlatformAdmin(User))
+            return ControllerUtil.PlatformAdminOnly(this);
+        return await testUsers.AddBalanceAsync(dto, ct);
+    }
+
     [HttpGet("seed-platform")]
     [SeedOnly]
     public async Task<ActionResult<object>> SeedPlatform(CancellationToken ct)

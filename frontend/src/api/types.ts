@@ -292,6 +292,11 @@ export interface OutboxCommandStatus {
   processed_at: string | null;
 }
 
+export interface MercadoLivreTestUserBalance {
+  user_id: string;
+  amount: number;
+}
+
 export interface MercadoLivreTestUser {
   role: "seller" | "buyer";
   id: number;
