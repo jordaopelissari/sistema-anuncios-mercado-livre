@@ -81,6 +81,7 @@ services:
       Auth__Bff__ClientSecret: ${BFF_CLIENT_SECRET:?defina BFF_CLIENT_SECRET no .env da VPS}
       Auth__Bff__CookieSecurePolicy: Always
       Auth__Bff__FrontendUrl: https://www.farolml.com.br/
+      Auth__Google__ClientId: ${GOOGLE_CLIENT_ID:-}
       Keycloak__Provisioning__AdminUsername: ${KEYCLOAK_ADMIN_USERNAME:-administradorFarol}
       Keycloak__Provisioning__AdminPassword: ${KEYCLOAK_ADMIN_PASSWORD:?defina KEYCLOAK_ADMIN_PASSWORD no .env da VPS}
       MercadoLivre__UseLocalIntegration: ${MERCADOLIVRE_USE_LOCAL:-false}

@@ -20,7 +20,8 @@ public sealed class CompanyService(
     ICacheService cache,
     IMercadoLivreConnectionService mercadoLivre) : ICompanyService
 {
-    private int GeneratedPasswordLength => config.GetValue("Passwords:GeneratedLength", 3);
+    private int GeneratedPasswordLength =>
+        Math.Max(10, config.GetValue("Passwords:GeneratedLength", 16));
 
     public Task<IReadOnlyList<CompanyResponseDto>> ListAsync(CancellationToken ct = default) =>
         cache.GetOrCreateAsync(CacheService.CompaniesKey, async () =>
