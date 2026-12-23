@@ -24,7 +24,7 @@ import {
   type PagerVia,
 } from "../../components/shared";
 import { parsePriceInput } from "../ads/ad-helpers";
-import { photoSrc } from "../../lib/photos";
+import { AdPhoto } from "../../components/AdPhoto";
 import { ScreenTutorial } from "../tutorial/ScreenTutorial";
 
 type QueueKind = "catalog" | "review";
@@ -421,22 +421,20 @@ function PriceQueueCard(props: {
 }) {
   const { item } = props;
   const severity = SEVERITY_META[item.severity];
-  const src = photoSrc(item.photo_key);
   const competition = item.competition;
   return (
     <article className="rounded-[var(--radius)] border border-[var(--border)] p-3">
       <div className="flex gap-3">
-        {src ? (
-          <img
-            src={src}
-            alt=""
-            className="h-16 w-16 shrink-0 rounded-lg object-cover"
-          />
-        ) : (
-          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-[var(--surface)] text-[var(--dim)]">
-            <ImageOff size={20} aria-hidden />
-          </div>
-        )}
+        <AdPhoto
+          photoKey={item.photo_key}
+          alt=""
+          className="h-16 w-16 shrink-0 rounded-lg object-cover"
+          fallback={
+            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-[var(--surface)] text-[var(--dim)]">
+              <ImageOff size={20} aria-hidden />
+            </div>
+          }
+        />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="min-w-0 flex-1 truncate font-bold">{item.title}</h3>

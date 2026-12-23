@@ -12,7 +12,7 @@ import {
   ListPager,
   useLockPageScroll,
 } from "../../components/shared";
-import { photoSrc } from "../../lib/photos";
+import { AdPhoto } from "../../components/AdPhoto";
 import { CATALOG_DISPUTE_POPUP_KEY } from "../tutorial/ScreenTutorial";
 
 const POPUP_KEY = CATALOG_DISPUTE_POPUP_KEY;
@@ -139,13 +139,11 @@ export function CatalogSheetPicker(props: {
 
       {props.selected ? (
         <div className="mt-3 flex items-start gap-3 rounded-lg border border-[var(--success-border)] bg-[var(--success-soft)] p-3 ">
-          {photoSrc(props.selected.photo_key) ? (
-            <img
-              src={photoSrc(props.selected.photo_key) ?? ""}
-              alt=""
-              className="h-14 w-14 shrink-0 rounded-lg object-cover"
-            />
-          ) : null}
+          <AdPhoto
+            photoKey={props.selected.photo_key}
+            alt=""
+            className="h-14 w-14 shrink-0 rounded-lg object-cover"
+          />
           <div className="min-w-0 flex-1">
             <p className="text-sm font-bold">{props.selected.title}</p>
             <p className="text-xs text-[var(--dim)]">
@@ -257,13 +255,11 @@ export function CatalogSheetPicker(props: {
                       key={sheet.catalog_product_id}
                       className="flex items-start gap-3 rounded-lg border border-[var(--border)] p-3"
                     >
-                      {photoSrc(sheet.photo_key) ? (
-                        <img
-                          src={photoSrc(sheet.photo_key) ?? ""}
-                          alt=""
-                          className="h-14 w-14 shrink-0 rounded-lg object-cover"
-                        />
-                      ) : null}
+                      <AdPhoto
+                        photoKey={sheet.photo_key}
+                        alt=""
+                        className="h-14 w-14 shrink-0 rounded-lg object-cover"
+                      />
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-bold">{sheet.title}</p>
                         <p className="text-xs text-[var(--dim)]">

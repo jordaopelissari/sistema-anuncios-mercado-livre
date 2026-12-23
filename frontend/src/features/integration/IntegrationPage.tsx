@@ -19,6 +19,7 @@ import type {
   HandshakeStep,
   MercadoLivreTestUser,
 } from "../../api/types";
+import { resolveFileUrl } from "../../lib/photos";
 import { RateLimitSettings } from "./RateLimitSettings";
 
 const sessionPreloadedAssets = new Set<string>();
@@ -26,8 +27,11 @@ const sessionPreloadedAssets = new Set<string>();
 export function preloadSessionImage(url: string | null | undefined): void {
   if (!url || sessionPreloadedAssets.has(url)) return;
   sessionPreloadedAssets.add(url);
-  const img = new Image();
-  img.src = url;
+  void resolveFileUrl(url).then((src) => {
+    if (!src) return;
+    const img = new Image();
+    img.src = src;
+  });
 }
 
 const STEP_STATUS_STYLE: Record<
