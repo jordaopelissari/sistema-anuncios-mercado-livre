@@ -163,7 +163,13 @@ Ao conectar (e no botão "Importar anúncios agora"):
   `POST /answers` com o token do vendedor, sempre com aprovação
   humana (a sugestão de IA continua só sugerindo). Antes de enviar,
   relê a pergunta e não reenvia se já estiver respondida; o upsert
-  nunca rebaixa `answered` para `pending`.
+  nunca rebaixa `answered` para `pending`. A resposta aprovada entra
+  no outbox: a tela só confirma envio após o ML aceitar (corpo vazio
+  de sucesso é aceito; recusa com pergunta já respondida no ML
+  reconcilia localmente). Enquanto envia/falha, o card mostra
+  `answer_sync_status`/`answer_sync_message`; o sync grava também o
+  texto da resposta vindo do ML (`answer.text`) quando ainda não há
+  resposta local.
 - `price_to_win`: `GET /items/{id}/price_to_win?version=v2` com token
   do vendedor, na reconciliação dos anúncios de catálogo.
 - Sugestão de preço: `GET /suggestions/items/{id}/details`; 404/403

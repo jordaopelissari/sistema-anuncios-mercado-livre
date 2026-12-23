@@ -389,6 +389,8 @@ export interface BuyerQuestion {
   answered_by: string;
   answer_source: string;
   answered_at: string | null;
+  answer_sync_status?: string;
+  answer_sync_message?: string;
 }
 
 export interface QuestionsResponse {

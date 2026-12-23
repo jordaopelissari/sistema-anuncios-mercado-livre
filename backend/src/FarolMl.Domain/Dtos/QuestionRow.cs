@@ -5,4 +5,5 @@ public record QuestionRow(
     string MlQuestionId, string BuyerUsername, string QuestionText,
     string Status, DateTime CreatedAt, DateTime UpdatedAt,
     string AnswerText, string AnsweredBy, string AnswerSource,
-    DateTime? AnsweredAt);
+    DateTime? AnsweredAt, string AnswerSyncStatus = "",
+    string AnswerSyncMessage = "");

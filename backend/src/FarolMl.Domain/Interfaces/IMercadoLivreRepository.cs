@@ -21,6 +21,9 @@ public interface IMercadoLivreRepository
     Task<int> CountQuestionsByAdAsync(Guid adId, CancellationToken ct = default);
     Task<IReadOnlyDictionary<Guid, int>> CountQuestionsByCompanyAsync(
         Guid companyId, CancellationToken ct = default);
+    Task SetQuestionAnswerSyncAsync(
+        Guid questionId, string status, string message,
+        CancellationToken ct = default);
     Task<Guid> CreateAnswerAsync(
         AdQuestionAnswerDto answer, CancellationToken ct = default);
     Task CreateCompetitionReadingAsync(

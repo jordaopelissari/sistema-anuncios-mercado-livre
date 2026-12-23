@@ -217,4 +217,82 @@ public sealed class Sync410Tests
 
         Assert.Equal(["MLB1"], ids);
     }
+
+    [Fact]
+    public async Task AnswerQuestionAcceptsEmptySuccessBody()
+    {
+        var handler = new Handler
+        {
+            Route = url => url.Contains("/answers")
+                ? (HttpStatusCode.Created, "")
+                : (HttpStatusCode.OK,
+                    "{\"id\":123,\"item_id\":\"MLB1\",\"text\":\"Serve?\"," +
+                    "\"status\":\"UNANSWERED\"," +
+                    "\"date_created\":\"2026-12-23T13:17:00.000Z\"," +
+                    "\"from\":{\"id\":9,\"nickname\":\"comprador\"}}"),
+        };
+        var service = Create(handler);
+
+        await service.AnswerQuestionAsync(
+            Guid.CreateVersion7(), "123", "Sim, serve.");
+
+        Assert.Contains(handler.Calls, c => c.Contains("/answers"));
+    }
+
+    [Fact]
+    public async Task AnswerQuestionReconcilesWhenMlAlreadyAnswered()
+    {
+        var reads = 0;
+        var handler = new Handler
+        {
+            Route = url =>
+            {
+                if (url.Contains("/answers"))
+                    return (HttpStatusCode.BadRequest,
+                        "{\"message\":\"already answered\"}");
+                reads++;
+                var status = reads == 1 ? "UNANSWERED" : "ANSWERED";
+                return (HttpStatusCode.OK,
+                    "{\"id\":123,\"item_id\":\"MLB1\",\"text\":\"Serve?\"," +
+                    "\"status\":\"" + status + "\"," +
+                    "\"date_created\":\"2026-12-23T13:17:00.000Z\"," +
+                    "\"from\":{\"id\":9,\"nickname\":\"comprador\"}}");
+            },
+        };
+        var service = Create(handler);
+
+        await service.AnswerQuestionAsync(
+            Guid.CreateVersion7(), "123", "Sim, serve.");
+    }
+
+    [Fact]
+    public async Task FetchQuestionsCarriesMlAnswerText()
+    {
+        var handler = new Handler
+        {
+            Route = url => url.Contains("status=ANSWERED")
+                ? (HttpStatusCode.OK,
+                    "{\"questions\":[{\"id\":1,\"item_id\":\"MLB1\"," +
+                    "\"text\":\"Serve?\",\"status\":\"ANSWERED\"," +
+                    "\"date_created\":\"2026-12-23T13:17:00.000Z\"," +
+                    "\"from\":{\"id\":9,\"nickname\":\"comprador\"}," +
+                    "\"answer\":{\"text\":\"Sim, serve.\"," +
+                    "\"date_created\":\"2026-12-23T13:20:00.000Z\"}}]}")
+                : (HttpStatusCode.OK, "{\"questions\":[]}"),
+        };
+        var service = Create(handler);
+        var companyId = Guid.CreateVersion7();
+        var ad = new SyncAdRow(
+            Guid.CreateVersion7(), companyId, "Produto", "MLB1",
+            "publicado", 10m, "novo", "", false, 0, 0,
+            DateTime.UtcNow, DateTime.UtcNow);
+
+        var questions = await service.FetchQuestionsAsync(
+            companyId, [ad]);
+
+        var question = Assert.Single(questions);
+        Assert.Equal("answered", question.Status);
+        Assert.Equal("Sim, serve.", question.AnswerText);
+        Assert.NotNull(question.AnsweredAt);
+    }
 }

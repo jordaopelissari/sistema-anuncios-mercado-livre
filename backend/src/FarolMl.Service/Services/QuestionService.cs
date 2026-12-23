@@ -16,7 +16,8 @@ public sealed class QuestionService(
     private static QuestionDto ToDto(QuestionRow row) => new(
         row.Id, row.AdId, row.AdTitle, row.PhotoKey, row.BuyerUsername,
         row.QuestionText, row.Status, row.CreatedAt, row.AnswerText,
-        row.AnsweredBy, row.AnswerSource, row.AnsweredAt);
+        row.AnsweredBy, row.AnswerSource, row.AnsweredAt,
+        row.AnswerSyncStatus, row.AnswerSyncMessage);
 
     public async Task<QuestionsResponseDto> ListAsync(
         Guid companyId, string status, int offset, int limit,
@@ -58,6 +59,9 @@ public sealed class QuestionService(
                 text, username,
                 dto.Source == "ai_suggestion" ? "ai_suggestion" : "manual"),
             ct);
+        await ml.SetQuestionAnswerSyncAsync(
+            questionId, "pendente",
+            "Resposta na fila de envio ao Mercado Livre.", ct);
         var updated = await ml.GetQuestionAsync(questionId, ct)
             ?? throw new AppException("Pergunta não encontrada.", "not_found", 404);
         return ToDto(updated);

@@ -55,6 +55,12 @@ export function QuestionsPage(props: {
         offset: page * PAGE_SIZE,
         limit: PAGE_SIZE,
       }),
+    refetchInterval: (query) =>
+      query.state.data?.questions.some(
+        (q) => q.answer_sync_status === "pendente",
+      )
+        ? 3000
+        : false,
   });
 
   const answerMutation = useMutation({
@@ -66,7 +72,10 @@ export function QuestionsPage(props: {
         source: sources[question.id] ?? "manual",
       }),
     onSuccess: () => {
-      setNotice("Resposta enviada e registrada no histórico.");
+      setNotice(
+        "Resposta registrada na fila de envio ao Mercado Livre. " +
+          "Ela sai de Pendentes assim que o Mercado Livre confirmar.",
+      );
       queryClient.invalidateQueries({ queryKey: ["questions"] });
       queryClient.invalidateQueries({ queryKey: ["questions-pending"] });
     },
@@ -327,7 +336,11 @@ function QuestionCard(props: {
             {new Date(question.created_at).toLocaleString("pt-BR")}
             {question.status === "pending" ? (
               <span className="ml-2 rounded-full bg-[var(--warning-soft)] px-2 py-0.5 font-bold text-[var(--warning)] ">
-                Aguardando resposta
+                {question.answer_sync_status === "pendente"
+                  ? "Enviando resposta…"
+                  : question.answer_sync_status === "falhou"
+                    ? "Envio da resposta falhou"
+                    : "Aguardando resposta"}
               </span>
             ) : (
               <span className="ml-2 rounded-full bg-[var(--success-soft)] px-2 py-0.5 font-bold text-[var(--success)] ">
@@ -346,6 +359,12 @@ function QuestionCard(props: {
         </div>
       </div>
 
+      {question.status === "pending" &&
+      question.answer_sync_message ? (
+        <p className="mt-2 text-xs text-[var(--dim)]">
+          {question.answer_sync_message}
+        </p>
+      ) : null}
       {question.status === "answered" ? (
         <div className="mt-3 rounded-lg bg-[var(--surface)] p-3 text-sm">
           <p>{question.answer_text}</p>

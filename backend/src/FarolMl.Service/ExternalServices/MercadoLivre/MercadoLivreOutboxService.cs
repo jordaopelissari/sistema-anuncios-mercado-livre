@@ -244,6 +244,20 @@ public sealed class MercadoLivreOutboxService(
         MlOutboxCommandDto command, string error, int attempts,
         bool dead, CancellationToken ct)
     {
+        if (command.AggregateType == "question")
+        {
+            await mlData.SetQuestionAnswerSyncAsync(
+                command.AggregateId,
+                dead ? "falhou" : "pendente",
+                dead
+                    ? "Não foi possível enviar a resposta ao " +
+                      "Mercado Livre. " + error
+                    : $"Tentativa {attempts} de envio da resposta " +
+                      $"recusada: {error} Nova tentativa automática " +
+                      "em instantes.",
+                ct);
+            return;
+        }
         if (command.AggregateType != "ad") return;
         var ad = await ads.GetAsync(command.AggregateId, ct);
         if (ad is null) return;

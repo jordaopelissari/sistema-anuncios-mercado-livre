@@ -504,6 +504,10 @@ public sealed class FakeMercadoLivreRepository : IMercadoLivreRepository
         Task.FromResult<IReadOnlyDictionary<Guid, int>>(
             new Dictionary<Guid, int>());
 
+    public Task SetQuestionAnswerSyncAsync(
+        Guid questionId, string status, string message,
+        CancellationToken ct = default) => Task.CompletedTask;
+
     public Task<Guid> CreateAnswerAsync(
         AdQuestionAnswerDto answer, CancellationToken ct = default) =>
         Task.FromResult(Guid.CreateVersion7());

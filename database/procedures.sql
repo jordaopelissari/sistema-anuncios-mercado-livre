@@ -808,17 +808,27 @@ LANGUAGE sql AS $$
     WHERE id = p_id;
 $$;
 
+DROP PROCEDURE IF EXISTS sp_question_upsert(
+    uuid, uuid, text, text, text, text, timestamptz, timestamptz);
 CREATE OR REPLACE PROCEDURE sp_question_upsert(
     p_company uuid, p_ad_id uuid, p_ml_question_id text,
     p_buyer text, p_text text, p_status text,
-    p_created_at timestamptz, p_updated_at timestamptz)
+    p_created_at timestamptz, p_updated_at timestamptz,
+    p_answer_text text, p_answered_at timestamptz)
 LANGUAGE plpgsql AS $$
+DECLARE
+    v_id uuid;
+    v_status text;
 BEGIN
+    v_status := CASE
+        WHEN p_status = 'answered'
+             OR COALESCE(p_answer_text, '') <> ''
+        THEN 'answered' ELSE p_status END;
     INSERT INTO ad_questions (
         company_id, ad_id, ml_question_id, buyer_username,
         question_text, status, created_at, updated_at)
     VALUES (p_company, p_ad_id, p_ml_question_id, p_buyer,
-            p_text, p_status, p_created_at, p_updated_at)
+            p_text, v_status, p_created_at, p_updated_at)
     ON CONFLICT (ml_question_id) DO UPDATE SET
         question_text = EXCLUDED.question_text,
         buyer_username = EXCLUDED.buyer_username,
@@ -828,7 +838,27 @@ BEGIN
             THEN 'answered'
             ELSE EXCLUDED.status
         END,
-        updated_at = EXCLUDED.updated_at;
+        answer_sync_status = CASE
+            WHEN EXCLUDED.status = 'answered' THEN ''
+            ELSE ad_questions.answer_sync_status END,
+        answer_sync_message = CASE
+            WHEN EXCLUDED.status = 'answered' THEN ''
+            ELSE ad_questions.answer_sync_message END,
+        updated_at = EXCLUDED.updated_at
+    RETURNING id INTO v_id;
+    IF v_status = 'answered'
+       AND COALESCE(p_answer_text, '') <> ''
+       AND NOT EXISTS (
+           SELECT 1 FROM ad_question_answers
+           WHERE question_id = v_id) THEN
+        INSERT INTO ad_question_answers (
+            id, question_id, answer_text, answered_by, source,
+            created_at)
+        VALUES (
+            fn_uuid_v7(), v_id, p_answer_text, 'Mercado Livre',
+            'mercado_livre',
+            COALESCE(p_answered_at, p_updated_at));
+    END IF;
 END;
 $$;
 
@@ -839,13 +869,15 @@ RETURNS TABLE (
     photo_key uuid, ml_question_id text, buyer_username text,
     question_text text, status text, created_at timestamptz,
     updated_at timestamptz, answer_text text, answered_by text,
-    answer_source text, answered_at timestamptz)
+    answer_source text, answered_at timestamptz,
+    answer_sync_status text, answer_sync_message text)
 LANGUAGE sql STABLE AS $$
     SELECT q.id, q.company_id, q.ad_id, a.title, a.photo_key,
            q.ml_question_id, q.buyer_username, q.question_text, q.status,
            q.created_at, q.updated_at,
            COALESCE(ans.answer_text, ''), COALESCE(ans.answered_by, ''),
-           COALESCE(ans.source, ''), ans.created_at
+           COALESCE(ans.source, ''), ans.created_at,
+           q.answer_sync_status, q.answer_sync_message
     FROM ad_questions q
     JOIN ads a ON a.id = q.ad_id
     LEFT JOIN LATERAL (
@@ -877,13 +909,15 @@ RETURNS TABLE (
     photo_key uuid, ml_question_id text, buyer_username text,
     question_text text, status text, created_at timestamptz,
     updated_at timestamptz, answer_text text, answered_by text,
-    answer_source text, answered_at timestamptz)
+    answer_source text, answered_at timestamptz,
+    answer_sync_status text, answer_sync_message text)
 LANGUAGE sql STABLE AS $$
     SELECT q.id, q.company_id, q.ad_id, a.title, a.photo_key,
            q.ml_question_id, q.buyer_username, q.question_text, q.status,
            q.created_at, q.updated_at,
            COALESCE(ans.answer_text, ''), COALESCE(ans.answered_by, ''),
-           COALESCE(ans.source, ''), ans.created_at
+           COALESCE(ans.source, ''), ans.created_at,
+           q.answer_sync_status, q.answer_sync_message
     FROM ad_questions q
     JOIN ads a ON a.id = q.ad_id
     LEFT JOIN LATERAL (
@@ -902,13 +936,15 @@ RETURNS TABLE (
     photo_key uuid, ml_question_id text, buyer_username text,
     question_text text, status text, created_at timestamptz,
     updated_at timestamptz, answer_text text, answered_by text,
-    answer_source text, answered_at timestamptz)
+    answer_source text, answered_at timestamptz,
+    answer_sync_status text, answer_sync_message text)
 LANGUAGE sql STABLE AS $$
     SELECT q.id, q.company_id, q.ad_id, a.title, a.photo_key,
            q.ml_question_id, q.buyer_username, q.question_text, q.status,
            q.created_at, q.updated_at,
            COALESCE(ans.answer_text, ''), COALESCE(ans.answered_by, ''),
-           COALESCE(ans.source, ''), ans.created_at
+           COALESCE(ans.source, ''), ans.created_at,
+           q.answer_sync_status, q.answer_sync_message
     FROM ad_questions q
     JOIN ads a ON a.id = q.ad_id
     LEFT JOIN LATERAL (
@@ -944,9 +980,20 @@ BEGIN
     ON CONFLICT (id) DO NOTHING
     RETURNING id INTO p_id;
     UPDATE ad_questions
-    SET status = 'answered', updated_at = p_created_at
+    SET status = 'answered', updated_at = p_created_at,
+        answer_sync_status = '', answer_sync_message = ''
     WHERE id = p_question_id;
 END;
+$$;
+
+CREATE OR REPLACE PROCEDURE sp_question_answer_sync_set(
+    p_id uuid, p_status text, p_message text, p_now timestamptz)
+LANGUAGE sql AS $$
+    UPDATE ad_questions
+    SET answer_sync_status = p_status,
+        answer_sync_message = p_message,
+        updated_at = p_now
+    WHERE id = p_id AND status <> 'answered';
 $$;
 
 CREATE OR REPLACE PROCEDURE sp_competition_reading_create(

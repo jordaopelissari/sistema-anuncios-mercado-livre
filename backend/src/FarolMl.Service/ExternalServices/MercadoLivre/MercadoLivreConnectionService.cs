@@ -598,6 +598,8 @@ public sealed class MercadoLivreConnectionService(
             Status = question.Status,
             CreatedAt = question.CreatedAt,
             UpdatedAt = DateTime.UtcNow,
+            AnswerText = question.AnswerText,
+            AnsweredAt = question.AnsweredAt,
         }, ct);
     }
 }
