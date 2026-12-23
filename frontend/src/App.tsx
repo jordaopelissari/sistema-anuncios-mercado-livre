@@ -19,6 +19,7 @@ import type { PlanId } from "./features/plans/plans";
 import { ThemeToggle, useAppearance } from "./components/ThemeToggle";
 import { FarolAnimated } from "./components/FarolAnimated";
 import { preloadSessionImage } from "./features/integration/IntegrationPage";
+import { MercadoLivreLinkGatePage } from "./features/integration/MercadoLivreLinkGatePage";
 import { ScreenTutorial } from "./features/tutorial/ScreenTutorial";
 import { PriceAnalysisPage } from "./features/prices/PriceAnalysisPage";
 import { QuestionsPage } from "./features/questions/QuestionsPage";
@@ -54,6 +55,21 @@ export function App() {
   const storeId = session?.storeId ?? null;
 
   const effectiveStoreId = storeId ?? "01a28b99-2802-7002-8000-000000000002";
+  const isAdmin = session?.role === "admin";
+  const mlConnectionQuery = useQuery({
+    queryKey: ["ml-connection", storeId],
+    queryFn: () => api.getMlConnection({ storeId: effectiveStoreId }),
+    enabled: !!session && !!storeId && !isAdmin,
+    refetchInterval: (query) =>
+      query.state.data && !query.state.data.link_gate_passed
+        ? 5000
+        : false,
+  });
+  const mlGatePassed =
+    !session ||
+    isAdmin ||
+    !storeId ||
+    (mlConnectionQuery.data?.link_gate_passed ?? false);
 
   const storesQuery = useQuery({
     queryKey: ["stores"],
@@ -79,7 +95,7 @@ export function App() {
   const bannerQuery = useQuery({
     queryKey: ["banner", storeId],
     queryFn: () => api.getBanner({ storeId: effectiveStoreId }),
-    enabled: !!storeId,
+    enabled: !!storeId && mlGatePassed,
   });
   const banner: Banner =
     bannerQuery.data?.banner ??
@@ -137,7 +153,7 @@ export function App() {
 
     queryKey: ["settings", storeId],
     queryFn: () => api.getSettings({ storeId: storeId ?? undefined }),
-    enabled: !!session,
+    enabled: !!session && mlGatePassed,
   });
   const startField: StartField =
     settingsQuery.data?.settings.cadastro_start_field ?? "fotos";
@@ -223,7 +239,7 @@ export function App() {
       }),
 
     placeholderData: keepPreviousData,
-    enabled: !!storeId,
+    enabled: !!storeId && mlGatePassed,
   });
 
   useEffect(() => {
@@ -236,7 +252,7 @@ export function App() {
   const reportsAdsQuery = useQuery({
     queryKey: ["ads-all", storeId],
     queryFn: () => api.listAds({ storeId: effectiveStoreId }),
-    enabled: !!storeId && page === "reports",
+    enabled: !!storeId && mlGatePassed && page === "reports",
   });
 
   useEffect(() => {
@@ -246,7 +262,7 @@ export function App() {
   const permissionsQuery = useQuery({
     queryKey: ["user-permissions", storeId],
     queryFn: () => api.getUserPermissions({ storeId: effectiveStoreId }),
-    enabled: !!storeId,
+    enabled: !!storeId && mlGatePassed,
   });
   const userPermissions: UserPermissions[] =
     permissionsQuery.data?.users ?? [];
@@ -254,7 +270,6 @@ export function App() {
   const totalUsers: number =
     permissionsQuery.data?.total_users ?? userPermissions.length;
 
-  const isAdmin = session?.role === "admin";
   const roleLabel = isAdmin
     ? "administrador — pode tudo"
     : isStoreManager
@@ -265,21 +280,6 @@ export function App() {
     : null;
   const canCreate = isAdmin || (myPermissions?.create_ads ?? false);
   const canPublish = isAdmin || (myPermissions?.publish_ads ?? false);
-  const canConnectMercadoLivre =
-    isAdmin || (myPermissions?.connect_mercado_livre ?? false);
-  const mlConnectionQuery = useQuery({
-    queryKey: ["ml-connection", storeId],
-    queryFn: () => api.getMlConnection({ storeId: effectiveStoreId }),
-    enabled: !!session && !!storeId && !isAdmin,
-  });
-  const showMercadoLivreOnboarding =
-    !!session &&
-    !!storeId &&
-    !isAdmin &&
-    canConnectMercadoLivre &&
-    !!mlConnectionQuery.data &&
-    !mlConnectionQuery.data.connected &&
-    !mlConnectionQuery.data.local_integration;
   const canChangePrice = isAdmin || (myPermissions?.change_price ?? false);
   const canEditIdentity = isAdmin || (myPermissions?.edit_identity ?? false);
   const canEditBanner = isAdmin || (myPermissions?.edit_banner ?? false);
@@ -309,7 +309,7 @@ export function App() {
         offset: 0,
         limit: 1,
       }),
-    enabled: !!storeId && canSeeQuestions,
+    enabled: !!storeId && mlGatePassed && canSeeQuestions,
   });
   const pendingQuestions = pendingQuestionsQuery.data?.pending ?? 0;
 
@@ -319,7 +319,7 @@ export function App() {
     queryKey: ["republish-count", storeId],
     queryFn: () =>
       api.getRepublishCount({ storeId: effectiveStoreId }),
-    enabled: !!storeId && canRepublish,
+    enabled: !!storeId && mlGatePassed && canRepublish,
   });
   useEffect(() => {
     if (page === "dashboard" && storeId && outdatedCountQuery.data) {
@@ -484,13 +484,15 @@ export function App() {
   const bootPending =
     !sessionChecked ||
     (!!session && storesQuery.isPending) ||
-    (!!session && settingsQuery.isPending) ||
+    (!!session && !!storeId && !isAdmin && mlConnectionQuery.isPending) ||
+    (!!session && mlGatePassed && settingsQuery.isPending) ||
     (!!session &&
       session.role === "comum" &&
       !storeId &&
       !!storesQuery.data &&
       myStores.length === 1) ||
     (!!storeId &&
+      mlGatePassed &&
       (adsQuery.isPending ||
         bannerQuery.isPending ||
         permissionsQuery.isPending));
@@ -723,6 +725,29 @@ export function App() {
             </p>
           </div>
         </main>
+      </div>
+    );
+  }
+
+  if (
+    session &&
+    storeId &&
+    !isAdmin &&
+    mlConnectionQuery.data &&
+    !mlConnectionQuery.data.link_gate_passed
+  ) {
+    return (
+      <div
+        key={pageAnim.key}
+        className={`min-h-screen bg-[var(--bg)] text-[var(--text)] ${pageAnimClass}`}
+      >
+        <MercadoLivreLinkGatePage
+          storeId={storeId}
+          storeName={currentStore?.name ?? "Sua loja"}
+          username={session.username}
+          status={mlConnectionQuery.data}
+          onLogout={handleLogout}
+        />
       </div>
     );
   }
@@ -1107,29 +1132,6 @@ export function App() {
             </button>
             </div>
           </div>
-
-          {showMercadoLivreOnboarding ? (
-            <section
-              aria-label="Conectar o Mercado Livre"
-              className="mt-4 rounded-[var(--radius)] border border-[var(--accent-strong)] bg-[var(--accent)]/10 px-4 py-4"
-            >
-              <h2 className="text-base font-extrabold">
-                Falta conectar o Mercado Livre
-              </h2>
-              <p className="mt-1 text-sm leading-relaxed opacity-80">
-                Autorize a conta vendedora da loja para importar os
-                anúncios e começar a usar o FarolML. A senha do Mercado
-                Livre nunca passa pelo FarolML.
-              </p>
-              <button
-                type="button"
-                onClick={() => setPage("settings")}
-                className="mt-3 flex min-h-11 items-center justify-center rounded-[var(--radius)] bg-[var(--accent)] px-4 py-2.5 text-sm font-extrabold text-[var(--accent-ink)]"
-              >
-                Configurar Mercado Livre
-              </button>
-            </section>
-          ) : null}
 
           {session ? (
             <p className="mt-3 hidden text-xs opacity-70 sm:block">

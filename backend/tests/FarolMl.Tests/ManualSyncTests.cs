@@ -114,6 +114,7 @@ public sealed class ManualSyncTests
             Stub<IMercadoLivreTokenService>(),
             Stub<IMercadoLivreTokenCrypto>(),
             Stub<IHttpClientFactory>(),
+            new FakeLinkGateService(),
             config,
             NullLogger<MercadoLivreConnectionService>.Instance);
     }

@@ -17,6 +17,7 @@ public sealed class MercadoLivreConnectionService(
     IMercadoLivreTokenService tokens,
     IMercadoLivreTokenCrypto crypto,
     IHttpClientFactory httpFactory,
+    IMercadoLivreLinkGateService linkGate,
     IConfiguration config,
     ILogger<MercadoLivreConnectionService> log)
     : IMercadoLivreConnectionService
@@ -49,6 +50,7 @@ public sealed class MercadoLivreConnectionService(
             companyId, "import", ct);
         var latestSync = await connections.GetLatestImportJobAsync(
             companyId, "sync", ct);
+        var gate = await linkGate.GetGateAsync(companyId, ct);
         return new MlConnectionStatusDto(
             IsLocal,
             connection is { Status: "connected" },
@@ -60,7 +62,9 @@ public sealed class MercadoLivreConnectionService(
             connection?.LastSyncAt,
             connection?.LastError ?? "",
             latest is null ? null : ToDto(latest),
-            latestSync is null ? null : ToDto(latestSync));
+            latestSync is null ? null : ToDto(latestSync),
+            gate.Passed,
+            gate.SyncRequired);
     }
 
     private static MlImportStatusDto ToDto(MlImportJobDto job) => new(
@@ -147,6 +151,7 @@ public sealed class MercadoLivreConnectionService(
             UpdatedAt = DateTime.UtcNow,
         }, ct);
         tokens.Invalidate(companyId);
+        await linkGate.InvalidateAsync(companyId, ct);
         log.LogInformation(
             "Mercado Livre conectado: company {CompanyId}, vendedor {Nickname}.",
             companyId, nickname);
@@ -160,6 +165,7 @@ public sealed class MercadoLivreConnectionService(
     {
         await connections.DeleteConnectionAsync(companyId, ct);
         tokens.Invalidate(companyId);
+        await linkGate.InvalidateAsync(companyId, ct);
     }
 
     public async Task<bool> IsConnectedAsync(
@@ -206,6 +212,7 @@ public sealed class MercadoLivreConnectionService(
             EnsureSyncCooldown(latest);
         var jobId = await connections.CreateImportJobAsync(
             companyId, kind, DateTime.UtcNow, ct);
+        await linkGate.InvalidateAsync(companyId, ct);
         var job = await connections.GetLatestImportJobAsync(
             companyId, kind, ct);
         if (job is not null && job.Id != jobId && IsActive(job))
@@ -288,6 +295,7 @@ public sealed class MercadoLivreConnectionService(
             job.FinishedAt = DateTime.UtcNow;
             await connections.UpdateImportJobAsync(job, ct);
             await connections.TouchSyncAsync(companyId, DateTime.UtcNow, ct);
+            await linkGate.InvalidateAsync(companyId, ct);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -295,6 +303,8 @@ public sealed class MercadoLivreConnectionService(
             job.Message = ex.Message;
             job.FinishedAt = DateTime.UtcNow;
             await connections.UpdateImportJobAsync(job, CancellationToken.None);
+            await linkGate.InvalidateAsync(
+                companyId, CancellationToken.None);
             throw;
         }
     }

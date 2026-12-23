@@ -385,4 +385,7 @@ export interface MlConnectionStatus {
   last_error: string;
   latest_import: MlImportStatus | null;
   latest_sync: MlImportStatus | null;
+  link_gate_passed: boolean;
+  sync_required: boolean;
+  can_manage_connection: boolean;
 }
