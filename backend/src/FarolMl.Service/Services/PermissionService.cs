@@ -31,7 +31,9 @@ public sealed class PermissionService(
     {
         if (isPlatformAdmin) return true;
         var company = await companies.GetAsync(companyId, ct);
-        if (company is null || company.SuperUserUsername != username)
+        if (company is null
+            || company.SuperUserDisabled
+            || company.SuperUserUsername != username)
             return false;
         var caller = await GetPermissionAsync(companyId, username, ct);
         return caller is { CanConnectMercadoLivre: true };
