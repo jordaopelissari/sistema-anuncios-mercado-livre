@@ -34,6 +34,15 @@ public sealed class MlOutboxRepository(IDbConnectionFactory factory, IMapper map
         return rows.ToList();
     }
 
+    public async Task<IReadOnlyList<OutboxCommandStatusDto>>
+        ListRecentAsync(int limit, CancellationToken ct = default)
+    {
+        var rows = await QueryFunctionAsync<OutboxCommandStatusDto>(
+            "SELECT * FROM sp_ml_outbox_commands_recent(@p_limit)",
+            new { p_limit = limit }, ct);
+        return rows.ToList();
+    }
+
     public Task CompleteCommandAsync(
         Guid id, DateTime now, CancellationToken ct = default) =>
         ExecuteProcedureAsync(

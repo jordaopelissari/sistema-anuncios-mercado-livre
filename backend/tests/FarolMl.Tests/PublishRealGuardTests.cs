@@ -27,6 +27,11 @@ public sealed class PublishRealGuardTests
             int limit, DateTime now, CancellationToken ct = default) =>
             Task.FromResult<IReadOnlyList<MlOutboxCommandDto>>(Commands);
 
+        public Task<IReadOnlyList<OutboxCommandStatusDto>>
+            ListRecentAsync(
+                int limit, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<OutboxCommandStatusDto>>([]);
+
         public Task CompleteCommandAsync(
             Guid id, DateTime now, CancellationToken ct = default)
         {

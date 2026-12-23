@@ -237,6 +237,21 @@ export interface SystemStatus {
   steps: HandshakeStep[];
 }
 
+export interface OutboxCommandStatus {
+  id: string;
+  company_id: string;
+  aggregate_type: string;
+  aggregate_id: string;
+  command_type: string;
+  status: "pending" | "processing" | "done" | "dead";
+  attempts: number;
+  last_error: string;
+  created_at: string;
+  updated_at: string;
+  next_attempt_at: string;
+  processed_at: string | null;
+}
+
 export interface MercadoLivreTestUser {
   role: "seller" | "buyer";
   id: number;

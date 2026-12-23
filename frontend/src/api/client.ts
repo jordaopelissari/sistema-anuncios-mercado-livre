@@ -409,6 +409,11 @@ export const api = {
 
   getIntegration: () => rest<Integration>("GET", "/api/v1/system/integration"),
   getSystemStatus: () => rest<SystemStatus>("GET", "/api/v1/system/status"),
+  getOutbox: () =>
+    rest<import("./types").OutboxCommandStatus[]>(
+      "GET",
+      "/api/v1/system/outbox",
+    ),
   createMercadoLivreTestUser: (role: "seller" | "buyer") =>
     rest<MercadoLivreTestUser>(
       "POST",

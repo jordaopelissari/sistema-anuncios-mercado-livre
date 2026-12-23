@@ -31,6 +31,15 @@ public sealed class SystemController(
         return await service.GetStatusAsync(ct);
     }
 
+    [HttpGet("outbox")]
+    public async Task<ActionResult<IReadOnlyList<OutboxCommandStatusDto>>>
+        Outbox(CancellationToken ct)
+    {
+        if (!ControllerUtil.IsPlatformAdmin(User))
+            return ControllerUtil.PlatformAdminOnly(this);
+        return Ok(await service.GetOutboxAsync(ct));
+    }
+
     [HttpGet("counts")]
     public async Task<ActionResult<CountsDto>> Counts(CancellationToken ct)
     {

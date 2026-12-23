@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Configuration;
+using FarolMl.Service.ServiceExtensions;
 using Microsoft.Extensions.Logging;
 using FarolMl.Domain;
 
@@ -71,7 +72,15 @@ public sealed class MercadoLivreApiIntegrationService(
             var body = await response.Content.ReadAsStringAsync(ct);
             if ((int)response.StatusCode != 429
                 || attempt >= MaxRetriesOnRateLimit)
+            {
+                if ((int)response.StatusCode is < 200 or >= 300)
+                    log.LogWarning(
+                        "ML HTTP {Method} {Path} respondeu {Status}.",
+                        request.Method.Method,
+                        request.RequestUri?.AbsolutePath,
+                        (int)response.StatusCode);
                 return ((int)response.StatusCode, body);
+            }
             var retryAfter = response.Headers.RetryAfter?.Delta
                 ?? response.Headers.RetryAfter?.Date - DateTimeOffset.UtcNow;
             var backoff = TimeSpan.FromSeconds(Math.Pow(2, attempt));
@@ -79,9 +88,13 @@ public sealed class MercadoLivreApiIntegrationService(
                 ? asked : backoff;
             wait += TimeSpan.FromMilliseconds(Random.Shared.Next(0, 500));
             log.LogWarning(
-                "Mercado Livre respondeu 429; aguardando {WaitSeconds:0.0}s " +
-                "antes da tentativa {Attempt} de {MaxRetries}.",
-                wait.TotalSeconds, attempt + 2, MaxRetriesOnRateLimit + 1);
+                "ML 429 em {Method} {Path}; aguardando " +
+                "{WaitSeconds:0.0}s antes da tentativa {Attempt} " +
+                "de {MaxRetries}.",
+                request.Method.Method,
+                request.RequestUri?.AbsolutePath,
+                wait.TotalSeconds, attempt + 2,
+                MaxRetriesOnRateLimit + 1);
             await Task.Delay(wait, ct);
         }
     }
@@ -358,6 +371,13 @@ public sealed class MercadoLivreApiIntegrationService(
     public async Task<PublishResult> PublishAdAsync(
         AdDto ad, CancellationToken ct = default)
     {
+        using var partScope = LogPart.Scope(log, LogPart.Publish);
+        log.LogInformation(
+            "Publish: anúncio {AdId} empresa {CompanyId} " +
+            "ml_id={MlId} preço {Price} estoque {Stock}.",
+            ad.Id, ad.CompanyId,
+            ad.MlId.Length > 0 ? ad.MlId : "(novo)",
+            ad.Price, ad.Stock);
         if (ad.Title.Trim().Length == 0 || ad.Price is null or <= 0
             || ad.Stock is null or < 1)
             throw new AppException(
@@ -408,6 +428,9 @@ public sealed class MercadoLivreApiIntegrationService(
                     "o código do anúncio.");
             await CapturePictureUrlAsync(ad, mlId, ct);
             await SendDescriptionAsync(ad.CompanyId, mlId, description, ct);
+            log.LogInformation(
+                "Publish: anúncio {AdId} publicado como {MlId}.",
+                ad.Id, mlId);
             return new PublishResult(true, mlId,
                 "Mercado Livre: anúncio publicado pela API.");
         }

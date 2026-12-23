@@ -80,6 +80,30 @@ export function AdCard(props: {
             .filter(Boolean)
             .join(" · ")}
         </p>
+        {ad.ml_sync_status === "pendente"
+        || ad.ml_sync_status === "falhou" ? (
+          <p
+            className={`mt-1.5 flex items-start gap-1.5 rounded-lg px-2 py-1.5 text-xs leading-snug font-semibold ${
+              ad.ml_sync_status === "falhou"
+                ? "bg-[var(--danger-soft)] text-[var(--danger)]"
+                : "bg-[var(--warning-soft)] text-[var(--warning)]"
+            }`}
+          >
+            <AlertTriangle size={13} aria-hidden className="mt-0.5 shrink-0" />
+            <span>
+              <strong>
+                {ad.ml_sync_status === "falhou"
+                  ? "Publicação falhou: "
+                  : "Publicação na fila: "}
+              </strong>
+              {ad.ml_sync_message?.includes("429")
+                ? "limite do Mercado Livre (429). "
+                : ""}
+              {ad.ml_sync_message ??
+                "aguardando confirmação do Mercado Livre."}
+            </span>
+          </p>
+        ) : null}
         {ad.notes ? (
           <p className="mt-1 line-clamp-2 text-xs text-[var(--dim)] italic">
             {ad.notes}

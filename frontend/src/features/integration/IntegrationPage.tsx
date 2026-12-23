@@ -98,6 +98,12 @@ export function AdminIntegrationPage(props: {
   const [baseUrlSaved, setBaseUrlSaved] = useState(false);
   const [baseUrlError, setBaseUrlError] = useState<string | null>(null);
 
+  const outboxQuery = useQuery({
+    queryKey: ["system-outbox"],
+    queryFn: () => api.getOutbox(),
+    refetchInterval: 10000,
+  });
+
   const statusMutation = useMutation({
     mutationFn: () => api.getSystemStatus(),
   });
@@ -324,6 +330,80 @@ export function AdminIntegrationPage(props: {
             <div className="mt-3">
               <RateLimitSettings mode="padrao" />
             </div>
+          </section>
+
+          <section className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-5">
+            <h2 className="text-base font-extrabold">
+              Fila de publicação (outbox)
+            </h2>
+            <p className="mt-1 text-sm text-[var(--dim)]">
+              Últimos comandos ao Mercado Livre: status, tentativas,
+              próxima tentativa e erro (inclusive 429). Atualiza a
+              cada 10 segundos.
+            </p>
+            {outboxQuery.isLoading ? (
+              <p className="mt-3 text-sm text-[var(--dim)]">
+                Carregando fila…
+              </p>
+            ) : outboxQuery.isError ? (
+              <p className="mt-3 text-sm font-semibold text-[var(--danger)]">
+                Não foi possível ler a fila agora.
+              </p>
+            ) : (outboxQuery.data ?? []).length === 0 ? (
+              <p className="mt-3 text-sm text-[var(--dim)]">
+                Nenhum comando na fila ainda.
+              </p>
+            ) : (
+              <ul className="mt-3 flex flex-col gap-2">
+                {(outboxQuery.data ?? []).map((command) => (
+                  <li
+                    key={command.id}
+                    className="rounded-lg border border-[var(--border)] px-3 py-2.5 text-xs"
+                  >
+                    <span className="font-bold">
+                      {command.command_type}
+                    </span>{" "}
+                    ·{" "}
+                    <span
+                      className={
+                        command.status === "dead"
+                          ? "font-bold text-[var(--danger)]"
+                          : command.status === "done"
+                            ? "font-bold text-[var(--success)]"
+                            : "font-bold text-[var(--warning)]"
+                      }
+                    >
+                      {command.status}
+                    </span>{" "}
+                    · tentativas {command.attempts} · criado{" "}
+                    {new Date(command.created_at).toLocaleString(
+                      "pt-BR",
+                    )}
+                    {command.status === "pending" ? (
+                      <>
+                        {" "}
+                        · próxima{" "}
+                        {new Date(
+                          command.next_attempt_at,
+                        ).toLocaleString("pt-BR")}
+                      </>
+                    ) : null}
+                    <span className="mt-1 block break-all text-[var(--dim)]">
+                      empresa {command.company_id} · anúncio{" "}
+                      {command.aggregate_id}
+                    </span>
+                    {command.last_error ? (
+                      <span className="mt-1 block font-semibold text-[var(--danger)]">
+                        {command.last_error.includes("429")
+                          ? "Limite do Mercado Livre (429): "
+                          : "Erro: "}
+                        {command.last_error}
+                      </span>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
 
           <section className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-5">

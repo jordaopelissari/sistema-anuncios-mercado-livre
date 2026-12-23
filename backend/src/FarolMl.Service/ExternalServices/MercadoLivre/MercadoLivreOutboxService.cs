@@ -4,6 +4,7 @@ using System.Text.Json;
 using FarolMl.Domain;
 using FarolMl.Domain.Interfaces;
 using Microsoft.Extensions.Configuration;
+using FarolMl.Service.ServiceExtensions;
 using Microsoft.Extensions.Logging;
 
 namespace FarolMl.Service.ExternalServices.MercadoLivre;
@@ -51,13 +52,32 @@ public sealed class MercadoLivreOutboxService(
     {
         var commands = await outbox.ClaimCommandsAsync(
             20, DateTime.UtcNow, ct);
+        if (commands.Count > 0)
+            log.LogInformation(
+                "Outbox: {Count} comando(s) reivindicado(s).",
+                commands.Count);
         foreach (var command in commands)
         {
             try
             {
-                await ProcessOneAsync(command, ct);
+                using (LogPart.Scope(log,
+                    command.CommandType == "publish_ad"
+                        ? LogPart.Publish : LogPart.Outbox))
+                {
+                    log.LogInformation(
+                        "Outbox: executando {CommandType} {CommandId} " +
+                        "empresa {CompanyId} agregado {AggregateId} " +
+                        "tentativa {Attempt}.",
+                        command.CommandType, command.Id,
+                        command.CompanyId, command.AggregateId,
+                        command.Attempts + 1);
+                    await ProcessOneAsync(command, ct);
+                }
                 await outbox.CompleteCommandAsync(
                     command.Id, DateTime.UtcNow, ct);
+                log.LogInformation(
+                    "Outbox: {CommandType} {CommandId} concluído.",
+                    command.CommandType, command.Id);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -70,9 +90,25 @@ public sealed class MercadoLivreOutboxService(
                     DateTime.UtcNow.Add(delay), dead, ct);
                 await MarkFailedAsync(
                     command, ex.Message, attempts, dead, ct);
-                log.LogWarning(ex,
-                    "Comando outbox {CommandId} falhou na tentativa {Attempts}.",
-                    command.Id, attempts);
+                using (LogPart.Scope(log,
+                    command.CommandType == "publish_ad"
+                        ? LogPart.Publish : LogPart.Outbox))
+                {
+                    if (dead)
+                        log.LogError(ex,
+                            "Outbox: {CommandType} {CommandId} morto " +
+                            "após {Attempts} tentativa(s): {Error}",
+                            command.CommandType, command.Id,
+                            attempts, ex.Message);
+                    else
+                        log.LogWarning(
+                            "Outbox: {CommandType} {CommandId} falhou " +
+                            "na tentativa {Attempts}/{MaxAttempts}, " +
+                            "próxima em {DelaySeconds}s: {Error}",
+                            command.CommandType, command.Id,
+                            attempts, MaxAttempts,
+                            (int)delay.TotalSeconds, ex.Message);
+                }
             }
         }
     }
@@ -86,7 +122,7 @@ public sealed class MercadoLivreOutboxService(
             SHA256.HashData(Encoding.UTF8.GetBytes(json)))
             .ToLowerInvariant();
         var now = DateTime.UtcNow;
-        await outbox.InsertCommandAsync(new MlOutboxCommandDto
+        var inserted = await outbox.InsertCommandAsync(new MlOutboxCommandDto
         {
             Id = Guid.CreateVersion7(),
             CompanyId = companyId,
@@ -100,6 +136,13 @@ public sealed class MercadoLivreOutboxService(
             UpdatedAt = now,
             NextAttemptAt = now,
         }, ct);
+        using (LogPart.Scope(log,
+            commandType == "publish_ad"
+                ? LogPart.Publish : LogPart.Outbox))
+            log.LogInformation(
+                "Outbox: {CommandType} enfileirado empresa " +
+                "{CompanyId} agregado {AggregateId} novo={Inserted}.",
+                commandType, companyId, aggregateId, inserted);
     }
 
     private async Task ProcessOneAsync(

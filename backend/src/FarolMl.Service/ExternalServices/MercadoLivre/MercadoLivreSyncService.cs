@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.Extensions.Configuration;
+using FarolMl.Service.ServiceExtensions;
 using Microsoft.Extensions.Logging;
 using FarolMl.Domain;
 
@@ -86,6 +87,7 @@ public sealed class MercadoLivreSyncService(
     public async Task SyncCompanyAsync(
         Guid companyId, CancellationToken ct = default)
     {
+        using var partScope = LogPart.Scope(log, LogPart.Sync);
         if (integration.IsLocal)
             await ml.SeedLocalDemoAsync(ct);
         var ads = await ml.ListAdsForSyncAsync(companyId, ct);
