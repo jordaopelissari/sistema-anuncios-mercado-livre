@@ -13,6 +13,7 @@ public sealed class MercadoLivreOutboxService(
     IAdRepository ads,
     IMercadoLivreRepository mlData,
     IMercadoLivreIntegrationService integration,
+    IMlConnectionRepository connections,
     IConfiguration config,
     ILogger<MercadoLivreOutboxService> log)
     : IMercadoLivreOutboxService
@@ -104,6 +105,7 @@ public sealed class MercadoLivreOutboxService(
     private async Task ProcessOneAsync(
         MlOutboxCommandDto command, CancellationToken ct)
     {
+        await EnsureRealIntegrationAsync(command.CompanyId, ct);
         switch (command.CommandType)
         {
             case "publish_ad":
@@ -181,6 +183,20 @@ public sealed class MercadoLivreOutboxService(
                 throw new AppException(
                     $"Comando outbox desconhecido: {command.CommandType}.");
         }
+    }
+
+    private async Task EnsureRealIntegrationAsync(
+        Guid companyId, CancellationToken ct)
+    {
+        if (!integration.IsLocal) return;
+        var connection = await connections.GetConnectionAsync(
+            companyId, ct);
+        if (connection is { Status: "connected" })
+            throw new AppException(
+                "Integração local/mock ativa com loja conectada ao " +
+                "Mercado Livre real: publicação recusada para não gerar " +
+                "anúncio falso. Defina MERCADOLIVRE_USE_LOCAL=false " +
+                "na API e no Worker e recrie os dois.");
     }
 
     private async Task MarkDeadAsync(

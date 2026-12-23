@@ -23,9 +23,6 @@
 #   - Senhas e segredos vêm do arquivo .env da VPS (nunca do git). As
 #     variáveis obrigatórias usam :? — se faltar alguma, o compose recusa
 #     subir em vez de usar a senha de desenvolvimento.
-#   - Mock do Mercado Livre LIGADO por padrão neste primeiro deploy
-#     (MERCADOLIVRE_USE_LOCAL=true no .env): lojas fake para o pentest.
-#     Para a integração real, troque para false e preencha as credenciais.
 #
 # As portas publicadas nos arquivos base já nascem ligadas só em
 # 127.0.0.1 (dev e prod), então este override não precisa mexer nelas:
@@ -86,7 +83,7 @@ services:
       Auth__Bff__FrontendUrl: https://www.farolml.com.br/
       Keycloak__Provisioning__AdminUsername: ${KEYCLOAK_ADMIN_USERNAME:-administradorFarol}
       Keycloak__Provisioning__AdminPassword: ${KEYCLOAK_ADMIN_PASSWORD:?defina KEYCLOAK_ADMIN_PASSWORD no .env da VPS}
-      MercadoLivre__UseLocalIntegration: ${MERCADOLIVRE_USE_LOCAL:-true}
+      MercadoLivre__UseLocalIntegration: ${MERCADOLIVRE_USE_LOCAL:-false}
       MercadoLivre__RedirectUri: ${MERCADOLIVRE_REDIRECT_URI:-https://api.farolml.com.br/api/ml/callback}
       MercadoLivre__FrontendReturnUrl: ${MERCADOLIVRE_FRONTEND_URL:-https://farolml.com.br/}
       Cors__AllowedOrigins__0: https://farolml.com.br
@@ -163,7 +160,7 @@ services:
       Keycloak__Provisioning__Enabled: "true"
       Keycloak__Provisioning__AdminUsername: ${KEYCLOAK_ADMIN_USERNAME:-administradorFarol}
       Keycloak__Provisioning__AdminPassword: ${KEYCLOAK_ADMIN_PASSWORD:?defina KEYCLOAK_ADMIN_PASSWORD no .env da VPS}
-      MercadoLivre__UseLocalIntegration: ${MERCADOLIVRE_USE_LOCAL:-true}
+      MercadoLivre__UseLocalIntegration: ${MERCADOLIVRE_USE_LOCAL:-false}
       MercadoLivre__ClientId: ${MERCADOLIVRE_CLIENT_ID:-}
       MercadoLivre__ClientSecret: ${MERCADOLIVRE_CLIENT_SECRET:-}
       MercadoLivre__TokenEncryptionKey: ${MERCADOLIVRE_TOKEN_KEY:-}
