@@ -813,3 +813,67 @@ CREATE UNIQUE INDEX IF NOT EXISTS ix_post_sale_messages_company_ml_id
 CREATE INDEX IF NOT EXISTS ix_post_sale_messages_conversation_created
     ON post_sale_messages
         (conversation_id, ml_created_at, created_at, id);
+
+ALTER TABLE companies
+    ADD COLUMN IF NOT EXISTS initial_registration_field text,
+    ADD COLUMN IF NOT EXISTS appearance text,
+    ADD COLUMN IF NOT EXISTS template_active boolean,
+    ADD COLUMN IF NOT EXISTS template_html text,
+    ADD COLUMN IF NOT EXISTS template_version integer,
+    ADD COLUMN IF NOT EXISTS sale_fee_percent numeric(6,2),
+    ADD COLUMN IF NOT EXISTS items_per_page integer,
+    ADD COLUMN IF NOT EXISTS items_per_page_prices integer,
+    ADD COLUMN IF NOT EXISTS items_per_page_reports integer,
+    ADD COLUMN IF NOT EXISTS items_per_page_republish integer,
+    ADD COLUMN IF NOT EXISTS items_per_page_catalog integer;
+UPDATE companies c SET
+    initial_registration_field = s.initial_registration_field,
+    appearance = s.appearance,
+    template_active = s.template_active,
+    template_html = COALESCE(s.template_html, ''),
+    template_version = s.template_version,
+    sale_fee_percent = s.sale_fee_percent,
+    items_per_page = s.items_per_page,
+    items_per_page_prices = s.items_per_page_prices,
+    items_per_page_reports = s.items_per_page_reports,
+    items_per_page_republish = s.items_per_page_republish,
+    items_per_page_catalog = s.items_per_page_catalog
+FROM settings s
+WHERE s.id = '01a28b99-2801-7001-8000-000000000001'
+  AND c.initial_registration_field IS NULL;
+UPDATE companies SET
+    initial_registration_field = 'fotos',
+    appearance = 'preto',
+    template_active = true,
+    template_html = '',
+    template_version = 1,
+    sale_fee_percent = 17,
+    items_per_page = 10,
+    items_per_page_prices = 10,
+    items_per_page_reports = 10,
+    items_per_page_republish = 10,
+    items_per_page_catalog = 5
+WHERE initial_registration_field IS NULL;
+ALTER TABLE companies
+    ALTER COLUMN initial_registration_field SET DEFAULT 'fotos',
+    ALTER COLUMN initial_registration_field SET NOT NULL,
+    ALTER COLUMN appearance SET DEFAULT 'preto',
+    ALTER COLUMN appearance SET NOT NULL,
+    ALTER COLUMN template_active SET DEFAULT true,
+    ALTER COLUMN template_active SET NOT NULL,
+    ALTER COLUMN template_html SET DEFAULT '',
+    ALTER COLUMN template_html SET NOT NULL,
+    ALTER COLUMN template_version SET DEFAULT 1,
+    ALTER COLUMN template_version SET NOT NULL,
+    ALTER COLUMN sale_fee_percent SET DEFAULT 17,
+    ALTER COLUMN sale_fee_percent SET NOT NULL,
+    ALTER COLUMN items_per_page SET DEFAULT 10,
+    ALTER COLUMN items_per_page SET NOT NULL,
+    ALTER COLUMN items_per_page_prices SET DEFAULT 10,
+    ALTER COLUMN items_per_page_prices SET NOT NULL,
+    ALTER COLUMN items_per_page_reports SET DEFAULT 10,
+    ALTER COLUMN items_per_page_reports SET NOT NULL,
+    ALTER COLUMN items_per_page_republish SET DEFAULT 10,
+    ALTER COLUMN items_per_page_republish SET NOT NULL,
+    ALTER COLUMN items_per_page_catalog SET DEFAULT 5,
+    ALTER COLUMN items_per_page_catalog SET NOT NULL;

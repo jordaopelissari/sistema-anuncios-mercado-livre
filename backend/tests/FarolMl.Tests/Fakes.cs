@@ -31,10 +31,18 @@ public sealed class FakeAdRepository : IAdRepository
         Guid companyId, CancellationToken ct = default) =>
         Task.FromResult(0L);
 
+    public int RepublishVersion { get; private set; }
+    public bool RepublishActive { get; private set; }
+
     public Task<IReadOnlyList<RepublishItem>> RepublishBatchAsync(
         Guid companyId, IReadOnlyList<Guid> ids, int version, bool active,
-        DateTime now, CancellationToken ct = default) =>
-        throw new NotImplementedException();
+        DateTime now, CancellationToken ct = default)
+    {
+        RepublishVersion = version;
+        RepublishActive = active;
+        return Task.FromResult<IReadOnlyList<RepublishItem>>(
+            ids.Select(id => new RepublishItem(id, true, "")).ToList());
+    }
 
     public Task<IReadOnlyList<PriceAnalysisRow>> GetPriceAnalysisAsync(
         Guid companyId, CancellationToken ct = default) =>
@@ -389,6 +397,16 @@ public sealed class FakeCompanyRepository : ICompanyRepository
     public Task UpdateAsync(
         CompanyDto company, CancellationToken ct = default)
     {
+        Companies[company.Id] = company;
+        return Task.CompletedTask;
+    }
+
+    public int SettingsUpdates { get; private set; }
+
+    public Task UpdateSettingsAsync(
+        CompanyDto company, CancellationToken ct = default)
+    {
+        SettingsUpdates++;
         Companies[company.Id] = company;
         return Task.CompletedTask;
     }

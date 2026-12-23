@@ -539,7 +539,10 @@ export function ReportsPage(props: {
 
   const feeMutation = useMutation({
     mutationFn: async (percent: number) =>
-      await api.updateSettings({ salesFeePercent: percent }),
+      await api.updateSettings({
+        salesFeePercent: percent,
+        storeId: props.storeId,
+      }),
     onSuccess: () => {
       setFeeSaved(true);
       queryClient.invalidateQueries({ queryKey: ["settings"] });

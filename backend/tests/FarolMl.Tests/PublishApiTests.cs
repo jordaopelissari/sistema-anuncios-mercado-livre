@@ -278,7 +278,7 @@ public sealed class PublishApiTests
         var ads = new FakeAdRepository();
         var service = new AdService(
             ads,
-            new FakeSettingsRepository(),
+            new FakeCompanyRepository(),
             new MapperConfiguration(
                 cfg => cfg.AddProfile<
                     FarolMl.Domain.Profiles.DtoMappingProfile>(),
