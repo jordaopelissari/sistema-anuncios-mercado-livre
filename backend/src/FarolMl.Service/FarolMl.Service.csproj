@@ -8,8 +8,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Quartz" Version="3.22.14" />
-    <PackageReference Include="Quartz.Extensions.Hosting" Version="3.22.14" />
+    <PackageReference Include="Quartz" Version="3.22.15" />
+    <PackageReference Include="Quartz.Extensions.Hosting" Version="3.22.15" />
     <PackageReference Include="Microsoft.Extensions.Caching.StackExchangeRedis" Version="10.0.16" />
     <PackageReference Include="Microsoft.Extensions.Caching.Memory" Version="10.0.16" />
     <PackageReference Include="Serilog" Version="4.4.2" />
@@ -25,8 +25,8 @@
     <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" Version="10.0.16" />
     <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.16" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.16" />
-    <PackageReference Include="StackExchange.Redis" Version="3.5.15" />
-    <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.25.0" />
+    <PackageReference Include="StackExchange.Redis" Version="3.6.0" />
+    <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.26.0" />
     <PackageReference Include="Microsoft.IdentityModel.Protocols.OpenIdConnect" Version="8.25.0" />
 
     <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
