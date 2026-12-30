@@ -145,6 +145,10 @@ services:
       - apikeys:/app/data-protection-keys
       - logs:/app/logs
     depends_on:
+      postgres:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
       redis:
         condition: service_healthy
     healthcheck:
@@ -158,6 +162,7 @@ services:
     extends:
       service: api
     profiles: ["deploy"]
+    restart: "no"
     # extends nao herda networks/depends_on: sem isto o candidate cai na
     # rede default, nao resolve postgres/keycloak (mpia-net) e sai com 139.
     networks:
@@ -205,8 +210,14 @@ services:
     networks:
       - mpia-net
     depends_on:
-      - redis
-      - api
+      postgres:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      api:
+        condition: service_healthy
 
   redis:
   front:

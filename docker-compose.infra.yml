@@ -49,6 +49,7 @@ services:
       - path: .env
         required: false
     image: postgres:16-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_DB: mpia
       POSTGRES_USER: mpia
@@ -76,6 +77,7 @@ services:
       - path: .env
         required: false
     image: ${KEYCLOAK_IMAGE:-quay.io/keycloak/keycloak:26.0}
+    restart: unless-stopped
     # --import-realm imports the MP-IA realm from /opt/keycloak/data/import
     # on first boot (empty Keycloak database). No helper container needed.
     # TODO: o import nativo só vale na primeira subida (banco do Keycloak
@@ -151,6 +153,7 @@ services:
       - path: .env
         required: false
     image: quay.io/keycloak/keycloak:26.0
+    restart: "no"
     environment:
       # Same dev-only admin credentials as the keycloak service above
       # (YAML anchor: the password MUST stay identical in both services,
