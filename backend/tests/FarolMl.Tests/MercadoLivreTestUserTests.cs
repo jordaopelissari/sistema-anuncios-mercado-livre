@@ -272,4 +272,16 @@ public sealed class MercadoLivreTestUserTests
         Assert.Equal("ml_test_seller_token_mismatch", error.Code);
         Assert.Equal("", handler.Url);
     }
+    [Fact]
+    public async Task BalanceNotFoundExplainsMismatchedTestPair()
+    {
+        var handler = new StubHandler(HttpStatusCode.NotFound, "{}");
+        var error = await Assert.ThrowsAsync<AppException>(
+            () => Build(new FakeTokens(), handler).AddBalanceAsync(
+                new AddMercadoLivreTestUserBalanceDto("123", 1000m)));
+        Assert.Equal(422, error.StatusCode);
+        Assert.Equal("ml_test_user_balance_not_found", error.Code);
+        Assert.Contains("mesmo", error.Message);
+        Assert.Contains("nenhum saldo", error.Message);
+    }
 }

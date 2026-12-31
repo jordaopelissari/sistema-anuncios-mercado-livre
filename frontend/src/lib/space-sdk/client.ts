@@ -194,7 +194,7 @@ export async function rest<T>(
     res.status === 400 &&
     body !== null &&
     typeof body === "object" &&
-    (body as { code?: unknown }).code === "antiforgery_failed";
+    (body as { error?: { code?: unknown } }).error?.code === "antiforgery_failed";
   if (isWrite && antiforgeryFailed) {
     resetAntiforgeryToken();
     const xsrf = await fetchAntiforgeryToken();
@@ -209,7 +209,7 @@ export async function rest<T>(
     res.status === 403 &&
     body !== null &&
     typeof body === "object" &&
-    (body as { code?: unknown }).code === "step_up_required";
+    (body as { error?: { code?: unknown } }).error?.code === "step_up_required";
   if (stepUpRequired) {
     const returnUrl = encodeURIComponent(window.location.href);
     window.location.assign(
