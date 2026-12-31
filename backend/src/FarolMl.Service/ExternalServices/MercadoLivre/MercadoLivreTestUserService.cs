@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Headers;
 using System.Globalization;
 using System.Text;
@@ -93,16 +94,29 @@ public sealed class MercadoLivreTestUserService(
         using var deadline = CancellationTokenSource
             .CreateLinkedTokenSource(ct);
         deadline.CancelAfter(TimeSpan.FromSeconds(20));
-        var seller = (await connections.ListConnectedAsync(deadline.Token))
+        var testSellers = (await connections
+                .ListConnectedAsync(deadline.Token))
             .Where(connection =>
                 connection.Status == "connected"
-                && connection.MlUserId != userId
                 && connection.RefreshTokenEncrypted.Length > 0
                 && connection.Nickname.StartsWith(
                     "TESTUSER", StringComparison.OrdinalIgnoreCase))
-            .OrderByDescending(connection => connection.ConnectedAt)
-            .ThenByDescending(connection => connection.UpdatedAt)
-            .FirstOrDefault()
+            .ToList();
+        if (testSellers.Any(connection =>
+                connection.MlUserId == userId))
+            throw new AppException(
+                "O ID informado é de um vendedor de teste " +
+                "conectado, não do comprador. Confira o ID do " +
+                "comprador de teste; nenhum saldo foi adicionado.",
+                "ml_test_user_is_seller", 422);
+        if (testSellers.Count > 1)
+            throw new AppException(
+                "Há mais de um vendedor de teste conectado e não " +
+                "dá para saber qual par usar. Desconecte os " +
+                "vendedores de teste que não forem o par do " +
+                "comprador; nenhum saldo foi adicionado.",
+                "ml_test_seller_ambiguous", 409);
+        var seller = testSellers.FirstOrDefault()
             ?? throw new AppException(
                 "Conecte um vendedor de teste do Mercado Livre a uma " +
                 "loja antes de adicionar saldo: o Mercado Pago exige " +
@@ -199,6 +213,14 @@ public sealed class MercadoLivreTestUserService(
                 "(app {ClientId}, vendedor {SellerId}, comprador {BuyerId}).",
                 (int)response.StatusCode, providerCode, tokens.ClientId,
                 seller.MlUserId, userId);
+            if (response.StatusCode == HttpStatusCode.NotFound)
+                throw new AppException(
+                    "Mercado Pago não encontrou esse comprador de " +
+                    "teste para o vendedor conectado (status 404). " +
+                    "Crie vendedor e comprador de teste pelo mesmo " +
+                    "aplicativo, conecte esse vendedor e confira o " +
+                    "ID do comprador; nenhum saldo foi adicionado.",
+                    "ml_test_user_balance_not_found", 422);
             throw new AppException(
                 "Mercado Pago recusou adicionar o saldo de teste " +
                 $"(status {(int)response.StatusCode}" +

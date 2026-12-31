@@ -449,6 +449,7 @@ public sealed class FakePermissionService : IPermissionService
 public sealed class FakeMlConnectionRepository : IMlConnectionRepository
 {
     public MlConnectionDto? Connection { get; set; }
+    public List<MlConnectionDto> Connections { get; set; } = [];
     public Dictionary<string, MlImportJobDto> Jobs { get; } = [];
     public List<MlWebhookEventDto> Events { get; } = [];
     public int Imported { get; private set; }
@@ -465,7 +466,9 @@ public sealed class FakeMlConnectionRepository : IMlConnectionRepository
     public Task<IReadOnlyList<MlConnectionDto>> ListConnectedAsync(
         CancellationToken ct = default) =>
         Task.FromResult<IReadOnlyList<MlConnectionDto>>(
-            Connection is null ? [] : [Connection]);
+            Connections.Count > 0
+                ? Connections
+                : Connection is null ? [] : [Connection]);
 
     public Task UpsertConnectionAsync(
         MlConnectionDto connection, CancellationToken ct = default)

@@ -22,7 +22,13 @@ public sealed class GlobalExceptionHandler(
         if (http.Response.HasStarted) return false;
         var correlationId = ApiEnvelopeMiddleware.CorrelationId(http);
         var (status, code, message) = Map(exception, http.Request.Path);
-        if (status >= 500)
+        if (exception is AppException && status >= 500)
+            log.LogError(
+                "Falha tratada. CorrelationId {CorrelationId} " +
+                "{Method} {Path} {Status} {Code}",
+                correlationId, http.Request.Method, http.Request.Path,
+                status, code);
+        else if (status >= 500)
             log.LogError(exception,
                 "Falha não tratada. CorrelationId {CorrelationId} " +
                 "{Method} {Path}",
