@@ -1,0 +1,21 @@
+[Unit]
+Description=FarolML production stack
+Documentation=file:/opt/farolml/docs/boot-vps.md
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/farolml
+Environment=FAROLML_APP_DIR=/opt/farolml
+ExecStart=/opt/farolml/scripts/farolml-boot.sh
+ExecStop=/usr/bin/docker compose -f docker-compose.infra.yml -f docker-compose.app.yml -f docker-compose.prod.yml stop worker api keycloak redis postgres
+TimeoutStartSec=900
+TimeoutStopSec=180
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

@@ -155,7 +155,14 @@ workflow pula o build e sobe aquela imagem direto, com o mesmo health
 check. Rollback de banco não é automático: se uma versão nova tiver
 mudado schema/procedures, avalie antes de voltar a imagem.
 
-## 8. O que continua manual
+## 8. Subida automática no reboot
+
+Docker, túnel e stack precisam subir sozinhos depois de reiniciar a VPS.
+O desenho, a instalação da unit systemd, os comandos de conferência, logs e
+rollback estão em `docs/boot-vps.md`. Não basta `restart` nos containers se
+`docker.service` estiver desabilitado no boot.
+
+## 9. O que continua manual
 
 - **Front no Cloudflare Pages**: conectar o repositório no Pages (build do
   `frontend/`) apontando `config.json` para `https://api.farolml.com.br`
@@ -167,7 +174,7 @@ mudado schema/procedures, avalie antes de voltar a imagem.
 - **Backup do Postgres**: volume `pgdata` na VPS; agendar dump para fora
   da máquina antes de entrar cliente pagante.
 
-## 9. Ativar o workflow de deploy (uma vez)
+## 10. Ativar o workflow de deploy (uma vez)
 
 O workflow pronto está em `docs/github-workflows/deploy.yml`. Ele precisa
 morar em `.github/workflows/deploy.yml` para o GitHub executar — a cópia
