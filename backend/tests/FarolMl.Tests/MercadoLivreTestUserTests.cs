@@ -284,4 +284,38 @@ public sealed class MercadoLivreTestUserTests
         Assert.Contains("mesmo", error.Message);
         Assert.Contains("nenhum saldo", error.Message);
     }
+    [Fact]
+    public async Task BalanceWithTwoTestSellersIsAmbiguous()
+    {
+        var handler = new StubHandler(HttpStatusCode.NoContent, "");
+        var connections = new FakeMlConnectionRepository
+        {
+            Connections =
+            [
+                new MlConnectionDto
+                {
+                    CompanyId = TestSellerCompanyId,
+                    MlUserId = 456,
+                    Nickname = "TESTUSER456",
+                    Status = "connected",
+                    RefreshTokenEncrypted = "encrypted",
+                },
+                new MlConnectionDto
+                {
+                    CompanyId = Guid.NewGuid(),
+                    MlUserId = 789,
+                    Nickname = "TESTUSER789",
+                    Status = "connected",
+                    RefreshTokenEncrypted = "encrypted",
+                },
+            ],
+        };
+        var error = await Assert.ThrowsAsync<AppException>(
+            () => Build(new FakeTokens(), handler,
+                    connections: connections)
+                .AddBalanceAsync(
+                    new AddMercadoLivreTestUserBalanceDto("123", 1000m)));
+        Assert.Equal("ml_test_seller_ambiguous", error.Code);
+        Assert.Equal("", handler.Url);
+    }
 }

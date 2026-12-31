@@ -138,7 +138,7 @@ export function AdminIntegrationPage(props: {
         ...current.filter((user) => user.role !== "buyer"),
         buyer,
       ]);
-      setBalanceUserId(buyer.nickname.replace(/^TESTUSER/, ""));
+      setBalanceUserId(String(buyer.id));
     } catch {
       setTestUserError(
         "Não foi possível criar os usuários de teste agora. " +
